@@ -5,11 +5,12 @@ import { useLocalization } from "@/infrastructure/localization";
 import { FullScreenFormModal } from "@/components/full-screen-form-modal";
 import { KeyboardAwareForm } from "@/components/keyboard-aware-form";
 import { InfoModal } from "@/components/info-modal";
+import { formatCurrency } from "@/utils/currency";
 import type { useDataImport } from "../hooks/use-data-import";
 import type { AccountMapping, ImportField, ImportPreviewRow, ImportTransactionType } from "../types/import.types";
 import { normalizeImportName } from "../utils/csv";
 import { cellValue, resolveImportType, sourceCategories } from "../utils/import-preview";
-import { importAccountName, importReviewGroup } from "../utils/import-review";
+import { formatImportDate, importAccountName, importReviewGroup } from "../utils/import-review";
 import { prepareImportMappings } from "../utils/prepare-import-mappings";
 import { ImportAction, ImportChip, ImportDateField, ImportInput, ImportTypePicker } from "./import-controls";
 import { ImportAccountCard, ImportCategoryCard } from "./import-matching-cards";
@@ -56,15 +57,48 @@ export function ImportReviewEntry({ row, state, wide = false, onUnlockPro }: { r
   const field = ([name, index]: [ImportField, number]) => name === "date"
     ? <ImportDateField key={name} label={t("dataImport.fields.date")} value={cells[index] ?? ""} format={state.options.dateFormat} disabled={state.busy} onChange={(value) => setCells((old) => old.map((cell, i) => i === index ? value : cell))} />
     : <ImportInput key={name} label={t(`dataImport.fields.${name}`)} value={cells[index] ?? ""} disabled={state.busy} onChange={(value) => setCells((old) => old.map((cell, i) => i === index ? value : cell))} />;
+
+  const isAccounts = state.options.kind === "accounts";
+  const accountKey = normalizeImportName(accountName);
+  const plannedAccount = isAccounts ? state.preview?.accounts.find((a) => a.key === accountKey) : undefined;
+  const accountType = isAccounts ? state.catalog?.accountTypes.find((t) => t.id === (plannedAccount?.accountTypeId || draftOptions.accounts[accountKey]?.accountTypeId)) : undefined;
+
+  const displayDate = isAccounts
+    ? (plannedAccount?.balanceDate ? formatImportDate(plannedAccount.balanceDate, state.options.dateFormat) : (get("balanceDate") || t("dataImport.row", { number: row.number })))
+    : (row.transaction ? formatImportDate(row.transaction.date, state.options.dateFormat) : (get("date") || t("dataImport.row", { number: row.number })));
+
+  const displayName = isAccounts
+    ? (plannedAccount?.name || get("account") || t("dataImport.row", { number: row.number }))
+    : (row.transaction?.name || get("name") || t("dataImport.row", { number: row.number }));
+
+  const displayAccount = importAccountName(accountName, draftOptions, state.catalog ?? undefined);
+  const displayAccountCol = isAccounts ? (accountType?.name || displayAccount) : displayAccount;
+
+  const rawAmount = (get("amount") || get("debit") || get("credit")).trim();
+  const rawCurrency = row.transaction?.currency || get("currency") || state.options.defaultCurrency || "PHP";
+  const displayAmount = isAccounts
+    ? (plannedAccount
+        ? formatCurrency(plannedAccount.openingBalance, plannedAccount.currency)
+        : (get("openingBalance") ? `${rawCurrency} ${get("openingBalance")}`.trim() : ""))
+    : (row.transaction
+        ? formatCurrency(row.transaction.amount, row.transaction.currency, row.transaction.type === "income" || (row.transaction.type === "expense" && row.transaction.amount > 0))
+        : (rawAmount ? `${rawCurrency} ${rawAmount}` : ""));
+
   return <View style={{ padding: theme.spacing.md, gap: theme.spacing.sm, backgroundColor: theme.colors.surface, borderWidth: 1,
     borderColor: group === "attention" ? theme.colors.danger : theme.colors.border, borderRadius: wide ? 0 : theme.borderRadius.large }}>
     <View style={{ flexDirection: wide ? "row" : "column", gap: theme.spacing.sm, alignItems: wide ? "center" : "stretch" }}>
-      <Text style={[textStyle, wide && { flex: 1 }]}>{get("date") || t("dataImport.row", { number: row.number })}</Text>
-      <Text numberOfLines={2} style={[textStyle, { fontWeight: "600" }, wide && { flex: 2 }]}>{get("name") || t("dataImport.row", { number: row.number })}{row.companion ? ` (+${row.companion})` : ""}</Text>
-      <Text style={[textStyle, wide && { flex: 1 }]}>{importAccountName(accountName, draftOptions, state.catalog ?? undefined)}</Text>
+      <Text style={[textStyle, wide && { flex: 1 }]}>{displayDate}</Text>
+      <Text numberOfLines={2} style={[textStyle, { fontWeight: "600" }, wide && { flex: 2 }]}>{displayName}{row.companion ? ` (+${row.companion})` : ""}</Text>
+      <Text style={[textStyle, wide && { flex: 1 }]}>{displayAccountCol}</Text>
       <View style={wide ? { flex: 1 } : undefined}>
-        <Text style={[textStyle, { fontWeight: "600" }]}>{row.transaction?.currency ?? get("currency")} {get("amount") || get("debit") || get("credit")}</Text>
-        {(["expense", "income", "transfer"] as const).map((type) => resolved === type ? <Text key={type} style={{ color: theme.colors.textSecondary }}>{t(`dataImport.types.${type}`)}</Text> : null)}
+        <Text style={[textStyle, { fontWeight: "600" }]}>{displayAmount}</Text>
+        {isAccounts ? (
+          <Text style={{ color: theme.colors.textSecondary }}>
+            {t("dataImport.fields.openingBalance")}{plannedAccount?.isArchived ? " · Archived" : ""}
+          </Text>
+        ) : (
+          (["expense", "income", "transfer"] as const).map((type) => resolved === type ? <Text key={type} style={{ color: theme.colors.textSecondary }}>{t(`dataImport.types.${type}`)}</Text> : null)
+        )}
       </View>
       <View style={wide ? { flex: 1.3 } : undefined}><ImportChip label={label} tone={group} /></View>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: theme.spacing.sm, ...(wide ? { flex: 1.4 } : {}) }}>

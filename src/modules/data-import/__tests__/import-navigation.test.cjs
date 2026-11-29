@@ -191,3 +191,182 @@ test("review shows Unlock Pro prompt when freeAccountLimit issue is present", ()
   const unlockBtn = walk(tree, (node) => node.type === "ImportAction" && node.props.label === "dataImport.wizard.unlockPro");
   assert.ok(unlockBtn);
 });
+
+function textNodes(node, result = []) {
+  if (!node || typeof node !== "object") return result;
+  if (Array.isArray(node)) { node.forEach((n) => textNodes(n, result)); return result; }
+  if (node.type === "Text") result.push(node.props.children);
+  Object.values(node.props ?? {}).forEach((n) => textNodes(n, result));
+  return result;
+}
+
+test("IMP-F01: transaction review displays planned signed formatted amounts, currencies, and dates", () => {
+  const mapping = { existingId: "", name: "Cash", accountTypeId: "wallet", currency: "PHP", openingBalance: "1000", balanceDate: "2026-01-01" };
+  state = {
+    step: "review",
+    options: {
+      kind: "transactions", source: "",
+      columns: { date: 0, type: 1, amount: 2, account: 3, category: 4 },
+      defaultAccount: "Cash", defaultCurrency: "PHP", dateFormat: "ymd", decimal: ".",
+      accounts: { cash: mapping }, categories: {}, decisions: {},
+    },
+    file: { document: { headers: ["Date", "Type", "Amount", "Account", "Category"], rows: [] } },
+    catalog: { accounts: [], accountTypes: [{ id: "wallet", name: "Wallet", creditCard: false }], categories: [], currencies: ["PHP"] },
+    accountNames: ["Cash"],
+    categoryNames: [],
+    busy: false,
+    loading: false,
+    isPro: false,
+    updateRow: () => {},
+  };
+
+  // Case 1: Income with raw -10 cell but planned +1000 minor units (+₱10.00)
+  const incomeRow = {
+    number: 2,
+    cells: ["2026-01-02", "income", "-10", "Cash", "Salary"],
+    sourceKey: "tx-1",
+    skip: false, repeated: false, duplicate: false,
+    transaction: {
+      type: "income",
+      accountKey: "cash",
+      amount: 1000,
+      currency: "PHP",
+      date: new Date(2026, 0, 2),
+      name: "Salary Bonus",
+      note: "",
+      labels: [],
+    },
+  };
+  hookIndex = 0; hooks = [];
+  const incomeTree = ImportReviewEntry({ row: incomeRow, state });
+  const incomeTexts = textNodes(incomeTree).flat();
+  assert.ok(incomeTexts.includes("+₱10.00"), `Expected +₱10.00 in income review text, got: ${JSON.stringify(incomeTexts)}`);
+  assert.ok(!incomeTexts.includes("PHP -10"), `Did not expect raw PHP -10 in review text`);
+  assert.ok(incomeTexts.includes("2026-01-02"));
+  assert.ok(incomeTexts.includes("Salary Bonus"));
+
+  // Case 2: Expense with planned -15000 minor units (-₱150.00)
+  const expenseRow = {
+    number: 3,
+    cells: ["2026-01-03", "expense", "150", "Cash", "Food"],
+    sourceKey: "tx-2",
+    skip: false, repeated: false, duplicate: false,
+    transaction: {
+      type: "expense",
+      accountKey: "cash",
+      amount: -15000,
+      currency: "PHP",
+      date: new Date(2026, 0, 3),
+      name: "Groceries",
+      note: "",
+      labels: [],
+    },
+  };
+  hookIndex = 0; hooks = [];
+  const expenseTree = ImportReviewEntry({ row: expenseRow, state });
+  const expenseTexts = textNodes(expenseTree).flat();
+  assert.ok(expenseTexts.includes("-₱150.00"), `Expected -₱150.00 in expense review text, got: ${JSON.stringify(expenseTexts)}`);
+
+  // Case 3: Expense refund with planned +2000 minor units (+₱20.00)
+  const refundRow = {
+    number: 4,
+    cells: ["2026-01-04", "expense", "-20", "Cash", "Food"],
+    sourceKey: "tx-3",
+    skip: false, repeated: false, duplicate: false,
+    transaction: {
+      type: "expense",
+      accountKey: "cash",
+      amount: 2000,
+      currency: "PHP",
+      date: new Date(2026, 0, 4),
+      name: "Refund",
+      note: "",
+      labels: [],
+    },
+  };
+  hookIndex = 0; hooks = [];
+  const refundTree = ImportReviewEntry({ row: refundRow, state });
+  const refundTexts = textNodes(refundTree).flat();
+  assert.ok(refundTexts.includes("+₱20.00"), `Expected +₱20.00 in refund review text, got: ${JSON.stringify(refundTexts)}`);
+});
+
+test("IMP-F01: accounts-only review renders opening date, account name, account type, and opening balance", () => {
+  const mapping = { existingId: "", name: "Savings", accountTypeId: "savings", currency: "PHP", openingBalance: "5000", balanceDate: "2026-01-01" };
+  state = {
+    step: "review",
+    options: {
+      kind: "accounts", source: "",
+      columns: { account: 0, openingBalance: 1, balanceDate: 2 },
+      defaultAccount: "", defaultCurrency: "PHP", dateFormat: "ymd", decimal: ".",
+      accounts: { savings: mapping }, categories: {}, decisions: {},
+    },
+    file: { document: { headers: ["Account", "Opening Balance", "Opening Date"], rows: [{ number: 2, cells: ["Savings", "5000", "2026-01-01"] }] } },
+    catalog: { accounts: [], accountTypes: [{ id: "savings", name: "Savings Account", creditCard: false }], categories: [], currencies: ["PHP"] },
+    preview: {
+      rows: [],
+      accounts: [
+        {
+          key: "savings", id: null, name: "Savings", accountTypeId: "savings", currency: "PHP",
+          openingBalance: 500000, balanceDate: new Date(2026, 0, 1), currentBalance: 500000,
+        },
+      ],
+      balances: [], ready: true, accepted: 1, skipped: 0, errors: 0, income: {}, expense: {}, signature: "sig",
+    },
+    accountNames: ["Savings"],
+    categoryNames: [],
+    busy: false,
+    loading: false,
+    isPro: false,
+    updateRow: () => {},
+  };
+
+  const accountRow = { number: 2, cells: ["Savings", "5000", "2026-01-01"], sourceKey: "acc-1", skip: false, repeated: false, duplicate: false };
+  hookIndex = 0; hooks = [];
+  const tree = ImportReviewEntry({ row: accountRow, state });
+  const texts = textNodes(tree).flat();
+
+  // Date must be formatted opening date, not "Row 2"
+  assert.ok(texts.includes("2026-01-01"), `Expected 2026-01-01, got: ${JSON.stringify(texts)}`);
+  // Name must be account name, not "Row 2"
+  assert.ok(texts.includes("Savings"), `Expected Savings, got: ${JSON.stringify(texts)}`);
+  // Amount must be formatted opening balance, not blank "PHP "
+  assert.ok(texts.includes("₱5,000.00"), `Expected ₱5,000.00, got: ${JSON.stringify(texts)}`);
+  // Account type name and opening balance label
+  assert.ok(texts.includes("Savings Account"), `Expected Savings Account type, got: ${JSON.stringify(texts)}`);
+  assert.ok(texts.includes("dataImport.fields.openingBalance"), `Expected openingBalance label, got: ${JSON.stringify(texts)}`);
+});
+
+test("IMP-F01: attention/invalid rows retain raw cell values for editing", () => {
+  state = {
+    step: "review",
+    options: {
+      kind: "transactions", source: "",
+      columns: { date: 0, type: 1, amount: 2, account: 3 },
+      defaultAccount: "Cash", defaultCurrency: "PHP", dateFormat: "ymd", decimal: ".",
+      accounts: {}, categories: {}, decisions: {},
+    },
+    file: { document: { headers: ["Date", "Type", "Amount", "Account"], rows: [] } },
+    catalog: { accounts: [], accountTypes: [], categories: [], currencies: ["PHP"] },
+    accountNames: ["Cash"],
+    categoryNames: [],
+    busy: false,
+    loading: false,
+    isPro: false,
+    updateRow: () => {},
+  };
+
+  const invalidRow = {
+    number: 2,
+    cells: ["bad-date", "expense", "not-a-number", "Cash"],
+    sourceKey: "bad-1",
+    issue: "amount",
+    skip: false, repeated: false, duplicate: false,
+  };
+  hookIndex = 0; hooks = [];
+  const tree = ImportReviewEntry({ row: invalidRow, state });
+  const texts = textNodes(tree).flat();
+
+  assert.ok(texts.includes("bad-date"), `Expected raw bad-date, got: ${JSON.stringify(texts)}`);
+  assert.ok(texts.some((t) => typeof t === "string" && t.includes("not-a-number")), `Expected raw not-a-number, got: ${JSON.stringify(texts)}`);
+});
+

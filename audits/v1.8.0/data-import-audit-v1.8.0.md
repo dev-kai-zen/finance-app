@@ -121,7 +121,7 @@ No production remediation was performed. The following answers scope possible la
 
 | ID | Priority | Finding | Evidence / status |
 | --- | --- | --- | --- |
-| IMP-F01 | P2 | Review shows raw amounts instead of planned effects; account-only review omits opening amount/date | Executed actual preview + host JSX; open. |
+| IMP-F01 | P2 | Review shows raw amounts instead of planned effects; account-only review omits opening amount/date | **Remediated** — `ImportReviewEntry` formats planned signed amounts (`+₱10.00`, `-₱150.00`), currencies, and dates for ready transactions, and renders opening dates, account names, account types, and formatted opening balances for accounts-only imports while preserving raw cell values for editing attention rows; verified by automated tests in `import-navigation.test.cjs`. |
 | IMP-F02 | P2 | Editing one row runs whole-file matching during render and every keystroke | Executed actual component with mapping call counter; source-confirmed complexity; open. |
 | IMP-F03 | P2 | Applying a correction closes its draft before asynchronous preparation succeeds | Executed callback pending-state behavior; failure-loss path source-confirmed; open. |
 | IMP-F04 | P2 | History is eagerly read/sorted and each batch expands all inner details | Executed SQL plan and actual history renderer; open. |
@@ -130,12 +130,13 @@ No production remediation was performed. The following answers scope possible la
 | IMP-F07 | P3 | Import README contradicts implemented card support and commit behavior | Source-confirmed documentation defect; open. |
 | IMP-F08 | P3 | Column hints accept formats the authoritative parser rejects | Executed 12-hour-time mismatch; open. |
 
-### IMP-F01 — Review values do not fully explain the planned write
+### IMP-F01 — Review values do not fully explain the planned write — FIX IMPLEMENTED
 
 1. **Actual problem:** With default type-based interpretation, an Income row containing raw `-10` is ready and plans **+1000 PHP minor units**, but actual row JSX displays **`PHP -10`**. This is a review/sign discrepancy, not evidence of an incorrect ledger calculation. An accounts-only row mapping `Cash,1000,2026-01-01` renders a generic row label, Cash and a blank amount: it looks up transaction `date`/`amount`, ignoring `balanceDate`/`openingBalance`. The separate projected-balances modal shows amounts, but not the missing opening date.
 2. **Cause/path:** `ImportReviewEntry` renders `get("amount") || get("debit") || get("credit")` and `get("date")`; `importPreviewWork` already calculated `row.transaction.amount` according to the selected interpretation, and account plans contain reviewed opening values. Transaction destination/category/label choices also require opening the editor rather than appearing in the compact review.
 3. **Smallest fix:** In the existing review component, use planned signed amount/currency/date for ready transaction rows, retaining raw input clearly for errors/editing. Render the relevant account plan's opening date/amount/type/archive state for account imports. Reuse current plan data; do not recalculate financial rules or add a persistence layer.
 4. **Regression proof:** Actual row render + committed SQLite parity for unsigned negative income/expense, signed refunds/reversals, debit/credit, single/paired transfer direction, corrected account names and account-only opening/archive/card details. Cover JPY/PHP/KWD and privacy policy. Native full-value/readability checks remain necessary.
+5. **Remediation implemented:** Updated [import-review-entry.tsx](../../src/modules/data-import/components/import-review-entry.tsx) to branch on `state.options.kind`. For transactions, ready rows format planned signed minor units with `formatCurrency`, format transaction dates with `formatImportDate`, and show planned names. For accounts-only imports, rows display the opening balance date, account name, account type, and formatted opening balance, with fallback to raw cells for unparsed/attention rows. Added 3 regression tests in [import-navigation.test.cjs](../../src/modules/data-import/__tests__/import-navigation.test.cjs) covering signed income/expense/refund formatting, accounts-only presentation, and invalid cell preservation. All 115 tests in Data Import passed; `npx tsc --noEmit` exited 0. Release notes skipped at user request.
 
 ### IMP-F02 — Single-row editing bypasses cooperative scheduling
 
