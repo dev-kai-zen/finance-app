@@ -179,6 +179,10 @@ export async function checkAndNotifyGoalMilestones(): Promise<void> {
 
     const { goals } = getGoalsWithProgress();
     for (const goal of goals) {
+      if (goal.status !== "in_progress") {
+        continue;
+      }
+
       const data: NotificationPayloadData = {
         type: "goals",
         url: "/goals",

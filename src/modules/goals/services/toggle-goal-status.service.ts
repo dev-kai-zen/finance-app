@@ -1,4 +1,5 @@
 import { db, type DbContext } from "@/infrastructure/database/client";
+import { invalidateGoalReminders } from "@/modules/notifications";
 import {
   findGoalById,
   updateGoalRecord,
@@ -27,6 +28,10 @@ export function toggleGoalStatus(
   const updated = findGoalById(id, context);
   if (!updated) {
     throw new Error("Failed to load updated goal.");
+  }
+
+  if (context === db) {
+    invalidateGoalReminders();
   }
 
   return updated;

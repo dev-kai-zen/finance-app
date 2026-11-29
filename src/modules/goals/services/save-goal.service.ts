@@ -13,6 +13,7 @@ import {
 import { goalInputSchema } from "../schemas/goal.schema";
 import type { Goal, GoalInput } from "../types/goal.types";
 import { logTelemetryEvent } from "@/infrastructure/telemetry";
+import { invalidateGoalReminders } from "@/modules/notifications";
 
 export function saveGoal(
   input: GoalInput,
@@ -20,7 +21,9 @@ export function saveGoal(
   context: DbContext = db,
 ): Goal {
   if (context === db) {
-    return db.transaction((tx) => saveGoal(input, existingId, tx));
+    const result = db.transaction((tx) => saveGoal(input, existingId, tx));
+    invalidateGoalReminders();
+    return result;
   }
 
   const validated = goalInputSchema.parse(input);

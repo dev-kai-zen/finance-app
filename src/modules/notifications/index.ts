@@ -56,6 +56,21 @@ export const scheduleGoalReminders = deferFunction(
     require("./services/schedule-goal-reminders.service").scheduleGoalReminders,
 ) as typeof import("./services/schedule-goal-reminders.service").scheduleGoalReminders;
 
+export const cancelGoalReminder = deferFunction(
+  () =>
+    require("./services/schedule-goal-reminders.service").cancelGoalReminder,
+) as typeof import("./services/schedule-goal-reminders.service").cancelGoalReminder;
+
+export const invalidateGoalReminders = deferFunction(
+  () =>
+    require("./services/schedule-goal-reminders.service").invalidateGoalReminders,
+) as typeof import("./services/schedule-goal-reminders.service").invalidateGoalReminders;
+
+export const rescheduleGoalRemindersNow = deferFunction(
+  () =>
+    require("./services/schedule-goal-reminders.service").rescheduleGoalRemindersNow,
+) as typeof import("./services/schedule-goal-reminders.service").rescheduleGoalRemindersNow;
+
 export const getReminderSettings = deferFunction(
   () =>
     require("./repositories/reminder-settings.repository").getReminderSettings,

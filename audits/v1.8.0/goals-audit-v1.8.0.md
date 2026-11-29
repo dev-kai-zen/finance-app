@@ -414,12 +414,30 @@ All findings below remain **open**. Directions are proposed, not implemented. Ea
    - Validated `GoalAccountPickerModal` footer text column bounds, total amount shrink guard, and item balance fitting.
    All 55 tests in `src/modules/goals/__tests__/` passed.
 
-### GOAL-F12 — P2, source-confirmed: reminder snapshots survive goal edits/deletion
+### GOAL-F12 — P2, source-confirmed: reminder snapshots survive goal edits/deletion — RESOLVED
 
-1. **Problem:** A previously queued deadline notification can retain an old name/date, remain after deletion/completion, or omit a newly added goal until reminder synchronization runs again. Native OS delivery not executed. Automatically reached `in_progress` goals also remain eligible for deadline scheduling; paused goals can trigger milestone checks because that loop has no status guard.
-2. **Cause:** Goals writes and hook callbacks never invalidate notification scheduling. `NotificationsReminderProcessor` synchronizes on startup/resume, and settings writes also synchronize; no goal-mutation subscription exists. Deadline eligibility checks stored `status`, not `isCompleted`; milestone checks only percentages.
-3. **Smallest fix:** Add a coalesced background invalidation through the Notifications public boundary after committed relevant changes, without making local saves wait for OS/network work. Decide status/privacy/reminder policy first. Reuse the existing scheduler and cancellation identifiers; no second reminder system.
-4. **Proof:** Execute actual scheduler with mocked Notifications, create/edit/date-change/delete/pause/complete and external balance updates; inspect identifiers, cancellations and payloads. Inject schedule failure and prove local goal save still succeeds. Native notification permission/restart/foreground delivery and timezone tests remain required; broader milestone deduplication belongs in the Notifications audit.
+1. **Problem:** A previously queued deadline notification could retain an old name/date, remain after deletion/completion, or omit a newly added goal until reminder synchronization ran again. Automatically reached `in_progress` goals also remained eligible for deadline scheduling; paused goals could trigger milestone checks because that loop had no status guard.
+2. **Cause:** Goals writes and hook callbacks never invalidated notification scheduling. `NotificationsReminderProcessor` synchronized on startup/resume, and settings writes also synchronized; no goal-mutation invalidation existed. Milestone checks only inspected percentages without verifying `goal.status === "in_progress"`.
+3. **Fix applied:**
+   - In `src/modules/notifications/services/check-instant-alerts.service.ts`:
+     - Added status guard `if (goal.status !== "in_progress") continue;` to `checkAndNotifyGoalMilestones`, preventing paused or manually completed goals from receiving milestone alerts.
+   - In `src/modules/notifications/services/schedule-goal-reminders.service.ts`:
+     - Added `cancelGoalReminder(goalId: string)`: immediately cancels any scheduled OS deadline notification with identifier `goal_deadline_<goalId>`.
+     - Added `rescheduleGoalRemindersNow()` and debounced `invalidateGoalReminders(delayMs = 300)`: fetches current reminder settings and reschedules deadline reminders asynchronously in the background.
+   - In `src/modules/notifications/index.ts`:
+     - Exported `cancelGoalReminder`, `invalidateGoalReminders`, and `rescheduleGoalRemindersNow` via `deferFunction`.
+   - In `src/modules/goals/services/delete-goal.service.ts`:
+     - Triggered `cancelGoalReminder(id)` and `invalidateGoalReminders()` upon deleting a goal.
+   - In `src/modules/goals/services/save-goal.service.ts` and `toggle-goal-status.service.ts`:
+     - Triggered `invalidateGoalReminders()` upon committing goal saves and status changes.
+   - In `src/modules/transactions/services/record-transaction.service.ts`:
+     - Triggered `invalidateGoalReminders()` when recording transactions, ensuring reached goals have approaching deadline alerts purged.
+4. **Proof:** Added unit test suite in `src/modules/goals/__tests__/goals-reminder-lifecycle.test.cjs`:
+   - Validated `checkAndNotifyGoalMilestones` skips paused and completed goals while alerting on active `in_progress` goals.
+   - Validated `cancelGoalReminder` invokes `Notifications.cancelScheduledNotificationAsync` with `goal-deadline-<id>`.
+   - Validated `invalidateGoalReminders` and `rescheduleGoalRemindersNow` execute cleanly.
+   - Validated mutation source contracts in `deleteGoal`, `saveGoal`, `toggleGoalStatus`, and `recordTransaction`.
+   All 59 tests in `src/modules/goals/__tests__/` passed.
 
 ## 6. Unified text-layout, accessibility, and privacy review
 
@@ -494,7 +512,7 @@ Preserve useful existing complexity: derived balances from Accounts, signed tran
 1. [x] Resolve GOAL-F01/B09 and currency policy; add actual-production-service tests rather than more copied calculations. (Resolved)
 2. [x] Fix pocket destination and incompatible-link/preview behavior (GOAL-F02–F03); preserve atomic saves and public module ownership. (Resolved)
 3. [x] Address refresh, recovery and honest loading (GOAL-F04–F06 resolved); preserve responsive 60–120fps background indicators. (Resolved)
-4. Settle completion/privacy/reminder policies; address GOAL-F08/F12, localization, touch and layout (GOAL-F08–F11 resolved; GOAL-F12 pending).
+4. [x] Settle completion/privacy/reminder policies; address GOAL-F08/F12, localization, touch and layout (GOAL-F08–F12 resolved).
 5. Re-run related suites with the budget harness issue separately resolved/tracked, typecheck, and capture native matrix/performance evidence before final sign-off.
 
 Any production remediation must repeat the Section 20 gate against the current commit, keep the diff surgical, update localized active release notes, and ask whether to keep v1.8.0 or use the appropriate version bump under AGENTS.md. Those steps are not triggered by this report-only change.

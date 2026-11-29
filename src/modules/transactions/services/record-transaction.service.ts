@@ -26,6 +26,7 @@ import {
   checkAndNotifyBudgetThreshold,
   checkAndNotifyCreditLimit,
   checkAndNotifyGoalMilestones,
+  invalidateGoalReminders,
 } from "@/modules/notifications";
 import { logTelemetryEvent } from "@/infrastructure/telemetry";
 
@@ -116,6 +117,7 @@ export async function recordTransaction(
       void checkAndNotifyCreditLimit(tx.accountId);
     }
     void checkAndNotifyGoalMilestones();
+    invalidateGoalReminders();
   }
 
   logTelemetryEvent("transaction_created", {
