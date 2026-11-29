@@ -9,7 +9,9 @@ export const importBatches = sqliteTable("import_batches", {
   skippedCount: integer("skipped_count").notNull(),
   summaryJson: text("summary_json").notNull(),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
-});
+}, (table) => [
+  index("import_batches_created_at_index").on(table.createdAt, table.id),
+]);
 
 // No financial-record foreign keys: provenance survives deletion and prevents reimport.
 export const importRecords = sqliteTable("import_records", {

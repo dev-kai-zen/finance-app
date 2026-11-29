@@ -49,10 +49,24 @@ export function useDataImport(
   const locked = useRef(false);
   const sourceId = useRef<string | null>(null);
   if (sourceId.current === null) sourceId.current = `data-import-${nextImportHookId++}`;
+  const refreshHistory = useCallback(() => {
+    try {
+      setHistory(listImportHistory());
+    } catch {
+      setError("load");
+    }
+  }, []);
   const refresh = () => {
     setCatalog(getImportCatalog());
-    setHistory(listImportHistory());
+    if (step === "history") {
+      refreshHistory();
+    }
   };
+  useEffect(() => {
+    if (step === "history") {
+      refreshHistory();
+    }
+  }, [step, refreshHistory]);
   useEffect(() => {
     let cancel = () => {};
     const load = () => {

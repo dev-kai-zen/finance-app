@@ -164,6 +164,8 @@ export const en = {
       excluded: "Will be left out",
       previouslyImported: "Previously imported",
       details: "Details",
+      showDetails: "Show details",
+      hideDetails: "Hide details",
       repeatHelp:
         "This entry was saved in a completed earlier import. It will be left out to avoid adding it twice, even if you later deleted the original transaction.",
       draftOnly: "Preview only. Records are saved when you tap Import records.",

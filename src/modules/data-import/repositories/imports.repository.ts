@@ -3,7 +3,7 @@ import { db, type DbContext } from "@/infrastructure/database/client";
 import { importBatches, importRecords } from "@/infrastructure/database/schema";
 
 export function listImportHistory(context: DbContext = db) {
-  return context.select().from(importBatches).orderBy(desc(importBatches.createdAt)).limit(30).all();
+  return context.select().from(importBatches).orderBy(desc(importBatches.createdAt), desc(importBatches.id)).limit(30).all();
 }
 export function listImportedSourceKeys(keys: string[], context: DbContext = db): string[] {
   if (!keys.length) return [];

@@ -169,6 +169,8 @@ export const fil = {
       excluded: "Hindi isasama",
       previouslyImported: "Na-import na noon",
       details: "Mga detalye",
+      showDetails: "Ipakita ang mga detalye",
+      hideDetails: "Itago ang mga detalye",
       repeatHelp:
         "Na-save ang talang ito sa natapos nang import. Hindi ito isasama para hindi madoble, kahit nabura mo na ang orihinal na transaksyon.",
       draftOnly:

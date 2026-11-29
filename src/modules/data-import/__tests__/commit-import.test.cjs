@@ -658,3 +658,22 @@ test("V2-10: protected transaction names and notes survive preview and committed
   assert.deepEqual(rows.map((row) => row.note), text);
   assert.deepEqual(rows.map((row) => row.amount_minor_units), text.map(() => -100));
 });
+
+test("IMP-F04: listImportHistory uses import_batches_created_at_index and orders deterministically", () => {
+  const { listImportHistory, insertImportBatch } = require("../repositories/imports.repository.ts");
+  const plan = sqlite.prepare("EXPLAIN QUERY PLAN SELECT * FROM import_batches ORDER BY created_at DESC, id DESC LIMIT 30").all();
+  const planDetails = plan.map((p) => p.detail).join(" ");
+  assert.ok(planDetails.includes("import_batches_created_at_index"), `Query plan must use index: ${planDetails}`);
+  assert.ok(!planDetails.includes("USE TEMP B-TREE"), `Query plan must not sort in memory: ${planDetails}`);
+
+  const now = new Date("2026-02-01T12:00:00.000Z");
+  insertImportBatch({ id: "batch-b", fileName: "b.csv", kind: "transactions", source: "Bank", importedCount: 1, skippedCount: 0, summaryJson: "{}", createdAt: now }, database);
+  insertImportBatch({ id: "batch-a", fileName: "a.csv", kind: "transactions", source: "Bank", importedCount: 1, skippedCount: 0, summaryJson: "{}", createdAt: now }, database);
+  insertImportBatch({ id: "batch-c", fileName: "c.csv", kind: "transactions", source: "Bank", importedCount: 1, skippedCount: 0, summaryJson: "{}", createdAt: new Date("2026-02-02T12:00:00.000Z") }, database);
+
+  const history = listImportHistory(database);
+  // c is newest, then tied now with batch-b > batch-a (descending id)
+  assert.equal(history[0].id, "batch-c");
+  assert.equal(history[1].id, "batch-b");
+  assert.equal(history[2].id, "batch-a");
+});

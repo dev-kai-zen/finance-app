@@ -172,6 +172,7 @@ export function DataImportScreenContent({
   );
   const dates = state.analysis?.dates ?? null;
   const [showOptional, setShowOptional] = useState(false);
+  const [expandedBatches, setExpandedBatches] = useState<Record<string, boolean>>({});
   const [pendingBack, setPendingBack] = useState<(() => void) | null>(null);
   const dirty = !!state.file && state.step !== "done";
   const steps = importSteps(state.options.kind),
@@ -616,6 +617,11 @@ export function DataImportScreenContent({
     } catch {
       /* Older batches still show their counts. */
     }
+    const isExpanded = Boolean(expandedBatches[batch.id]);
+    const hasDetails = Boolean(
+      (summary.accounts && summary.accounts.length > 0) ||
+      (summary.excluded && summary.excluded.length > 0)
+    );
     return (
       <View style={styles.card}>
         <Text style={styles.label}>{batch.fileName}</Text>
@@ -628,22 +634,33 @@ export function DataImportScreenContent({
             skipped: batch.skippedCount,
           }),
         )}
-        {summary.accounts?.map((account, i) => (
-          <Text key={i} style={styles.body}>
-            {account.name}: {money(account.balance, account.currency)}
-          </Text>
-        ))}
-        {summary.excluded?.map((entry) => (
-          <Text key={entry.row} style={styles.body}>
-            {"\u2022 "}
-            {t("dataImport.row", { number: entry.row })}:{" "}
-            {entry.reason === "repeated"
-              ? t("dataImport.repeated")
-              : entry.reason === "excluded"
-                ? t("dataImport.excluded")
-                : t(`dataImport.errors.${entry.reason}` as TranslationKey)}
-          </Text>
-        ))}
+        {hasDetails && (
+          <ImportAction
+            variant="secondary"
+            label={t(isExpanded ? "dataImport.ui.hideDetails" : "dataImport.ui.showDetails")}
+            onPress={() => setExpandedBatches((prev) => ({ ...prev, [batch.id]: !prev[batch.id] }))}
+          />
+        )}
+        {isExpanded && (
+          <>
+            {summary.accounts?.map((account, i) => (
+              <Text key={i} style={styles.body}>
+                {account.name}: {money(account.balance, account.currency)}
+              </Text>
+            ))}
+            {summary.excluded?.map((entry) => (
+              <Text key={entry.row} style={styles.body}>
+                {"\u2022 "}
+                {t("dataImport.row", { number: entry.row })}:{" "}
+                {entry.reason === "repeated"
+                  ? t("dataImport.repeated")
+                  : entry.reason === "excluded"
+                    ? t("dataImport.excluded")
+                    : t(`dataImport.errors.${entry.reason}` as TranslationKey)}
+              </Text>
+            ))}
+          </>
+        )}
       </View>
     );
   };

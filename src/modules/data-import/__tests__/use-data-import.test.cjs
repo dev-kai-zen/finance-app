@@ -6,7 +6,7 @@ const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKi
 
 function setup() {
   const hooks = [], effects = [], timers = new Map(), paints = new Set(), jobs = [];
-  let cursor = 0, reads = 0, api, nextTimer = 0;
+  let cursor = 0, reads = 0, historyReads = 0, api, nextTimer = 0;
   const same = (a, b) => a && b && a.length === b.length && a.every((v, i) => v === b[i]);
   const effect = (fn, deps) => {
     const index = cursor++, old = hooks[index];
@@ -40,7 +40,7 @@ function setup() {
     "../services/prepare-import-preview.service": { prepareImportPreviewAsync: (...args) => new Promise((resolve, reject) => jobs.push({ args, resolve, reject })) },
     "../services/import-files.service": { pickImportFile: async () => file },
     "../services/commit-import.service": {},
-    "../repositories/imports.repository": { listImportHistory: () => [] },
+    "../repositories/imports.repository": { listImportHistory: () => { historyReads++; return []; } },
     "../utils/csv": { ImportValidationError, suggestColumns: () => ({ date: 0 }) },
     "../utils/import-preview": { sourceAccountNames: () => ["Cash"], sourceCategories: () => [] },
     "../utils/import-work": { ImportWorkCancelled },
@@ -56,7 +56,7 @@ function setup() {
   const render = () => { cursor = 0; api = module.exports.useDataImport(); while (effects.length) effects.shift()(); return api; };
   const flushTimers = () => { const pending = [...timers.values()]; timers.clear(); pending.forEach((fn) => fn()); };
   const flushPaints = () => { const pending = [...paints]; paints.clear(); pending.forEach((fn) => fn()); };
-  return { render, flushTimers, flushPaints, jobs, get reads() { return reads; },
+  return { render, flushTimers, flushPaints, jobs, get reads() { return reads; }, get historyReads() { return historyReads; },
     unmount() { hooks.forEach((hook) => hook?.cleanup?.()); },
     async pick() { const picking = api.pick(); flushTimers(); await picking; return render(); },
   };
@@ -90,3 +90,16 @@ test("V2-08: unmount cancels the initial database read and a queued preview", as
   const other = setup(); other.render(); other.flushPaints(); other.render(); await other.pick();
   other.unmount(); other.flushTimers(); other.flushPaints(); assert.equal(other.jobs.length, 0);
 });
+
+test("IMP-F04: history query is deferred until step === 'history'", () => {
+  const env = setup();
+  let state = env.render();
+  env.flushPaints();
+  state = env.render();
+  assert.equal(env.historyReads, 0, "History must not be queried on mount / step file");
+
+  state.setStep("history");
+  state = env.render();
+  assert.equal(env.historyReads, 1, "History must be queried when navigating to step history");
+});
+

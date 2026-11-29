@@ -529,3 +529,77 @@ test("IMP-F03: editor remains open while pending and preserves draft inputs if c
   assert.equal(successModal.props.visible, false, "Modal must close after successful apply");
 });
 
+test("IMP-F04: history card bounds details by default and expands on user request", () => {
+  const excluded = Array.from({ length: 999 }, (_, i) => ({ row: i + 1, reason: "repeated" }));
+  const batch = {
+    id: "batch-1",
+    fileName: "large-import.csv",
+    kind: "transactions",
+    source: "Bank",
+    importedCount: 1,
+    skippedCount: 999,
+    summaryJson: JSON.stringify({ accounts: [{ name: "Checking", currency: "PHP", balance: 5000 }], excluded }),
+    createdAt: new Date("2026-01-01T00:00:00Z"),
+  };
+
+  state.step = "history";
+  state.history = [batch];
+
+  hookIndex = 0;
+  let tree = DataImportScreen();
+
+  const flatList = walk(tree, (entry) => entry.type === "FlatList");
+  assert.ok(flatList, "FlatList should be present");
+
+  // Render the history card
+  let card = flatList.props.renderItem({ item: { key: batch.id, kind: "history", index: 0 } });
+
+  // Count Text elements in collapsed card
+  let textElements = [];
+  walk(card, (node) => {
+    if (node.type === "Text") textElements.push(node);
+  });
+
+  // Must be bounded: file name, timestamp, counts summary (< 5 Text elements, NOT 1,002!)
+  assert.ok(textElements.length <= 5, `Expected <= 5 Text elements when collapsed, got ${textElements.length}`);
+
+  // Find the toggle button
+  const toggleAction = walk(card, (node) => node.type === "ImportAction" && node.props.label === "dataImport.ui.showDetails");
+  assert.ok(toggleAction, "Show details action must be present when details exist");
+
+  // Press show details
+  toggleAction.props.onPress();
+
+  // Re-render screen to reflect state update
+  hookIndex = 0;
+  tree = DataImportScreen();
+  const updatedList = walk(tree, (entry) => entry.type === "FlatList");
+  card = updatedList.props.renderItem({ item: { key: batch.id, kind: "history", index: 0 } });
+
+  // Count Text elements in expanded card
+  textElements = [];
+  walk(card, (node) => {
+    if (node.type === "Text") textElements.push(node);
+  });
+
+  // Expanded card must contain the itemized excluded elements (> 900)
+  assert.ok(textElements.length >= 1000, `Expected >= 1000 Text elements when expanded, got ${textElements.length}`);
+
+  // Toggle button should now say hide details
+  const hideAction = walk(card, (node) => node.type === "ImportAction" && node.props.label === "dataImport.ui.hideDetails");
+  assert.ok(hideAction, "Hide details action must be present when expanded");
+
+  // Collapse it back
+  hideAction.props.onPress();
+  hookIndex = 0;
+  tree = DataImportScreen();
+  const collapsedList = walk(tree, (entry) => entry.type === "FlatList");
+  card = collapsedList.props.renderItem({ item: { key: batch.id, kind: "history", index: 0 } });
+
+  textElements = [];
+  walk(card, (node) => {
+    if (node.type === "Text") textElements.push(node);
+  });
+  assert.ok(textElements.length <= 5, `Expected <= 5 Text elements after collapsing back, got ${textElements.length}`);
+});
+
