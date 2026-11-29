@@ -386,55 +386,62 @@ function GoalsScreenContent({
       <View
         collapsable={false}
         ref={statusFiltersRef}
-        style={styles.filterTabsRow}
+        style={styles.filterTabsWrapper}
       >
-        {filterTabs.map((tab) => {
-          const isSelected = filter === tab.key;
-          const count =
-            tab.key === "all"
-              ? goals.length
-              : tab.key === "in_progress"
-                ? summary.activeGoalsCount
-                : summary.completedGoalsCount;
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.filterTabsContent}
+          style={styles.filterTabsScroll}
+        >
+          {filterTabs.map((tab) => {
+            const isSelected = filter === tab.key;
+            const count =
+              tab.key === "all"
+                ? goals.length
+                : tab.key === "in_progress"
+                  ? summary.activeGoalsCount
+                  : summary.completedGoalsCount;
 
-          return (
-            <Pressable
-              key={tab.key}
-              accessibilityLabel={`${tab.label} filter tab`}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: isSelected }}
-              onPress={() => setFilter(tab.key)}
-              style={[
-                styles.filterTab,
-                isSelected && styles.filterTabSelected,
-              ]}
-            >
-              <Text
+            return (
+              <Pressable
+                key={tab.key}
+                accessibilityLabel={`${tab.label} filter tab`}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: isSelected }}
+                onPress={() => setFilter(tab.key)}
                 style={[
-                  styles.filterTabText,
-                  isSelected && styles.filterTabTextSelected,
-                ]}
-              >
-                {tab.label}
-              </Text>
-              <View
-                style={[
-                  styles.countBadge,
-                  isSelected && styles.countBadgeSelected,
+                  styles.filterTab,
+                  isSelected && styles.filterTabSelected,
                 ]}
               >
                 <Text
                   style={[
-                    styles.countBadgeText,
-                    isSelected && styles.countBadgeTextSelected,
+                    styles.filterTabText,
+                    isSelected && styles.filterTabTextSelected,
                   ]}
                 >
-                  {count}
+                  {tab.label}
                 </Text>
-              </View>
-            </Pressable>
-          );
-        })}
+                <View
+                  style={[
+                    styles.countBadge,
+                    isSelected && styles.countBadgeSelected,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.countBadgeText,
+                      isSelected && styles.countBadgeTextSelected,
+                    ]}
+                  >
+                    {count}
+                  </Text>
+                </View>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
       </View>
 
       {/* Action Error Banner */}
@@ -698,6 +705,20 @@ function createStyles(theme: AppTheme) {
       ...StyleSheet.absoluteFill,
       backgroundColor: "transparent",
       zIndex: 99999,
+    },
+    filterTabsWrapper: {
+      marginBottom: theme.spacing.lg,
+      borderBottomWidth: 1,
+      borderBottomColor: theme.colors.border,
+      paddingBottom: theme.spacing.sm,
+    },
+    filterTabsScroll: {
+      flexGrow: 0,
+    },
+    filterTabsContent: {
+      flexDirection: "row",
+      gap: theme.spacing.sm,
+      alignItems: "center",
     },
     filterTabsRow: {
       flexDirection: "row",

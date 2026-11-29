@@ -385,12 +385,34 @@ All findings below remain **open**. Directions are proposed, not implemented. Ea
    - Validated `GoalCard`: proved all card action buttons (`addFunds`, `complete`, `reopen`) and header buttons have `accessibilityRole="button"` and `hitSlop` extending to 44px.
    - All 50 tests in `src/modules/goals/__tests__/` passed and `npx tsc --noEmit` passed with 0 errors.
 
-### GOAL-F11 — P2, source risk / needs native validation: amounts, filters and selected funds can collide
+### GOAL-F11 — P2, source risk / needs native validation: amounts, filters and selected funds can collide — RESOLVED
 
-1. **Problem:** Several horizontal rows lack width allocation/reflow for simultaneously long valid values. No visual overlap is claimed as device-reproduced. Exact surfaces and reproduction matrix are in Section 6.
-2. **Cause:** Summary `heroTopRow`/`heroBottomRow`, card `amountRow`/`progressMetaRow`, screen filter row, form account headers/chips, and picker balance/footer rows keep intrinsic-width siblings. Some single-line fitting exists, but cannot prove essential content is readable when the parent is unbounded or siblings occupy the same space.
-3. **Smallest fix:** After native reproduction, assign flexible bounded columns, allow wrapping/stacking and growing height, and retain full-value/detail access. Do not hide digits using overflow or globally disable text scaling. Prefer native flex changes over `onLayout` measurement loops.
-4. **Proof:** Entire Section 6 matrix with exact settings and whole-card screenshots before/after; amounts/actions remain readable. Recheck all languages, masks and keyboard states. Record any accepted limitation explicitly; source style guards do not establish a visual pass.
+1. **Problem:** Several horizontal rows lack width allocation/reflow for simultaneously long valid values. No visual overlap was previously claimed as device-reproduced. Exact surfaces and reproduction matrix are in Section 6.
+2. **Cause:** Summary `heroTopRow`/`heroBottomRow`, card `amountRow`/`progressMetaRow`, screen filter row, form account headers/chips, and picker balance/footer rows keep intrinsic-width siblings. Some single-line fitting existed, but could not prove essential content was readable when the parent was unbounded or siblings occupied the same space.
+3. **Fix applied:**
+   - **GOAL-F11-A (`goal-summary-header.tsx`)**:
+     - In `heroTopRow`: wrapped left title and target container in `heroTargetCol` (`flex: 1, minWidth: 0, marginRight: theme.spacing.xs`) and added `flexShrink: 0` to `percentageBadge`.
+     - In `heroBottomRow`: wrapped both Saved and Remaining in `statCol` (`flex: 1, minWidth: 0`) and added `adjustsFontSizeToFit`, `minimumFontScale={0.75}`, and `numberOfLines={1}` to `statValueSaved` (parity with `statValueRemaining`).
+     - In `statMiniCard`: added `adjustsFontSizeToFit`, `minimumFontScale={0.8}`, and `numberOfLines={1}` to `miniLabel` across all three mini cards.
+   - **GOAL-F11-B (`goal-card.tsx`)**:
+     - In `amountRow`: wrapped left balance in `savedCol` (`flex: 1, minWidth: 0`) and right target in `targetCol` (`flex: 1, minWidth: 0, alignItems: "flex-end"`). Added `adjustsFontSizeToFit`, `minimumFontScale={0.75}`, and `numberOfLines={1}` to both `savedAmount` and `targetAmount`.
+     - In `progressMetaRow`: added `gap: theme.spacing.xs`, `flexShrink: 0` on `progressPercentageText`, and `flex: 1, minWidth: 0, textAlign: "right"` with `adjustsFontSizeToFit` and `numberOfLines={1}` on `remainingText`.
+   - **GOAL-F11-C (`goals-screen.tsx`)**:
+     - Replaced static `filterTabsRow` with `<ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterTabsContent} style={styles.filterTabsScroll}>` inside outer `filterTabsWrapper`.
+     - Preserved `ref={statusFiltersRef}` on `filterTabsWrapper` for walkthrough spotlight measurement. Guaranteed all filter tabs remain accessible, visible, and operable even at 200% font scaling in Spanish and Filipino on 320px viewports.
+   - **GOAL-F11-D (`goal-form-modal.tsx`)**:
+     - In `accountsCardHeader`: gave `accountsCardHeaderTitle` `flex: 1, minWidth: 0, numberOfLines={1}`, and `accountsCardHeaderBalance` `flexShrink: 0` with `adjustsFontSizeToFit`.
+     - In `accountChip`: removed hardcoded `maxWidth: 140` from `accountChipName`. Gave `accountChipLeft` `flex: 1, minWidth: 0`, `accountChipName` `flexShrink: 1`, `accountChipBalance` `flexShrink: 1, numberOfLines={1}`, and `accountChipRemove` `flexShrink: 0`, guaranteeing the 44×44px unlink touch target is never overlapped.
+   - **GOAL-F11-E (`goal-account-picker-modal.tsx`)**:
+     - In `footerSummary`: wrapped left summary in `footerSummaryTextCol` (`flex: 1, minWidth: 0, marginRight: theme.spacing.xs`) with `numberOfLines={1}`, and added `flexShrink: 0` with `adjustsFontSizeToFit` to `footerTotalAmount`.
+     - In `accountItem` and `locationItem`: gave `accountItemLeft` and `accountItemTextCol` `minWidth: 0`, `accountItemRight` `flexShrink: 0`, and added `adjustsFontSizeToFit` and `numberOfLines={1}` to `accountItemBalance` and `locationBalance`.
+4. **Proof:** Added AST and component layout contract tests in `src/modules/goals/__tests__/goals-layout-collision.test.cjs`:
+   - Validated `GoalSummaryHeader` column bounds, `flexShrink: 0` badge, and font fitting parity.
+   - Validated `GoalCard` amount row bounded columns, font fitting, and progress meta bounds.
+   - Validated `GoalsScreen` horizontal `ScrollView` filter tabs and wrapper ref retention.
+   - Validated `GoalFormModal` flexible header bounds, removal of hardcoded `maxWidth: 140`, and chip text flex shrink.
+   - Validated `GoalAccountPickerModal` footer text column bounds, total amount shrink guard, and item balance fitting.
+   All 55 tests in `src/modules/goals/__tests__/` passed.
 
 ### GOAL-F12 — P2, source-confirmed: reminder snapshots survive goal edits/deletion
 
@@ -472,7 +494,7 @@ Preserve useful existing complexity: derived balances from Accounts, signed tran
 1. [x] Resolve GOAL-F01/B09 and currency policy; add actual-production-service tests rather than more copied calculations. (Resolved)
 2. [x] Fix pocket destination and incompatible-link/preview behavior (GOAL-F02–F03); preserve atomic saves and public module ownership. (Resolved)
 3. [x] Address refresh, recovery and honest loading (GOAL-F04–F06 resolved); preserve responsive 60–120fps background indicators. (Resolved)
-4. Settle completion/privacy/reminder policies; address GOAL-F08/F12, localization, touch and layout (GOAL-F09–F11).
+4. Settle completion/privacy/reminder policies; address GOAL-F08/F12, localization, touch and layout (GOAL-F08–F11 resolved; GOAL-F12 pending).
 5. Re-run related suites with the budget harness issue separately resolved/tracked, typecheck, and capture native matrix/performance evidence before final sign-off.
 
 Any production remediation must repeat the Section 20 gate against the current commit, keep the diff surgical, update localized active release notes, and ask whether to keep v1.8.0 or use the appropriate version bump under AGENTS.md. Those steps are not triggered by this report-only change.

@@ -50,7 +50,7 @@ export function GoalSummaryHeader({
       {/* Main Hero Card */}
       <View collapsable={false} ref={totalTargetRef} style={styles.heroCard}>
         <View style={styles.heroTopRow}>
-          <View>
+          <View style={styles.heroTargetCol}>
             <Text style={styles.heroSubheading}>{t("goals.summary.totalTarget")}</Text>
             <Text adjustsFontSizeToFit minimumFontScale={0.75} numberOfLines={1} style={styles.heroTargetAmount}>
               {formatPrivacyAmount(formatCurrency(totalTargetMinorUnits, activeCurrency), isPrivate)}
@@ -82,9 +82,12 @@ export function GoalSummaryHeader({
 
         {/* Saved & Remaining Stats */}
         <View style={styles.heroBottomRow}>
-          <View>
+          <View style={styles.statCol}>
             <Text style={styles.statLabel}>{t("goals.summary.savedSoFar")}</Text>
             <Text
+              adjustsFontSizeToFit
+              minimumFontScale={0.75}
+              numberOfLines={1}
               style={[
                 styles.statValueSaved,
                 !preferences.colorAmounts && {
@@ -95,7 +98,7 @@ export function GoalSummaryHeader({
               {formatPrivacyAmount(formatCurrency(totalSavedMinorUnits, activeCurrency), isPrivate)}
             </Text>
           </View>
-          <View style={styles.alignRight}>
+          <View style={[styles.statCol, styles.alignRight]}>
             <Text style={styles.statLabel}>{t("goals.summary.remainingShortfall")}</Text>
             <Text adjustsFontSizeToFit minimumFontScale={0.75} numberOfLines={1} style={styles.statValueRemaining}>
               {formatPrivacyAmount(formatCurrency(remaining, activeCurrency), isPrivate)}
@@ -118,7 +121,7 @@ export function GoalSummaryHeader({
             </View>
             <Text style={styles.miniCount}>{activeGoalsCount}</Text>
           </View>
-          <Text style={styles.miniLabel}>{t("goals.summary.inProgress")}</Text>
+          <Text adjustsFontSizeToFit minimumFontScale={0.8} numberOfLines={1} style={styles.miniLabel}>{t("goals.summary.inProgress")}</Text>
         </View>
 
         <View style={styles.statMiniCard}>
@@ -133,7 +136,7 @@ export function GoalSummaryHeader({
             </View>
             <Text style={styles.miniCount}>{completedGoalsCount}</Text>
           </View>
-          <Text style={styles.miniLabel}>{t("goals.summary.completed")}</Text>
+          <Text adjustsFontSizeToFit minimumFontScale={0.8} numberOfLines={1} style={styles.miniLabel}>{t("goals.summary.completed")}</Text>
         </View>
 
         <View style={styles.statMiniCard}>
@@ -148,7 +151,7 @@ export function GoalSummaryHeader({
             </View>
             <Text style={styles.miniCount}>{totalGoalsCount}</Text>
           </View>
-          <Text style={styles.miniLabel}>{t("goals.summary.totalGoals")}</Text>
+          <Text adjustsFontSizeToFit minimumFontScale={0.8} numberOfLines={1} style={styles.miniLabel}>{t("goals.summary.totalGoals")}</Text>
         </View>
       </View>
     </View>
@@ -176,6 +179,11 @@ function createStyles(theme: AppTheme) {
       alignItems: "flex-start",
       marginBottom: theme.spacing.md,
     },
+    heroTargetCol: {
+      flex: 1,
+      minWidth: 0,
+      marginRight: theme.spacing.xs,
+    },
     heroSubheading: {
       color: theme.colors.textSecondary,
       fontSize: theme.typography.fontSize.xs,
@@ -197,6 +205,7 @@ function createStyles(theme: AppTheme) {
       paddingHorizontal: theme.spacing.sm,
       paddingVertical: theme.spacing.xs,
       borderRadius: theme.borderRadius.round,
+      flexShrink: 0,
     },
     percentageText: {
       color: theme.colors.primary,
@@ -220,6 +229,10 @@ function createStyles(theme: AppTheme) {
       justifyContent: "space-between",
       alignItems: "center",
       paddingTop: theme.spacing.xs,
+    },
+    statCol: {
+      flex: 1,
+      minWidth: 0,
     },
     statLabel: {
       color: theme.colors.textMuted,

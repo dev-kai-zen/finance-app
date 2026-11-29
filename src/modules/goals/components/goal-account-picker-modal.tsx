@@ -521,6 +521,9 @@ function GoalAccountPickerModalContent({
 
                             <View style={styles.accountItemRight}>
                               <Text
+                                adjustsFontSizeToFit
+                                minimumFontScale={0.8}
+                                numberOfLines={1}
                                 style={[
                                   styles.accountItemBalance,
                                   account.currentBalanceMinorUnits > 0 &&
@@ -629,6 +632,9 @@ function GoalAccountPickerModalContent({
 
                                     <View style={styles.accountItemRight}>
                                       <Text
+                                        adjustsFontSizeToFit
+                                        minimumFontScale={0.8}
+                                        numberOfLines={1}
                                         style={[
                                           styles.locationBalance,
                                           pocket.currentBalanceMinorUnits > 0 &&
@@ -664,17 +670,28 @@ function GoalAccountPickerModalContent({
             ]}
           >
             <View style={styles.footerSummary}>
-              <View>
-                <Text style={styles.footerSelectedCount}>
+              <View style={styles.footerSummaryTextCol}>
+                <Text
+                  numberOfLines={1}
+                  style={styles.footerSelectedCount}
+                >
                   {t("goals.picker.selectedCountSummary", {
                     summary: selectionSummaryText,
                   })}
                 </Text>
-                <Text style={styles.footerTotalLabel}>
+                <Text
+                  numberOfLines={1}
+                  style={styles.footerTotalLabel}
+                >
                   {t("goals.picker.combinedBalance")}
                 </Text>
               </View>
-              <Text style={styles.footerTotalAmount}>
+              <Text
+                adjustsFontSizeToFit
+                minimumFontScale={0.8}
+                numberOfLines={1}
+                style={styles.footerTotalAmount}
+              >
                 {formatCurrency(totalSelectedBalance, currencyCode || "PHP")}
               </Text>
             </View>
@@ -881,6 +898,7 @@ function createStyles(theme: AppTheme) {
     accountItemLeft: {
       alignItems: "center",
       flex: 1,
+      minWidth: 0,
       flexDirection: "row",
       gap: theme.spacing.sm,
       marginRight: theme.spacing.sm,
@@ -913,6 +931,7 @@ function createStyles(theme: AppTheme) {
     },
     accountItemTextCol: {
       flex: 1,
+      minWidth: 0,
     },
     accountItemName: {
       color: theme.colors.textPrimary,
@@ -938,6 +957,7 @@ function createStyles(theme: AppTheme) {
       alignItems: "center",
       flexDirection: "row",
       gap: theme.spacing.sm,
+      flexShrink: 0,
     },
     accountItemBalance: {
       color: theme.colors.textPrimary,
@@ -986,6 +1006,7 @@ function createStyles(theme: AppTheme) {
     },
     locationTextCol: {
       flex: 1,
+      minWidth: 0,
     },
     locationName: {
       color: theme.colors.textPrimary,
@@ -1037,6 +1058,12 @@ function createStyles(theme: AppTheme) {
       flexDirection: "row",
       justifyContent: "space-between",
       alignItems: "center",
+      gap: theme.spacing.sm,
+    },
+    footerSummaryTextCol: {
+      flex: 1,
+      minWidth: 0,
+      marginRight: theme.spacing.xs,
     },
     footerSelectedCount: {
       color: theme.colors.textPrimary,
@@ -1051,6 +1078,7 @@ function createStyles(theme: AppTheme) {
       color: theme.colors.success,
       fontSize: theme.typography.fontSize.lg,
       fontWeight: theme.typography.fontWeight.bold,
+      flexShrink: 0,
     },
   });
 }

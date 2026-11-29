@@ -494,7 +494,10 @@ function GoalFormModalContent({
               {selectedAccounts.length > 0 || selectedPockets.length > 0 ? (
                 <View style={styles.accountsCard}>
                   <View style={styles.accountsCardHeader}>
-                    <Text style={styles.accountsCardHeaderTitle}>
+                    <Text
+                      numberOfLines={1}
+                      style={styles.accountsCardHeaderTitle}
+                    >
                       {selectedAccounts.length > 0 && selectedPockets.length > 0
                         ? t("goals.card.linkedSummary", {
                             accountsCount: selectedAccounts.length,
@@ -512,7 +515,12 @@ function GoalFormModalContent({
                           ? `${selectedAccounts.length} ${selectedAccounts.length === 1 ? t("goals.card.accountLabelOne") : t("goals.card.accountLabelMany")}`
                           : `${selectedPockets.length} ${selectedPockets.length === 1 ? t("goals.card.pocketLabelOne") : t("goals.card.pocketLabelMany")}`}
                     </Text>
-                    <Text style={styles.accountsCardHeaderBalance}>
+                    <Text
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.8}
+                      numberOfLines={1}
+                      style={styles.accountsCardHeaderBalance}
+                    >
                       {formatPrivacyAmount(
                         formatCurrency(totalLinkedBalance, currencyCode),
                         isPrivate,
@@ -554,6 +562,7 @@ function GoalFormModalContent({
                               {account.name}
                             </Text>
                             <Text
+                              numberOfLines={1}
                               style={[
                                 styles.accountChipBalance,
                                 isMismatch && styles.accountChipBalanceMismatched,
@@ -607,6 +616,7 @@ function GoalFormModalContent({
                               {pocket.name}
                             </Text>
                             <Text
+                              numberOfLines={1}
                               style={[
                                 styles.accountChipBalance,
                                 (isMismatch || isParentLinked) && styles.accountChipBalanceMismatched,
@@ -1035,6 +1045,7 @@ function createStyles(theme: AppTheme) {
       paddingBottom: theme.spacing.xs,
       borderBottomWidth: 1,
       borderBottomColor: theme.colors.border,
+      gap: theme.spacing.sm,
     },
     accountsCardHeaderTitle: {
       color: theme.colors.textSecondary,
@@ -1042,11 +1053,14 @@ function createStyles(theme: AppTheme) {
       fontWeight: theme.typography.fontWeight.semibold,
       textTransform: "uppercase",
       letterSpacing: 0.5,
+      flex: 1,
+      minWidth: 0,
     },
     accountsCardHeaderBalance: {
       color: theme.colors.success,
       fontSize: theme.typography.fontSize.sm,
       fontWeight: theme.typography.fontWeight.bold,
+      flexShrink: 0,
     },
     mismatchBanner: {
       backgroundColor: `${theme.colors.warning}15`,
@@ -1072,6 +1086,7 @@ function createStyles(theme: AppTheme) {
       borderRadius: theme.borderRadius.small,
       paddingHorizontal: theme.spacing.sm,
       paddingVertical: 6,
+      gap: theme.spacing.xs,
     },
     accountChipMismatched: {
       borderColor: `${theme.colors.warning}60`,
@@ -1083,22 +1098,25 @@ function createStyles(theme: AppTheme) {
       alignItems: "center",
       gap: 6,
       flex: 1,
+      minWidth: 0,
     },
     accountChipName: {
       color: theme.colors.textPrimary,
       fontSize: theme.typography.fontSize.xs,
       fontWeight: theme.typography.fontWeight.medium,
-      maxWidth: 140,
+      flexShrink: 1,
     },
     accountChipBalance: {
       color: theme.colors.textSecondary,
       fontSize: 11,
+      flexShrink: 1,
     },
     accountChipBalanceMismatched: {
       color: theme.colors.warning,
     },
     accountChipRemove: {
       padding: 2,
+      flexShrink: 0,
     },
     manageAccountsButton: {
       flexDirection: "row",

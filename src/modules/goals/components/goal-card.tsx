@@ -201,9 +201,12 @@ export const GoalCard = memo(function GoalCard({
       {/* Progress Bar & Amount Row */}
       <View style={styles.progressSection}>
         <View style={styles.amountRow}>
-          <View>
+          <View style={styles.savedCol}>
             <Text style={styles.savedLabel}>{t("goals.card.currentBalance")}</Text>
             <Text
+              adjustsFontSizeToFit
+              minimumFontScale={0.75}
+              numberOfLines={1}
               style={[
                 styles.savedAmount,
                 isCompleted &&
@@ -218,7 +221,12 @@ export const GoalCard = memo(function GoalCard({
           </View>
           <View style={styles.targetCol}>
             <Text style={styles.targetLabel}>{t("goals.card.target")}</Text>
-            <Text style={styles.targetAmount}>
+            <Text
+              adjustsFontSizeToFit
+              minimumFontScale={0.75}
+              numberOfLines={1}
+              style={styles.targetAmount}
+            >
               {formatPrivacyAmount(
                 formatCurrency(goal.targetAmountMinorUnits, goal.currencyCode),
                 isPrivate,
@@ -240,13 +248,23 @@ export const GoalCard = memo(function GoalCard({
         </View>
 
         <View style={styles.progressMetaRow}>
-          <Text style={styles.progressPercentageText}>
+          <Text
+            adjustsFontSizeToFit
+            minimumFontScale={0.8}
+            numberOfLines={1}
+            style={styles.progressPercentageText}
+          >
             {isPrivate
               ? "••%"
               : t("goals.card.percentCompleted", { percent: clampedProgress })}
           </Text>
           {!isCompleted && (
-            <Text style={styles.remainingText}>
+            <Text
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}
+              numberOfLines={1}
+              style={styles.remainingText}
+            >
               {isPrivate
                 ? "••••••"
                 : t("goals.card.toGo", {
@@ -507,6 +525,10 @@ function createStyles(theme: AppTheme) {
       alignItems: "flex-end",
       marginBottom: theme.spacing.sm,
     },
+    savedCol: {
+      flex: 1,
+      minWidth: 0,
+    },
     savedLabel: {
       color: theme.colors.textMuted,
       fontSize: 11,
@@ -520,6 +542,8 @@ function createStyles(theme: AppTheme) {
       fontWeight: theme.typography.fontWeight.bold,
     },
     targetCol: {
+      flex: 1,
+      minWidth: 0,
       alignItems: "flex-end",
     },
     targetLabel: {
@@ -549,15 +573,20 @@ function createStyles(theme: AppTheme) {
       flexDirection: "row",
       justifyContent: "space-between",
       alignItems: "center",
+      gap: theme.spacing.xs,
     },
     progressPercentageText: {
       color: theme.colors.textSecondary,
       fontSize: theme.typography.fontSize.xs,
       fontWeight: theme.typography.fontWeight.semibold,
+      flexShrink: 0,
     },
     remainingText: {
       color: theme.colors.textMuted,
       fontSize: theme.typography.fontSize.xs,
+      flex: 1,
+      minWidth: 0,
+      textAlign: "right",
     },
     footerGuidance: {
       marginTop: theme.spacing.xs,
