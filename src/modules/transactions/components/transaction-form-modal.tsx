@@ -234,6 +234,8 @@ export interface TransactionFormModalProps {
   defaultExpensePocketId?: string | null;
   defaultIncomeAccountId?: string | null;
   defaultIncomePocketId?: string | null;
+  defaultTransferToAccountId?: string | null;
+  defaultTransferToPocketId?: string | null;
   loading?: boolean;
   onCategoriesChanged?: () => void | Promise<void>;
 }
@@ -306,6 +308,8 @@ function TransactionFormModalInner({
   defaultExpensePocketId: propsDefaultExpensePocketId,
   defaultIncomeAccountId: propsDefaultIncomeAccountId,
   defaultIncomePocketId: propsDefaultIncomePocketId,
+  defaultTransferToAccountId,
+  defaultTransferToPocketId,
   loading = false,
   onCategoriesChanged,
 }: TransactionFormModalProps) {
@@ -737,9 +741,22 @@ function TransactionFormModalInner({
               )
             : null;
         setSelectedPocketId(defaultPocket ? defaultPocket.id : null);
-        const secondAccount = activeAccounts.find((a) => a.id !== firstAccount);
-        setTransferToAccountId(secondAccount ? secondAccount.id : "");
-        setTransferToPocketId(null);
+        if (createMode === "transfer" && defaultTransferToAccountId) {
+          setTransferToAccountId(defaultTransferToAccountId);
+          setTransferToPocketId(defaultTransferToPocketId ?? null);
+          if (firstAccount === defaultTransferToAccountId) {
+            const alternativeSource = activeAccounts.find(
+              (a) => a.id !== defaultTransferToAccountId,
+            );
+            if (alternativeSource) {
+              setSelectedAccountId(alternativeSource.id);
+            }
+          }
+        } else {
+          const secondAccount = activeAccounts.find((a) => a.id !== firstAccount);
+          setTransferToAccountId(secondAccount ? secondAccount.id : "");
+          setTransferToPocketId(null);
+        }
 
         setSelectedCategoryId(
           resolveDefaultTransactionCategoryId(

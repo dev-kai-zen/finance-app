@@ -3096,6 +3096,13 @@ export const es = {
       accountType: "Cuenta",
       pocketType: "Bolsillo",
       cancel: "Cancelar",
+      methodTitle: "Añadir fondos",
+      methodSubtitle: "Elige cómo financiar \"%{name}\".",
+      recordIncome: "Registrar ingreso",
+      recordIncomeDesc: "Añadir dinero nuevo depositado directamente a esta meta",
+      transferFunds: "Transferir desde cuenta",
+      transferFundsDesc: "Mover fondos existentes desde otra cuenta hacia esta meta",
+      selectDestinationTitle: "Seleccionar ubicación de destino",
     },
     state: {
       loading: "Cargando metas...",

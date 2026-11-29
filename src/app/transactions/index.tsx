@@ -6,6 +6,8 @@ export default function TransactionsRoute() {
     budgetScope,
     accountId,
     pocketId,
+    toAccountId,
+    toPocketId,
     categoryId,
     exactCategory,
     datePreset,
@@ -19,6 +21,8 @@ export default function TransactionsRoute() {
     budgetScope?: string | string[];
     accountId?: string;
     pocketId?: string;
+    toAccountId?: string;
+    toPocketId?: string;
     categoryId?: string;
     exactCategory?: string;
     datePreset?: string;
@@ -33,6 +37,10 @@ export default function TransactionsRoute() {
     typeof accountId === "string" && accountId.length > 0 ? accountId : undefined;
   const initialPocketId =
     typeof pocketId === "string" && pocketId.length > 0 ? pocketId : undefined;
+  const initialToAccountId =
+    typeof toAccountId === "string" && toAccountId.length > 0 ? toAccountId : undefined;
+  const initialToPocketId =
+    typeof toPocketId === "string" && toPocketId.length > 0 ? toPocketId : undefined;
   const initialCategoryId =
     typeof categoryId === "string" && categoryId.length > 0
       ? categoryId
@@ -62,6 +70,8 @@ export default function TransactionsRoute() {
       initialBudgetScope={budgetScope === undefined ? undefined : typeof budgetScope === "string" ? budgetScope : ""}
       initialAccountId={initialAccountId}
       initialPocketId={initialPocketId}
+      initialToAccountId={initialToAccountId}
+      initialToPocketId={initialToPocketId}
       initialCategoryId={initialCategoryId}
       initialExactCategory={initialExactCategory}
       initialDatePreset={initialDatePreset}

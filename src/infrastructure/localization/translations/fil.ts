@@ -3112,6 +3112,13 @@ export const fil = {
       accountType: "Account",
       pocketType: "Pocket",
       cancel: "Kanselahin",
+      methodTitle: "Magdagdag ng Pondo",
+      methodSubtitle: "Piliin kung paano popondohan ang \"%{name}\".",
+      recordIncome: "Magtala ng Kita",
+      recordIncomeDesc: "Magdagdag ng bagong perang idineposito sa layuning ito",
+      transferFunds: "Maglipat mula sa Account",
+      transferFundsDesc: "Maglipat ng umiiral na pondo mula sa ibang account papunta dito",
+      selectDestinationTitle: "Pumili ng Lokasyon ng Destinasyon",
     },
     state: {
       loading: "Kinukuha ang mga layunin...",

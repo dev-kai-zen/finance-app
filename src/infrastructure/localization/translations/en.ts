@@ -3070,6 +3070,13 @@ export const en = {
       accountType: "Account",
       pocketType: "Pocket",
       cancel: "Cancel",
+      methodTitle: "Add Funds",
+      methodSubtitle: "Choose how to fund \"%{name}\".",
+      recordIncome: "Record Income",
+      recordIncomeDesc: "Add new money deposited directly into this goal",
+      transferFunds: "Transfer from Account",
+      transferFundsDesc: "Move existing funds from another account into this goal",
+      selectDestinationTitle: "Select Destination Location",
     },
     state: {
       loading: "Loading goals...",

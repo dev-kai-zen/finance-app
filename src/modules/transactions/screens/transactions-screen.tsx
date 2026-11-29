@@ -225,6 +225,8 @@ export interface TransactionsScreenProps {
   initialDatePreset?: string;
   initialAccountId?: string;
   initialPocketId?: string;
+  initialToAccountId?: string;
+  initialToPocketId?: string;
   initialAction?: string;
   initialType?: string;
   initialFlow?: "inflow" | "outflow";
@@ -248,6 +250,8 @@ function TransactionsScreenContent({
   initialDatePreset,
   initialAccountId,
   initialPocketId,
+  initialToAccountId,
+  initialToPocketId,
   initialAction,
   initialType,
   initialFlow,
@@ -613,6 +617,12 @@ function TransactionsScreenContent({
   const [formInitialPocketId, setFormInitialPocketId] = useState<
     string | null
   >(null);
+  const [formInitialToAccountId, setFormInitialToAccountId] = useState<
+    string | null
+  >(null);
+  const [formInitialToPocketId, setFormInitialToPocketId] = useState<
+    string | null
+  >(null);
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const [inspectedTransaction, setInspectedTransaction] =
     useState<TransactionListItem | null>(null);
@@ -635,13 +645,15 @@ function TransactionsScreenContent({
 
   useEffect(() => {
     if (initialAction === "new") {
-      const actionKey = `${initialAction}-${initialType ?? "expense"}-${initialAccountId ?? ""}-${initialPocketId ?? ""}`;
+      const actionKey = `${initialAction}-${initialType ?? "expense"}-${initialAccountId ?? ""}-${initialPocketId ?? ""}-${initialToAccountId ?? ""}-${initialToPocketId ?? ""}`;
       if (handledActionRef.current !== actionKey) {
         handledActionRef.current = actionKey;
         setIsEditingTransaction(false);
         setPrefilledTransaction(null);
         setFormInitialAccountId(initialAccountId ?? null);
         setFormInitialPocketId(initialPocketId ?? null);
+        setFormInitialToAccountId(initialToAccountId ?? null);
+        setFormInitialToPocketId(initialToPocketId ?? null);
         setFormInitialType(
           initialType === "income"
             ? "income"
@@ -655,6 +667,8 @@ function TransactionsScreenContent({
           type: undefined,
           source: undefined,
           pocketId: undefined,
+          toAccountId: undefined,
+          toPocketId: undefined,
         });
       }
     } else if (initialAction === "trash") {
@@ -706,6 +720,9 @@ function TransactionsScreenContent({
   }, [
     clearError,
     initialAccountId,
+    initialPocketId,
+    initialToAccountId,
+    initialToPocketId,
     initialAction,
     initialType,
     refreshDeletedTransactions,
@@ -1641,12 +1658,16 @@ function TransactionsScreenContent({
           setFormInitialType(undefined);
           setFormInitialAccountId(null);
           setFormInitialPocketId(null);
+          setFormInitialToAccountId(null);
+          setFormInitialToPocketId(null);
           setOnChatEditSaved(null);
           router.setParams({
             action: undefined,
             type: undefined,
             source: undefined,
             pocketId: undefined,
+            toAccountId: undefined,
+            toPocketId: undefined,
           });
           if (shouldReturnToChat) {
             setTimeout(() => {
@@ -1659,6 +1680,8 @@ function TransactionsScreenContent({
         defaultIncomeAccountId={formInitialAccountId}
         defaultExpensePocketId={formInitialPocketId}
         defaultIncomePocketId={formInitialPocketId}
+        defaultTransferToAccountId={formInitialToAccountId}
+        defaultTransferToPocketId={formInitialToPocketId}
         onSaveTransaction={handleRecordTransaction}
         onSaveTransfer={handleRecordTransfer}
         onSavePreset={savePreset}

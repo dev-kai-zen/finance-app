@@ -57,7 +57,7 @@ import {
   WALKTHROUGH_SCROLL_TOP_OFFSET,
   type WalkthroughTargetId,
 } from "@/modules/walkthrough";
-import { formatCurrency } from "@/utils/currency";
+import { formatCurrency, getCurrencyMinorUnitExponent } from "@/utils/currency";
 import { calculateLinkedFundsBalance } from "../utils/calculate-linked-balance";
 import type { GoalInput, GoalWithProgress } from "../types/goal.types";
 import { GoalAccountPickerModal } from "./goal-account-picker-modal";
@@ -189,7 +189,8 @@ function GoalFormModalContent({
       } else {
         setName("");
         setNote("");
-        setTargetAmountMinorUnits(1000000); // ₱10,000.00 default
+        const defaultDecimals = getCurrencyMinorUnitExponent(defaultCurrency);
+        setTargetAmountMinorUnits(10000 * 10 ** defaultDecimals); // 10,000 major units default
         setCurrencyCode(defaultCurrency);
         setSelectedAccountIds([]);
         setSelectedPocketIds([]);
@@ -880,6 +881,20 @@ function GoalFormModalContent({
           onClose={() => setIsCurrencyPickerOpen(false)}
           onSelect={(code) => {
             if (code !== currencyCode) {
+              const oldDecimals = getCurrencyMinorUnitExponent(currencyCode);
+              const newDecimals = getCurrencyMinorUnitExponent(code);
+              const decimalDiff = newDecimals - oldDecimals;
+
+              if (decimalDiff !== 0) {
+                setTargetAmountMinorUnits((prev) => {
+                  if (prev <= 0) return prev;
+                  const scaled =
+                    decimalDiff > 0
+                      ? Math.round(prev * 10 ** decimalDiff)
+                      : Math.round(prev / 10 ** -decimalDiff);
+                  return Math.max(1, scaled);
+                });
+              }
               setCurrencyCode(code);
               setSelectedAccountIds([]);
               setSelectedPocketIds([]);

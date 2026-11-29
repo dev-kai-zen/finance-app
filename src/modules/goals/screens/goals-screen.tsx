@@ -39,6 +39,10 @@ import {
 } from "@/modules/walkthrough";
 import { GoalCard } from "../components/goal-card";
 import { GoalFormModal } from "../components/goal-form-modal";
+import {
+  GoalFundingModal,
+  type GoalFundingDestination,
+} from "../components/goal-funding-modal";
 import { GoalSummaryHeader } from "../components/goal-summary-header";
 import { useGoals, type GoalFilter } from "../hooks/use-goals";
 import type { GoalInput, GoalStatus, GoalWithProgress } from "../types/goal.types";
@@ -76,13 +80,12 @@ const GoalListItem = React.memo(function GoalListItem({
       markCompleteRef={isFirst ? markCompleteRef : undefined}
       onDelete={handleDelete}
       onAddFunds={() => {
-        const accounts = goal.linkedAccounts ?? [];
-        const pockets = goal.linkedPockets ?? [];
-        const total = accounts.length + pockets.length;
-        if (total > 1 && typeof setFundingDestinationGoal === "function") {
+        if (typeof setFundingDestinationGoal === "function") {
           setFundingDestinationGoal(goal);
           return;
         }
+        const accounts = goal.linkedAccounts ?? [];
+        const pockets = goal.linkedPockets ?? [];
         const hasAccount = accounts.length > 0;
         const targetAccountId = hasAccount
           ? accounts[0].id
@@ -268,6 +271,28 @@ function GoalsScreenContent({
     setGoalToEdit(null);
     setIsFormOpen(true);
   }, [goals.length, guardAction, t]);
+
+  const handleSelectFundingMethod = useCallback(
+    (method: "income" | "transfer", destination?: GoalFundingDestination) => {
+      setFundingDestinationGoal(null);
+      const queryParts = ["action=new", `type=${method}`];
+      if (destination?.accountId) {
+        if (method === "transfer") {
+          queryParts.push(`toAccountId=${encodeURIComponent(destination.accountId)}`);
+          if (destination.pocketId) {
+            queryParts.push(`toPocketId=${encodeURIComponent(destination.pocketId)}`);
+          }
+        } else {
+          queryParts.push(`accountId=${encodeURIComponent(destination.accountId)}`);
+          if (destination.pocketId) {
+            queryParts.push(`pocketId=${encodeURIComponent(destination.pocketId)}`);
+          }
+        }
+      }
+      router.push(`/transactions?${queryParts.join("&")}` as any);
+    },
+    [router],
+  );
 
   useEffect(() => {
     if (!loading && initialAction === "new") {
@@ -596,66 +621,13 @@ function GoalsScreenContent({
         onSkip={walkthroughIntro.handleSkip}
       />
 
-      {/* Destination Picker Modal for Multi-destination Goals */}
-      {fundingDestinationGoal ? (
-        <Modal
-          animationType="fade"
-          onRequestClose={() => setFundingDestinationGoal(null)}
-          transparent
-          visible={Boolean(fundingDestinationGoal)}
-        >
-          <Pressable
-            onPress={() => setFundingDestinationGoal(null)}
-            style={styles.destinationBackdrop}
-          >
-            <View style={styles.destinationSheet}>
-              <Text style={styles.destinationTitle}>{t("goals.destination.title")}</Text>
-              <Text style={styles.destinationSubtitle}>
-                {t("goals.destination.subtitle", { name: fundingDestinationGoal.name })}
-              </Text>
-              <ScrollView style={styles.destinationList}>
-                {fundingDestinationGoal.linkedAccounts.map((account) => (
-                  <Pressable
-                    key={`acc-${account.id}`}
-                    onPress={() => {
-                      setFundingDestinationGoal(null);
-                      router.push(
-                        `/transactions?action=new&type=income&accountId=${encodeURIComponent(account.id)}` as any,
-                      );
-                    }}
-                    style={styles.destinationItem}
-                  >
-                    <Text style={styles.destinationItemTitle}>{account.name}</Text>
-                    <Text style={styles.destinationItemType}>{t("goals.destination.accountType")}</Text>
-                  </Pressable>
-                ))}
-                {fundingDestinationGoal.linkedPockets.map((pocket) => (
-                  <Pressable
-                    key={`pock-${pocket.id}`}
-                    onPress={() => {
-                      setFundingDestinationGoal(null);
-                      router.push(
-                        `/transactions?action=new&type=income&accountId=${encodeURIComponent(pocket.accountId)}&pocketId=${encodeURIComponent(pocket.id)}` as any,
-                      );
-                    }}
-                    style={styles.destinationItem}
-                  >
-                    <Text style={styles.destinationItemTitle}>{pocket.name}</Text>
-                    <Text style={styles.destinationItemType}>
-                      {t("goals.destination.pocketType")} {pocket.accountName ? `• ${pocket.accountName}` : ""}
-                    </Text>
-                  </Pressable>
-                ))}
-              </ScrollView>
-              <AppButton
-                label={t("goals.destination.cancel")}
-                onPress={() => setFundingDestinationGoal(null)}
-                variant="secondary"
-              />
-            </View>
-          </Pressable>
-        </Modal>
-      ) : null}
+      {/* Funding Method & Destination Modal */}
+      <GoalFundingModal
+        goal={fundingDestinationGoal}
+        onClose={() => setFundingDestinationGoal(null)}
+        onSelectMethod={handleSelectFundingMethod}
+        visible={Boolean(fundingDestinationGoal)}
+      />
 
       {/* Goals Walkthrough Overlay */}
       <GoalsWalkthroughOverlay
@@ -817,53 +789,8 @@ function createStyles(theme: AppTheme) {
       maxWidth: 420,
       marginBottom: theme.spacing.lg,
     },
-    destinationBackdrop: {
-      flex: 1,
-      backgroundColor: "rgba(0, 0, 0, 0.5)",
-      justifyContent: "flex-end",
-    },
-    destinationSheet: {
-      backgroundColor: theme.colors.surface,
-      borderTopLeftRadius: theme.borderRadius.large,
-      borderTopRightRadius: theme.borderRadius.large,
-      padding: theme.spacing.lg,
-      maxHeight: "70%",
-    },
-    destinationTitle: {
-      fontSize: theme.typography.fontSize.lg,
-      fontWeight: theme.typography.fontWeight.bold,
-      color: theme.colors.textPrimary,
-      marginBottom: theme.spacing.xs,
-    },
-    destinationSubtitle: {
-      fontSize: theme.typography.fontSize.sm,
-      color: theme.colors.textSecondary,
-      marginBottom: theme.spacing.md,
-    },
-    destinationList: {
-      marginBottom: theme.spacing.md,
-    },
-    destinationItem: {
-      flexDirection: "row",
-      justifyContent: "space-between",
-      alignItems: "center",
-      paddingVertical: theme.spacing.md,
-      paddingHorizontal: theme.spacing.md,
-      backgroundColor: theme.colors.surfaceElevated,
-      borderRadius: theme.borderRadius.medium,
-      marginBottom: theme.spacing.xs,
-    },
-    destinationItemTitle: {
-      fontSize: theme.typography.fontSize.md,
-      fontWeight: theme.typography.fontWeight.medium,
-      color: theme.colors.textPrimary,
-      flex: 1,
-    },
-    destinationItemType: {
-      fontSize: theme.typography.fontSize.xs,
-      color: theme.colors.textMuted,
-      marginLeft: theme.spacing.sm,
-    },
+
+
     cachedErrorBanner: {
       flexDirection: "row",
       alignItems: "center",
