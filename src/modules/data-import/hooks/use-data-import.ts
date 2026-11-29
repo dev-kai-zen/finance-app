@@ -77,14 +77,18 @@ export function useDataImport(
     });
     return () => { cancel(); unsubscribe(); };
   }, []);
-  const run = async (operation: () => Promise<void>) => {
-    if (locked.current) return;
+  const run = async (operation: () => Promise<void>): Promise<boolean> => {
+    if (locked.current) return false;
     locked.current = true; setBusy(true); setError(null); setSavedTemplate(null);
     try {
       await new Promise<void>((resolve) => setTimeout(resolve, 0));
       await operation();
+      return true;
     }
-    catch (e) { if (!(e instanceof ImportWorkCancelled)) setError(e instanceof ImportValidationError ? e.code : "failed"); }
+    catch (e) {
+      if (!(e instanceof ImportWorkCancelled)) setError(e instanceof ImportValidationError ? e.code : "failed");
+      return false;
+    }
     finally { locked.current = false; setBusy(false); }
   };
   const patch = (value: Partial<ImportOptions>) => { if (!locked.current) setOptions((previous) => ({ ...previous, ...value })); };
@@ -171,9 +175,9 @@ export function useDataImport(
     template: () => run(() => shareImportTemplate(options.kind)),
     downloadTemplate: () => run(async () => { setSavedTemplate(await downloadImportTemplate(options.kind)); }),
     matching,
-    updateRow: (number: number, cells: string[], corrections?: { accounts?: Record<string, AccountMapping>; categories?: Record<string, string>; defaultAccount?: string; type?: ImportTransactionType }) => {
-      if (locked.current || !file || !catalog) return;
-      void run(async () => {
+    updateRow: async (number: number, cells: string[], corrections?: { accounts?: Record<string, AccountMapping>; categories?: Record<string, string>; defaultAccount?: string; type?: ImportTransactionType }): Promise<boolean> => {
+      if (locked.current || !file || !catalog) return false;
+      return await run(async () => {
         const previous = options;
         const decisions = { ...previous.decisions };
         const row = preview?.rows.find((r) => r.number === number);

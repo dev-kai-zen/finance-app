@@ -445,3 +445,87 @@ test("IMP-F02: single-row editing does not scan whole 1,000-row document on rend
   }
 });
 
+test("IMP-F03: editor remains open while pending and preserves draft inputs if correction fails", async () => {
+  let resolveUpdate;
+  let updatePromise;
+  const updateCalls = [];
+
+  const row = { number: 2, cells: ["2026-01-02", "expense", "150", "Cash", "Food"], sourceKey: "tx-fail", skip: false, repeated: false, duplicate: false };
+  const mapping = { existingId: "", name: "Cash", accountTypeId: "wallet", currency: "PHP", openingBalance: "1000", balanceDate: "2026-01-01" };
+
+  state = {
+    step: "review",
+    options: {
+      kind: "transactions", source: "",
+      columns: { date: 0, type: 1, amount: 2, account: 3, category: 4 },
+      defaultAccount: "Cash", defaultCurrency: "PHP", dateFormat: "ymd", decimal: ".",
+      accounts: { cash: mapping }, categories: {}, decisions: {},
+    },
+    file: { document: { headers: ["Date", "Type", "Amount", "Account", "Category"], rows: [{ number: 2, cells: row.cells }] } },
+    catalog: { accounts: [], accountTypes: [{ id: "wallet", name: "Wallet", creditCard: false }], categories: [], currencies: ["PHP"] },
+    accountNames: ["Cash"],
+    categoryNames: ["Food"],
+    busy: false,
+    loading: false,
+    isPro: false,
+    error: null,
+    updateRow: (...args) => {
+      updateCalls.push(args);
+      updatePromise = new Promise((resolve) => {
+        resolveUpdate = resolve;
+      });
+      return updatePromise;
+    },
+  };
+
+  hookIndex = 0; hooks = [];
+  let tree = ImportReviewEntry({ row, state });
+
+  // Open editor
+  walk(tree, (n) => n.type === "ImportAction" && n.props.label === "dataImport.wizard.editEntry").props.onPress();
+  hookIndex = 0;
+  tree = ImportReviewEntry({ row, state });
+
+  // Modify amount to 199.99
+  const amountInput = walk(tree, (n) => n.type === "ImportInput" && n.props.label === "dataImport.fields.amount");
+  amountInput.props.onChange("199.99");
+  hookIndex = 0;
+  tree = ImportReviewEntry({ row, state });
+
+  // Trigger onSave / apply
+  const formModal = walk(tree, (n) => n.type === "FullScreenFormModal");
+  formModal.props.onSave();
+  hookIndex = 0;
+  tree = ImportReviewEntry({ row, state });
+
+  // Before promise resolves: modal must remain VISIBLE and PENDING
+  const pendingModal = walk(tree, (n) => n.type === "FullScreenFormModal");
+  assert.equal(pendingModal.props.visible, true, "Modal must stay visible while apply is pending");
+  assert.equal(pendingModal.props.pending, true, "Modal must be in pending state while apply is running");
+
+  // Simulate failure: updateRow resolves with false
+  resolveUpdate(false);
+  await updatePromise;
+  await new Promise((resolve) => setImmediate(resolve));
+  hookIndex = 0;
+  tree = ImportReviewEntry({ row, state });
+
+  // After failure: modal must STILL be visible and user's draft amount 199.99 must be preserved
+  const failedModal = walk(tree, (n) => n.type === "FullScreenFormModal");
+  assert.equal(failedModal.props.visible, true, "Modal must remain open after apply failure");
+  const preservedInput = walk(tree, (n) => n.type === "ImportInput" && n.props.label === "dataImport.fields.amount");
+  assert.equal(preservedInput.props.value, "199.99", "User's edited value must not be lost on failure");
+
+  // Retry: updateRow resolves with true
+  failedModal.props.onSave();
+  resolveUpdate(true);
+  await updatePromise;
+  await new Promise((resolve) => setImmediate(resolve));
+  hookIndex = 0;
+  tree = ImportReviewEntry({ row, state });
+
+  // After success: modal closes
+  const successModal = walk(tree, (n) => n.type === "FullScreenFormModal");
+  assert.equal(successModal.props.visible, false, "Modal must close after successful apply");
+});
+

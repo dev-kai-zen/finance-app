@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Text, View } from "react-native";
 import { useAppTheme } from "@/hooks/use-app-theme";
 import { useLocalization } from "@/infrastructure/localization";
+import type { TranslationKey } from "@/infrastructure/localization/translations/en";
 import { FullScreenFormModal } from "@/components/full-screen-form-modal";
 import { KeyboardAwareForm } from "@/components/keyboard-aware-form";
 import { InfoModal } from "@/components/info-modal";
@@ -23,6 +24,8 @@ export function ImportReviewEntry({ row, state, wide = false, onUnlockPro }: { r
   const [defaultAccount, setDefaultAccount] = useState<string | undefined>();
   const [entryType, setEntryType] = useState<string>("");
   const [more, setMore] = useState(false), [repeatHelp, setRepeatHelp] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [applyError, setApplyError] = useState<string | null>(null);
   const baseDraftOptions: ImportOptions = editing ? {
     ...state.options, rowEdits: { ...state.options.rowEdits, [row.number]: cells },
     rowTypes: ["expense", "income", "transfer"].includes(entryType) ? { ...state.options.rowTypes, [row.number]: entryType as ImportTransactionType } : state.options.rowTypes,
@@ -53,16 +56,29 @@ export function ImportReviewEntry({ row, state, wide = false, onUnlockPro }: { r
   const resolved = resolveImportType(row.cells, state.options, row.number);
   const dirty = cells.some((value, index) => value !== row.cells[index]) || Object.keys(accounts).length > 0 || Object.keys(categories).length > 0 || defaultAccount !== undefined || (editing && entryType !== resolved);
   const textStyle = { color: theme.colors.textPrimary, fontSize: theme.typography.fontSize.sm };
-  const edit = () => { setCells(row.cells); setAccounts({}); setCategories({}); setDefaultAccount(undefined); setEntryType(resolved); setMore(false); setEditing(true); };
-  const apply = () => {
+  const edit = () => { setCells(row.cells); setAccounts({}); setCategories({}); setDefaultAccount(undefined); setEntryType(resolved); setMore(false); setApplyError(null); setEditing(true); };
+  const apply = async () => {
+    if (submitting || state.busy) return;
+    setSubmitting(true);
+    setApplyError(null);
     const keys = accountNames.map(normalizeImportName);
-    state.updateRow(row.number, cells, {
-      accounts: Object.fromEntries(keys.filter((key) => draftOptions.accounts[key]).map((key) => [key, draftOptions.accounts[key]])),
-      categories: category && draftOptions.categories[category.key] !== undefined ? { [category.key]: draftOptions.categories[category.key] } : {},
-      defaultAccount: draftOptions.defaultAccount,
-      type: ["expense", "income", "transfer"].includes(entryType) ? entryType as ImportTransactionType : undefined,
-    });
-    setEditing(false);
+    try {
+      const ok = await state.updateRow(row.number, cells, {
+        accounts: Object.fromEntries(keys.filter((key) => draftOptions.accounts[key]).map((key) => [key, draftOptions.accounts[key]])),
+        categories: category && draftOptions.categories[category.key] !== undefined ? { [category.key]: draftOptions.categories[category.key] } : {},
+        defaultAccount: draftOptions.defaultAccount,
+        type: ["expense", "income", "transfer"].includes(entryType) ? entryType as ImportTransactionType : undefined,
+      });
+      if (ok) {
+        setEditing(false);
+      } else {
+        setApplyError("failed");
+      }
+    } catch {
+      setApplyError("failed");
+    } finally {
+      setSubmitting(false);
+    }
   };
   const field = ([name, index]: [ImportField, number]) => name === "date"
     ? <ImportDateField key={name} label={t("dataImport.fields.date")} value={cells[index] ?? ""} format={state.options.dateFormat} disabled={state.busy} onChange={(value) => setCells((old) => old.map((cell, i) => i === index ? value : cell))} />
@@ -122,10 +138,15 @@ export function ImportReviewEntry({ row, state, wide = false, onUnlockPro }: { r
     </View>
     <FullScreenFormModal visible={editing} title={t("dataImport.row", { number: row.number })} onClose={() => setEditing(false)}
       headerRight={<View />}
-      onSave={apply} saveLabel={t("dataImport.ui.applyCorrections")} saveDisabled={state.options.kind === "transactions" && !["expense", "income", "transfer"].includes(entryType)} pending={state.busy} isDirty={dirty}>
+      onSave={apply} saveLabel={t("dataImport.ui.applyCorrections")} saveDisabled={submitting || (state.options.kind === "transactions" && !["expense", "income", "transfer"].includes(entryType))} pending={submitting || state.busy} isDirty={dirty}>
       <KeyboardAwareForm contentContainerStyle={{ padding: theme.spacing.lg, gap: theme.spacing.lg }}>
         <Text style={{ color: theme.colors.textSecondary }}>{t("dataImport.ui.draftOnly")}</Text>
         <ImportChip label={label} tone={group} />
+        {(applyError || state.error) && (
+          <View style={{ gap: theme.spacing.xs }}>
+            <Text style={{ color: theme.colors.danger }}>{"\u2022 "}{t(`dataImport.errors.${applyError || state.error}` as TranslationKey) || t("dataImport.errors.failed")}</Text>
+          </View>
+        )}
         {row.issue && !row.skip && <View style={{ gap: theme.spacing.xs }}>
           <Text style={{ color: theme.colors.danger }}>{"\u2022 "}{t(`dataImport.errors.${row.issue}`)}</Text>
           <Text style={textStyle}>{"\u2022 "}{t(`dataImport.wizard.issueActions.${row.issue}`)}</Text>
@@ -145,7 +166,7 @@ export function ImportReviewEntry({ row, state, wide = false, onUnlockPro }: { r
           <ImportAction variant="secondary" label={t(more ? "dataImport.wizard.hideOptional" : "dataImport.wizard.showOptional")} disabled={state.busy} onPress={() => setMore(!more)} />
           {more && fields.filter(([name]) => !basic.has(name)).map(field)}
         </>}
-        <ImportAction label={t("dataImport.ui.applyCorrections")} disabled={state.busy || (state.options.kind === "transactions" && !["expense", "income", "transfer"].includes(entryType))} onPress={apply} />
+        <ImportAction label={t("dataImport.ui.applyCorrections")} disabled={submitting || state.busy || (state.options.kind === "transactions" && !["expense", "income", "transfer"].includes(entryType))} onPress={apply} />
       </KeyboardAwareForm>
     </FullScreenFormModal>
     <InfoModal visible={repeatHelp} title={t("dataImport.ui.previouslyImported")} message={t("dataImport.ui.repeatHelp")} buttonLabel={t("dataImport.closeHelp")} onClose={() => setRepeatHelp(false)} />
