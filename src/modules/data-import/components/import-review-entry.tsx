@@ -7,9 +7,9 @@ import { KeyboardAwareForm } from "@/components/keyboard-aware-form";
 import { InfoModal } from "@/components/info-modal";
 import { formatCurrency } from "@/utils/currency";
 import type { useDataImport } from "../hooks/use-data-import";
-import type { AccountMapping, ImportField, ImportPreviewRow, ImportTransactionType } from "../types/import.types";
+import type { AccountMapping, CsvDocument, ImportField, ImportOptions, ImportPreviewRow, ImportTransactionType } from "../types/import.types";
 import { normalizeImportName } from "../utils/csv";
-import { cellValue, resolveImportType, sourceCategories } from "../utils/import-preview";
+import { cellValue, resolveImportType, sourceAccountNames, sourceCategories } from "../utils/import-preview";
 import { formatImportDate, importAccountName, importReviewGroup } from "../utils/import-review";
 import { prepareImportMappings } from "../utils/prepare-import-mappings";
 import { ImportAction, ImportChip, ImportDateField, ImportInput, ImportTypePicker } from "./import-controls";
@@ -23,12 +23,22 @@ export function ImportReviewEntry({ row, state, wide = false, onUnlockPro }: { r
   const [defaultAccount, setDefaultAccount] = useState<string | undefined>();
   const [entryType, setEntryType] = useState<string>("");
   const [more, setMore] = useState(false), [repeatHelp, setRepeatHelp] = useState(false);
-  const draftOptions = editing && state.file && state.catalog ? prepareImportMappings(state.file.document, {
+  const baseDraftOptions: ImportOptions = editing ? {
     ...state.options, rowEdits: { ...state.options.rowEdits, [row.number]: cells },
     rowTypes: ["expense", "income", "transfer"].includes(entryType) ? { ...state.options.rowTypes, [row.number]: entryType as ImportTransactionType } : state.options.rowTypes,
     accounts: { ...state.options.accounts, ...accounts }, categories: { ...state.options.categories, ...categories },
     defaultAccount: defaultAccount ?? state.options.defaultAccount,
-  }, state.catalog) : state.options;
+  } : state.options;
+  const draftDoc: CsvDocument | null = editing && state.file
+    ? { headers: state.file.document.headers, rows: [{ number: row.number, cells }] }
+    : null;
+  const needsMapping = Boolean(editing && draftDoc && state.catalog && (
+    sourceAccountNames(draftDoc, baseDraftOptions).some((name) => !Object.hasOwn(baseDraftOptions.accounts, normalizeImportName(name))) ||
+    sourceCategories(draftDoc, baseDraftOptions).some((cat) => baseDraftOptions.categories[cat.key] === undefined)
+  ));
+  const draftOptions = needsMapping && draftDoc && state.catalog
+    ? prepareImportMappings(draftDoc, baseDraftOptions, state.catalog)
+    : baseDraftOptions;
   const draftState = { ...state, options: draftOptions,
     account: (key: string, value: Partial<AccountMapping>) => setAccounts((old) => ({ ...old, [key]: { ...draftOptions.accounts[key], ...value } })),
     category: (key: string, id: string) => setCategories((old) => ({ ...old, [key]: id })),

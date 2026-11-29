@@ -370,3 +370,78 @@ test("IMP-F01: attention/invalid rows retain raw cell values for editing", () =>
   assert.ok(texts.some((t) => typeof t === "string" && t.includes("not-a-number")), `Expected raw not-a-number, got: ${JSON.stringify(texts)}`);
 });
 
+test("IMP-F02: single-row editing does not scan whole 1,000-row document on render or keystrokes", () => {
+  const mappingModule = require("../utils/prepare-import-mappings.ts");
+  const originalPrepare = mappingModule.prepareImportMappings;
+  const recordedCalls = [];
+  mappingModule.prepareImportMappings = (doc, opts, cat) => {
+    recordedCalls.push({ rowCount: doc.rows.length, options: opts });
+    return originalPrepare(doc, opts, cat);
+  };
+
+  try {
+    const cashMapping = { existingId: "", name: "Cash", accountTypeId: "wallet", currency: "PHP", openingBalance: "1000", balanceDate: "2026-01-01" };
+    const row = { number: 2, cells: ["2026-01-02", "expense", "150", "Cash", "Food"], sourceKey: "tx-2", skip: false, repeated: false, duplicate: false };
+    const thousandRows = Array.from({ length: 1000 }, (_, i) => ({ number: i + 2, cells: ["2026-01-02", "expense", "150", "Cash", "Food"] }));
+
+    state = {
+      step: "review",
+      options: {
+        kind: "transactions", source: "",
+        columns: { date: 0, type: 1, amount: 2, account: 3, category: 4 },
+        defaultAccount: "Cash", defaultCurrency: "PHP", dateFormat: "ymd", decimal: ".",
+        accounts: { cash: cashMapping }, categories: { '["expense","food",""]': "food-id" }, decisions: {},
+      },
+      file: { document: { headers: ["Date", "Type", "Amount", "Account", "Category"], rows: thousandRows } },
+      catalog: { accounts: [], accountTypes: [{ id: "wallet", name: "Wallet", creditCard: false }], categories: [{ id: "food-id", name: "Food", type: "expense", parentId: null }], currencies: ["PHP"] },
+      accountNames: ["Cash"],
+      categoryNames: ["Food"],
+      busy: false,
+      loading: false,
+      isPro: false,
+      updateRow: () => {},
+    };
+
+    hookIndex = 0; hooks = [];
+    let tree = ImportReviewEntry({ row, state });
+
+    // Open editor
+    const editButton = walk(tree, (n) => n.type === "ImportAction" && n.props.label === "dataImport.wizard.editEntry");
+    editButton.props.onPress();
+    hookIndex = 0;
+    tree = ImportReviewEntry({ row, state });
+
+    // Type in amount input
+    const amountInput = walk(tree, (n) => n.type === "ImportInput" && n.props.label === "dataImport.fields.amount");
+    amountInput.props.onChange("125.50");
+    hookIndex = 0;
+    tree = ImportReviewEntry({ row, state });
+
+    // Verify that NO call was made passing the entire 1,000-row file
+    const thousandRowCalls = recordedCalls.filter((c) => c.rowCount === 1000);
+    assert.equal(thousandRowCalls.length, 0, `Expected 0 calls with 1000 rows, but got: ${thousandRowCalls.length}`);
+
+    // Verify that typing an amount did not call prepareImportMappings at all
+    assert.equal(recordedCalls.length, 0, `Expected 0 prepareImportMappings calls for already-mapped row, got: ${recordedCalls.length}`);
+
+    // Expand optional fields and change account to a new unmapped account
+    const showOptional = walk(tree, (n) => n.type === "ImportAction" && n.props.label === "dataImport.wizard.showOptional");
+    assert.ok(showOptional);
+    showOptional.props.onPress();
+    hookIndex = 0;
+    tree = ImportReviewEntry({ row, state });
+
+    const accountInput = walk(tree, (n) => n.type === "ImportInput" && n.props.label === "dataImport.fields.account");
+    assert.ok(accountInput);
+    accountInput.props.onChange("NewBank");
+    hookIndex = 0;
+    tree = ImportReviewEntry({ row, state });
+
+    // Verify prepareImportMappings was called for the new account, but ONLY with the 1-row document
+    assert.equal(recordedCalls.length, 1, `Expected 1 call for new unmapped account, got: ${recordedCalls.length}`);
+    assert.equal(recordedCalls[0].rowCount, 1, `Expected rowCount 1, got: ${recordedCalls[0].rowCount}`);
+  } finally {
+    mappingModule.prepareImportMappings = originalPrepare;
+  }
+});
+
