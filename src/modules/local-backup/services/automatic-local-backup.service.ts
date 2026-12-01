@@ -15,6 +15,10 @@ import { getAutomaticBackupConfig } from "@/modules/local-backup/repositories/lo
 import { isAutomaticBackupDue } from "@/modules/local-backup/utils/automatic-backup-schedule";
 import { getCurrentProStatus } from "@/modules/pro";
 import { createLocalBackup } from "./create-local-backup.service";
+import {
+  clearAutomaticBackupStatus,
+  recordAutomaticBackupStatus,
+} from "./local-backup-events";
 
 const AUTOMATIC_BACKUP_RETENTION = 7;
 
@@ -36,6 +40,7 @@ let activeAutomaticBackup: ActiveAutomaticBackup | null = null;
 
 export function invalidateAutomaticLocalBackups(): void {
   automaticSessionVersion += 1;
+  clearAutomaticBackupStatus();
 }
 
 export function runAutomaticLocalBackupIfDue(): Promise<LocalBackupFile | null> {
@@ -123,11 +128,36 @@ async function performAutomaticBackup(
     });
 
     assertPublishable();
-    await pruneAutomaticLocalBackups(AUTOMATIC_BACKUP_RETENTION);
+    try {
+      await pruneAutomaticLocalBackups(AUTOMATIC_BACKUP_RETENTION);
+      recordAutomaticBackupStatus({
+        status: "succeeded",
+        message: null,
+        updatedAt: new Date(),
+      });
+    } catch {
+      // Pruning older automatic copies must never misreport a newly saved backup as failed.
+      recordAutomaticBackupStatus({
+        status: "warning",
+        message:
+          "Your latest automatic backup was saved, but older automatic copies could not be cleaned up.",
+        updatedAt: new Date(),
+      });
+    }
     return backup;
   } catch (error) {
     if (error instanceof AutomaticBackupCancelledError) {
       return null;
+    }
+    if (isInMemoryCurrent()) {
+      recordAutomaticBackupStatus({
+        status: "failed",
+        message:
+          error instanceof Error && error.message
+            ? error.message
+            : "The automatic local backup failed.",
+        updatedAt: new Date(),
+      });
     }
     throw error;
   }

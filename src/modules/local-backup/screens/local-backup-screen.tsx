@@ -12,11 +12,13 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
+  AlertTriangle,
   Archive,
   CalendarClock,
   Crown,
   Download,
   FileArchive,
+  RefreshCw,
   RotateCcw,
   Share2,
   ShieldCheck,
@@ -213,19 +215,43 @@ export function LocalBackupScreen() {
           <Text style={styles.summaryDescription}>{t("googleDriveBackup.attachmentCoverage")}</Text>
       <View style={styles.summaryCard}>
         <View style={styles.summaryIcon}>
-          <Archive color={theme.colors.primary} size={26} />
+          {backup.listError && !latestBackup ? (
+            <AlertTriangle color={theme.colors.danger} size={24} />
+          ) : (
+            <Archive color={theme.colors.primary} size={26} />
+          )}
         </View>
         <View style={styles.summaryCopy}>
           <Text accessibilityRole="header" style={styles.summaryTitle}>
-            {latestBackup ? "Your latest backup is ready" : "No local backup yet"}
+            {latestBackup
+              ? "Your latest backup is ready"
+              : backup.listError
+                ? "Could not load local backups"
+                : "No local backup yet"}
           </Text>
           <Text selectable style={styles.summaryDescription}>
             {latestBackup
               ? `${formatDateTime(latestBackup.createdAt)} · ${formatFileSize(latestBackup.size)}`
-              : "No backup created yet"}
+              : backup.listError
+                ? backup.listError
+                : "No backup created yet"}
           </Text>
         </View>
-        {latestBackup ? (
+        {backup.listError ? (
+          <Pressable
+            accessibilityLabel="Retry loading local backups"
+            accessibilityRole="button"
+            disabled={busy || backup.operation === "loading"}
+            onPress={() => void backup.refresh()}
+            style={({ pressed }) => [
+              styles.inlineRetryButton,
+              pressed && styles.pressed,
+            ]}
+          >
+            <RefreshCw color={theme.colors.primary} size={16} />
+            <Text style={styles.inlineRetryText}>Retry</Text>
+          </Pressable>
+        ) : latestBackup ? (
           <ShieldCheck color={theme.colors.success} size={22} />
         ) : null}
       </View>
@@ -315,6 +341,53 @@ export function LocalBackupScreen() {
               schedule={backup.config}
             />
           ) : null}
+
+          {(backup.automaticStatus.status === "failed" ||
+            backup.automaticStatus.status === "warning") &&
+          backup.automaticStatus.message ? (
+            <View
+              accessibilityLiveRegion="polite"
+              style={[
+                styles.statusBanner,
+                backup.automaticStatus.status === "failed"
+                  ? styles.statusBannerError
+                  : styles.statusBannerWarning,
+              ]}
+            >
+              <AlertTriangle
+                color={
+                  backup.automaticStatus.status === "failed"
+                    ? theme.colors.danger
+                    : theme.colors.warning
+                }
+                size={18}
+              />
+              <View style={styles.statusBannerCopy}>
+                <Text style={styles.statusBannerTitle}>
+                  {backup.automaticStatus.status === "failed"
+                    ? "Last automatic backup failed"
+                    : "Automatic backup needs attention"}
+                </Text>
+                <Text selectable style={styles.statusBannerText}>
+                  {backup.automaticStatus.message}
+                  {backup.automaticStatus.updatedAt
+                    ? ` (${formatDateTime(backup.automaticStatus.updatedAt)})`
+                    : ""}
+                </Text>
+              </View>
+              <Pressable
+                accessibilityLabel="Dismiss automatic backup status"
+                accessibilityRole="button"
+                onPress={backup.dismissAutomaticStatus}
+                style={({ pressed }) => [
+                  styles.statusDismissButton,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text style={styles.statusDismissText}>Dismiss</Text>
+              </Pressable>
+            </View>
+          ) : null}
         </View>
       </Section>
 
@@ -379,8 +452,25 @@ export function LocalBackupScreen() {
               </Text>
             </View>
 
-            {backup.operation === "loading" ? (
+            {backup.operation === "loading" && backup.backups.length === 0 ? (
               <BackupListSkeleton />
+            ) : backup.listError && backup.backups.length === 0 ? (
+              <View style={styles.emptyCard}>
+                <AlertTriangle color={theme.colors.danger} size={28} />
+                <Text style={styles.emptyTitle}>
+                  Could not load saved backups
+                </Text>
+                <Text selectable style={styles.emptyDescription}>
+                  {backup.listError}
+                </Text>
+                <AppButton
+                  disabled={busy || backup.operation === "loading"}
+                  label="Retry"
+                  leading={<RefreshCw color={theme.colors.onPrimary} size={16} />}
+                  onPress={() => void backup.refresh()}
+                  style={styles.retryActionButton}
+                />
+              </View>
             ) : backup.backups.length === 0 ? (
               <View style={styles.emptyCard}>
                 <FileArchive color={theme.colors.textMuted} size={28} />
@@ -391,31 +481,62 @@ export function LocalBackupScreen() {
                 </Text>
               </View>
             ) : (
-              <FlatList
-                contentContainerStyle={styles.backupListContent}
-                data={backup.backups}
-                keyExtractor={(file) => file.id}
-                renderItem={({ item: file }) => (
-                  <BackupRow
-                    disabled={busy}
-                    file={file}
-                    onDelete={() => {
-                      setRestoreListVisible(false);
-                      setDeleteCandidate(file);
-                    }}
-                    onExport={() => {
-                      setRestoreListVisible(false);
-                      void backup.exportBackup(file);
-                    }}
-                    onRestore={() => {
-                      setRestoreListVisible(false);
-                      beginRestore(file);
-                    }}
-                  />
-                )}
-                showsVerticalScrollIndicator
-                style={styles.backupList}
-              />
+              <>
+                {backup.listError ? (
+                  <View
+                    accessibilityLiveRegion="polite"
+                    style={[styles.statusBanner, styles.statusBannerError]}
+                  >
+                    <AlertTriangle color={theme.colors.danger} size={18} />
+                    <View style={styles.statusBannerCopy}>
+                      <Text style={styles.statusBannerTitle}>
+                        Could not refresh backup list
+                      </Text>
+                      <Text selectable style={styles.statusBannerText}>
+                        {backup.listError}
+                      </Text>
+                    </View>
+                    <Pressable
+                      accessibilityLabel="Retry loading saved backups"
+                      accessibilityRole="button"
+                      disabled={busy || backup.operation === "loading"}
+                      onPress={() => void backup.refresh()}
+                      style={({ pressed }) => [
+                        styles.inlineRetryButton,
+                        pressed && styles.pressed,
+                      ]}
+                    >
+                      <RefreshCw color={theme.colors.primary} size={15} />
+                      <Text style={styles.inlineRetryText}>Retry</Text>
+                    </Pressable>
+                  </View>
+                ) : null}
+                <FlatList
+                  contentContainerStyle={styles.backupListContent}
+                  data={backup.backups}
+                  keyExtractor={(file) => file.id}
+                  renderItem={({ item: file }) => (
+                    <BackupRow
+                      disabled={busy}
+                      file={file}
+                      onDelete={() => {
+                        setRestoreListVisible(false);
+                        setDeleteCandidate(file);
+                      }}
+                      onExport={() => {
+                        setRestoreListVisible(false);
+                        void backup.exportBackup(file);
+                      }}
+                      onRestore={() => {
+                        setRestoreListVisible(false);
+                        beginRestore(file);
+                      }}
+                    />
+                  )}
+                  showsVerticalScrollIndicator
+                  style={styles.backupList}
+                />
+              </>
             )}
           </View>
         </View>
@@ -778,6 +899,67 @@ function createStyles(theme: AppTheme) {
       color: theme.colors.textSecondary,
       fontSize: theme.typography.fontSize.sm,
       lineHeight: theme.typography.lineHeight.sm,
+    },
+    inlineRetryButton: {
+      alignItems: "center",
+      borderColor: theme.colors.border,
+      borderRadius: theme.borderRadius.medium,
+      borderWidth: 1,
+      flexDirection: "row",
+      gap: theme.spacing.xs,
+      justifyContent: "center",
+      minHeight: 44,
+      paddingHorizontal: theme.spacing.md,
+    },
+    inlineRetryText: {
+      color: theme.colors.primary,
+      fontSize: theme.typography.fontSize.xs,
+      fontWeight: theme.typography.fontWeight.semibold,
+    },
+    retryActionButton: {
+      marginTop: theme.spacing.sm,
+      minWidth: 140,
+    },
+    statusBanner: {
+      alignItems: "flex-start",
+      borderTopWidth: 1,
+      flexDirection: "row",
+      gap: theme.spacing.sm,
+      padding: theme.spacing.md,
+    },
+    statusBannerError: {
+      backgroundColor: `${theme.colors.danger}10`,
+      borderColor: `${theme.colors.danger}30`,
+    },
+    statusBannerWarning: {
+      backgroundColor: `${theme.colors.warning}12`,
+      borderColor: `${theme.colors.warning}35`,
+    },
+    statusBannerCopy: {
+      flex: 1,
+      gap: 2,
+      minWidth: 0,
+    },
+    statusBannerTitle: {
+      color: theme.colors.textPrimary,
+      fontSize: theme.typography.fontSize.xs,
+      fontWeight: theme.typography.fontWeight.bold,
+    },
+    statusBannerText: {
+      color: theme.colors.textSecondary,
+      fontSize: theme.typography.fontSize.xs,
+      lineHeight: theme.typography.lineHeight.xs,
+    },
+    statusDismissButton: {
+      alignItems: "center",
+      justifyContent: "center",
+      minHeight: 44,
+      paddingHorizontal: theme.spacing.sm,
+    },
+    statusDismissText: {
+      color: theme.colors.textSecondary,
+      fontSize: theme.typography.fontSize.xs,
+      fontWeight: theme.typography.fontWeight.semibold,
     },
     infoCard: {
       backgroundColor: `${theme.colors.warning}12`,

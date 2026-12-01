@@ -11,11 +11,13 @@ import {
   type CreateBackupArchiveOptions,
 } from "./create-backup-archive.service";
 import { logTelemetryEvent } from "@/infrastructure/telemetry";
+import { emitLocalBackupChanged } from "./local-backup-events";
 
 const SAFETY_BACKUP_RETENTION = 10;
 
 export interface CreateLocalBackupOptions extends CreateBackupArchiveOptions {
   assertBeforeSave?: () => void;
+  sourceId?: string;
 }
 
 export async function createLocalBackup(
@@ -39,6 +41,10 @@ export async function createLocalBackup(
     destination: "local",
     success: true,
     is_scheduled: kind === "automatic",
+  });
+  emitLocalBackupChanged({
+    reason: kind === "automatic" ? "automatic-completed" : "created",
+    sourceId: options?.sourceId,
   });
   return {
     ...result,

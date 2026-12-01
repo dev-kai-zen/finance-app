@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useFocusEffect } from "expo-router";
 
+import { subscribeToDatabaseReplacement } from "@/infrastructure/database";
 import {
   getAutomaticBackupConfig,
 } from "@/modules/local-backup/repositories/local-backup-settings.repository";
@@ -7,6 +9,13 @@ import { listLocalBackupFiles } from "@/modules/local-backup/repositories/local-
 import { configureAutomaticLocalBackup } from "@/modules/local-backup/services/configure-automatic-local-backup.service";
 import { createLocalBackup } from "@/modules/local-backup/services/create-local-backup.service";
 import { deleteLocalBackup } from "@/modules/local-backup/services/delete-local-backup.service";
+import {
+  clearAutomaticBackupStatus,
+  getAutomaticBackupStatus,
+  subscribeToAutomaticBackupStatus,
+  subscribeToLocalBackupChanges,
+  type AutomaticBackupStatus,
+} from "@/modules/local-backup/services/local-backup-events";
 import { pickLocalBackupForRestore } from "@/modules/local-backup/services/pick-local-backup.service";
 import {
   consumeLocalRestoreNotice,
@@ -24,6 +33,9 @@ import type {
   LocalBackupOperation,
   LocalRestoreCandidate,
 } from "@/modules/local-backup/types/backup.types";
+import { scheduleAfterPaint } from "@/utils/schedule-after-paint";
+
+let hookInstanceCounter = 0;
 
 export interface LocalBackupRecordsOnlyPrompt {
   action: "create" | "restore";
@@ -44,12 +56,23 @@ type LocalBackupMutationOperation = Exclude<
 >;
 
 export function useLocalBackup() {
+  const sourceIdRef = useRef<string | null>(null);
+  if (sourceIdRef.current === null) {
+    sourceIdRef.current = `local-backup-hook-${++hookInstanceCounter}`;
+  }
   const [backups, setBackups] = useState<LocalBackupFile[]>([]);
+  const [listError, setListError] = useState<string | null>(null);
   const [config, setConfig] = useState<AutomaticBackupConfig>(() =>
     getAutomaticBackupConfig(),
   );
+  const [automaticStatus, setAutomaticStatus] = useState<AutomaticBackupStatus>(
+    () => getAutomaticBackupStatus(),
+  );
   const configRef = useRef<AutomaticBackupConfig>(config);
   const mountedRef = useRef(true);
+  const isFocusedRef = useRef(false);
+  const dirtyWhileBlurredRef = useRef(false);
+  const pendingRefreshCancelRef = useRef<(() => void) | null>(null);
   const scheduleBackupRunIdRef = useRef(0);
   const activeMutationTokenRef = useRef<number | null>(null);
   const nextMutationTokenRef = useRef(0);
@@ -65,14 +88,23 @@ export function useLocalBackup() {
   const [recordsOnlyPrompt, setRecordsOnlyPrompt] =
     useState<LocalBackupRecordsOnlyPrompt | null>(null);
 
+  const cancelPendingScheduledRefresh = useCallback(() => {
+    if (pendingRefreshCancelRef.current) {
+      pendingRefreshCancelRef.current();
+      pendingRefreshCancelRef.current = null;
+    }
+  }, []);
+
   useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      isFocusedRef.current = false;
+      cancelPendingScheduledRefresh();
       refreshRequestIdRef.current += 1;
       activeMutationTokenRef.current = null;
     };
-  }, []);
+  }, [cancelPendingScheduledRefresh]);
 
   const beginMutation = useCallback(
     (nextOperation: LocalBackupMutationOperation): number | null => {
@@ -93,33 +125,104 @@ export function useLocalBackup() {
     }
   }, []);
 
-  const refresh = useCallback(async (): Promise<void> => {
+  const refresh = useCallback(async (): Promise<boolean> => {
+    cancelPendingScheduledRefresh();
     const requestId = ++refreshRequestIdRef.current;
     setIsLoadingList(true);
     try {
       const listed = await listLocalBackupFiles();
       if (!mountedRef.current || requestId !== refreshRequestIdRef.current) {
-        return;
+        return false;
       }
       setBackups(listed);
+      setListError(null);
       const nextConfig = getAutomaticBackupConfig();
       configRef.current = nextConfig;
       setConfig(nextConfig);
+      return true;
     } catch (error) {
       if (!mountedRef.current || requestId !== refreshRequestIdRef.current) {
-        return;
+        return false;
       }
-      setNotice({ variant: "error", message: getErrorMessage(error) });
+      setListError(getErrorMessage(error));
+      return false;
     } finally {
       if (mountedRef.current && requestId === refreshRequestIdRef.current) {
         setIsLoadingList(false);
       }
     }
-  }, []);
+  }, [cancelPendingScheduledRefresh]);
+
+  const scheduleCoalescedRefresh = useCallback(() => {
+    cancelPendingScheduledRefresh();
+    pendingRefreshCancelRef.current = scheduleAfterPaint(() => {
+      pendingRefreshCancelRef.current = null;
+      if (!mountedRef.current || !isFocusedRef.current) {
+        return;
+      }
+      void refresh();
+    });
+  }, [cancelPendingScheduledRefresh, refresh]);
+
+  useFocusEffect(
+    useCallback(() => {
+      isFocusedRef.current = true;
+      dirtyWhileBlurredRef.current = false;
+      setAutomaticStatus(getAutomaticBackupStatus());
+      scheduleCoalescedRefresh();
+
+      return () => {
+        isFocusedRef.current = false;
+        cancelPendingScheduledRefresh();
+        refreshRequestIdRef.current += 1;
+        if (mountedRef.current) {
+          setIsLoadingList(false);
+        }
+      };
+    }, [cancelPendingScheduledRefresh, scheduleCoalescedRefresh]),
+  );
 
   useEffect(() => {
-    void refresh();
-  }, [refresh]);
+    const unsubscribeStatus = subscribeToAutomaticBackupStatus((nextStatus) => {
+      if (mountedRef.current) {
+        setAutomaticStatus(nextStatus);
+      }
+    });
+    const unsubscribeChanges = subscribeToLocalBackupChanges((event) => {
+      if (!mountedRef.current) return;
+      if (event.sourceId && event.sourceId === sourceIdRef.current) {
+        return;
+      }
+      if (isFocusedRef.current) {
+        scheduleCoalescedRefresh();
+      } else {
+        dirtyWhileBlurredRef.current = true;
+      }
+    });
+    const unsubscribeReplacement = subscribeToDatabaseReplacement(() => {
+      if (!mountedRef.current) return;
+      clearAutomaticBackupStatus();
+      setAutomaticStatus(getAutomaticBackupStatus());
+      if (isFocusedRef.current) {
+        scheduleCoalescedRefresh();
+      } else {
+        dirtyWhileBlurredRef.current = true;
+      }
+    });
+
+    return () => {
+      unsubscribeStatus();
+      unsubscribeChanges();
+      unsubscribeReplacement();
+    };
+  }, [scheduleCoalescedRefresh]);
+
+  const dismissAutomaticStatus = useCallback(() => {
+    clearAutomaticBackupStatus();
+    if (mountedRef.current) {
+      setAutomaticStatus(getAutomaticBackupStatus());
+    }
+  }, []);
 
   const createBackup = useCallback(
     async (
@@ -133,20 +236,31 @@ export function useLocalBackup() {
       try {
         const created = await createLocalBackup(passphrase, "manual", {
           attachmentPolicy: options?.allowRecordsOnly ? "records-only" : "strict",
+          sourceId: sourceIdRef.current ?? undefined,
         });
         if (!mountedRef.current || activeMutationTokenRef.current !== token) {
           return false;
         }
-        await refresh();
+        const refreshed = await refresh();
         if (!mountedRef.current || activeMutationTokenRef.current !== token) {
           return false;
         }
         const isRecordsOnly = created.attachmentCoverage === "legacy-records-only";
+        const protectionLabel = passphrase ? "Password-protected" : "Unprotected";
+        if (!refreshed) {
+          setNotice({
+            variant: "warning",
+            message: isRecordsOnly
+              ? `${protectionLabel} records-only backup was saved in this app (${formatFileSize(created.size)}), but the backup list could not be refreshed. Use Retry to reload the list.`
+              : `${protectionLabel} backup was saved in this app (${formatFileSize(created.size)}), but the backup list could not be refreshed. Use Retry to reload the list.`,
+          });
+          return true;
+        }
         setNotice({
           variant: isRecordsOnly ? "warning" : "success",
           message: isRecordsOnly
-            ? `${passphrase ? "Password-protected" : "Unprotected"} records-only backup saved in this app (${formatFileSize(created.size)}). Receipt and note attachment files were not bundled in this copy.`
-            : `${passphrase ? "Password-protected" : "Unprotected"} backup saved in this app (${formatFileSize(created.size)}). Export a copy if you want it to survive an uninstall.`,
+            ? `${protectionLabel} records-only backup saved in this app (${formatFileSize(created.size)}). Receipt and note attachment files were not bundled in this copy.`
+            : `${protectionLabel} backup saved in this app (${formatFileSize(created.size)}). Export a copy if you want it to survive an uninstall.`,
         });
         return true;
       } catch (error) {
@@ -253,9 +367,21 @@ export function useLocalBackup() {
       if (token === null) return false;
       setNotice(null);
       try {
-        deleteLocalBackup(file.uri);
-        await refresh();
-        return mountedRef.current && activeMutationTokenRef.current === token;
+        deleteLocalBackup(file.uri, {
+          sourceId: sourceIdRef.current ?? undefined,
+        });
+        const refreshed = await refresh();
+        if (!mountedRef.current || activeMutationTokenRef.current !== token) {
+          return false;
+        }
+        if (!refreshed) {
+          setNotice({
+            variant: "warning",
+            message:
+              "Backup deleted, but the backup list could not be refreshed. Use Retry to reload the list.",
+          });
+        }
+        return true;
       } catch (error) {
         if (!mountedRef.current || activeMutationTokenRef.current !== token) {
           return false;
@@ -276,14 +402,16 @@ export function useLocalBackup() {
         ...patch,
       };
       try {
-        const result = configureAutomaticLocalBackup(nextInput);
+        const result = configureAutomaticLocalBackup(nextInput, {
+          sourceId: sourceIdRef.current ?? undefined,
+        });
         configRef.current = result.config;
         setConfig(result.config);
 
         const runId = ++scheduleBackupRunIdRef.current;
         if (result.initialBackupPromise) {
           void result.initialBackupPromise
-            .then(async (createdBackup) => {
+            .then((createdBackup) => {
               if (
                 !mountedRef.current ||
                 runId !== scheduleBackupRunIdRef.current ||
@@ -291,13 +419,10 @@ export function useLocalBackup() {
               ) {
                 return;
               }
-              try {
-                const listed = await listLocalBackupFiles();
-                if (mountedRef.current) {
-                  setBackups(listed);
-                }
-              } catch {
-                // Keep saved schedule state intact if background list refresh fails.
+              if (isFocusedRef.current) {
+                scheduleCoalescedRefresh();
+              } else {
+                dirtyWhileBlurredRef.current = true;
               }
             })
             .catch((error: unknown) => {
@@ -323,18 +448,21 @@ export function useLocalBackup() {
         };
       }
     },
-    [],
+    [scheduleCoalescedRefresh],
   );
 
   return {
+    automaticStatus,
     backups,
     config,
+    listError,
     notice,
     operation,
     recordsOnlyPrompt,
     clearNotice: () => setNotice(null),
     clearRecordsOnlyPrompt: () => setRecordsOnlyPrompt(null),
     createBackup,
+    dismissAutomaticStatus,
     exportBackup,
     pickBackup,
     refresh,

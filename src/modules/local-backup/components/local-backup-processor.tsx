@@ -20,7 +20,8 @@ export function LocalBackupProcessor() {
 
     const runIfDue = () => {
       void runAutomaticLocalBackupIfDue().catch(() => {
-        // The manager screen reports actionable storage errors to the user.
+        // Failures are recorded in the owner-local automatic backup status channel
+        // and surfaced by the Local Backup manager screen.
       });
     };
 

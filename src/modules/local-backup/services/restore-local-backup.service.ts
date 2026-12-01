@@ -18,6 +18,7 @@ import type { BackupNotice } from "@/modules/local-backup/types/backup.types";
 import { readDatabaseBackup } from "@/modules/local-backup/utils/backup-format";
 import { prepareBackupRestore, legacyAttachmentNotice } from "./backup-attachments.service";
 import { createLocalBackup } from "./create-local-backup.service";
+import { clearAutomaticBackupStatus } from "./local-backup-events";
 
 let restoreNotice: BackupNotice | null = null;
 
@@ -72,6 +73,7 @@ export async function restoreLocalBackup(
           replaceResult = await replaceDatabaseFromSnapshot(snapshot);
           databasePublished = true;
           restoreNotice = null;
+          clearAutomaticBackupStatus();
         } catch (error) {
           if (hasRollbackFailure(error)) {
             rollbackFailed = true;

@@ -236,6 +236,15 @@ function createRestoreHarness(t, options = {}) {
     legacyAttachmentNotice: () => '',
   };
 
+  const eventsModule = {
+    getAutomaticBackupStatus: () => ({ status: 'idle', message: null, updatedAt: null }),
+    recordAutomaticBackupStatus: () => {},
+    clearAutomaticBackupStatus: () => {},
+    subscribeToAutomaticBackupStatus: () => () => {},
+    emitLocalBackupChanged: () => {},
+    subscribeToLocalBackupChanges: () => () => {},
+  };
+
   const localRestoreService = loadTs(
     'src/modules/local-backup/services/restore-local-backup.service.ts',
     {
@@ -253,6 +262,7 @@ function createRestoreHarness(t, options = {}) {
           return { attachmentCoverage: options.safetyCoverage ?? 'included' };
         },
       },
+      './local-backup-events': eventsModule,
     },
   );
 
@@ -298,6 +308,18 @@ function createRestoreHarness(t, options = {}) {
     };
     const hookModule = loadTs('src/modules/local-backup/hooks/use-local-backup.ts', {
       react,
+      'expo-router': {
+        useFocusEffect: () => {},
+      },
+      '@/infrastructure/database': {
+        subscribeToDatabaseReplacement: () => () => {},
+      },
+      '@/utils/schedule-after-paint': {
+        scheduleAfterPaint: (fn) => {
+          fn();
+          return () => {};
+        },
+      },
       '@/modules/local-backup/repositories/local-backup-settings.repository': {
         getAutomaticBackupConfig: () => ({
           enabled: false,
@@ -319,6 +341,7 @@ function createRestoreHarness(t, options = {}) {
       '@/modules/local-backup/services/delete-local-backup.service': {
         deleteLocalBackup() {},
       },
+      '@/modules/local-backup/services/local-backup-events': eventsModule,
       '@/modules/local-backup/services/pick-local-backup.service': {
         pickLocalBackupForRestore: async () => null,
       },

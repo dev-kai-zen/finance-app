@@ -125,6 +125,15 @@ function createScheduleHarness(t, options = {}) {
     },
   );
 
+  const eventsModule = {
+    getAutomaticBackupStatus: () => ({ status: 'idle', message: null, updatedAt: null }),
+    recordAutomaticBackupStatus: () => {},
+    clearAutomaticBackupStatus: () => {},
+    subscribeToAutomaticBackupStatus: () => () => {},
+    emitLocalBackupChanged: () => {},
+    subscribeToLocalBackupChanges: () => () => {},
+  };
+
   const configureService = loadTs(
     'src/modules/local-backup/services/configure-automatic-local-backup.service.ts',
     {
@@ -147,6 +156,7 @@ function createScheduleHarness(t, options = {}) {
           return nextDueBackupImpl();
         },
       },
+      './local-backup-events': eventsModule,
     },
   );
 
@@ -182,6 +192,21 @@ function createScheduleHarness(t, options = {}) {
     };
     const hookModule = loadTs('src/modules/local-backup/hooks/use-local-backup.ts', {
       react,
+      'expo-router': {
+        useFocusEffect(fn) {
+          const cleanup = fn();
+          if (typeof cleanup === 'function') cleanups.push(cleanup);
+        },
+      },
+      '@/infrastructure/database': {
+        subscribeToDatabaseReplacement: () => () => {},
+      },
+      '@/utils/schedule-after-paint': {
+        scheduleAfterPaint: (fn) => {
+          fn();
+          return () => {};
+        },
+      },
       '@/modules/local-backup/repositories/local-backup-settings.repository': settingsRepo,
       '@/modules/local-backup/repositories/local-backup-files.repository': {
         listLocalBackupFiles: async () => [...listedBackups],
@@ -193,6 +218,7 @@ function createScheduleHarness(t, options = {}) {
       '@/modules/local-backup/services/delete-local-backup.service': {
         deleteLocalBackup() {},
       },
+      '@/modules/local-backup/services/local-backup-events': eventsModule,
       '@/modules/local-backup/services/pick-local-backup.service': {
         pickLocalBackupForRestore: async () => null,
       },

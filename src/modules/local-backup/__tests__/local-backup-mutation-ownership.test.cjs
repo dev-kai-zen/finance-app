@@ -127,6 +127,18 @@ function createUseLocalBackupHarness(overrides = {}) {
 
   const hookModule = loadTsx('src/modules/local-backup/hooks/use-local-backup.ts', {
     react: mockReact.react,
+    'expo-router': {
+      useFocusEffect: mockReact.react.useEffect,
+    },
+    '@/infrastructure/database': {
+      subscribeToDatabaseReplacement: () => () => {},
+    },
+    '@/utils/schedule-after-paint': {
+      scheduleAfterPaint: (fn) => {
+        fn();
+        return () => {};
+      },
+    },
     '@/modules/local-backup/repositories/local-backup-settings.repository': {
       getAutomaticBackupConfig: () => ({ ...config }),
     },
@@ -154,6 +166,12 @@ function createUseLocalBackupHarness(overrides = {}) {
         counts.delete += 1;
         if (overrides.deleteLocalBackup) return overrides.deleteLocalBackup(uri, counts.delete);
       },
+    },
+    '@/modules/local-backup/services/local-backup-events': {
+      getAutomaticBackupStatus: () => ({ status: 'idle', message: null, updatedAt: null }),
+      clearAutomaticBackupStatus: () => {},
+      subscribeToAutomaticBackupStatus: () => () => {},
+      subscribeToLocalBackupChanges: () => () => {},
     },
     '@/modules/local-backup/services/pick-local-backup.service': {
       pickLocalBackupForRestore: async () => {

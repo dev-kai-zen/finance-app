@@ -47,6 +47,7 @@ function setup() {
     '@/modules/local-backup/utils/backup-format': backups,
     './create-local-backup.service': backups,
     './backup-attachments.service': backups,
+    './local-backup-events': { clearAutomaticBackupStatus() {}, emitLocalBackupChanged() {} },
     '@/modules/local-backup': backups,
     './google-drive-auth.service': { withGoogleDriveAccessToken: async fn => fn('token') },
     'expo-sqlite': {}, 'drizzle-orm/expo-sqlite': {},

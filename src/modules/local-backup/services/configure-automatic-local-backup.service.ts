@@ -13,6 +13,7 @@ import {
   invalidateAutomaticLocalBackups,
   runAutomaticLocalBackupIfDue,
 } from "./automatic-local-backup.service";
+import { emitLocalBackupChanged } from "./local-backup-events";
 
 export interface ConfigureAutomaticLocalBackupResult {
   config: AutomaticBackupConfig;
@@ -21,6 +22,7 @@ export interface ConfigureAutomaticLocalBackupResult {
 
 export function configureAutomaticLocalBackup(
   config: AutomaticBackupConfig,
+  options?: { sourceId?: string },
 ): ConfigureAutomaticLocalBackupResult {
   const isPro = getCurrentProStatus().isPro;
   const effectiveConfig = normalizeAutomaticBackupConfig(
@@ -34,6 +36,11 @@ export function configureAutomaticLocalBackup(
   if (!savedConfig.enabled) {
     invalidateAutomaticLocalBackups();
   }
+
+  emitLocalBackupChanged({
+    reason: "config-changed",
+    sourceId: options?.sourceId,
+  });
 
   queueDebouncedQuickSync();
 

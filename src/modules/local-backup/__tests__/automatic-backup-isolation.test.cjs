@@ -230,6 +230,15 @@ function createIsolationHarness() {
     },
   );
 
+  const eventsModule = {
+    getAutomaticBackupStatus: () => ({ status: 'idle', message: null, updatedAt: null }),
+    recordAutomaticBackupStatus: () => {},
+    clearAutomaticBackupStatus: () => {},
+    subscribeToAutomaticBackupStatus: () => () => {},
+    emitLocalBackupChanged: () => {},
+    subscribeToLocalBackupChanges: () => () => {},
+  };
+
   const createLocalBackupService = loadTs(
     'src/modules/local-backup/services/create-local-backup.service.ts',
     {
@@ -240,6 +249,7 @@ function createIsolationHarness() {
           telemetryCount += 1;
         },
       },
+      './local-backup-events': eventsModule,
     },
   );
 
@@ -267,6 +277,7 @@ function createIsolationHarness() {
       },
       '@/modules/pro': proModule,
       './create-local-backup.service': createLocalBackupService,
+      './local-backup-events': eventsModule,
     },
   );
 
@@ -278,6 +289,7 @@ function createIsolationHarness() {
       '@/modules/local-backup/repositories/local-backup-settings.repository': settingsRepo,
       '@/modules/pro': proModule,
       './automatic-local-backup.service': automaticService,
+      './local-backup-events': eventsModule,
     },
   );
 
@@ -286,6 +298,7 @@ function createIsolationHarness() {
     {
       '../repositories/local-backup-files.repository': filesRepo,
       './automatic-local-backup.service': automaticService,
+      './local-backup-events': eventsModule,
     },
   );
 
@@ -299,6 +312,7 @@ function createIsolationHarness() {
       '@/modules/local-backup/utils/backup-format': backupFormatStub,
       './backup-attachments.service': backupAttachmentsStub,
       './create-local-backup.service': createLocalBackupService,
+      './local-backup-events': eventsModule,
     },
   );
 

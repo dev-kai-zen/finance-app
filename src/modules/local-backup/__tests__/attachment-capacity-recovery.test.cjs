@@ -562,6 +562,18 @@ test("LB-F05: useLocalBackup opens explicit records-only consent for portable-at
 
   const imports = {
     react,
+    "expo-router": {
+      useFocusEffect: react.useEffect,
+    },
+    "@/infrastructure/database": {
+      subscribeToDatabaseReplacement: () => () => {},
+    },
+    "@/utils/schedule-after-paint": {
+      scheduleAfterPaint: (fn) => {
+        fn();
+        return () => {};
+      },
+    },
     "@/modules/local-backup/repositories/local-backup-settings.repository": {
       getAutomaticBackupConfig: () => ({
         enabled: false,
@@ -606,6 +618,12 @@ test("LB-F05: useLocalBackup opens explicit records-only consent for portable-at
     },
     "@/modules/local-backup/services/delete-local-backup.service": {
       deleteLocalBackup: async () => {},
+    },
+    "@/modules/local-backup/services/local-backup-events": {
+      getAutomaticBackupStatus: () => ({ status: "idle", message: null, updatedAt: null }),
+      clearAutomaticBackupStatus: () => {},
+      subscribeToAutomaticBackupStatus: () => () => {},
+      subscribeToLocalBackupChanges: () => () => {},
     },
     "@/modules/local-backup/services/pick-local-backup.service": {
       pickLocalBackupForRestore: async () => null,
