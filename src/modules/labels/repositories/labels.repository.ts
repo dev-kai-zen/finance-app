@@ -188,3 +188,33 @@ export function countLabelUsage(
     .get();
   return row?.count ?? 0;
 }
+
+export interface SearchLabelRow {
+  id: string;
+  name: string;
+  color: string | null;
+}
+
+/** Bounded read-only search projection for Global Search (skips usage-count subqueries). */
+export function findSearchLabelRows(
+  term: string,
+  limit: number = 8,
+  context: DbContext = db,
+): SearchLabelRow[] {
+  return context
+    .select({
+      id: labels.id,
+      name: labels.name,
+      color: labels.color,
+    })
+    .from(labels)
+    .where(
+      and(
+        eq(labels.isArchived, false),
+        sql`lower(${labels.name}) LIKE ${term} ESCAPE '\\'`,
+      ),
+    )
+    .orderBy(asc(labels.sortOrder), asc(labels.name), asc(labels.id))
+    .limit(limit)
+    .all();
+}

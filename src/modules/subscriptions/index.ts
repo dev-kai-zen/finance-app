@@ -63,3 +63,9 @@ export type {
   SubscriptionStatus,
 } from "./types/subscription.types";
 export type { SubscriptionsScreenProps } from "./screens/subscriptions-screen";
+
+export const searchSubscriptions = deferFunction(
+  () => require("./services/search-subscriptions.service").searchSubscriptions,
+) as typeof import("./services/search-subscriptions.service").searchSubscriptions;
+
+export type { SubscriptionSearchResult } from "./services/search-subscriptions.service";

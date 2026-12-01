@@ -147,20 +147,31 @@ function createHookHarness(file, imports) {
 }
 
 const DOMAIN_DEFS = [
-  ["accounts", "useAccounts", "search.sectionAccounts"],
-  ["categories", "useCategories", "search.sectionCategories"],
-  ["budgets", "useBudgets", "search.sectionBudgets"],
-  ["goals", "useGoals", "search.sectionGoals"],
-  ["notes", "useNotes", "search.sectionNotes"],
-  ["scheduled-transactions", "useScheduledTransactions", "search.sectionSchedules"],
-  ["labels", "useLabels", "search.sectionLabels"],
-  ["subscriptions", "useSubscriptions", "search.sectionSubscriptions"],
+  ["accounts", "searchAccounts", "search.sectionAccounts"],
+  ["pockets", "searchPockets", "search.sectionPockets"],
+  ["categories", "searchCategories", "search.sectionCategories"],
+  ["budgets", "searchBudgets", "search.sectionBudgets"],
+  ["goals", "searchGoals", "search.sectionGoals"],
+  ["notes", "searchNotes", "search.sectionNotes"],
+  ["schedules", "searchScheduledTransactions", "search.sectionSchedules"],
+  ["labels", "searchLabels", "search.sectionLabels"],
+  ["subscriptions", "searchSubscriptions", "search.sectionSubscriptions"],
 ];
 
 function createSearchHarness() {
-  const txCalls = [];
-  const refreshCalls = [];
-  let txError = null;
+  const callCounts = {
+    transactions: 0,
+    accounts: 0,
+    pockets: 0,
+    categories: 0,
+    budgets: 0,
+    goals: 0,
+    notes: 0,
+    schedules: 0,
+    labels: 0,
+    subscriptions: 0,
+  };
+  const domainErrors = {};
   let txRows = [
     {
       id: "tx-1",
@@ -172,65 +183,26 @@ function createSearchHarness() {
     },
   ];
 
-  const domainState = {
-    accounts: {
-      accounts: [{ id: "acc-1", name: "Match account", currencyCode: "PHP" }],
-      pockets: [{ id: "poc-1", name: "Match pocket", accountId: "acc-1" }],
-      loading: false,
-      error: null,
-    },
-    categories: {
-      categories: [{ id: "cat-1", name: "Match category", type: "expense" }],
-      loading: false,
-      error: null,
-    },
-    budgets: {
-      budgets: [{ id: "bud-1", categoryId: "cat-1", amountMinorUnits: 100, currencyCode: "PHP" }],
-      loading: false,
-      error: null,
-    },
-    goals: {
-      goals: [{ id: "goal-1", name: "Match goal", targetAmountMinorUnits: 500, currencyCode: "PHP" }],
-      loading: false,
-      error: null,
-    },
-    notes: {
-      notes: [{ id: "note-1", title: "Match note", content: "Body" }],
-      loading: false,
-      error: null,
-    },
-    "scheduled-transactions": {
-      schedules: [
-        {
-          id: "sched-1",
-          name: "Match schedule",
-          frequency: "monthly",
-          amountMinorUnits: 100,
-          accountId: "acc-1",
-        },
-      ],
-      loading: false,
-      error: null,
-    },
-    labels: {
-      labels: [{ id: "lbl-1", name: "Match label" }],
-      loading: false,
-      error: null,
-    },
-    subscriptions: {
-      subscriptions: [
-        {
-          id: "sub-1",
-          name: "Match subscription",
-          status: "active",
-          billingCycle: "monthly",
-          amountMinorUnits: 100,
-          currencyCode: "PHP",
-        },
-      ],
-      loading: false,
-      error: null,
-    },
+  const domainRows = {
+    accounts: [{ id: "acc-1", name: "Match account", currencyCode: "PHP", accountTypeName: "Bank" }],
+    pockets: [{ id: "poc-1", name: "Match pocket", accountId: "acc-1", accountName: "Match account" }],
+    categories: [{ id: "cat-1", name: "Match category", type: "expense" }],
+    budgets: [{ id: "bud-1", categoryId: "cat-1", categoryName: "Match category", amountMinorUnits: 100, currencyCode: "PHP" }],
+    goals: [{ id: "goal-1", name: "Match goal", targetAmountMinorUnits: 500, currencyCode: "PHP" }],
+    notes: [{ id: "note-1", title: "Match note", contentPreview: "Body", color: null }],
+    schedules: [{ id: "sched-1", name: "Match schedule", note: null, frequency: "monthly", amountMinorUnits: 100, currencyCode: "PHP" }],
+    labels: [{ id: "lbl-1", name: "Match label", color: null }],
+    subscriptions: [{ id: "sub-1", name: "Match subscription", status: "active", billingCycle: "monthly", amountMinorUnits: 100, currencyCode: "PHP", nextRenewalDate: new Date(2026, 2, 1), archivedAt: null, color: null }],
+  };
+
+  const makeDomainFn = (key) => (query, limit) => {
+    callCounts[key] += 1;
+    assert.equal(limit, 8);
+    if (domainErrors[key]) throw domainErrors[key];
+    if (query === "zzzznothing") {
+      return key === "transactions" ? txRows.filter((r) => r.name.includes(query)) : [];
+    }
+    return key === "transactions" ? txRows : domainRows[key];
   };
 
   const t = (key, params) =>
@@ -253,26 +225,19 @@ function createSearchHarness() {
       ],
       SUGGESTED_SHORTCUT_IDS: ["suggested"],
     },
-    "@/modules/transactions": {
-      searchTransactions(query, limit) {
-        txCalls.push({ query, limit });
-        if (txError) throw txError;
-        return txRows;
-      },
+    "@/modules/transactions": { searchTransactions: makeDomainFn("transactions") },
+    "@/modules/accounts": {
+      searchAccounts: makeDomainFn("accounts"),
+      searchPockets: makeDomainFn("pockets"),
     },
+    "@/modules/categories": { searchCategories: makeDomainFn("categories") },
+    "@/modules/budgets": { searchBudgets: makeDomainFn("budgets") },
+    "@/modules/goals": { searchGoals: makeDomainFn("goals") },
+    "@/modules/notes": { searchNotes: makeDomainFn("notes") },
+    "@/modules/scheduled-transactions": { searchScheduledTransactions: makeDomainFn("schedules") },
+    "@/modules/labels": { searchLabels: makeDomainFn("labels") },
+    "@/modules/subscriptions": { searchSubscriptions: makeDomainFn("subscriptions") },
   };
-
-  for (const [moduleName, hookName] of DOMAIN_DEFS) {
-    const refresh = () => {
-      refreshCalls.push(moduleName);
-      domainState[moduleName].error = null;
-    };
-    const impl = () => ({ ...domainState[moduleName], refresh });
-    imports["@/modules/" + moduleName] =
-      hookName === "useBudgets"
-        ? { useBudgets: (_date, _options) => impl() }
-        : { [hookName]: (_options) => impl() };
-  }
 
   const h = createHookHarness("../hooks/use-general-search.ts", imports);
   let query = "";
@@ -280,11 +245,10 @@ function createSearchHarness() {
 
   return {
     ...h,
-    txCalls,
-    refreshCalls,
-    domainState,
+    callCounts,
+    domainErrors,
     setTxError(err) {
-      txError = err;
+      domainErrors.transactions = err;
     },
     setTxRows(rows) {
       txRows = rows;
@@ -315,7 +279,8 @@ test("GSQE-F02: transaction SQL error resolves loading, exposes error, and recov
   assert.equal(failed.error, "search.errorSubtitle");
   assert.deepEqual(Array.from(failed.failedSections), ["search.sectionTransactions"]);
   assert.equal(failed.sections.length, 0);
-  assert.equal(h.txCalls.length, 1);
+  assert.equal(h.callCounts.transactions, 1);
+  assert.equal(h.callCounts.notes, 1);
 
   // Now simulate recovery and tap Retry
   h.setTxError(null);
@@ -333,15 +298,14 @@ test("GSQE-F02: transaction SQL error resolves loading, exposes error, and recov
   failed.retry();
   const retrying = h.render();
   assert.equal(retrying.loading, true);
-  // Retry should run immediately after paint (no 150ms debounce wait) and not refresh healthy domains
-  assert.equal(h.refreshCalls.length, 0);
   assert.equal(h.pending, 1);
   const recovered = await h.paint();
 
   assert.equal(recovered.loading, false);
   assert.equal(recovered.error, null);
   assert.deepEqual(Array.from(recovered.failedSections), []);
-  assert.equal(h.txCalls.length, 2);
+  assert.equal(h.callCounts.transactions, 2, "Retry must re-run failed transactions search");
+  assert.equal(h.callCounts.notes, 1, "Retry must NOT re-run healthy domains");
   assert.equal(recovered.sections.length, 1);
   assert.equal(recovered.sections[0].category, "transaction");
   assert.equal(recovered.sections[0].data[0].id, "user_tx_tx-recovered");
@@ -349,39 +313,47 @@ test("GSQE-F02: transaction SQL error resolves loading, exposes error, and recov
   h.unmount();
 });
 
-test("GSQE-F02: each domain hook error surfaces truthfully, preserves partial results, and retries only failed domains", async () => {
-  for (const [moduleName, _hookName, sectionKey] of DOMAIN_DEFS) {
+test("GSQE-F02: each domain service error surfaces truthfully, preserves partial results, and retries only failed domains", async () => {
+  for (const [domainKey, _fnName, sectionKey] of DOMAIN_DEFS) {
     const h = createSearchHarness();
-    h.domainState[moduleName].error = `Failed to load ${moduleName}`;
+    h.domainErrors[domainKey] = new Error(`Failed to search ${domainKey}`);
 
     h.render("match");
     h.advance(150);
     const partial = await h.paint();
 
-    assert.equal(partial.loading, false, `${moduleName}: must not stay loading`);
-    assert.equal(partial.error, "search.errorSubtitle", `${moduleName}: must expose error`);
+    assert.equal(partial.loading, false, `${domainKey}: must not stay loading`);
+    assert.equal(partial.error, "search.errorSubtitle", `${domainKey}: must expose error`);
     assert.deepEqual(Array.from(partial.failedSections), [sectionKey]);
     assert.ok(
       partial.sections.length > 0,
-      `${moduleName}: remaining healthy sections stay visible (Q-GSQE01)`,
+      `${domainKey}: remaining healthy sections stay visible (Q-GSQE01)`,
     );
 
-    const txCountBeforeRetry = h.txCalls.length;
+    const countsBefore = { ...h.callCounts };
+    h.domainErrors[domainKey] = null;
     partial.retry();
-    assert.deepEqual(
-      h.refreshCalls,
-      [moduleName],
-      `${moduleName}: retry must refresh only the failed domain`,
-    );
-    assert.equal(
-      h.txCalls.length,
-      txCountBeforeRetry,
-      `${moduleName}: retry must not re-run healthy transaction SQL`,
-    );
+    h.render();
+    assert.equal(h.pending, 1);
+    const recovered = await h.paint();
 
-    const recovered = h.render();
     assert.equal(recovered.error, null);
     assert.deepEqual(Array.from(recovered.failedSections), []);
+    for (const key of Object.keys(h.callCounts)) {
+      if (key === domainKey) {
+        assert.equal(
+          h.callCounts[key],
+          countsBefore[key] + 1,
+          `${domainKey}: retry must re-run the failed domain`,
+        );
+      } else {
+        assert.equal(
+          h.callCounts[key],
+          countsBefore[key],
+          `${domainKey}: retry must not re-run healthy domain ${key}`,
+        );
+      }
+    }
     h.unmount();
   }
 });

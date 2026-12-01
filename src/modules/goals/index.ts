@@ -70,3 +70,9 @@ export type {
   GoalSummaryStats,
 } from "./types/goal.types";
 export type { GoalFilter } from "./hooks/use-goals";
+
+export const searchGoals = deferFunction(
+  () => require("./services/search-goals.service").searchGoals,
+) as typeof import("./services/search-goals.service").searchGoals;
+
+export type { GoalSearchResult } from "./services/search-goals.service";

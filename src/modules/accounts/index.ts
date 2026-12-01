@@ -209,3 +209,16 @@ export const AccountSearchBox = deferComponent(
   () => require("./components/account-search-box").AccountSearchBox,
   "AccountSearchBox",
 ) as typeof import("./components/account-search-box").AccountSearchBox;
+
+export const searchAccounts = deferFunction(
+  () => require("./services/search-accounts.service").searchAccounts,
+) as typeof import("./services/search-accounts.service").searchAccounts;
+
+export const searchPockets = deferFunction(
+  () => require("./services/search-accounts.service").searchPockets,
+) as typeof import("./services/search-accounts.service").searchPockets;
+
+export type {
+  AccountSearchResult,
+  PocketSearchResult,
+} from "./services/search-accounts.service";

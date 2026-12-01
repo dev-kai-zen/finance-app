@@ -166,3 +166,11 @@ export type {
 } from "./types/scheduled-transaction.types";
 export type { CalendarScheduleOccurrence } from "./services/get-calendar-schedules.service";
 
+export const searchScheduledTransactions = deferFunction(
+  () =>
+    require("./services/search-scheduled-transactions.service")
+      .searchScheduledTransactions,
+) as typeof import("./services/search-scheduled-transactions.service").searchScheduledTransactions;
+
+export type { ScheduledTransactionSearchResult } from "./services/search-scheduled-transactions.service";
+

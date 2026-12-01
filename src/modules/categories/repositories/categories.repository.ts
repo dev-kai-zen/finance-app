@@ -1,5 +1,5 @@
-import { and, asc, eq, inArray, isNull, ne, notInArray } from "drizzle-orm";
-import type { DbContext } from "@/infrastructure/database/client";
+import { and, asc, eq, inArray, isNull, ne, notInArray, sql } from "drizzle-orm";
+import { db as defaultDb, type DbContext } from "@/infrastructure/database/client";
 import { categories, hexColors } from "@/infrastructure/database/schema";
 import { isProtectedCategoryId } from "../constants/categories.constants";
 import type { Category, CategoryInput, CategoryType } from "../types/category.types";
@@ -447,4 +447,35 @@ export async function getNextCategorySortOrder(
   }
 
   return newGroupSortOrder;
+}
+
+export interface SearchCategoryRow {
+  id: string;
+  name: string;
+  type: CategoryType;
+}
+
+/** Bounded read-only search projection for Global Search. */
+export function findSearchCategoryRows(
+  term: string,
+  limit: number = 8,
+  context: DbContext = defaultDb,
+): SearchCategoryRow[] {
+  const rows = context
+    .select({
+      id: categories.id,
+      name: categories.name,
+      type: categories.type,
+    })
+    .from(categories)
+    .where(sql`lower(${categories.name}) LIKE ${term} ESCAPE '\\'`)
+    .orderBy(asc(categories.sortOrder), asc(categories.name), asc(categories.id))
+    .limit(limit)
+    .all();
+
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    type: row.type as CategoryType,
+  }));
 }

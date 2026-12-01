@@ -3,8 +3,8 @@
 **Date:** December 1, 2026 — Asia/Manila  
 **Reviewed commit:** `781ab42b411fa84553b0873885bebe27c8da43a3`  
 **Working tree:** Clean at the start. This audit adds only this report.  
-**Stage:** Remediation in progress (`GSQE-F01`/`Q-GSQE05` and `GSQE-F02`/`Q-GSQE01` fixed and verified by durable host regressions; `GSQE-F03`–`GSQE-F09` and `GSQE-V01` remain open).  
-**Result:** **NOT READY FOR FEATURE SIGN-OFF.** The P1 financial edit-round-trip defect (`GSQE-F01`) and Search error-recovery defect (`GSQE-F02`) are fixed; Search scaling/presentation issues and Quick Entry lifecycle issues (`GSQE-F03`–`GSQE-F09`) remain open. Native interaction, containment, accessibility and release-device performance remain unverified.
+**Stage:** Remediation in progress (`GSQE-F01`/`Q-GSQE05`, `GSQE-F02`/`Q-GSQE01`, and `GSQE-F03` fixed and verified by durable SQLite/host regressions; `GSQE-F04`–`GSQE-F09` and `GSQE-V01` remain open).  
+**Result:** **NOT READY FOR FEATURE SIGN-OFF.** The P1 financial edit-round-trip defect (`GSQE-F01`), Search error-recovery defect (`GSQE-F02`), and unbounded Search domain-hydration defect (`GSQE-F03`) are fixed; Quick Entry lifecycle/preset issues and Search presentation/localization/layout issues (`GSQE-F04`–`GSQE-F09`) remain open. Native interaction, containment, accessibility and release-device performance remain unverified.
 
 This documentation-only review follows [AUDIT_CHECKLIST.md](../AUDIT_CHECKLIST.md) and [AGENTS.md](../../AGENTS.md), Sections 17–21. No production code, permanent tests, dependencies, migrations, release notes, versions or commits changed. Disposable probes are preserved in Appendix A. Source-confirmed paths, executed host reproductions, policy questions and native risks are distinguished throughout.
 
@@ -152,12 +152,25 @@ These are investigation results, not implemented fixes. Each entry answers AGENT
    - Added localized `search.errorTitle`, `search.errorSubtitle`, `search.partialErrorTitle`, and `search.partialErrorSections` strings in `en.ts`, `fil.ts`, and `es.ts` (reusing `common.retry`).
    - Added durable hook + rendered-modal regression suite [search-error-recovery.test.cjs](../../src/modules/search/__tests__/search-error-recovery.test.cjs) (4/4 passing; 18/18 passing alongside `search.test.cjs`; all `useGeneralSearch` tests in `search-loading.test.cjs` passing; `npx tsc --noEmit` exit 0). Release notes intentionally skipped per user instruction; native visual/large-text confirmation remains part of §7 device verification.
 
-### GSQE-F03 — P2: bounded transaction hits hide unbounded domain work
+### GSQE-F03 — P2 [FIXED]: bounded transaction hits hide unbounded domain work
 
 1. **Actual problem:** One query can hydrate 10,000 notes and build 10,000 note result objects. Actual Notes repository performs 21 statements and takes 147.89ms on the host fixture. This carries forward the earlier §13 scaling concern with concrete evidence.
 2. **Cause/path:** [Search feature hooks](../../src/modules/search/hooks/use-general-search.ts:59) load full Accounts/Budgets/Goals/Notes/etc. datasets. [useNotes](../../src/modules/notes/hooks/use-notes.ts) is never given the global query: it invokes unbounded `listNotes({ search: undefined })`, including bodies and 500-ID attachment hydration chunks; Search filters afterward. Balance/progress/status computations are also performed for fields Search does not show. Section construction is O(total loaded content), even when loading hides it.
 3. **Smallest reasonable fix:** Add focused bounded read/search capabilities in owning modules and export public services. Start with measured Notes hydration and unnecessary finance summaries; pass query/limit into SQL and return only needed preview fields. Keep a separate complete export/management path. Extend existing repositories; a generic search index/framework is not justified without measurements and a search-semantics decision.
 4. **Regression proof:** Migrated SQLite fixtures at 1k/10k+ records: assert SQL LIMIT, projected fields, literal wildcard semantics, deterministic ordering ending in id, bounded result/statement counts, no attachment hydration for simple previews, and query plans. Reconcile transfer/split/currency fields against baseline. Measure whole-modal SQL and native typing/scrolling, not just the eight-transaction path.
+5. **Resolution (FIXED — December 1, 2026):**
+   - Extracted shared `escapeSqlLikeTerm` into [sql-like.ts](../../src/utils/sql-like.ts) (reused by `search-transactions.service.ts`) so every search domain uses literal `LIKE ... ESCAPE '\'` matching.
+   - Added focused, bounded, read-only public search services (projected preview fields, deterministic `ORDER BY ... id ASC`, SQL `LIMIT 8`, zero attachment/balance/spending/progress/burn-rate/usage-count side queries) across all owning modules and exported them via each module's `index.ts`:
+     - `searchNotes` (`@/modules/notes`, SQL `substr(content, 1, 80)` preview, zero `note_attachments` queries)
+     - `searchAccounts` & `searchPockets` (`@/modules/accounts`, zero ledger balance scans)
+     - `searchCategories` (`@/modules/categories`)
+     - `searchBudgets` (`@/modules/budgets`, single join with `categories`, zero duplicate `useCategories` or spending batch scans)
+     - `searchGoals` (`@/modules/goals`, zero `goal_accounts`/`goal_pockets` or progress scans)
+     - `searchSubscriptions` (`@/modules/subscriptions`, archived parity preserved, zero burn-rate or payment queries)
+     - `searchScheduledTransactions` (`@/modules/scheduled-transactions`, archived parity preserved, strictly read-only)
+     - `searchLabels` (`@/modules/labels`, active-only parity preserved, zero `transaction_labels` usage subqueries)
+   - Refactored [useGeneralSearch](../../src/modules/search/hooks/use-general-search.ts) to remove all 8 mounted management hooks and execute the 10 bounded public search services inside a single 150ms-debounced, after-paint, cancellable pass with per-domain `try / catch` isolation and targeted `retry()` (`GSQE-F02`/`Q-GSQE01` preserved). Full management/export paths remain unchanged.
+   - Added migrated SQLite scale/parity suite [bounded-search-sql.test.cjs](../../src/modules/search/__tests__/bounded-search-sql.test.cjs) (1,500+ 2KB notes + mixed records: asserts 1 SQL statement per domain, 10 statements total across all 10 domains, `LIMIT 8`, `<=80`-char note snippet, zero attachment/ledger side queries, archived parity, and literal `%`/`_`/`\` escaping). Validated 25/25 passing across `bounded-search-sql`, `search-error-recovery`, `search`, and `search-transactions`, all `useGeneralSearch` tests in `search-loading.test.cjs` passing, and `npx tsc --noEmit` exit 0. Release notes skipped per user instruction; native 1k/10k typing/scrolling profiling remains part of final device sign-off.
 
 ### GSQE-F04 — P2: pending transitions survive Close
 

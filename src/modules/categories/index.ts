@@ -96,3 +96,9 @@ export const resolveImportedCategory = deferFunction(
 export const seedDefaultCategoriesIfEmpty = deferFunction(
   () => require("./services/seed-default-categories.service").seedDefaultCategoriesIfEmpty,
 ) as typeof import("./services/seed-default-categories.service").seedDefaultCategoriesIfEmpty;
+
+export const searchCategories = deferFunction(
+  () => require("./services/search-categories.service").searchCategories,
+) as typeof import("./services/search-categories.service").searchCategories;
+
+export type { CategorySearchResult } from "./services/search-categories.service";

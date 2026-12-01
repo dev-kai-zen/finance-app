@@ -37,3 +37,4 @@ export type {
 } from "./types/label.types";
 
 export { resolveImportLabels } from "./services/resolve-import-labels.service";
+export { searchLabels, type LabelSearchResult } from "./services/search-labels.service";

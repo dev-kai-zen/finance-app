@@ -258,3 +258,61 @@ export function listSubscriptionPaymentsBySubscriptionId(
     .orderBy(desc(subscriptionPayments.paidAt))
     .all();
 }
+
+export interface SearchSubscriptionRow {
+  id: string;
+  name: string;
+  status: SubscriptionStatus;
+  billingCycle: SubscriptionItem["billingCycle"];
+  amountMinorUnits: number;
+  currencyCode: string;
+  nextRenewalDate: Date;
+  archivedAt: Date | null;
+  color: string | null;
+}
+
+/** Bounded read-only search projection for Global Search (includes archived; skips burn-rate math). */
+export function findSearchSubscriptionRows(
+  term: string,
+  limit: number = 8,
+  context: DbContext = db,
+): SearchSubscriptionRow[] {
+  const rows = context
+    .select({
+      id: subscriptions.id,
+      name: subscriptions.name,
+      status: subscriptions.status,
+      billingCycle: subscriptions.billingCycle,
+      amountMinorUnits: subscriptions.amountMinorUnits,
+      currencyCode: subscriptions.currencyCode,
+      nextRenewalDate: subscriptions.nextRenewalDate,
+      archivedAt: subscriptions.archivedAt,
+      color: subscriptions.color,
+    })
+    .from(subscriptions)
+    .leftJoin(categories, eq(subscriptions.categoryId, categories.id))
+    .leftJoin(accounts, eq(subscriptions.accountId, accounts.id))
+    .where(
+      sql`(
+        lower(${subscriptions.name}) LIKE ${term} ESCAPE '\\'
+        OR lower(coalesce(${subscriptions.notes}, '')) LIKE ${term} ESCAPE '\\'
+        OR lower(coalesce(${categories.name}, '')) LIKE ${term} ESCAPE '\\'
+        OR lower(coalesce(${accounts.name}, '')) LIKE ${term} ESCAPE '\\'
+        OR lower(${subscriptions.status}) LIKE ${term} ESCAPE '\\'
+        OR lower(${subscriptions.billingCycle}) LIKE ${term} ESCAPE '\\'
+      )`,
+    )
+    .orderBy(
+      sql`CASE WHEN ${subscriptions.archivedAt} IS NULL THEN 0 ELSE 1 END`,
+      asc(subscriptions.nextRenewalDate),
+      asc(subscriptions.id),
+    )
+    .limit(limit)
+    .all();
+
+  return rows.map((row) => ({
+    ...row,
+    status: row.status as SubscriptionStatus,
+    billingCycle: row.billingCycle as SubscriptionItem["billingCycle"],
+  }));
+}

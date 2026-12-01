@@ -1,8 +1,9 @@
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { db, type DbContext } from "@/infrastructure/database/client";
 import { getCurrencyPreferences } from "@/modules/currencies";
 import {
   budgetMonthlyTargets,
+  categories,
   categoryBudgets,
 } from "@/infrastructure/database/schema";
 import type {
@@ -276,4 +277,34 @@ export function toggleCategoryBudgetInContext(
     })
     .where(eq(categoryBudgets.id, id))
     .run();
+}
+
+export interface SearchBudgetRow {
+  id: string;
+  categoryId: string;
+  categoryName: string;
+  amountMinorUnits: number;
+  currencyCode: string;
+}
+
+/** Bounded read-only search projection for Global Search (skips spending/status calculations). */
+export function findSearchBudgetRows(
+  term: string,
+  limit: number = 8,
+  context: DbContext = db,
+): SearchBudgetRow[] {
+  return context
+    .select({
+      id: categoryBudgets.id,
+      categoryId: categoryBudgets.categoryId,
+      categoryName: categories.name,
+      amountMinorUnits: categoryBudgets.amountMinorUnits,
+      currencyCode: categoryBudgets.currencyCode,
+    })
+    .from(categoryBudgets)
+    .innerJoin(categories, eq(categoryBudgets.categoryId, categories.id))
+    .where(sql`lower(${categories.name}) LIKE ${term} ESCAPE '\\'`)
+    .orderBy(asc(categories.name), asc(categoryBudgets.id))
+    .limit(limit)
+    .all();
 }

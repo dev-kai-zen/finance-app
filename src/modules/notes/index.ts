@@ -31,3 +31,4 @@ export type {
 } from "./types/note.types";
 
 export { getNoteBackupAttachments, rebindNoteBackupAttachments, getNoteBackupAttachmentUri } from "./services/backup-attachments.service";
+export { searchNotes, type NoteSearchResult } from "./services/search-notes.service";

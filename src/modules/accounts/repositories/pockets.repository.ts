@@ -1,6 +1,6 @@
 import { and, asc, eq, ne, sql } from "drizzle-orm";
 import { db, type DbContext } from "@/infrastructure/database/client";
-import { pockets } from "@/infrastructure/database/schema";
+import { accounts, pockets } from "@/infrastructure/database/schema";
 import type { NewPocket, Pocket } from "@/modules/accounts/types/account.types";
 
 export function listPockets(context: DbContext = db): Pocket[] {
@@ -56,4 +56,32 @@ export function deletePocketsForAccount(
 
 export function deletePocketRecord(id: string, context: DbContext = db): void {
   context.delete(pockets).where(eq(pockets.id, id)).run();
+}
+
+export interface SearchPocketRow {
+  id: string;
+  accountId: string;
+  name: string;
+  accountName: string | null;
+}
+
+/** Bounded read-only search projection for Global Search (skips pocket balance scans). */
+export function findSearchPocketRows(
+  term: string,
+  limit: number = 8,
+  context: DbContext = db,
+): SearchPocketRow[] {
+  return context
+    .select({
+      id: pockets.id,
+      accountId: pockets.accountId,
+      name: pockets.name,
+      accountName: accounts.name,
+    })
+    .from(pockets)
+    .leftJoin(accounts, eq(pockets.accountId, accounts.id))
+    .where(sql`lower(${pockets.name}) LIKE ${term} ESCAPE '\\'`)
+    .orderBy(asc(pockets.accountId), asc(pockets.sortOrder), asc(pockets.name), asc(pockets.id))
+    .limit(limit)
+    .all();
 }

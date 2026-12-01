@@ -219,3 +219,30 @@ export function newGoalRecordId(context: DbContext = db): string {
     `goal_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`
   );
 }
+
+export interface SearchGoalRow {
+  id: string;
+  name: string;
+  targetAmountMinorUnits: number;
+  currencyCode: string;
+}
+
+/** Bounded read-only search projection for Global Search (skips linked-balance progress scans). */
+export function findSearchGoalRows(
+  term: string,
+  limit: number = 8,
+  context: DbContext = db,
+): SearchGoalRow[] {
+  return context
+    .select({
+      id: goals.id,
+      name: goals.name,
+      targetAmountMinorUnits: goals.targetAmountMinorUnits,
+      currencyCode: goals.currencyCode,
+    })
+    .from(goals)
+    .where(sql`lower(${goals.name}) LIKE ${term} ESCAPE '\\'`)
+    .orderBy(asc(goals.sortOrder), desc(goals.createdAt), asc(goals.id))
+    .limit(limit)
+    .all();
+}

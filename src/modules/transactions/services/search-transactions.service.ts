@@ -1,5 +1,8 @@
 import { db, type DbContext } from "@/infrastructure/database/client";
+import { escapeSqlLikeTerm } from "@/utils/sql-like";
 import { findSearchTransactionsRows } from "../repositories/transactions.repository";
+
+export { escapeSqlLikeTerm };
 
 export interface TransactionSearchResult {
   id: string;
@@ -10,15 +13,6 @@ export interface TransactionSearchResult {
   amountMinorUnits: number;
   currencyCode: string;
   type: string;
-}
-
-export function escapeSqlLikeTerm(raw: string): string {
-  return `%${raw
-    .trim()
-    .toLowerCase()
-    .replace(/\\/g, "\\\\")
-    .replace(/%/g, "\\%")
-    .replace(/_/g, "\\_")}%`;
 }
 
 export function searchTransactions(

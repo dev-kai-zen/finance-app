@@ -43,6 +43,39 @@ export function deleteAccountRecord(id: string, context: DbContext = db): void {
 export function deleteAllAccountRecords(context: DbContext = db): void {
   context.delete(accounts).run();
 }
+
+export interface SearchAccountRow {
+  id: string;
+  name: string;
+  currencyCode: string;
+  accountTypeName: string | null;
+}
+
+/** Bounded read-only search projection for Global Search (skips balance & credit-card scans). */
+export function findSearchAccountRows(
+  term: string,
+  limit: number = 8,
+  context: DbContext = db,
+): SearchAccountRow[] {
+  return context
+    .select({
+      id: accounts.id,
+      name: accounts.name,
+      currencyCode: accounts.currencyCode,
+      accountTypeName: accountTypes.name,
+    })
+    .from(accounts)
+    .leftJoin(accountTypes, eq(accounts.accountTypeId, accountTypes.id))
+    .where(
+      sql`(
+        lower(${accounts.name}) LIKE ${term} ESCAPE '\\'
+        OR lower(coalesce(${accountTypes.name}, '')) LIKE ${term} ESCAPE '\\'
+      )`,
+    )
+    .orderBy(asc(accounts.sortOrder), asc(accounts.name), asc(accounts.id))
+    .limit(limit)
+    .all();
+}
 export function reassignAccountsType(fromAccountTypeId: string, toAccountTypeId: string, updatedAt = new Date(), context: DbContext = db): void {
   context.update(accounts).set({ accountTypeId: toAccountTypeId, updatedAt })
     .where(eq(accounts.accountTypeId, fromAccountTypeId)).run();

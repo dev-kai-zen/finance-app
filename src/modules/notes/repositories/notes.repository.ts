@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, isNull, like, or } from "drizzle-orm";
+import { and, asc, count, desc, eq, isNull, like, or, sql } from "drizzle-orm";
 
 import { db, type DbContext } from "@/infrastructure/database/client";
 import { notes, type NewNoteRecord, type NoteRecord } from "@/infrastructure/database/schema";
@@ -174,4 +174,39 @@ export function hasNotes(context: DbContext = db): boolean {
 export function countNotes(context: DbContext = db): number {
   return context.select({ total: count() }).from(notes)
     .where(isNull(notes.deletedAt)).get()?.total ?? 0;
+}
+
+export interface SearchNoteRow {
+  id: string;
+  title: string;
+  contentPreview: string;
+  color: string | null;
+}
+
+/** Bounded read-only search projection for Global Search (no full bodies or attachments). */
+export function findSearchNoteRows(
+  term: string,
+  limit: number = 8,
+  context: DbContext = db,
+): SearchNoteRow[] {
+  return context
+    .select({
+      id: notes.id,
+      title: notes.title,
+      contentPreview: sql<string>`substr(coalesce(${notes.content}, ''), 1, 80)`,
+      color: notes.color,
+    })
+    .from(notes)
+    .where(
+      and(
+        isNull(notes.deletedAt),
+        sql`(
+          lower(coalesce(${notes.title}, '')) LIKE ${term} ESCAPE '\\'
+          OR lower(coalesce(${notes.content}, '')) LIKE ${term} ESCAPE '\\'
+        )`,
+      ),
+    )
+    .orderBy(desc(notes.isPinned), desc(notes.updatedAt), asc(notes.id))
+    .limit(limit)
+    .all();
 }

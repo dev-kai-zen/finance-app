@@ -88,6 +88,12 @@ export const getBudgetTransactionScope = deferFunction(
   () => require("./services/get-budget-transaction-scope.service").getBudgetTransactionScope,
 ) as typeof import("./services/get-budget-transaction-scope.service").getBudgetTransactionScope;
 
+export const searchBudgets = deferFunction(
+  () => require("./services/search-budgets.service").searchBudgets,
+) as typeof import("./services/search-budgets.service").searchBudgets;
+
+export type { BudgetSearchResult } from "./services/search-budgets.service";
+
 // Types
 export type {
   BudgetFrequency,

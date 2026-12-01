@@ -1,14 +1,28 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocalization } from "@/infrastructure/localization";
-import { useAccounts } from "@/modules/accounts";
-import { useCategories } from "@/modules/categories";
-import { searchTransactions } from "@/modules/transactions";
-import { useBudgets } from "@/modules/budgets";
-import { useGoals } from "@/modules/goals";
-import { useNotes } from "@/modules/notes";
-import { useScheduledTransactions } from "@/modules/scheduled-transactions";
-import { useLabels } from "@/modules/labels";
-import { useSubscriptions } from "@/modules/subscriptions";
+import {
+  searchAccounts,
+  searchPockets,
+  type AccountSearchResult,
+  type PocketSearchResult,
+} from "@/modules/accounts";
+import { searchCategories, type CategorySearchResult } from "@/modules/categories";
+import {
+  searchTransactions,
+  type TransactionSearchResult,
+} from "@/modules/transactions";
+import { searchBudgets, type BudgetSearchResult } from "@/modules/budgets";
+import { searchGoals, type GoalSearchResult } from "@/modules/goals";
+import { searchNotes, type NoteSearchResult } from "@/modules/notes";
+import {
+  searchScheduledTransactions,
+  type ScheduledTransactionSearchResult,
+} from "@/modules/scheduled-transactions";
+import { searchLabels, type LabelSearchResult } from "@/modules/labels";
+import {
+  searchSubscriptions,
+  type SubscriptionSearchResult,
+} from "@/modules/subscriptions";
 import { scheduleAfterPaint } from "@/utils/schedule-after-paint";
 import { formatCurrency } from "@/utils/currency";
 import {
@@ -20,26 +34,210 @@ import type {
   SearchResultSection,
 } from "../types/search.types";
 
+export const SEARCH_SECTION_LIMIT = 8;
+
+type SearchDomainKey =
+  | "transactions"
+  | "accounts"
+  | "pockets"
+  | "categories"
+  | "budgets"
+  | "goals"
+  | "notes"
+  | "schedules"
+  | "labels"
+  | "subscriptions";
+
+const ALL_SEARCH_DOMAINS: readonly SearchDomainKey[] = [
+  "transactions",
+  "accounts",
+  "pockets",
+  "categories",
+  "budgets",
+  "goals",
+  "notes",
+  "schedules",
+  "labels",
+  "subscriptions",
+];
+
+interface SearchSnapshot {
+  query: string;
+  accounts: AccountSearchResult[];
+  pockets: PocketSearchResult[];
+  categories: CategorySearchResult[];
+  transactions: TransactionSearchResult[];
+  subscriptions: SubscriptionSearchResult[];
+  budgets: BudgetSearchResult[];
+  goals: GoalSearchResult[];
+  notes: NoteSearchResult[];
+  schedules: ScheduledTransactionSearchResult[];
+  labels: LabelSearchResult[];
+  errors: Partial<Record<SearchDomainKey, string>>;
+}
+
+const EMPTY_SNAPSHOT: SearchSnapshot = {
+  query: "",
+  accounts: [],
+  pockets: [],
+  categories: [],
+  transactions: [],
+  subscriptions: [],
+  budgets: [],
+  goals: [],
+  notes: [],
+  schedules: [],
+  labels: [],
+  errors: {},
+};
+
+function runDomainQuery<T>(
+  fn: () => T[],
+  fallbackMessage: string,
+): { rows: T[]; error: string | null } {
+  try {
+    return { rows: fn(), error: null };
+  } catch (err) {
+    return {
+      rows: [],
+      error: err instanceof Error && err.message ? err.message : fallbackMessage,
+    };
+  }
+}
+
+function executeBoundedSearch(
+  query: string,
+  domainsToRun: readonly SearchDomainKey[],
+  previous: SearchSnapshot,
+): SearchSnapshot {
+  const base: SearchSnapshot =
+    previous.query === query
+      ? { ...previous, errors: { ...previous.errors } }
+      : { ...EMPTY_SNAPSHOT, query, errors: {} };
+
+  const domainSet = new Set(domainsToRun);
+
+  if (domainSet.has("transactions")) {
+    const res = runDomainQuery(
+      () => searchTransactions(query, SEARCH_SECTION_LIMIT),
+      "Transaction search failed",
+    );
+    base.transactions = res.rows;
+    if (res.error) base.errors.transactions = res.error;
+    else delete base.errors.transactions;
+  }
+
+  if (domainSet.has("accounts")) {
+    const res = runDomainQuery(
+      () => searchAccounts(query, SEARCH_SECTION_LIMIT),
+      "Account search failed",
+    );
+    base.accounts = res.rows;
+    if (res.error) base.errors.accounts = res.error;
+    else delete base.errors.accounts;
+  }
+
+  if (domainSet.has("pockets")) {
+    const res = runDomainQuery(
+      () => searchPockets(query, SEARCH_SECTION_LIMIT),
+      "Pocket search failed",
+    );
+    base.pockets = res.rows;
+    if (res.error) base.errors.pockets = res.error;
+    else delete base.errors.pockets;
+  }
+
+  if (domainSet.has("categories")) {
+    const res = runDomainQuery(
+      () => searchCategories(query, SEARCH_SECTION_LIMIT),
+      "Category search failed",
+    );
+    base.categories = res.rows;
+    if (res.error) base.errors.categories = res.error;
+    else delete base.errors.categories;
+  }
+
+  if (domainSet.has("budgets")) {
+    const res = runDomainQuery(
+      () => searchBudgets(query, SEARCH_SECTION_LIMIT),
+      "Budget search failed",
+    );
+    base.budgets = res.rows;
+    if (res.error) base.errors.budgets = res.error;
+    else delete base.errors.budgets;
+  }
+
+  if (domainSet.has("goals")) {
+    const res = runDomainQuery(
+      () => searchGoals(query, SEARCH_SECTION_LIMIT),
+      "Goal search failed",
+    );
+    base.goals = res.rows;
+    if (res.error) base.errors.goals = res.error;
+    else delete base.errors.goals;
+  }
+
+  if (domainSet.has("notes")) {
+    const res = runDomainQuery(
+      () => searchNotes(query, SEARCH_SECTION_LIMIT),
+      "Note search failed",
+    );
+    base.notes = res.rows;
+    if (res.error) base.errors.notes = res.error;
+    else delete base.errors.notes;
+  }
+
+  if (domainSet.has("schedules")) {
+    const res = runDomainQuery(
+      () => searchScheduledTransactions(query, SEARCH_SECTION_LIMIT),
+      "Schedule search failed",
+    );
+    base.schedules = res.rows;
+    if (res.error) base.errors.schedules = res.error;
+    else delete base.errors.schedules;
+  }
+
+  if (domainSet.has("labels")) {
+    const res = runDomainQuery(
+      () => searchLabels(query, SEARCH_SECTION_LIMIT),
+      "Label search failed",
+    );
+    base.labels = res.rows;
+    if (res.error) base.errors.labels = res.error;
+    else delete base.errors.labels;
+  }
+
+  if (domainSet.has("subscriptions")) {
+    const res = runDomainQuery(
+      () => searchSubscriptions(query, SEARCH_SECTION_LIMIT),
+      "Subscription search failed",
+    );
+    base.subscriptions = res.rows;
+    if (res.error) base.errors.subscriptions = res.error;
+    else delete base.errors.subscriptions;
+  }
+
+  return base;
+}
+
 export function useGeneralSearch(query: string, isOpen: boolean = false) {
   const { t } = useLocalization();
   const normalizedQuery = isOpen ? query.trim().toLowerCase() : "";
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const [searchPending, setSearchPending] = useState(false);
-  const [transactionError, setTransactionError] = useState<string | null>(null);
   const [retryNonce, setRetryNonce] = useState(0);
+  const [snapshot, setSnapshot] = useState<SearchSnapshot>(EMPTY_SNAPSHOT);
+
   const lastQueryRef = useRef("");
-  const [transactionSnapshot, setTransactionSnapshot] = useState<{
-    query: string;
-    rows: ReturnType<typeof searchTransactions>;
-  }>({ query: "", rows: [] });
+  const pendingRetryDomainsRef = useRef<SearchDomainKey[] | null>(null);
 
   useEffect(() => {
     if (!normalizedQuery) {
       lastQueryRef.current = "";
+      pendingRetryDomainsRef.current = null;
       setSearchPending(false);
       setDebouncedQuery("");
-      setTransactionError(null);
-      setTransactionSnapshot({ query: "", rows: [] });
+      setSnapshot(EMPTY_SNAPSHOT);
       return;
     }
 
@@ -47,39 +245,32 @@ export function useGeneralSearch(query: string, isOpen: boolean = false) {
       retryNonce > 0 && lastQueryRef.current === normalizedQuery;
     lastQueryRef.current = normalizedQuery;
 
+    const domainsToRun =
+      isRetryForSameQuery && pendingRetryDomainsRef.current?.length
+        ? pendingRetryDomainsRef.current
+        : ALL_SEARCH_DOMAINS;
+    pendingRetryDomainsRef.current = null;
+
     let cancelled = false;
     let cancelRead: (() => void) | undefined;
 
-    const runTransactionSearch = () => {
+    const runBoundedReads = () => {
       cancelRead = scheduleAfterPaint(() => {
         if (cancelled) return;
-        try {
-          const rows = searchTransactions(normalizedQuery, 8);
-          if (cancelled) return;
-          setTransactionError(null);
-          setTransactionSnapshot({ query: normalizedQuery, rows });
-        } catch (err) {
-          if (cancelled) return;
-          setTransactionError(
-            err instanceof Error && err.message
-              ? err.message
-              : "Transaction search failed",
-          );
-          setTransactionSnapshot({ query: normalizedQuery, rows: [] });
-        } finally {
-          if (!cancelled) {
-            setSearchPending(false);
-          }
+        setSnapshot((prev) =>
+          executeBoundedSearch(normalizedQuery, domainsToRun, prev),
+        );
+        if (!cancelled) {
+          setSearchPending(false);
         }
       });
     };
 
     setSearchPending(true);
-    setTransactionError(null);
 
     if (isRetryForSameQuery) {
       setDebouncedQuery(normalizedQuery);
-      runTransactionSearch();
+      runBoundedReads();
       return () => {
         cancelled = true;
         cancelRead?.();
@@ -89,7 +280,7 @@ export function useGeneralSearch(query: string, isOpen: boolean = false) {
     const timer = setTimeout(() => {
       if (cancelled) return;
       setDebouncedQuery(normalizedQuery);
-      runTransactionSearch();
+      runBoundedReads();
     }, 150);
 
     return () => {
@@ -101,32 +292,11 @@ export function useGeneralSearch(query: string, isOpen: boolean = false) {
 
   // Clear/close immediately, even before effects reset the debounced snapshot.
   const activeQuery = normalizedQuery ? debouncedQuery : "";
-  const skipQuery = !activeQuery;
-
-  const accountsHook = useAccounts({ includeCreditCardMonitoring: false, skipQuery });
-  const categoriesHook = useCategories({ skipQuery });
-  const budgetsHook = useBudgets(undefined, { skipQuery });
-  const goalsHook = useGoals({ skipQuery });
-  const notesHook = useNotes({ skipQuery });
-  const schedulesHook = useScheduledTransactions({ skipQuery, readOnly: true });
-  const labelsHook = useLabels({ skipQuery });
-  const subscriptionsHook = useSubscriptions({ skipQuery });
-
-  const { accounts, pockets } = accountsHook;
-  const { categories } = categoriesHook;
-  const { budgets } = budgetsHook;
-  const { goals } = goalsHook;
-  const { notes } = notesHook;
-  const { schedules } = schedulesHook;
-  const { labels } = labelsHook;
-  const { subscriptions } = subscriptionsHook;
-
-  const loading = Boolean(normalizedQuery) && (
-    searchPending || normalizedQuery !== activeQuery || transactionSnapshot.query !== activeQuery ||
-    accountsHook.loading || categoriesHook.loading || budgetsHook.loading ||
-    goalsHook.loading || notesHook.loading || schedulesHook.loading ||
-    labelsHook.loading || subscriptionsHook.loading
-  );
+  const loading =
+    Boolean(normalizedQuery) &&
+    (searchPending ||
+      normalizedQuery !== activeQuery ||
+      snapshot.query !== activeQuery);
 
   const sections = useMemo<SearchResultSection[]>(() => {
     if (loading) return [];
@@ -169,14 +339,7 @@ export function useGeneralSearch(query: string, isOpen: boolean = false) {
       ];
     }
 
-    const accountMap = new Map((accounts ?? []).map((a) => [a.id, a]));
-    const allCategories = (categories ?? []).flatMap((c) => [
-      c,
-      ...(c.subcategories ?? []),
-    ]);
-    const categoryMap = new Map(allCategories.map((c) => [c.id, c]));
-
-    // 2. Filter catalog items
+    // 2. Filter static catalog items
     const matchedActions: SearchResultItem[] = [];
     const matchedScreens: SearchResultItem[] = [];
     const matchedSettings: SearchResultItem[] = [];
@@ -215,80 +378,60 @@ export function useGeneralSearch(query: string, isOpen: boolean = false) {
       }
     }
 
-    // 3. Filter user accounts
-    const matchedAccounts: SearchResultItem[] = [];
-    if (accounts && accounts.length > 0) {
-      for (const acc of accounts) {
-        const typeName = acc.accountType?.name ?? "";
-        if (
-          acc.name.toLowerCase().includes(trimmed) ||
-          typeName.toLowerCase().includes(trimmed)
-        ) {
-          matchedAccounts.push({
-            id: `user_account_${acc.id}`,
-            category: "account",
-            title: acc.name,
-            description: typeName
-              ? `${typeName} · ${acc.currencyCode}`
-              : acc.currencyCode,
-            iconName: "wallet",
-            iconColor: "#10B981",
-            route: `/accounts?accountId=${acc.id}`,
-            badge: t("search.sectionAccounts"),
-          });
-        }
-      }
-    }
+    const activeSnapshot = snapshot.query === trimmed ? snapshot : EMPTY_SNAPSHOT;
 
-    // 4. Filter user pockets
-    const matchedPockets: SearchResultItem[] = [];
-    if (pockets && pockets.length > 0) {
-      for (const p of pockets) {
-        if (p.name.toLowerCase().includes(trimmed)) {
-          const parent = accountMap.get(p.accountId);
-          matchedPockets.push({
-            id: `user_pocket_${p.id}`,
-            category: "pocket",
-            title: p.name,
-            description: parent
-              ? `${parent.name} · ${t("search.sectionPockets")}`
-              : t("search.sectionPockets"),
-            iconName: "wallet",
-            iconColor: "#06B6D4",
-            route: `/accounts?accountId=${p.accountId}&pocketId=${p.id}`,
-            badge: t("search.sectionPockets"),
-          });
-        }
-      }
-    }
+    // 3. Map bounded accounts
+    const matchedAccounts: SearchResultItem[] = activeSnapshot.accounts.map(
+      (acc) => ({
+        id: `user_account_${acc.id}`,
+        category: "account",
+        title: acc.name,
+        description: acc.accountTypeName
+          ? `${acc.accountTypeName} · ${acc.currencyCode}`
+          : acc.currencyCode,
+        iconName: "wallet",
+        iconColor: "#10B981",
+        route: `/accounts?accountId=${acc.id}`,
+        badge: t("search.sectionAccounts"),
+      }),
+    );
 
-    // 5. Filter user categories
-    const matchedCategories: SearchResultItem[] = [];
-    if (allCategories.length > 0) {
-      for (const cat of allCategories) {
-        if (cat.name.toLowerCase().includes(trimmed)) {
-          matchedCategories.push({
-            id: `user_category_${cat.id}`,
-            category: "category",
-            title: cat.name,
-            description:
-              cat.type === "expense"
-                ? t("search.screenCategoriesExpense")
-                : t("search.screenCategoriesIncome"),
-            iconName: "tags",
-            iconColor: cat.type === "expense" ? "#EF4444" : "#10B981",
-            route: `/categories?type=${cat.type}&categoryId=${cat.id}`,
-            badge: t("search.sectionCategories"),
-          });
-        }
-      }
-    }
+    // 4. Map bounded pockets
+    const matchedPockets: SearchResultItem[] = activeSnapshot.pockets.map(
+      (p) => ({
+        id: `user_pocket_${p.id}`,
+        category: "pocket",
+        title: p.name,
+        description: p.accountName
+          ? `${p.accountName} · ${t("search.sectionPockets")}`
+          : t("search.sectionPockets"),
+        iconName: "wallet",
+        iconColor: "#06B6D4",
+        route: `/accounts?accountId=${p.accountId}&pocketId=${p.id}`,
+        badge: t("search.sectionPockets"),
+      }),
+    );
 
-    // 6. Filter transactions (top 8 matches via targeted SQL query)
-    const matchedTransactions: SearchResultItem[] = [];
-    if (trimmed.length > 0) {
-      const searchResults = transactionSnapshot.query === trimmed ? transactionSnapshot.rows : [];
-      for (const tx of searchResults) {
+    // 5. Map bounded categories
+    const matchedCategories: SearchResultItem[] = activeSnapshot.categories.map(
+      (cat) => ({
+        id: `user_category_${cat.id}`,
+        category: "category",
+        title: cat.name,
+        description:
+          cat.type === "expense"
+            ? t("search.screenCategoriesExpense")
+            : t("search.screenCategoriesIncome"),
+        iconName: "tags",
+        iconColor: cat.type === "expense" ? "#EF4444" : "#10B981",
+        route: `/categories?type=${cat.type}&categoryId=${cat.id}`,
+        badge: t("search.sectionCategories"),
+      }),
+    );
+
+    // 6. Map bounded transactions
+    const matchedTransactions: SearchResultItem[] =
+      activeSnapshot.transactions.map((tx) => {
         const dateStr = new Date(tx.occurredAt).toLocaleDateString(undefined, {
           month: "short",
           day: "numeric",
@@ -297,7 +440,7 @@ export function useGeneralSearch(query: string, isOpen: boolean = false) {
         const searchParam = encodeURIComponent(
           tx.name || tx.categoryName || tx.note || trimmed,
         );
-        matchedTransactions.push({
+        return {
           id: `user_tx_${tx.id}`,
           category: "transaction",
           title: tx.name || tx.categoryName || tx.note || "Transaction",
@@ -306,179 +449,129 @@ export function useGeneralSearch(query: string, isOpen: boolean = false) {
           iconColor: tx.type === "expense" ? "#EF4444" : "#10B981",
           route: `/transactions?search=${searchParam}&inspectId=${tx.id}`,
           badge: t("search.sectionTransactions"),
-        });
-      }
-    }
+        };
+      });
 
-    // 7. Filter subscriptions
-    const matchedSubscriptions: SearchResultItem[] = [];
-    if (subscriptions && subscriptions.length > 0) {
-      for (const sub of subscriptions) {
-        const nameMatch = sub.name.toLowerCase().includes(trimmed);
-        const notesMatch = sub.notes?.toLowerCase().includes(trimmed);
-        const categoryMatch = sub.categoryName?.toLowerCase().includes(trimmed);
-        const accountMatch = sub.accountName?.toLowerCase().includes(trimmed);
-        const statusMatch = sub.status.toLowerCase().includes(trimmed);
-        const cycleMatch = sub.billingCycle.toLowerCase().includes(trimmed);
+    // 7. Map bounded subscriptions
+    const matchedSubscriptions: SearchResultItem[] =
+      activeSnapshot.subscriptions.map((sub) => {
+        const amountStr = formatCurrency(
+          sub.amountMinorUnits,
+          sub.currencyCode,
+        );
+        const cycleLabel =
+          sub.billingCycle === "weekly"
+            ? t("subscriptions.cycleWeekly", { defaultValue: "Weekly" })
+            : sub.billingCycle === "monthly"
+              ? t("subscriptions.cycleMonthly", { defaultValue: "Monthly" })
+              : sub.billingCycle === "quarterly"
+                ? t("subscriptions.cycleQuarterly", {
+                    defaultValue: "Quarterly",
+                  })
+                : sub.billingCycle === "semi_annual"
+                  ? t("subscriptions.cycleSemiAnnual", {
+                      defaultValue: "Semi-Annual",
+                    })
+                  : t("subscriptions.cycleYearly", { defaultValue: "Yearly" });
 
-        if (
-          nameMatch ||
-          notesMatch ||
-          categoryMatch ||
-          accountMatch ||
-          statusMatch ||
-          cycleMatch
-        ) {
-          const amountStr = formatCurrency(
-            sub.amountMinorUnits,
-            sub.currencyCode,
-          );
-          const cycleLabel =
-            sub.billingCycle === "weekly"
-              ? t("subscriptions.cycleWeekly", { defaultValue: "Weekly" })
-              : sub.billingCycle === "monthly"
-                ? t("subscriptions.cycleMonthly", { defaultValue: "Monthly" })
-                : sub.billingCycle === "quarterly"
-                  ? t("subscriptions.cycleQuarterly", { defaultValue: "Quarterly" })
-                  : sub.billingCycle === "semi_annual"
-                    ? t("subscriptions.cycleSemiAnnual", { defaultValue: "Semi-Annual" })
-                    : t("subscriptions.cycleYearly", { defaultValue: "Yearly" });
+        const nextRenewalStr = sub.nextRenewalDate
+          ? new Date(sub.nextRenewalDate).toLocaleDateString(undefined, {
+              month: "short",
+              day: "numeric",
+            })
+          : "";
 
-          const nextRenewalStr = sub.nextRenewalDate
-            ? new Date(sub.nextRenewalDate).toLocaleDateString(undefined, {
-                month: "short",
-                day: "numeric",
-              })
-            : "";
+        const statusText = sub.archivedAt
+          ? t("subscriptions.filterArchived", { defaultValue: "Archived" })
+          : sub.status === "trial"
+            ? t("subscriptions.filterTrial", { defaultValue: "Trial" })
+            : sub.status === "paused"
+              ? t("subscriptions.filterPaused", { defaultValue: "Paused" })
+              : null;
 
-          const statusText = sub.archivedAt
-            ? t("subscriptions.filterArchived", { defaultValue: "Archived" })
-            : sub.status === "trial"
-              ? t("subscriptions.filterTrial", { defaultValue: "Trial" })
-              : sub.status === "paused"
-                ? t("subscriptions.filterPaused", { defaultValue: "Paused" })
-                : null;
+        const descParts = [cycleLabel, amountStr];
+        if (nextRenewalStr) descParts.push(nextRenewalStr);
+        if (statusText) descParts.push(statusText);
 
-          const descParts = [cycleLabel, amountStr];
-          if (nextRenewalStr) descParts.push(nextRenewalStr);
-          if (statusText) descParts.push(statusText);
+        return {
+          id: `user_subscription_${sub.id}`,
+          category: "subscription",
+          title: sub.name,
+          description: descParts.join(" · "),
+          iconName: "repeat",
+          iconColor: sub.color || "#8B5CF6",
+          route: `/subscriptions?subscriptionId=${sub.id}`,
+          badge: t("search.sectionSubscriptions"),
+        };
+      });
 
-          matchedSubscriptions.push({
-            id: `user_subscription_${sub.id}`,
-            category: "subscription",
-            title: sub.name,
-            description: descParts.join(" · "),
-            iconName: "repeat",
-            iconColor: sub.color || "#8B5CF6",
-            route: `/subscriptions?subscriptionId=${sub.id}`,
-            badge: t("search.sectionSubscriptions"),
-          });
-        }
-      }
-    }
+    // 8. Map bounded budgets
+    const matchedBudgets: SearchResultItem[] = activeSnapshot.budgets.map(
+      (b) => ({
+        id: `user_budget_${b.id}`,
+        category: "budget",
+        title: b.categoryName,
+        description: `${t("search.sectionBudgets")} · ${formatCurrency(b.amountMinorUnits, b.currencyCode)}`,
+        iconName: "pie-chart",
+        iconColor: "#EC4899",
+        route: `/budgets?categoryId=${b.categoryId}`,
+        badge: t("search.sectionBudgets"),
+      }),
+    );
 
-    // 8. Filter budgets
-    const matchedBudgets: SearchResultItem[] = [];
-    if (budgets && budgets.length > 0) {
-      for (const b of budgets) {
-        const cat = categoryMap.get(b.categoryId);
-        const catName = cat?.name ?? "";
-        if (catName.toLowerCase().includes(trimmed)) {
-          matchedBudgets.push({
-            id: `user_budget_${b.id}`,
-            category: "budget",
-            title: catName,
-            description: `${t("search.sectionBudgets")} · ${formatCurrency(b.amountMinorUnits, b.currencyCode)}`,
-            iconName: "pie-chart",
-            iconColor: "#EC4899",
-            route: `/budgets?categoryId=${b.categoryId}`,
-            badge: t("search.sectionBudgets"),
-          });
-        }
-      }
-    }
+    // 9. Map bounded savings goals
+    const matchedGoals: SearchResultItem[] = activeSnapshot.goals.map((g) => ({
+      id: `user_goal_${g.id}`,
+      category: "goal",
+      title: g.name,
+      description: `${t("search.sectionGoals")} · ${formatCurrency(g.targetAmountMinorUnits, g.currencyCode)}`,
+      iconName: "target",
+      iconColor: "#8B5CF6",
+      route: `/goals?goalId=${g.id}`,
+      badge: t("search.sectionGoals"),
+    }));
 
-    // 8. Filter savings goals
-    const matchedGoals: SearchResultItem[] = [];
-    if (goals && goals.length > 0) {
-      for (const g of goals) {
-        if (g.name.toLowerCase().includes(trimmed)) {
-          matchedGoals.push({
-            id: `user_goal_${g.id}`,
-            category: "goal",
-            title: g.name,
-            description: `${t("search.sectionGoals")} · ${formatCurrency(g.targetAmountMinorUnits, g.currencyCode)}`,
-            iconName: "target",
-            iconColor: "#8B5CF6",
-            route: `/goals?goalId=${g.id}`,
-            badge: t("search.sectionGoals"),
-          });
-        }
-      }
-    }
+    // 10. Map bounded notes (projected snippet only, never full bodies)
+    const matchedNotes: SearchResultItem[] = activeSnapshot.notes.map((n) => ({
+      id: `user_note_${n.id}`,
+      category: "note",
+      title: n.title || "Note",
+      description: n.contentPreview
+        ? n.contentPreview.slice(0, 40)
+        : t("search.sectionNotes"),
+      iconName: "file-text",
+      iconColor: n.color || "#F59E0B",
+      route: `/notes?noteId=${n.id}`,
+      badge: t("search.sectionNotes"),
+    }));
 
-    // 9. Filter notes
-    const matchedNotes: SearchResultItem[] = [];
-    if (notes && notes.length > 0) {
-      for (const n of notes) {
-        const titleMatch = n.title?.toLowerCase().includes(trimmed);
-        const contentMatch = n.content?.toLowerCase().includes(trimmed);
-        if (titleMatch || contentMatch) {
-          matchedNotes.push({
-            id: `user_note_${n.id}`,
-            category: "note",
-            title: n.title || "Note",
-            description: n.content ? n.content.slice(0, 40) : t("search.sectionNotes"),
-            iconName: "file-text",
-            iconColor: n.color || "#F59E0B",
-            route: `/notes?noteId=${n.id}`,
-            badge: t("search.sectionNotes"),
-          });
-        }
-      }
-    }
+    // 11. Map bounded scheduled transactions
+    const matchedSchedules: SearchResultItem[] = activeSnapshot.schedules.map(
+      (s) => ({
+        id: `user_schedule_${s.id}`,
+        category: "schedule",
+        title: s.name || s.note || "Scheduled Transaction",
+        description: `${s.frequency} · ${formatCurrency(s.amountMinorUnits, s.currencyCode || "PHP")}`,
+        iconName: "calendar",
+        iconColor: "#3B82F6",
+        route: `/transactions/scheduled?scheduleId=${s.id}`,
+        badge: t("search.sectionSchedules"),
+      }),
+    );
 
-    // 10. Filter scheduled transactions
-    const matchedSchedules: SearchResultItem[] = [];
-    if (schedules && schedules.length > 0) {
-      for (const s of schedules) {
-        const nameMatch = s.name?.toLowerCase().includes(trimmed);
-        const noteMatch = s.note?.toLowerCase().includes(trimmed);
-        if (nameMatch || noteMatch) {
-          const acc = accountMap.get(s.accountId);
-          const curr = acc?.currencyCode ?? "PHP";
-          matchedSchedules.push({
-            id: `user_schedule_${s.id}`,
-            category: "schedule",
-            title: s.name || s.note || "Scheduled Transaction",
-            description: `${s.frequency} · ${formatCurrency(s.amountMinorUnits, curr)}`,
-            iconName: "calendar",
-            iconColor: "#3B82F6",
-            route: `/transactions/scheduled?scheduleId=${s.id}`,
-            badge: t("search.sectionSchedules"),
-          });
-        }
-      }
-    }
-
-    // 11. Filter labels
-    const matchedLabels: SearchResultItem[] = [];
-    if (labels && labels.length > 0) {
-      for (const l of labels) {
-        if (l.name.toLowerCase().includes(trimmed)) {
-          matchedLabels.push({
-            id: `user_label_${l.id}`,
-            category: "label",
-            title: l.name,
-            description: t("search.sectionLabels"),
-            iconName: "tags",
-            iconColor: l.color || "#6366F1",
-            route: `/transactions?labelId=${l.id}`,
-            badge: t("search.sectionLabels"),
-          });
-        }
-      }
-    }
+    // 12. Map bounded labels
+    const matchedLabels: SearchResultItem[] = activeSnapshot.labels.map(
+      (l) => ({
+        id: `user_label_${l.id}`,
+        category: "label",
+        title: l.name,
+        description: t("search.sectionLabels"),
+        iconName: "tags",
+        iconColor: l.color || "#6366F1",
+        route: `/transactions?labelId=${l.id}`,
+        badge: t("search.sectionLabels"),
+      }),
+    );
 
     const resultSections: SearchResultSection[] = [];
     if (matchedActions.length > 0) {
@@ -574,108 +667,44 @@ export function useGeneralSearch(query: string, isOpen: boolean = false) {
     }
 
     return resultSections;
-  }, [
-    loading,
-    activeQuery,
-    transactionSnapshot,
-    t,
-    accounts,
-    pockets,
-    categories,
-    budgets,
-    goals,
-    notes,
-    schedules,
-    labels,
-    subscriptions,
-  ]);
+  }, [loading, activeQuery, snapshot, t]);
 
   const totalResults = useMemo(() => {
     return sections.reduce((acc, sec) => acc + sec.data.length, 0);
   }, [sections]);
 
-  const accountsError = accountsHook.error ?? null;
-  const categoriesError = categoriesHook.error ?? null;
-  const budgetsError = budgetsHook.error ?? null;
-  const goalsError = goalsHook.error ?? null;
-  const notesError = notesHook.error ?? null;
-  const schedulesError = schedulesHook.error ?? null;
-  const labelsError = labelsHook.error ?? null;
-  const subscriptionsError = subscriptionsHook.error ?? null;
-
-  const accountsRefresh = accountsHook.refresh;
-  const categoriesRefresh = categoriesHook.refresh;
-  const budgetsRefresh = budgetsHook.refresh;
-  const goalsRefresh = goalsHook.refresh;
-  const notesRefresh = notesHook.refresh;
-  const schedulesRefresh = schedulesHook.refresh;
-  const labelsRefresh = labelsHook.refresh;
-  const subscriptionsRefresh = subscriptionsHook.refresh;
+  const failedDomainKeys = useMemo<SearchDomainKey[]>(() => {
+    if (!normalizedQuery || loading || snapshot.query !== activeQuery) {
+      return [];
+    }
+    return ALL_SEARCH_DOMAINS.filter((key) => Boolean(snapshot.errors[key]));
+  }, [normalizedQuery, loading, snapshot, activeQuery]);
 
   const failedSections = useMemo<string[]>(() => {
-    if (!normalizedQuery || loading) return [];
-    const failed: string[] = [];
-    if (transactionError) failed.push(t("search.sectionTransactions"));
-    if (accountsError) failed.push(t("search.sectionAccounts"));
-    if (categoriesError) failed.push(t("search.sectionCategories"));
-    if (budgetsError) failed.push(t("search.sectionBudgets"));
-    if (goalsError) failed.push(t("search.sectionGoals"));
-    if (notesError) failed.push(t("search.sectionNotes"));
-    if (schedulesError) failed.push(t("search.sectionSchedules"));
-    if (labelsError) failed.push(t("search.sectionLabels"));
-    if (subscriptionsError) failed.push(t("search.sectionSubscriptions"));
-    return failed;
-  }, [
-    normalizedQuery,
-    loading,
-    transactionError,
-    accountsError,
-    categoriesError,
-    budgetsError,
-    goalsError,
-    notesError,
-    schedulesError,
-    labelsError,
-    subscriptionsError,
-    t,
-  ]);
+    if (failedDomainKeys.length === 0) return [];
+    const labelsByKey: Record<SearchDomainKey, string> = {
+      transactions: t("search.sectionTransactions"),
+      accounts: t("search.sectionAccounts"),
+      pockets: t("search.sectionPockets"),
+      categories: t("search.sectionCategories"),
+      budgets: t("search.sectionBudgets"),
+      goals: t("search.sectionGoals"),
+      notes: t("search.sectionNotes"),
+      schedules: t("search.sectionSchedules"),
+      labels: t("search.sectionLabels"),
+      subscriptions: t("search.sectionSubscriptions"),
+    };
+    return failedDomainKeys.map((key) => labelsByKey[key]);
+  }, [failedDomainKeys, t]);
 
   const error =
     failedSections.length > 0 ? t("search.errorSubtitle") : null;
 
   const retry = useCallback(() => {
-    if (!normalizedQuery) return;
-    if (transactionError) {
-      setRetryNonce((prev) => prev + 1);
-    }
-    if (accountsError) accountsRefresh?.();
-    if (categoriesError) categoriesRefresh?.();
-    if (budgetsError) budgetsRefresh?.();
-    if (goalsError) goalsRefresh?.();
-    if (notesError) notesRefresh?.();
-    if (schedulesError) schedulesRefresh?.();
-    if (labelsError) labelsRefresh?.();
-    if (subscriptionsError) subscriptionsRefresh?.();
-  }, [
-    normalizedQuery,
-    transactionError,
-    accountsError,
-    categoriesError,
-    budgetsError,
-    goalsError,
-    notesError,
-    schedulesError,
-    labelsError,
-    subscriptionsError,
-    accountsRefresh,
-    categoriesRefresh,
-    budgetsRefresh,
-    goalsRefresh,
-    notesRefresh,
-    schedulesRefresh,
-    labelsRefresh,
-    subscriptionsRefresh,
-  ]);
+    if (!normalizedQuery || failedDomainKeys.length === 0) return;
+    pendingRetryDomainsRef.current = failedDomainKeys;
+    setRetryNonce((prev) => prev + 1);
+  }, [normalizedQuery, failedDomainKeys]);
 
   return {
     sections: loading ? [] : sections,

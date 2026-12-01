@@ -17,6 +17,7 @@ import {
 
 import { db, type DbContext } from "@/infrastructure/database/client";
 import {
+  accounts,
   transactionScheduleOccurrences,
   transactionSchedulePostings,
   transactionSchedules,
@@ -539,5 +540,46 @@ export function reassignScheduledTransactionCategoryRecords(
       // Ignore malformed snapshot
     }
   }
+}
+
+export interface SearchScheduledTransactionRow {
+  id: string;
+  name: string | null;
+  note: string | null;
+  frequency: string;
+  amountMinorUnits: number;
+  currencyCode: string;
+}
+
+/** Bounded read-only search projection for Global Search (never posts or catches up schedules). */
+export function findSearchScheduledTransactionRows(
+  term: string,
+  limit: number = 8,
+  context: DbContext = db,
+): SearchScheduledTransactionRow[] {
+  return context
+    .select({
+      id: transactionSchedules.id,
+      name: transactionSchedules.name,
+      note: transactionSchedules.note,
+      frequency: transactionSchedules.frequency,
+      amountMinorUnits: transactionSchedules.amountMinorUnits,
+      currencyCode: sql<string>`coalesce(${accounts.currencyCode}, ${transactionSchedules.currencyCode})`,
+    })
+    .from(transactionSchedules)
+    .leftJoin(accounts, eq(transactionSchedules.accountId, accounts.id))
+    .where(
+      sql`(
+        lower(coalesce(${transactionSchedules.name}, '')) LIKE ${term} ESCAPE '\\'
+        OR lower(coalesce(${transactionSchedules.note}, '')) LIKE ${term} ESCAPE '\\'
+      )`,
+    )
+    .orderBy(
+      sql`CASE WHEN ${transactionSchedules.archivedAt} IS NULL THEN 0 ELSE 1 END`,
+      desc(transactionSchedules.updatedAt),
+      asc(transactionSchedules.id),
+    )
+    .limit(limit)
+    .all();
 }
 
