@@ -6,6 +6,7 @@ import {
   getExchangeRateMap,
 } from "@/modules/currencies";
 import {
+  getAccountBalanceDeltasAtDate,
   getAccountBalanceDeltasAtDates,
   getRecentTransactions,
   getCategoryExpenseTotalsGrouped,
@@ -107,6 +108,7 @@ export function getDashboardSummary(
   targetDate: Date = new Date(),
   options?: {
     includeNetWorthHistory?: boolean;
+    includeNetWorthTrend?: boolean;
     includeRecentTransactions?: boolean;
     includeCategoryBreakdown?: boolean;
   },
@@ -155,20 +157,26 @@ export function getDashboardSummary(
   const netWorthHistory = includeHistory
     ? getNetWorthHistory(accountsWithBalances, context, targetDate)
     : EMPTY_NET_WORTH_HISTORY;
-  const monthlyPoints = netWorthHistory["1Y"];
-  const currentPoint = monthlyPoints.at(-1);
-  const previousMonthPoint = monthlyPoints.at(-2);
-  const netWorthChangePercentage =
-    currentPoint &&
-    previousMonthPoint &&
-    previousMonthPoint.netWorthMinorUnits !== 0
-      ? Math.round(
-          ((currentPoint.netWorthMinorUnits -
-            previousMonthPoint.netWorthMinorUnits) /
-            Math.abs(previousMonthPoint.netWorthMinorUnits)) *
-            100,
-        )
-      : null;
+
+  let netWorthChangePercentage: number | null = null;
+  if (includeHistory) {
+    const monthlyPoints = netWorthHistory["1Y"];
+    const currentPoint = monthlyPoints.at(-1);
+    const previousMonthPoint = monthlyPoints.at(-2);
+    netWorthChangePercentage = computeNetWorthChangePercentage(
+      currentPoint?.netWorthMinorUnits,
+      previousMonthPoint?.netWorthMinorUnits,
+    );
+  } else if (options?.includeNetWorthTrend) {
+    netWorthChangePercentage = calculateLightweightNetWorthTrendPercentage(
+      accountsWithBalances,
+      targetDate,
+      endOfTargetDate,
+      ratesMap,
+      homeCurrency,
+      context,
+    );
+  }
 
   return {
     currencyCode: homeCurrency,
@@ -182,6 +190,79 @@ export function getDashboardSummary(
     recentTransactions,
     accountsWithBalances,
   };
+}
+
+function computeNetWorthChangePercentage(
+  currentNetWorthMinorUnits: number | undefined,
+  previousNetWorthMinorUnits: number | undefined,
+): number | null {
+  if (
+    currentNetWorthMinorUnits === undefined ||
+    previousNetWorthMinorUnits === undefined ||
+    previousNetWorthMinorUnits === 0
+  ) {
+    return null;
+  }
+  return Math.round(
+    ((currentNetWorthMinorUnits - previousNetWorthMinorUnits) /
+      Math.abs(previousNetWorthMinorUnits)) *
+      100,
+  );
+}
+
+/**
+ * Computes the exact same month-over-month net worth trend as `netWorthHistory["1Y"]`
+ * (endOfTargetDate vs previous month-end) using bounded SQLite GROUP BY aggregation
+ * instead of hydrating full multi-year ledger history into JavaScript.
+ */
+function calculateLightweightNetWorthTrendPercentage(
+  accountsWithBalances: AccountWithBalance[],
+  targetDate: Date,
+  endOfTargetDate: Date,
+  ratesMap: Map<string, number>,
+  homeCurrency: string,
+  context: DbContext,
+): number | null {
+  const currentDeltas: Record<string, number> = {};
+  for (const account of accountsWithBalances) {
+    currentDeltas[account.id] =
+      account.currentBalanceMinorUnits - account.openingBalanceMinorUnits;
+  }
+  const currentPoint = calculateNetWorthPoint(
+    accountsWithBalances,
+    endOfTargetDate,
+    currentDeltas,
+    "1Y",
+    ratesMap,
+    homeCurrency,
+  );
+
+  const previousMonthCutoff = new Date(
+    targetDate.getFullYear(),
+    targetDate.getMonth(),
+    0,
+    23,
+    59,
+    59,
+    999,
+  );
+  const previousMonthDeltas = getAccountBalanceDeltasAtDate(
+    previousMonthCutoff,
+    context,
+  );
+  const previousMonthPoint = calculateNetWorthPoint(
+    accountsWithBalances,
+    previousMonthCutoff,
+    previousMonthDeltas,
+    "1Y",
+    ratesMap,
+    homeCurrency,
+  );
+
+  return computeNetWorthChangePercentage(
+    currentPoint.netWorthMinorUnits,
+    previousMonthPoint.netWorthMinorUnits,
+  );
 }
 
 export function getNetWorthHistory(

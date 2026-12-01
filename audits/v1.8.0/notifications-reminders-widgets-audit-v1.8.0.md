@@ -6,7 +6,7 @@
 
 **Working tree:** Clean before investigation. This pass adds only this report.
 
-**Stage:** Remediation in progress (`NW-F01`–`NW-F06` fixed and verified with host regressions; `NW-F07`–`NW-F11` and native acceptance remain open).
+**Stage:** Remediation in progress (`NW-F01`–`NW-F07` fixed and verified with host/SQLite regressions; `NW-F08`–`NW-F11` and native acceptance remain open).
 
 **Result:** **NOT READY FOR FEATURE SIGN-OFF.** Five failure paths reproduced through production functions with controlled dependencies, and a migration-backed widget probe confirms unbounded history hydration. Existing financial calculations passed the independent fixture. Eleven findings below distinguish executed failures, source-confirmed implementation gaps, and native risks; no stored-ledger corruption or measured frame-rate failure was established.
 
@@ -128,7 +128,7 @@ Fixture inserts seed records directly to exercise reads; it does not establish c
 
 ## 5. Prioritized findings and mandatory four-question gates
 
-`NW-F01`–`NW-F06` are fixed; `NW-F07`–`NW-F11` remain open. P2 means important reliability, access, performance or usability work before feature sign-off; P3 means a smaller interaction issue within a broader surface. No P0/P1 stored-financial-data defect is established. Each recommendation answers AGENTS.md Section 20 before any future production edit.
+`NW-F01`–`NW-F07` are fixed; `NW-F08`–`NW-F11` remain open. P2 means important reliability, access, performance or usability work before feature sign-off; P3 means a smaller interaction issue within a broader surface. No P0/P1 stored-financial-data defect is established. Each recommendation answers AGENTS.md Section 20 before any future production edit.
 
 | ID | Priority / evidence | Finding |
 | --- | --- | --- |
@@ -138,7 +138,7 @@ Fixture inserts seed records directly to exercise reads; it does not establish c
 | NW-F04 | P2 — **[FIXED]** (reproduced in C; host regressions added) | Rebuild cancels existing reminders before a failing read, then hides failure. |
 | NW-F05 | P2 — **[FIXED]** (reproduced in D; migrated SQLite regressions added) | Due-window cutoff excludes valid advance reminders inside the alert horizon. |
 | NW-F06 | P2 — **[FIXED]** (reproduced in E; host regressions added) | Financial-read fallback reuses stale entitlement and undated cached values as live output. |
-| NW-F07 | P2 — executed F and migration-backed G/H | Widget snapshots synchronously hydrate complete ledger history. |
+| NW-F07 | P2 — **[FIXED]** (reproduced in F/G/H; 10k migrated SQLite regressions added) | Widget snapshots synchronously hydrate complete ledger history. |
 | NW-F08 | P2 — source-confirmed | Settings query during render, read twice, and perform persistence inside state updaters without recovery. |
 | NW-F09 | P2 — source risk / native validation needed | Cold-start notification response consumption is absent from the navigation implementation. |
 | NW-F10 | P2 — source-confirmed | Core notification and launcher-widget copy bypasses selected language. |
@@ -218,12 +218,16 @@ Fixture inserts seed records directly to exercise reads; it does not establish c
    - Created [unavailable-widget.tsx](../../src/modules/widgets/components/unavailable-widget.tsx) and updated [net-worth-widget.tsx](../../src/modules/widgets/components/net-worth-widget.tsx), [monthly-cashflow-widget.tsx](../../src/modules/widgets/components/monthly-cashflow-widget.tsx), and [monthly-budget-widget.tsx](../../src/modules/widgets/components/monthly-budget-widget.tsx) to render `LockedProWidget` when `!isPro`, `UnavailableWidget` when `source === "unavailable"` (never masquerading as `₱0.00`), and an explicit `"Cached"` header indicator + `"(Cached data)"` accessibility suffix when `source === "cached"` (preserving `BUD-F09` live output).
    - Added durable host regression suite [widget-snapshot-fallback.test.cjs](../../src/modules/widgets/__tests__/widget-snapshot-fallback.test.cjs) (4/4 passing; 53/53 passing across `widgets` and `notifications` suites; `npx tsc --noEmit` exit 0). Release notes intentionally skipped per user instruction; `Q-NW01` (privacy masking) and final `Q-NW05` TTL policy remain explicitly noted for product sign-off, and native Android launcher rendering remains part of final device verification.
 
-### NW-F07 — A widget refresh requests all historical chart data
+### NW-F07 — P2 [FIXED]: A widget refresh requests all historical chart data
 
 1. **Problem / executed evidence:** Appendix B measures **20 SQL statements** per snapshot for both fixtures. Returned historical rows grow **6 → 10,006**, even though widgets need just current values and a change percentage. Appendix A confirms financial computation is skipped when no data widget exists, a positive guard worth preserving.
 2. **Cause / path:** [Widget summary options:45](../../src/modules/widgets/services/widget-snapshot.service.tsx#L45) disable recent transactions/category breakdown but omit `includeNetWorthHistory: false`. [Dashboard:154](../../src/modules/dashboard/repositories/dashboard.repository.ts#L154) therefore calculates all history periods/available years. [getAccountBalanceDeltasAtDates:46](../../src/modules/transactions/services/get-account-balance-deltas.service.ts#L46) hydrates every active ledger row up to the latest cutoff. Cashflow also returns every row in the current month before summing in JS. Pro/currency callbacks and headless updates call this synchronous service.
 3. **Smallest reasonable fix:** Reuse a lightweight summary and calculate only the two required comparison anchors through owning public aggregate services. Dropping history alone would remove the trend value, so preserve its agreed semantics. Keep full chart/export paths separate and intact. Scope current-month totals to grouped SQL if profiling confirms remaining cost; do not add global caches first.
 4. **Proof / performance:** Field-by-field parity for current totals/trend, refunds, transfers/fees, splits, currencies and account opening dates; 1k/10k history fixtures must return bounded aggregate rows and verify plans. Preserve installed-widget gating and one shared snapshot. This is O(N) historical hydration plus cutoff/account work today, not O(1) because there are only 20 statements. Release-device JS time remains unmeasured.
+5. **Resolution (FIXED — December 1, 2026):**
+   - Added an opt-in `includeNetWorthTrend?: boolean` option to `getDashboardSummary` in [dashboard.repository.ts](../../src/modules/dashboard/repositories/dashboard.repository.ts) backed by `calculateLightweightNetWorthTrendPercentage(...)`, which computes the exact same two month-over-month comparison anchors as `netWorthHistory["1Y"]` (`endOfTargetDate` reused from already-loaded `accountsWithBalances` + `previousMonthCutoff` aggregated natively in SQLite via public `getAccountBalanceDeltasAtDate` from `@/modules/transactions`), keeping full Dashboard charts (`includeNetWorthHistory: true`) and export paths untouched.
+   - Updated [widget-snapshot.service.tsx](../../src/modules/widgets/services/widget-snapshot.service.tsx) to pass `includeNetWorthHistory: false, includeNetWorthTrend: true`, eliminating the unbounded full-history `findAccountTransactionDeltasUpToDate` hydration during widget refreshes while preserving installed-widget gating and single shared snapshot computation.
+   - Added real migrated-SQLite regression suite [widget-snapshot-bounded.test.cjs](../../src/modules/widgets/__tests__/widget-snapshot-bounded.test.cjs) verifying exact field-by-field parity against full historical Dashboard summaries (including FX USD/PHP, liabilities, refunds, transfers/fees, splits, archived accounts, and mid-month opening dates), bounded row counts (`<= 20` rows even with 10,000 nonzero prior-month transactions), indexed `EXPLAIN QUERY PLAN` execution, and zero-work gating without installed widgets (3/3 passing; 55/55 passing across `widgets`, `dashboard`, `account-balance-deltas`, and `budgets-summary` suites; `npx tsc --noEmit` exit 0). Release notes intentionally skipped per user instruction; release-device 10k-row JS frame timing remains part of final device sign-off.
 
 ### NW-F08 — Preference reads and writes do not have a safe UI lifecycle
 

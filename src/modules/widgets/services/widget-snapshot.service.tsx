@@ -295,6 +295,8 @@ export function computeAndSaveFinancialSnapshot(
     const summary = getDashboardSummary(context, now, {
       includeRecentTransactions: false,
       includeCategoryBreakdown: false,
+      includeNetWorthHistory: false,
+      includeNetWorthTrend: true,
     });
     const cashflow = summary.monthlyCashflow ?? getMonthlyCashflow(context);
 
