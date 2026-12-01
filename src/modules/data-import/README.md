@@ -24,7 +24,10 @@ and it is enabled only when every included row is ready and at least one is acce
 
 ## Supported records
 
-- Accounts: name, type, currency, opening balance, balance date, optional note.
+- Accounts: name, type, currency, opening balance, balance date, optional note,
+  optional archived status (accounts-only imports), and credit-card billing
+  details (credit limit, statement cutoff day 1–31, payment due day 1–31) when
+  creating a credit-card account.
 - Income/expenses: date, amount, account, category, optional time, description,
   note, semicolon-separated labels, subcategory, original record ID.
 - Same-currency transfers: one positive source/destination row, or two opposite
@@ -41,9 +44,11 @@ Some required information can be supplied during matching instead of in the file
 Accounts without a source account column need a default account name. Category
 names are matched by type, name, and parent. Unmatched names default to Other
 Expense or Other Income; creating a category is an explicit draft choice.
-New accounts require an existing
-account type and an active currency. Credit-card accounts and cross-currency
-records are excluded from this release.
+New accounts require an existing account type and an active currency; creating a
+new account type during matching persists immediately via Accounts. Credit-card
+accounts are supported when credit limit, statement cutoff day (1–31), and
+payment due day (1–31) are supplied (from mapped columns or during matching).
+Cross-currency records remain excluded from this release.
 
 Recognizable split, pocket, fee, foreign-currency, installment, and recurring
 metadata is blocked for review. The importer cannot interpret arbitrary metadata
@@ -66,20 +71,28 @@ whether a similar purchase is legitimate. Existing records are never overwritten
 
 ## Commit and recovery
 
-The preview is read-only. Confirmation revalidates the draft, creates a local safety
-backup, and checks the preview again inside a synchronous SQLite transaction.
-Accounts, categories, labels, transactions, import history, and source references
-commit together. Bulk transaction creation reconciles billing once. Existing Quick
-Sync database listeners handle background synchronization after local changes.
+The preview is read-only. Confirmation revalidates the draft, creates a mandatory
+local safety backup, then revalidates and stages all domain writes on an isolated
+SQLite snapshot before publishing bound SQL statements together in one
+asynchronous native transaction. If attachments are missing/changed or exceed the
+32 MiB portable backup cap, the strict safety backup rejects with zero writes and
+offers an explicit user-confirmed records-only safety backup (disclosing coverage
+on completion). Accounts, categories, labels, transactions, import history, and
+source references commit atomically; any intervening live database commit
+invalidates publication. Bulk transaction creation reconciles credit-card billing
+once. Existing Quick Sync database listeners handle background synchronization
+after local changes.
 
 Completed imports record counts, affected balances, excluded row numbers/reasons,
-and record references. The history screen shows the latest 30 batches. Raw source
-files are not persisted. File picker cache copies are discarded after reading.
-Shared template copies remain in the app cache so receiving apps can read them
-after the share dialog closes; each share uses a unique filename.
+and record references. The history screen lazily loads the latest 30 batches
+with collapsible details. Raw source files are not persisted. File picker cache
+copies are discarded after reading. Shared template copies remain in the app
+cache so receiving apps can read them after the share dialog closes; each share
+uses a unique filename.
 
-Restore a safety backup through Local Backup if necessary. Restoration replaces
-the workspace, including later edits. Selective import undo is not included.
+CSV import is not a full backup. Restore a safety backup through Local Backup if
+necessary (retaining the latest 10 safety copies). Restoration replaces the
+workspace, including later edits. Selective import undo is not included.
 
 ## Verification
 
