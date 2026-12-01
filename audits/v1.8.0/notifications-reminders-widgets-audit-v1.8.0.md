@@ -6,7 +6,7 @@
 
 **Working tree:** Clean before investigation. This pass adds only this report.
 
-**Stage:** Remediation in progress (`NW-F01`–`NW-F08` fixed and verified with host/SQLite regressions; `NW-F09`–`NW-F11` and native acceptance remain open).
+**Stage:** Remediation in progress (`NW-F01`–`NW-F09` fixed and verified with host/SQLite regressions; `NW-F10`–`NW-F11` and native acceptance remain open).
 
 **Result:** **NOT READY FOR FEATURE SIGN-OFF.** Five failure paths reproduced through production functions with controlled dependencies, and a migration-backed widget probe confirms unbounded history hydration. Existing financial calculations passed the independent fixture. Eleven findings below distinguish executed failures, source-confirmed implementation gaps, and native risks; no stored-ledger corruption or measured frame-rate failure was established.
 
@@ -128,7 +128,7 @@ Fixture inserts seed records directly to exercise reads; it does not establish c
 
 ## 5. Prioritized findings and mandatory four-question gates
 
-`NW-F01`–`NW-F08` are fixed; `NW-F09`–`NW-F11` remain open. P2 means important reliability, access, performance or usability work before feature sign-off; P3 means a smaller interaction issue within a broader surface. No P0/P1 stored-financial-data defect is established. Each recommendation answers AGENTS.md Section 20 before any future production edit.
+`NW-F01`–`NW-F09` are fixed; `NW-F10`–`NW-F11` remain open. P2 means important reliability, access, performance or usability work before feature sign-off; P3 means a smaller interaction issue within a broader surface. No P0/P1 stored-financial-data defect is established. Each recommendation answers AGENTS.md Section 20 before any future production edit.
 
 | ID | Priority / evidence | Finding |
 | --- | --- | --- |
@@ -140,7 +140,7 @@ Fixture inserts seed records directly to exercise reads; it does not establish c
 | NW-F06 | P2 — **[FIXED]** (reproduced in E; host regressions added) | Financial-read fallback reuses stale entitlement and undated cached values as live output. |
 | NW-F07 | P2 — **[FIXED]** (reproduced in F/G/H; 10k migrated SQLite regressions added) | Widget snapshots synchronously hydrate complete ledger history. |
 | NW-F08 | P2 — **[FIXED]** (host regressions added) | Settings query during render, read twice, and perform persistence inside state updaters without recovery. |
-| NW-F09 | P2 — source risk / native validation needed | Cold-start notification response consumption is absent from the navigation implementation. |
+| NW-F09 | P2 — **[FIXED]** (host regressions added; native cold-tap acceptance pending) | Cold-start notification response consumption is absent from the navigation implementation. |
 | NW-F10 | P2 — source-confirmed | Core notification and launcher-widget copy bypasses selected language. |
 | NW-F11 | P2 layout risk; P3 target sizing — native validation needed | Competing text/amount/control rows lack demonstrated containment; gallery actions miss the 44px minimum. |
 
@@ -241,12 +241,16 @@ Fixture inserts seed records directly to exercise reads; it does not establish c
    - Wired the native loading shell, localized (`en`/`fil`/`es`) read-error card with `Retry` (`size="medium"`), and dismissible save-error banner into [reminder-settings-screen.tsx](../../src/modules/notifications/screens/reminder-settings-screen.tsx) while preserving `OnboardingScreen`'s `{ settings, updateSetting }` contract.
    - Added durable host regression suite [notification-settings-lifecycle.test.cjs](../../src/modules/notifications/__tests__/notification-settings-lifecycle.test.cjs) (5/5 passing; 61/61 passing across `notifications` and `widgets` suites; `npx tsc --noEmit` exit 0). Release notes intentionally skipped per user instruction; native screen transition/error-UI verification remains part of final device sign-off.
 
-### NW-F09 — Cold-start notification navigation has no replay path
+### NW-F09 — P2 [FIXED]: Cold-start notification navigation has no replay path
 
 1. **Problem / source risk:** The app may open at the default route when a notification launches it before the response listener exists, especially while app lock/onboarding gates are active. Warm listener routing is present. **No native missed tap was reproduced.**
 2. **Cause / path:** [Navigation service:12](../../src/modules/notifications/services/notification-navigation.service.ts#L12) registers only `addNotificationResponseReceivedListener`; no last-response query/hook or consumption identity exists. The processor mounts inside the root gates. Expo exposes [the most recent response](https://docs.expo.dev/versions/v57.0.0/sdk/notifications/#notificationsgetlastnotificationresponseasync) separately; this source gap is a reason to test, not proof of every platform's listener timing.
 3. **Smallest reasonable direction if confirmed:** Read and consume the initial response once when routing/workspace/security are ready, then retain the warm subscription. Deduplicate by response/request identity and validate owned destinations. Keep route interpretation in the existing navigation service.
 4. **Proof / performance:** Killed/warm/background app, locked/unlocked, first run, subscription URL, denied/deleted destination and repeated resume. One tap must navigate once and never create a transaction automatically. Initial response lookup is asynchronous with no financial SQL; do not add a high-frequency route subscription to root providers.
+5. **Resolution (FIXED — December 1, 2026):**
+   - Updated [notification-navigation.service.ts](../../src/modules/notifications/services/notification-navigation.service.ts) and [notification.types.ts](../../src/modules/notifications/types/notification.types.ts) with an explicit owned-route allowlist (`ALLOWED_NOTIFICATION_ROUTES`, including `/subscriptions` and `"subscriptions"` type fallback), non-default dismiss-action filtering, bounded response-identity deduplication (`consumedResponseKeys` keyed by `identifier:date:actionIdentifier`), native cache clearing (`clearLastNotificationResponse` / `clearLastNotificationResponseAsync`), and `consumeInitialNotificationResponse(onNavigate, { isCancelled })` using Expo SDK 57's `getLastNotificationResponse` (falling back to `getLastNotificationResponseAsync`).
+   - Wired `consumeInitialNotificationResponse` after interactions inside [notifications-reminder-processor.tsx](../../src/modules/notifications/components/notifications-reminder-processor.tsx) alongside the warm listener, guarded by unmount cancellation and sitting inside existing database/onboarding/app-lock gates with zero root-provider route subscriptions or SQLite queries.
+   - Added durable host regression suite [notification-navigation.test.cjs](../../src/modules/notifications/__tests__/notification-navigation.test.cjs) (5/5 passing; 66/66 passing across `notifications` and `widgets` suites; `npx tsc --noEmit` exit 0). Release notes intentionally skipped per user instruction; killed/locked cold-tap verification on physical Android/iOS remains part of final device sign-off.
 
 ### NW-F10 — Selected language does not reach most delivery surfaces
 

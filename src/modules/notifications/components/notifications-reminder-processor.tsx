@@ -8,15 +8,28 @@ import {
   invalidateReminderDomains,
   syncAllReminders,
 } from "../services/sync-all-reminders.service";
-import { subscribeToNotificationResponses } from "../services/notification-navigation.service";
+import {
+  consumeInitialNotificationResponse,
+  subscribeToNotificationResponses,
+} from "../services/notification-navigation.service";
 
 export function NotificationsReminderProcessor() {
   const router = useRouter();
 
   useEffect(() => {
+    let isUnmounted = false;
     const cancelInitial = scheduleAfterInteractions(() => syncAllReminders());
     let resumeTimer: ReturnType<typeof setTimeout> | null = null;
     let cancelResumeSchedule: (() => void) | null = null;
+
+    const handleNavigate = (route: string) => {
+      if (isUnmounted) return;
+      try {
+        router.push(route as any);
+      } catch (error) {
+        console.warn("[Notifications] Failed to navigate on notification tap:", error);
+      }
+    };
 
     const appStateSub = AppState.addEventListener("change", (nextState) => {
       if (nextState === "active") {
@@ -49,17 +62,19 @@ export function NotificationsReminderProcessor() {
           })
         : null;
 
-    // 3. Handle notification response taps
-    const unsubscribeResponses = subscribeToNotificationResponses((route) => {
-      try {
-        router.push(route as any);
-      } catch (error) {
-        console.warn("[Notifications] Failed to navigate on notification tap:", error);
-      }
+    // 3. Handle warm notification response taps and consume any pending cold-start tap once
+    // routing, database, onboarding, and app-lock gates have mounted this processor.
+    const unsubscribeResponses = subscribeToNotificationResponses(handleNavigate);
+    const cancelInitialResponse = scheduleAfterInteractions(() => {
+      void consumeInitialNotificationResponse(handleNavigate, {
+        isCancelled: () => isUnmounted,
+      });
     });
 
     return () => {
+      isUnmounted = true;
       cancelInitial();
+      cancelInitialResponse();
       if (resumeTimer) clearTimeout(resumeTimer);
       if (cancelResumeSchedule) cancelResumeSchedule();
       appStateSub.remove();

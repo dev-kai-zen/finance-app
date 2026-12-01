@@ -24,6 +24,7 @@ export interface NotificationPayloadData {
     | "reports"
     | "budgets"
     | "goals"
+    | "subscriptions"
     | "test";
   url?: string;
   metadata?: Record<string, unknown>;

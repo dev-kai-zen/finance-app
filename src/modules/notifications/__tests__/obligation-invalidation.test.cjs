@@ -308,6 +308,7 @@ test("NW-F02: NotificationsReminderProcessor wires addDatabaseChangeListener to 
       syncAllReminders: async () => {},
     },
     "../services/notification-navigation.service": {
+      consumeInitialNotificationResponse: async () => false,
       subscribeToNotificationResponses: () => () => {},
     },
   });
