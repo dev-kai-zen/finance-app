@@ -29,12 +29,17 @@ import type {
   ParsedTransactionProposal,
 } from "../types/chat-with-kai.types";
 import { useChatWithKai } from "../hooks/use-chat-with-kai";
+import {
+  buildChatProposalUpdateFromSaved,
+  resolveChatEditTarget,
+  resolveChatProposalSignedAmount,
+} from "../utils/chat-saved-transaction";
 import { validateProposalReferences } from "../utils/validate-proposal-references";
 import { ChatMessageBubble } from "./chat-message-bubble";
-import type {
-  CreateTransactionInput,
-  CreateTransferInput,
-  TransactionListItem,
+import {
+  getTransactionById,
+  type CreateTransactionInput,
+  type CreateTransferInput,
 } from "@/modules/transactions";
 import { CategoryPickerModal } from "@/modules/categories";
 import {
@@ -116,15 +121,12 @@ function ChatWithKaiModalContent({
         return null;
       }
 
-      const isNeg = proposal.type === "expense";
       const txInput: CreateTransactionInput = {
         accountId: proposal.accountId,
         pocketId: proposal.pocketId ?? null,
         categoryId: proposal.categoryId ?? null,
         type: proposal.type as "expense" | "income",
-        amountMinorUnits: isNeg
-          ? -Math.abs(proposal.amountMinorUnits)
-          : Math.abs(proposal.amountMinorUnits),
+        amountMinorUnits: resolveChatProposalSignedAmount(proposal),
         currencyCode: proposal.currencyCode,
         name: proposal.name ?? null,
         note: proposal.note ?? null,
@@ -194,54 +196,26 @@ function ChatWithKaiModalContent({
   };
 
   const handleEdit = (proposal: ParsedTransactionProposal) => {
-    const isNeg = proposal.type === "expense" || proposal.type === "transfer";
-    const signedAmount = isNeg
-      ? -Math.abs(proposal.amountMinorUnits)
-      : Math.abs(proposal.amountMinorUnits);
+    setSaveError(null);
 
-    const isAlreadySaved = Boolean(proposal.isSaved && proposal.transactionId);
+    let resolved;
+    try {
+      resolved = resolveChatEditTarget(proposal, (id) =>
+        getTransactionById(id, { includeBalances: false }),
+      );
+    } catch (error) {
+      setSaveError(
+        error instanceof Error && error.message
+          ? error.message
+          : t("chatWithKai.transactionNotFound"),
+      );
+      return;
+    }
 
-    const draftItem: TransactionListItem = {
-      id: isAlreadySaved ? proposal.transactionId! : `chat-draft-${Date.now()}`,
-      accountId: proposal.accountId,
-      accountName: proposal.accountName,
-      accountCurrency: proposal.currencyCode,
-      accountTypeName: "Standard",
-      accountPocketEnabled: false,
-      accountBalanceAfterMinorUnits: null,
-      locationBalanceAfterMinorUnits: null,
-      categoryId: proposal.categoryId ?? null,
-      categoryName: proposal.categoryName ?? null,
-      categoryIcon: proposal.categoryIcon ?? null,
-      categoryColor: proposal.categoryColor ?? null,
-      pocketId: proposal.pocketId ?? null,
-      pocketName: proposal.pocketName ?? null,
-      transactionGroupId:
-        isAlreadySaved && proposal.type === "transfer"
-          ? proposal.transactionId!
-          : null,
-      type: proposal.type,
-      currencyCode: proposal.currencyCode,
-      amountMinorUnits: signedAmount,
-      originalAmountMinorUnits: null,
-      exchangeRateScaled: null,
-      name: proposal.name ?? null,
-      note: proposal.note ?? null,
-      occurredAt: proposal.occurredAt ?? new Date(),
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      deletedAt: null,
-      attachmentCount: 0,
-      transferAccountId: proposal.transferAccountId ?? null,
-      transferAccountName: proposal.transferAccountName ?? null,
-      transferAccountCurrency: proposal.currencyCode,
-      transferAccountTypeName: null,
-      transferAccountPocketEnabled: false,
-      transferPocketId: proposal.transferPocketId ?? null,
-      transferPocketName: proposal.transferPocketName ?? null,
-      destinationBalanceAfterMinorUnits: null,
-      destinationLocationBalanceAfterMinorUnits: null,
-    };
+    if (!resolved.ok) {
+      setSaveError(t("chatWithKai.transactionNotFound"));
+      return;
+    }
 
     const targetMsg = messages.find(
       (m) => m.proposal === proposal || m.partialProposal === proposal,
@@ -249,71 +223,20 @@ function ChatWithKaiModalContent({
 
     onClose();
     onEditInForm(
-      draftItem,
+      resolved.item,
       (updatedData?: ChatSavedTransactionResult) => {
         if (targetMsg) {
           if (updatedData) {
-            updateProposalData(targetMsg.id, {
-              amountMinorUnits:
-                updatedData.amountMinorUnits !== undefined
-                  ? updatedData.amountMinorUnits
-                  : proposal.amountMinorUnits,
-              currencyCode: updatedData.currencyCode ?? proposal.currencyCode,
-              type: updatedData.type ?? proposal.type,
-              name: updatedData.name !== undefined ? updatedData.name : proposal.name,
-              note: updatedData.note !== undefined ? updatedData.note : proposal.note,
-              occurredAt: updatedData.occurredAt ?? proposal.occurredAt,
-              accountId: updatedData.accountId ?? proposal.accountId,
-              accountName: updatedData.accountName ?? proposal.accountName,
-              categoryId:
-                updatedData.categoryId !== undefined
-                  ? updatedData.categoryId
-                  : proposal.categoryId,
-              categoryName:
-                updatedData.categoryName !== undefined
-                  ? (updatedData.categoryName || proposal.categoryName)
-                  : proposal.categoryName,
-              categoryIcon:
-                updatedData.categoryIcon !== undefined
-                  ? (updatedData.categoryIcon || proposal.categoryIcon)
-                  : proposal.categoryIcon,
-              categoryColor:
-                updatedData.categoryColor !== undefined
-                  ? (updatedData.categoryColor || proposal.categoryColor)
-                  : proposal.categoryColor,
-              pocketId:
-                updatedData.pocketId !== undefined
-                  ? updatedData.pocketId
-                  : proposal.pocketId,
-              pocketName:
-                updatedData.pocketName !== undefined
-                  ? updatedData.pocketName
-                  : proposal.pocketName,
-              transferAccountId:
-                updatedData.transferAccountId !== undefined
-                  ? updatedData.transferAccountId
-                  : proposal.transferAccountId,
-              transferAccountName:
-                updatedData.transferAccountName !== undefined
-                  ? updatedData.transferAccountName
-                  : proposal.transferAccountName,
-              transferPocketId:
-                updatedData.transferPocketId !== undefined
-                  ? updatedData.transferPocketId
-                  : proposal.transferPocketId,
-              transferPocketName:
-                updatedData.transferPocketName !== undefined
-                  ? updatedData.transferPocketName
-                  : proposal.transferPocketName,
-              transactionId: updatedData.id ?? proposal.transactionId,
-              isSaved: true,
-            });
+            updateProposalData(
+              targetMsg.id,
+              buildChatProposalUpdateFromSaved(proposal, updatedData),
+            );
           } else {
             markProposalSaved(targetMsg.id);
           }
         }
       },
-      isAlreadySaved,
+      resolved.isEditing,
     );
   };
 
@@ -369,15 +292,12 @@ function ChatWithKaiModalContent({
       }
 
       // Expense or Income
-      const isNeg = proposal.type === "expense";
       const txInput: CreateTransactionInput = {
         accountId: proposal.accountId,
         pocketId: proposal.pocketId ?? null,
         categoryId: proposal.categoryId ?? null,
         type: proposal.type as "expense" | "income",
-        amountMinorUnits: isNeg
-          ? -Math.abs(proposal.amountMinorUnits)
-          : Math.abs(proposal.amountMinorUnits),
+        amountMinorUnits: resolveChatProposalSignedAmount(proposal),
         currencyCode: proposal.currencyCode,
         name: proposal.name ?? null,
         note: proposal.note ?? null,

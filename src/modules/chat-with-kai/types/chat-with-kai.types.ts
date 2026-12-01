@@ -27,6 +27,7 @@ export class DuplicateKeywordError extends Error {
 export interface ParsedTransactionProposal {
   type: TransactionType;
   amountMinorUnits: number;
+  signedAmountMinorUnits?: number | null;
   currencyCode: string;
   name: string | null;
   note: string | null;
@@ -154,6 +155,7 @@ export interface ChatSavedTransactionResult {
   id?: string;
   type?: TransactionType;
   amountMinorUnits?: number;
+  signedAmountMinorUnits?: number;
   currencyCode?: string;
   name?: string | null;
   note?: string | null;

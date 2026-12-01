@@ -254,6 +254,15 @@ export const invalidateChatKeywordsCache = deferFunction(
   () => require("./utils/chat-keywords-cache").invalidateChatKeywordsCache,
 ) as typeof import("./utils/chat-keywords-cache").invalidateChatKeywordsCache;
 
+export const buildChatSavedTransactionResult = deferFunction(
+  () =>
+    require("./utils/chat-saved-transaction").buildChatSavedTransactionResult,
+) as typeof import("./utils/chat-saved-transaction").buildChatSavedTransactionResult;
+
+export const buildChatSavedTransferResult = deferFunction(
+  () => require("./utils/chat-saved-transaction").buildChatSavedTransferResult,
+) as typeof import("./utils/chat-saved-transaction").buildChatSavedTransferResult;
+
 export type {
   ChatWithKaiModalProps,
   ChatToEncodeModalProps,

@@ -4063,6 +4063,8 @@ export const fil = {
       "Sigurado ka bang nais mong burahin ang naitalang transaksyong ito?",
     deletedBadge: "Nabura",
     deletedNotice: "Nabura na ang transaksyon",
+    transactionNotFound:
+      "Hindi na available ang transaksyong ito upang i-edit.",
     manageKnowledgeLink: "Pamahalaan ang mga Keyword",
     inputPlaceholder:
       "hal. Nagastos ng 500 sa tanghalian sa McDonald's mula wallet",

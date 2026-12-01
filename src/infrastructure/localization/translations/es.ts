@@ -4045,6 +4045,8 @@ export const es = {
       "¿Estás seguro de que deseas eliminar esta transacción registrada?",
     deletedBadge: "Eliminado",
     deletedNotice: "La transacción fue eliminada",
+    transactionNotFound:
+      "Esta transacción ya no está disponible para editar.",
     manageKnowledgeLink: "Administrar Palabras Clave",
     inputPlaceholder: "ej. Gasté 500 en almuerzo en McDonald's de mi billetera",
     sectionTitle: "Palabras clave (Conocimiento de Kai)",

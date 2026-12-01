@@ -21,6 +21,8 @@ import {
   type TransactionType,
 } from "@/modules/transactions";
 import {
+  buildChatSavedTransactionResult,
+  buildChatSavedTransferResult,
   ChatWithKaiModal,
   type ChatSavedTransactionResult,
 } from "@/modules/chat-with-kai";
@@ -255,30 +257,15 @@ function QuickEntryActiveModals({
       const id = await handleSaveTx(input, preset, attachmentChanges);
       if (id) {
         notifyChange();
-        const cat = categories
-          .flatMap((c) => [c, ...(c.subcategories ?? [])])
-          .find((c) => c.id === input.categoryId);
-        const acc = accounts.find((a) => a.id === input.accountId);
-        const pocket = input.pocketId
-          ? pockets.find((p) => p.id === input.pocketId)
-          : undefined;
-        onChatEditSaved?.({
-          id: typeof id === "string" ? id : undefined,
-          type: input.type,
-          amountMinorUnits: Math.abs(input.amountMinorUnits),
-          currencyCode: input.currencyCode,
-          name: input.name ?? null,
-          note: input.note ?? null,
-          occurredAt: input.occurredAt ?? new Date(),
-          accountId: input.accountId,
-          accountName: acc?.name ?? null,
-          categoryId: input.categoryId ?? null,
-          categoryName: cat?.name ?? null,
-          categoryIcon: cat?.icon ?? null,
-          categoryColor: cat?.hexColorsId ?? null,
-          pocketId: input.pocketId ?? null,
-          pocketName: pocket?.name ?? null,
-        });
+        onChatEditSaved?.(
+          buildChatSavedTransactionResult({
+            id: typeof id === "string" ? id : undefined,
+            input,
+            accounts,
+            pockets,
+            categories,
+          }),
+        );
         setOnChatEditSaved(null);
         return true;
       }
@@ -304,31 +291,15 @@ function QuickEntryActiveModals({
       const id = await handleSaveTransfer(input, preset, attachmentChanges);
       if (id) {
         notifyChange();
-        const fromAcc = accounts.find((a) => a.id === input.fromAccountId);
-        const toAcc = accounts.find((a) => a.id === input.toAccountId);
-        const fromPocket = input.fromPocketId
-          ? pockets.find((p) => p.id === input.fromPocketId)
-          : undefined;
-        const toPocket = input.toPocketId
-          ? pockets.find((p) => p.id === input.toPocketId)
-          : undefined;
-        onChatEditSaved?.({
-          id: typeof id === "string" ? id : undefined,
-          type: "transfer",
-          amountMinorUnits: Math.abs(input.amountMinorUnits),
-          currencyCode: fromAcc?.currencyCode ?? currencyPrefs.defaultCurrency,
-          name: input.name ?? null,
-          note: input.note ?? null,
-          occurredAt: input.occurredAt ?? new Date(),
-          accountId: input.fromAccountId,
-          accountName: fromAcc?.name ?? null,
-          pocketId: input.fromPocketId ?? null,
-          pocketName: fromPocket?.name ?? null,
-          transferAccountId: input.toAccountId,
-          transferAccountName: toAcc?.name ?? null,
-          transferPocketId: input.toPocketId ?? null,
-          transferPocketName: toPocket?.name ?? null,
-        });
+        onChatEditSaved?.(
+          buildChatSavedTransferResult({
+            id: typeof id === "string" ? id : undefined,
+            input,
+            accounts,
+            pockets,
+            defaultCurrency: currencyPrefs.defaultCurrency,
+          }),
+        );
         setOnChatEditSaved(null);
         return true;
       }
@@ -435,30 +406,15 @@ function QuickEntryActiveModals({
           const success = await editTransaction(id, input, attachmentChanges);
           if (success) {
             notifyChange();
-            const cat = categories
-              .flatMap((c) => [c, ...(c.subcategories ?? [])])
-              .find((c) => c.id === input.categoryId);
-            const acc = accounts.find((a) => a.id === input.accountId);
-            const pocket = input.pocketId
-              ? pockets.find((p) => p.id === input.pocketId)
-              : undefined;
-            onChatEditSaved?.({
-              id,
-              type: input.type,
-              amountMinorUnits: Math.abs(input.amountMinorUnits),
-              currencyCode: input.currencyCode,
-              name: input.name ?? null,
-              note: input.note ?? null,
-              occurredAt: input.occurredAt ?? new Date(),
-              accountId: input.accountId,
-              accountName: acc?.name ?? null,
-              categoryId: input.categoryId ?? null,
-              categoryName: cat?.name ?? null,
-              categoryIcon: cat?.icon ?? null,
-              categoryColor: cat?.hexColorsId ?? null,
-              pocketId: input.pocketId ?? null,
-              pocketName: pocket?.name ?? null,
-            });
+            onChatEditSaved?.(
+              buildChatSavedTransactionResult({
+                id,
+                input,
+                accounts,
+                pockets,
+                categories,
+              }),
+            );
             setOnChatEditSaved(null);
           }
           return success;
@@ -467,32 +423,15 @@ function QuickEntryActiveModals({
           const success = await editTransfer(input, attachmentChanges);
           if (success) {
             notifyChange();
-            const fromAcc = accounts.find((a) => a.id === input.fromAccountId);
-            const toAcc = accounts.find((a) => a.id === input.toAccountId);
-            const fromPocket = input.fromPocketId
-              ? pockets.find((p) => p.id === input.fromPocketId)
-              : undefined;
-            const toPocket = input.toPocketId
-              ? pockets.find((p) => p.id === input.toPocketId)
-              : undefined;
-            onChatEditSaved?.({
-              id: input.transactionGroupId,
-              type: "transfer",
-              amountMinorUnits: Math.abs(input.amountMinorUnits),
-              currencyCode:
-                fromAcc?.currencyCode ?? currencyPrefs.defaultCurrency,
-              name: input.name ?? null,
-              note: input.note ?? null,
-              occurredAt: input.occurredAt ?? new Date(),
-              accountId: input.fromAccountId,
-              accountName: fromAcc?.name ?? null,
-              pocketId: input.fromPocketId ?? null,
-              pocketName: fromPocket?.name ?? null,
-              transferAccountId: input.toAccountId,
-              transferAccountName: toAcc?.name ?? null,
-              transferPocketId: input.toPocketId ?? null,
-              transferPocketName: toPocket?.name ?? null,
-            });
+            onChatEditSaved?.(
+              buildChatSavedTransferResult({
+                id: input.transactionGroupId,
+                input,
+                accounts,
+                pockets,
+                defaultCurrency: currencyPrefs.defaultCurrency,
+              }),
+            );
             setOnChatEditSaved(null);
           }
           return success;

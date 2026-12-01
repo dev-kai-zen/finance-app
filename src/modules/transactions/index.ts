@@ -176,6 +176,11 @@ export const getTransactionsByIds = deferFunction(
       .getTransactionsByIds,
 ) as typeof import("./services/get-transactions-by-ids.service").getTransactionsByIds;
 
+export const getTransactionById = deferFunction(
+  () =>
+    require("./services/get-transaction-by-id.service").getTransactionById,
+) as typeof import("./services/get-transaction-by-id.service").getTransactionById;
+
 export const getPocketTransactionBalanceDeltas = deferFunction(
   () =>
     require("./services/get-pocket-transaction-balance-deltas.service")

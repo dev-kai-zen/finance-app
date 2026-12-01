@@ -24,6 +24,7 @@ import { ConfirmModal, IconHelper } from "@/components";
 import { useResolveEntityColor } from "@/modules/hex-colors";
 import { formatCurrency } from "@/utils/currency";
 import type { ParsedTransactionProposal } from "../types/chat-with-kai.types";
+import { resolveChatProposalSignedAmount } from "../utils/chat-saved-transaction";
 
 interface ChatTransactionCardProps {
   proposal: ParsedTransactionProposal;
@@ -55,10 +56,19 @@ export function ChatTransactionCard({
   const isIncome = proposal.type === "income";
   const isTransfer = proposal.type === "transfer";
 
-  const formattedAmount = formatCurrency(
-    proposal.amountMinorUnits,
+  const signedAmountMinorUnits = resolveChatProposalSignedAmount(proposal);
+  const isExpenseRefund = isExpense && signedAmountMinorUnits > 0;
+  const isIncomeReversal = isIncome && signedAmountMinorUnits < 0;
+
+  const formattedMagnitude = formatCurrency(
+    Math.abs(proposal.amountMinorUnits),
     proposal.currencyCode,
   );
+  const formattedAmount = isExpenseRefund
+    ? `+${formattedMagnitude}`
+    : isIncomeReversal
+      ? `-${formattedMagnitude}`
+      : formattedMagnitude;
 
   const categoryColor = resolveEntityColor(proposal.categoryColor);
 
@@ -217,8 +227,10 @@ export function ChatTransactionCard({
             <Text
               style={[
                 styles.amountText,
-                isExpense && styles.expenseAmount,
-                isIncome && styles.incomeAmount,
+                (isExpense && !isExpenseRefund) && styles.expenseAmount,
+                (isIncome && !isIncomeReversal) && styles.incomeAmount,
+                isExpenseRefund && styles.incomeAmount,
+                isIncomeReversal && styles.expenseAmount,
               ]}
             >
               {formattedAmount}

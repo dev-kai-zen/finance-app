@@ -4006,6 +4006,8 @@ export const en = {
       "Are you sure you want to delete this recorded transaction?",
     deletedBadge: "Deleted",
     deletedNotice: "Transaction was deleted",
+    transactionNotFound:
+      "This transaction is no longer available to edit.",
     manageKnowledgeLink: "Manage Recognition Keywords",
     inputPlaceholder: "e.g. Spent 500 on lunch at McDonald's from wallet",
     sectionTitle: "Keywords (Kai Assistant Knowledge)",

@@ -1389,8 +1389,10 @@ export function listAllFilteredTransactions(
 export function findTransactionListItemById(
   id: string,
   context: DbContext = db,
+  options: { includeBalances?: boolean } = {},
 ): TransactionListItem | null {
   if (!id) return null;
+  const includeBalances = options.includeBalances ?? true;
 
   const row = context
     .select(JOINED_TRANSACTION_SELECTION)
@@ -1409,10 +1411,11 @@ export function findTransactionListItemById(
 
   if (!row) return null;
 
-  // If the requested ID was the inLeg of a 2-leg transfer, resolve its canonical outLeg
+  // If the requested ID was a transfer leg or a transfer transactionGroupId (even if SQLite
+  // returned a companion fee row first), resolve its canonical outLeg.
   if (
-    row.transaction.type === "transfer" &&
-    row.transaction.transactionGroupId
+    row.transaction.transactionGroupId &&
+    (row.transaction.type === "transfer" || row.transaction.id !== id)
   ) {
     const groupRows = context
       .select(JOINED_TRANSACTION_SELECTION)
@@ -1441,7 +1444,7 @@ export function findTransactionListItemById(
       return (
         hydratePrimaryTransactionRows(
           [outLeg],
-          { includeBalances: true },
+          { includeBalances },
           context,
         )[0] ?? null
       );
@@ -1449,7 +1452,7 @@ export function findTransactionListItemById(
   }
 
   return (
-    hydratePrimaryTransactionRows([row], { includeBalances: true }, context)[0] ??
+    hydratePrimaryTransactionRows([row], { includeBalances }, context)[0] ??
     null
   );
 }
