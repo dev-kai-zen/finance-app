@@ -59,11 +59,13 @@ export function QuickExpenseWidget({ locale }: QuickExpenseWidgetProps = {}) {
         }}
       >
         <TextWidget
+          maxLines={1}
           text={expenseLabel}
           style={{
             fontSize: 10,
             fontWeight: "bold",
             color: "#FFFFFF",
+            adjustsFontSizeToFit: true,
           }}
         />
       </FlexWidget>

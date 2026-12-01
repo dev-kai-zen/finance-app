@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { Check, Crown, Plus } from "lucide-react-native";
 import type { AppTheme } from "@/constants/theme";
@@ -9,14 +10,16 @@ interface WidgetGalleryCardProps {
   item: WidgetCatalogItem;
   isAdded: boolean;
   isPending: boolean;
+  isDisabled?: boolean;
   isLocked: boolean;
   onAdd: (item: WidgetCatalogItem) => void;
 }
 
-export function WidgetGalleryCard({
+export const WidgetGalleryCard = memo(function WidgetGalleryCard({
   item,
   isAdded,
   isPending,
+  isDisabled = false,
   isLocked,
   onAdd,
 }: WidgetGalleryCardProps) {
@@ -24,6 +27,7 @@ export function WidgetGalleryCard({
   const styles = useThemeStyles(createStyles);
   const { t } = useLocalization();
   const title = t(item.titleKey);
+  const isButtonDisabled = isPending || isDisabled;
 
   const buttonLabel = isLocked
     ? t("widgetGallery.unlockButton")
@@ -44,18 +48,18 @@ export function WidgetGalleryCard({
 
       <View style={styles.body}>
         <View style={styles.titleRow}>
-          <Text numberOfLines={1} style={styles.title}>
-            {title}
-          </Text>
-          <View style={styles.sizeChip}>
-            <Text style={styles.sizeChipText}>{item.sizeLabel}</Text>
-          </View>
-          {item.isPro ? (
-            <View style={styles.proChip}>
-              <Crown color={theme.colors.warning} size={11} />
-              <Text style={styles.proChipText}>PRO</Text>
+          <Text style={styles.title}>{title}</Text>
+          <View style={styles.chipGroup}>
+            <View style={styles.sizeChip}>
+              <Text style={styles.sizeChipText}>{item.sizeLabel}</Text>
             </View>
-          ) : null}
+            {item.isPro ? (
+              <View style={styles.proChip}>
+                <Crown color={theme.colors.warning} size={11} />
+                <Text style={styles.proChipText}>PRO</Text>
+              </View>
+            ) : null}
+          </View>
         </View>
         <Text style={styles.description}>{t(item.descriptionKey)}</Text>
 
@@ -67,20 +71,21 @@ export function WidgetGalleryCard({
                 {t("widgetGallery.addedBadge")}
               </Text>
             </View>
-          ) : (
-            <View />
-          )}
+          ) : null}
 
           <Pressable
             accessibilityLabel={t("widgetGallery.addAccessibility", { widget: title })}
             accessibilityRole="button"
-            disabled={isPending}
+            accessibilityState={{ busy: isPending, disabled: isButtonDisabled }}
+            disabled={isButtonDisabled}
+            hitSlop={4}
             onPress={() => onAdd(item)}
             style={({ pressed }) => [
               styles.addButton,
               isAdded && !isLocked && styles.addButtonSecondary,
               isLocked && styles.addButtonLocked,
-              pressed && styles.addButtonPressed,
+              isButtonDisabled && styles.addButtonDisabled,
+              pressed && !isButtonDisabled && styles.addButtonPressed,
             ]}
           >
             {isPending ? (
@@ -111,7 +116,7 @@ export function WidgetGalleryCard({
       </View>
     </View>
   );
-}
+});
 
 function createStyles(theme: AppTheme) {
   return StyleSheet.create({
@@ -140,7 +145,14 @@ function createStyles(theme: AppTheme) {
     titleRow: {
       alignItems: "center",
       flexDirection: "row",
+      flexWrap: "wrap",
       gap: 8,
+    },
+    chipGroup: {
+      alignItems: "center",
+      flexDirection: "row",
+      flexShrink: 0,
+      gap: 6,
     },
     title: {
       color: theme.colors.textPrimary,
@@ -182,16 +194,21 @@ function createStyles(theme: AppTheme) {
     footer: {
       alignItems: "center",
       flexDirection: "row",
+      flexWrap: "wrap",
+      gap: 10,
       justifyContent: "space-between",
       marginTop: 6,
     },
     addedBadge: {
       alignItems: "center",
       flexDirection: "row",
+      flexShrink: 1,
       gap: 4,
+      minWidth: 0,
     },
     addedBadgeText: {
       color: theme.colors.success,
+      flexShrink: 1,
       fontSize: 13,
       fontWeight: "600",
     },
@@ -203,10 +220,12 @@ function createStyles(theme: AppTheme) {
       borderWidth: 1,
       flexDirection: "row",
       gap: 6,
-      minHeight: 36,
-      minWidth: 96,
       justifyContent: "center",
-      paddingHorizontal: 14,
+      marginLeft: "auto",
+      minHeight: 44,
+      minWidth: 96,
+      paddingHorizontal: 16,
+      paddingVertical: 8,
     },
     addButtonSecondary: {
       backgroundColor: "transparent",
@@ -214,6 +233,9 @@ function createStyles(theme: AppTheme) {
     addButtonLocked: {
       backgroundColor: "transparent",
       borderColor: theme.colors.warning,
+    },
+    addButtonDisabled: {
+      opacity: 0.6,
     },
     addButtonPressed: {
       opacity: 0.75,

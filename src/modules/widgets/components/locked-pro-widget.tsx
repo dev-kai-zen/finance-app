@@ -57,18 +57,21 @@ export function LockedProWidget({
         style={{
           flexDirection: "row",
           alignItems: "center",
-          justifyContent: "space-between",
           width: "match_parent",
         }}
       >
-        <TextWidget
-          text={title}
-          style={{
-            fontSize: 14,
-            fontWeight: "bold",
-            color: WIDGET_THEME.textPrimary,
-          }}
-        />
+        <FlexWidget style={{ flex: 1, marginRight: 6 }}>
+          <TextWidget
+            maxLines={1}
+            truncate="END"
+            text={title}
+            style={{
+              fontSize: 14,
+              fontWeight: "bold",
+              color: WIDGET_THEME.textPrimary,
+            }}
+          />
+        </FlexWidget>
 
         <FlexWidget
           style={{
@@ -81,6 +84,7 @@ export function LockedProWidget({
           }}
         >
           <TextWidget
+            maxLines={1}
             text={proBadge}
             style={{
               fontSize: 10,
@@ -105,14 +109,18 @@ export function LockedProWidget({
         }}
       >
         <TextWidget
+          maxLines={1}
           text={headline}
           style={{
             fontSize: 12,
             fontWeight: "bold",
             color: "#FBBF24",
+            adjustsFontSizeToFit: true,
           }}
         />
         <TextWidget
+          maxLines={2}
+          truncate="END"
           text={resolvedSubtitle}
           style={{
             fontSize: 10,
@@ -138,11 +146,13 @@ export function LockedProWidget({
         }}
       >
         <TextWidget
+          maxLines={1}
           text={cta}
           style={{
             fontSize: 11,
             fontWeight: "bold",
             color: "#FBBF24",
+            adjustsFontSizeToFit: true,
           }}
         />
       </FlexWidget>

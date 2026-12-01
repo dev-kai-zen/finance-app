@@ -59,11 +59,13 @@ export function QuickIncomeWidget({ locale }: QuickIncomeWidgetProps = {}) {
         }}
       >
         <TextWidget
+          maxLines={1}
           text={incomeLabel}
           style={{
             fontSize: 10,
             fontWeight: "bold",
             color: "#FFFFFF",
+            adjustsFontSizeToFit: true,
           }}
         />
       </FlexWidget>

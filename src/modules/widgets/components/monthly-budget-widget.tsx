@@ -128,25 +128,30 @@ export function MonthlyBudgetWidget({ snapshot }: MonthlyBudgetWidgetProps) {
         style={{
           flexDirection: "row",
           alignItems: "center",
-          justifyContent: "space-between",
           width: "match_parent",
         }}
       >
-        <TextWidget
-          text={title}
-          style={{
-            fontSize: 14,
-            fontWeight: "bold",
-            color: WIDGET_THEME.textPrimary,
-          }}
-        />
+        <FlexWidget style={{ flex: 1, marginRight: 6 }}>
+          <TextWidget
+            maxLines={1}
+            truncate="END"
+            text={title}
+            style={{
+              fontSize: 14,
+              fontWeight: "bold",
+              color: WIDGET_THEME.textPrimary,
+            }}
+          />
+        </FlexWidget>
 
         <TextWidget
+          maxLines={1}
           text={isCached ? `${month} • ${cachedBadge}` : month}
           style={{
             fontSize: 11,
             fontWeight: "bold",
             color: isCached ? "#F59E0B" : WIDGET_THEME.textSecondary,
+            adjustsFontSizeToFit: true,
           }}
         />
       </FlexWidget>
@@ -156,19 +161,22 @@ export function MonthlyBudgetWidget({ snapshot }: MonthlyBudgetWidgetProps) {
         style={{
           flexDirection: "row",
           alignItems: "center",
-          justifyContent: "space-between",
           width: "match_parent",
           marginTop: 2,
         }}
       >
-        <TextWidget
-          text={primaryValue}
-          style={{
-            fontSize: hasActiveBudgets ? 22 : 18,
-            fontWeight: "bold",
-            color: primaryColor,
-          }}
-        />
+        <FlexWidget style={{ flex: 1, marginRight: 8 }}>
+          <TextWidget
+            maxLines={1}
+            text={primaryValue}
+            style={{
+              fontSize: hasActiveBudgets ? 22 : 18,
+              fontWeight: "bold",
+              color: primaryColor,
+              adjustsFontSizeToFit: true,
+            }}
+          />
+        </FlexWidget>
 
         <FlexWidget
           style={{
@@ -181,11 +189,13 @@ export function MonthlyBudgetWidget({ snapshot }: MonthlyBudgetWidgetProps) {
           }}
         >
           <TextWidget
+            maxLines={1}
             text={statusText}
             style={{
               fontSize: 11,
               fontWeight: "bold",
               color: hasActiveBudgets ? statusColor : WIDGET_THEME.textSecondary,
+              adjustsFontSizeToFit: true,
             }}
           />
         </FlexWidget>
@@ -260,6 +270,8 @@ export function MonthlyBudgetWidget({ snapshot }: MonthlyBudgetWidgetProps) {
               }}
             />
             <TextWidget
+              maxLines={1}
+              truncate="END"
               text={budgetLabel}
               style={{
                 fontSize: 11,
@@ -269,12 +281,14 @@ export function MonthlyBudgetWidget({ snapshot }: MonthlyBudgetWidgetProps) {
             />
           </FlexWidget>
           <TextWidget
+            maxLines={1}
             text={totalBudget}
             style={{
               fontSize: 13,
               fontWeight: "bold",
               color: WIDGET_THEME.incomeAccent,
               marginTop: 3,
+              adjustsFontSizeToFit: true,
             }}
           />
         </FlexWidget>
@@ -309,6 +323,8 @@ export function MonthlyBudgetWidget({ snapshot }: MonthlyBudgetWidgetProps) {
               }}
             />
             <TextWidget
+              maxLines={1}
+              truncate="END"
               text={spentLabel}
               style={{
                 fontSize: 11,
@@ -318,12 +334,14 @@ export function MonthlyBudgetWidget({ snapshot }: MonthlyBudgetWidgetProps) {
             />
           </FlexWidget>
           <TextWidget
+            maxLines={1}
             text={totalSpent}
             style={{
               fontSize: 13,
               fontWeight: "bold",
               color: isBudgetExceeded ? WIDGET_THEME.expenseAccent : "#FFFFFF",
               marginTop: 3,
+              adjustsFontSizeToFit: true,
             }}
           />
         </FlexWidget>

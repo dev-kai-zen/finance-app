@@ -421,7 +421,7 @@ test("BUD-F09: MonthlyBudgetWidget correctly distinguishes category alerts from 
     "Accessibility description must label remaining money as Left, not Over",
   );
   const posSummaryRow = positiveRemainingVdom.props.children[1];
-  const posPrimaryText = posSummaryRow.props.children[0];
+  const posPrimaryText = posSummaryRow.props.children[0].props.children;
   assert.equal(posPrimaryText.props.text, "₱4,000.00 Left");
   assert.equal(posPrimaryText.props.style.color, "#FFFFFF", "Positive balance remains white");
 
@@ -449,7 +449,7 @@ test("BUD-F09: MonthlyBudgetWidget correctly distinguishes category alerts from 
     "Monthly Budget: ₱2,000.00 Over. Budget: ₱10,000.00, Spent: ₱12,000.00",
   );
   const overSummaryRow = overspentVdom.props.children[1];
-  const overPrimaryText = overSummaryRow.props.children[0];
+  const overPrimaryText = overSummaryRow.props.children[0].props.children;
   assert.equal(overPrimaryText.props.text, "₱2,000.00 Over");
   assert.equal(overPrimaryText.props.style.color, WIDGET_THEME.expenseAccent, "Overspent balance is red");
 
@@ -471,7 +471,7 @@ test("BUD-F09: MonthlyBudgetWidget correctly distinguishes category alerts from 
     },
   });
   const zeroSummaryRow = zeroVdom.props.children[1];
-  assert.equal(zeroSummaryRow.props.children[0].props.text, "₱0.00 Left");
+  assert.equal(zeroSummaryRow.props.children[0].props.children.props.text, "₱0.00 Left");
   assert.equal(zeroSummaryRow.props.children[1].props.children.props.text, "100% Used");
 
   // Case 4: No active budgets
@@ -487,7 +487,7 @@ test("BUD-F09: MonthlyBudgetWidget correctly distinguishes category alerts from 
     },
   });
   const emptySummaryRow = emptyVdom.props.children[1];
-  assert.equal(emptySummaryRow.props.children[0].props.text, "No Budget Set");
+  assert.equal(emptySummaryRow.props.children[0].props.children.props.text, "No Budget Set");
   assert.equal(emptySummaryRow.props.children[1].props.children.props.text, "Set Budget");
 });
 

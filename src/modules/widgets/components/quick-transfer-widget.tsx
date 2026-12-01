@@ -61,11 +61,13 @@ export function QuickTransferWidget({
         }}
       >
         <TextWidget
+          maxLines={1}
           text={transferLabel}
           style={{
             fontSize: 10,
             fontWeight: "bold",
             color: "#FFFFFF",
+            adjustsFontSizeToFit: true,
           }}
         />
       </FlexWidget>

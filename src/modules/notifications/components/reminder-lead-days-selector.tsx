@@ -87,10 +87,12 @@ function createStyles(theme: AppTheme) {
     chip: {
       backgroundColor: theme.colors.surfaceMuted,
       borderColor: theme.colors.border,
-      borderRadius: 16,
+      borderRadius: 22,
       borderWidth: 1,
-      paddingHorizontal: 12,
-      paddingVertical: 7,
+      justifyContent: "center",
+      minHeight: 44,
+      paddingHorizontal: 14,
+      paddingVertical: 10,
     },
     chipSelected: {
       backgroundColor: theme.colors.primary,

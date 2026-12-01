@@ -87,25 +87,30 @@ export function MonthlyCashflowWidget({ snapshot }: MonthlyCashflowWidgetProps) 
         style={{
           flexDirection: "row",
           alignItems: "center",
-          justifyContent: "space-between",
           width: "match_parent",
         }}
       >
-        <TextWidget
-          text={title}
-          style={{
-            fontSize: 14,
-            fontWeight: "bold",
-            color: WIDGET_THEME.textPrimary,
-          }}
-        />
+        <FlexWidget style={{ flex: 1, marginRight: 6 }}>
+          <TextWidget
+            maxLines={1}
+            truncate="END"
+            text={title}
+            style={{
+              fontSize: 14,
+              fontWeight: "bold",
+              color: WIDGET_THEME.textPrimary,
+            }}
+          />
+        </FlexWidget>
 
         <TextWidget
+          maxLines={1}
           text={isCached ? `${month} • ${cachedBadge}` : month}
           style={{
             fontSize: 11,
             fontWeight: "bold",
             color: isCached ? "#F59E0B" : WIDGET_THEME.textSecondary,
+            adjustsFontSizeToFit: true,
           }}
         />
       </FlexWidget>
@@ -115,19 +120,22 @@ export function MonthlyCashflowWidget({ snapshot }: MonthlyCashflowWidgetProps) 
         style={{
           flexDirection: "row",
           alignItems: "center",
-          justifyContent: "space-between",
           width: "match_parent",
           marginVertical: 4,
         }}
       >
-        <TextWidget
-          text={net}
-          style={{
-            fontSize: 22,
-            fontWeight: "bold",
-            color: "#FFFFFF",
-          }}
-        />
+        <FlexWidget style={{ flex: 1, marginRight: 8 }}>
+          <TextWidget
+            maxLines={1}
+            text={net}
+            style={{
+              fontSize: 22,
+              fontWeight: "bold",
+              color: "#FFFFFF",
+              adjustsFontSizeToFit: true,
+            }}
+          />
+        </FlexWidget>
 
         <FlexWidget
           style={{
@@ -140,11 +148,13 @@ export function MonthlyCashflowWidget({ snapshot }: MonthlyCashflowWidgetProps) 
           }}
         >
           <TextWidget
+            maxLines={1}
             text={savedLabel}
             style={{
               fontSize: 11,
               fontWeight: "bold",
               color: netColor,
+              adjustsFontSizeToFit: true,
             }}
           />
         </FlexWidget>
@@ -188,6 +198,8 @@ export function MonthlyCashflowWidget({ snapshot }: MonthlyCashflowWidgetProps) 
               }}
             />
             <TextWidget
+              maxLines={1}
+              truncate="END"
               text={incomeLabel}
               style={{
                 fontSize: 11,
@@ -197,12 +209,14 @@ export function MonthlyCashflowWidget({ snapshot }: MonthlyCashflowWidgetProps) 
             />
           </FlexWidget>
           <TextWidget
+            maxLines={1}
             text={inflow}
             style={{
               fontSize: 13,
               fontWeight: "bold",
               color: WIDGET_THEME.incomeAccent,
               marginTop: 3,
+              adjustsFontSizeToFit: true,
             }}
           />
         </FlexWidget>
@@ -237,6 +251,8 @@ export function MonthlyCashflowWidget({ snapshot }: MonthlyCashflowWidgetProps) 
               }}
             />
             <TextWidget
+              maxLines={1}
+              truncate="END"
               text={expenseLabel}
               style={{
                 fontSize: 11,
@@ -246,12 +262,14 @@ export function MonthlyCashflowWidget({ snapshot }: MonthlyCashflowWidgetProps) 
             />
           </FlexWidget>
           <TextWidget
+            maxLines={1}
             text={outflow}
             style={{
               fontSize: 13,
               fontWeight: "bold",
               color: WIDGET_THEME.expenseAccent,
               marginTop: 3,
+              adjustsFontSizeToFit: true,
             }}
           />
         </FlexWidget>

@@ -280,7 +280,7 @@ export function ReminderSettingsScreen() {
                       await openSettings();
                     }
                   }}
-                  size="small"
+                  size="medium"
                   variant="secondary"
                 />
               </View>
@@ -913,10 +913,12 @@ function createStyles(theme: AppTheme) {
     selectableRow: {
       alignItems: "center",
       flexDirection: "row",
+      flexWrap: "wrap",
       gap: 12,
       minHeight: 56,
       paddingHorizontal: 16,
       paddingVertical: 14,
+      rowGap: 8,
     },
     selectableRowPressed: {
       backgroundColor: theme.colors.surfaceMuted,
@@ -924,10 +926,12 @@ function createStyles(theme: AppTheme) {
     settingCopy: {
       flex: 1,
       gap: 3,
+      minWidth: 0,
     },
     titleRow: {
       alignItems: "center",
       flexDirection: "row",
+      flexWrap: "wrap",
       gap: 6,
     },
     proChip: {
@@ -937,6 +941,7 @@ function createStyles(theme: AppTheme) {
       borderRadius: 4,
       borderWidth: StyleSheet.hairlineWidth,
       flexDirection: "row",
+      flexShrink: 0,
       gap: 3,
       paddingHorizontal: 5,
       paddingVertical: 1.5,
@@ -949,6 +954,7 @@ function createStyles(theme: AppTheme) {
     },
     rowTitle: {
       color: theme.colors.textPrimary,
+      flexShrink: 1,
       fontSize: 15,
       fontWeight: "600",
     },
@@ -998,7 +1004,9 @@ function createStyles(theme: AppTheme) {
     timeBadge: {
       alignItems: "center",
       flexDirection: "row",
+      flexShrink: 0,
       gap: 4,
+      marginLeft: "auto",
     },
     timeBadgeText: {
       color: theme.colors.primary,

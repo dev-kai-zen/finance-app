@@ -99,26 +99,31 @@ export function NetWorthWidget({ snapshot }: NetWorthWidgetProps) {
         style={{
           flexDirection: "row",
           alignItems: "center",
-          justifyContent: "space-between",
           width: "match_parent",
         }}
       >
-        <TextWidget
-          text={title}
-          style={{
-            fontSize: 14,
-            fontWeight: "bold",
-            color: WIDGET_THEME.textPrimary,
-          }}
-        />
+        <FlexWidget style={{ flex: 1, marginRight: 6 }}>
+          <TextWidget
+            maxLines={1}
+            truncate="END"
+            text={title}
+            style={{
+              fontSize: 14,
+              fontWeight: "bold",
+              color: WIDGET_THEME.textPrimary,
+            }}
+          />
+        </FlexWidget>
 
         {isCached ? (
           <TextWidget
+            maxLines={1}
             text={cachedBadge}
             style={{
               fontSize: 11,
               fontWeight: "bold",
               color: "#F59E0B",
+              adjustsFontSizeToFit: true,
             }}
           />
         ) : null}
@@ -129,19 +134,22 @@ export function NetWorthWidget({ snapshot }: NetWorthWidgetProps) {
         style={{
           flexDirection: "row",
           alignItems: "center",
-          justifyContent: "space-between",
           width: "match_parent",
           marginVertical: 4,
         }}
       >
-        <TextWidget
-          text={netWorth}
-          style={{
-            fontSize: 22,
-            fontWeight: "bold",
-            color: "#FFFFFF",
-          }}
-        />
+        <FlexWidget style={{ flex: 1, marginRight: 8 }}>
+          <TextWidget
+            maxLines={1}
+            text={netWorth}
+            style={{
+              fontSize: 22,
+              fontWeight: "bold",
+              color: "#FFFFFF",
+              adjustsFontSizeToFit: true,
+            }}
+          />
+        </FlexWidget>
 
         <FlexWidget
           style={{
@@ -154,11 +162,13 @@ export function NetWorthWidget({ snapshot }: NetWorthWidgetProps) {
           }}
         >
           <TextWidget
+            maxLines={1}
             text={trendText}
             style={{
               fontSize: 11,
               fontWeight: "bold",
               color: trendColor,
+              adjustsFontSizeToFit: true,
             }}
           />
         </FlexWidget>
@@ -202,6 +212,8 @@ export function NetWorthWidget({ snapshot }: NetWorthWidgetProps) {
               }}
             />
             <TextWidget
+              maxLines={1}
+              truncate="END"
               text={assetsLabel}
               style={{
                 fontSize: 11,
@@ -211,12 +223,14 @@ export function NetWorthWidget({ snapshot }: NetWorthWidgetProps) {
             />
           </FlexWidget>
           <TextWidget
+            maxLines={1}
             text={assets}
             style={{
               fontSize: 13,
               fontWeight: "bold",
               color: WIDGET_THEME.incomeAccent,
               marginTop: 3,
+              adjustsFontSizeToFit: true,
             }}
           />
         </FlexWidget>
@@ -251,6 +265,8 @@ export function NetWorthWidget({ snapshot }: NetWorthWidgetProps) {
               }}
             />
             <TextWidget
+              maxLines={1}
+              truncate="END"
               text={liabilitiesLabel}
               style={{
                 fontSize: 11,
@@ -260,12 +276,14 @@ export function NetWorthWidget({ snapshot }: NetWorthWidgetProps) {
             />
           </FlexWidget>
           <TextWidget
+            maxLines={1}
             text={liabilities}
             style={{
               fontSize: 13,
               fontWeight: "bold",
               color: WIDGET_THEME.expenseAccent,
               marginTop: 3,
+              adjustsFontSizeToFit: true,
             }}
           />
         </FlexWidget>

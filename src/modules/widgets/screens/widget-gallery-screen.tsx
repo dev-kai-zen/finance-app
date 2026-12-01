@@ -35,8 +35,8 @@ export function WidgetGalleryScreen() {
         });
         return;
       }
-      const prompted = await addWidget(item.widgetName);
-      if (!prompted) {
+      const result = await addWidget(item.widgetName);
+      if (result === "unsupported") {
         setIsManualStepsOpen(true);
       }
     },
@@ -82,13 +82,15 @@ export function WidgetGalleryScreen() {
                   {items.map((item) => (
                     <WidgetGalleryCard
                       isAdded={pinnedWidgetNames.has(item.widgetName)}
+                      isDisabled={
+                        pendingWidgetName !== null &&
+                        pendingWidgetName !== item.widgetName
+                      }
                       isLocked={item.isPro && !isPro}
                       isPending={pendingWidgetName === item.widgetName}
                       item={item}
                       key={item.widgetName}
-                      onAdd={(selected) => {
-                        void handleAdd(selected);
-                      }}
+                      onAdd={handleAdd}
                     />
                   ))}
                 </View>
@@ -190,8 +192,10 @@ function createStyles(theme: AppTheme) {
       alignSelf: "center",
       flexDirection: "row",
       gap: 6,
+      justifyContent: "center",
       marginTop: 24,
-      paddingHorizontal: 12,
+      minHeight: 44,
+      paddingHorizontal: 14,
       paddingVertical: 10,
     },
     helpLinkPressed: {

@@ -84,12 +84,14 @@ export function TripleActionWidget({ locale }: TripleActionWidgetProps = {}) {
         </FlexWidget>
 
         <TextWidget
+          maxLines={1}
           text={expenseLabel}
           style={{
             fontSize: 10,
             fontWeight: "bold",
             color: "#FFFFFF",
             marginTop: 4,
+            adjustsFontSizeToFit: true,
           }}
         />
       </FlexWidget>
@@ -135,12 +137,14 @@ export function TripleActionWidget({ locale }: TripleActionWidgetProps = {}) {
         </FlexWidget>
 
         <TextWidget
+          maxLines={1}
           text={incomeLabel}
           style={{
             fontSize: 10,
             fontWeight: "bold",
             color: "#FFFFFF",
             marginTop: 4,
+            adjustsFontSizeToFit: true,
           }}
         />
       </FlexWidget>
@@ -186,12 +190,14 @@ export function TripleActionWidget({ locale }: TripleActionWidgetProps = {}) {
         </FlexWidget>
 
         <TextWidget
+          maxLines={1}
           text={transferLabel}
           style={{
             fontSize: 10,
             fontWeight: "bold",
             color: "#FFFFFF",
             marginTop: 4,
+            adjustsFontSizeToFit: true,
           }}
         />
       </FlexWidget>

@@ -51,18 +51,21 @@ export function UnavailableWidget({
         style={{
           flexDirection: "row",
           alignItems: "center",
-          justifyContent: "space-between",
           width: "match_parent",
         }}
       >
-        <TextWidget
-          text={title}
-          style={{
-            fontSize: 14,
-            fontWeight: "bold",
-            color: WIDGET_THEME.textPrimary,
-          }}
-        />
+        <FlexWidget style={{ flex: 1, marginRight: 6 }}>
+          <TextWidget
+            maxLines={1}
+            truncate="END"
+            text={title}
+            style={{
+              fontSize: 14,
+              fontWeight: "bold",
+              color: WIDGET_THEME.textPrimary,
+            }}
+          />
+        </FlexWidget>
 
         <FlexWidget
           style={{
@@ -73,11 +76,13 @@ export function UnavailableWidget({
           }}
         >
           <TextWidget
+            maxLines={1}
             text={badge}
             style={{
               fontSize: 10,
               fontWeight: "bold",
               color: "#F59E0B",
+              adjustsFontSizeToFit: true,
             }}
           />
         </FlexWidget>
@@ -91,14 +96,18 @@ export function UnavailableWidget({
         }}
       >
         <TextWidget
+          maxLines={1}
           text={headline}
           style={{
             fontSize: 14,
             fontWeight: "bold",
             color: WIDGET_THEME.textPrimary,
+            adjustsFontSizeToFit: true,
           }}
         />
         <TextWidget
+          maxLines={2}
+          truncate="END"
           text={subtitle}
           style={{
             fontSize: 11,
@@ -123,11 +132,13 @@ export function UnavailableWidget({
         }}
       >
         <TextWidget
+          maxLines={1}
           text={cta}
           style={{
             fontSize: 11,
             fontWeight: "bold",
             color: WIDGET_THEME.textSecondary,
+            adjustsFontSizeToFit: true,
           }}
         />
       </FlexWidget>
