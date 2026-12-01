@@ -516,6 +516,7 @@ test("GSQE-F04: GeneralSearchModal prevents double-tap navigation and cancels pe
         "lucide-react-native": new Proxy({}, { get: (_, prop) => String(prop) }),
         "@/components/page-container": { PageLoadingState: "PageLoadingState" },
         "@/constants/layout": { isTabletOrDesktop: () => false },
+        "@/hooks": { useRegisterActiveModal: () => {} },
         "@/hooks/use-app-theme": {
           useAppTheme: () => ({
             colors: {
@@ -645,6 +646,7 @@ test("GSQE-F04: GesturesSettingsModal cancels pending 200ms Test timer on double
           View: "View",
         },
         "lucide-react-native": new Proxy({}, { get: (_, prop) => String(prop) }),
+        "@/hooks": { useRegisterActiveModal: () => {} },
         "@/hooks/use-app-theme": {
           useAppTheme: () => ({
             colors: {

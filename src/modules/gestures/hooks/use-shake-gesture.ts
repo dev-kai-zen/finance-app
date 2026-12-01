@@ -94,6 +94,8 @@ export function useShakeGesture({ enabled, onShake }: UseShakeGestureOptions) {
     const stopListening = () => {
       subscription?.remove();
       subscription = null;
+      lastCoordsRef.current = null;
+      peakCountRef.current = 0;
     };
 
     void startListening();

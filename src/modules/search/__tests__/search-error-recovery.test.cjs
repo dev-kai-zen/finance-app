@@ -484,6 +484,8 @@ test("GSQE-F02: GeneralSearchModal renders full error state, partial error banne
       if (name === "@/components/page-container")
         return { PageLoadingState: makeComp("PageLoadingState") };
       if (name === "@/constants/layout") return { isTabletOrDesktop: () => false };
+      if (name === "@/hooks")
+        return { useRegisterActiveModal: () => {} };
       if (name === "@/hooks/use-app-theme")
         return {
           useAppTheme: () => ({

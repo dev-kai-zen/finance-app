@@ -3,8 +3,8 @@
 **Date:** December 1, 2026 — Asia/Manila  
 **Reviewed commit:** `781ab42b411fa84553b0873885bebe27c8da43a3`  
 **Working tree:** Clean at the start. This audit adds only this report.  
-**Stage:** Remediation in progress (`GSQE-F01`/`Q-GSQE05`, `GSQE-F02`/`Q-GSQE01`, `GSQE-F03`, and `GSQE-F04` fixed and verified by durable SQLite/host regressions; `GSQE-F05`–`GSQE-F09` and `GSQE-V01` remain open).  
-**Result:** **NOT READY FOR FEATURE SIGN-OFF.** `GSQE-F01`–`GSQE-F04` are fixed; shake-suppression modal registration, Quick Entry preset loading, and Search presentation/localization/layout issues (`GSQE-F05`–`GSQE-F09`) remain open. Native interaction, containment, accessibility and release-device performance remain unverified.
+**Stage:** Remediation in progress (`GSQE-F01`/`Q-GSQE05`, `GSQE-F02`/`Q-GSQE01`, `GSQE-F03`, `GSQE-F04`, and `GSQE-F05` fixed and verified by durable SQLite/host regressions; `GSQE-F06`–`GSQE-F09` and `GSQE-V01` remain open).  
+**Result:** **NOT READY FOR FEATURE SIGN-OFF.** `GSQE-F01`–`GSQE-F05` are fixed; Quick Entry preset loading and Search presentation/localization/layout issues (`GSQE-F06`–`GSQE-F09`) remain open. Native interaction, containment, accessibility and release-device performance remain unverified.
 
 This documentation-only review follows [AUDIT_CHECKLIST.md](../AUDIT_CHECKLIST.md) and [AGENTS.md](../../AGENTS.md), Sections 17–21. No production code, permanent tests, dependencies, migrations, release notes, versions or commits changed. Disposable probes are preserved in Appendix A. Source-confirmed paths, executed host reproductions, policy questions and native risks are distinguished throughout.
 
@@ -184,12 +184,17 @@ These are investigation results, not implemented fixes. Each entry answers AGENT
    - Tracked and cancelled the 200ms Test handoff timer in [GesturesSettingsModal](../../src/modules/gestures/components/gestures-settings-modal.tsx) on rapid double-tap, manual close, reopen, and unmount.
    - Added durable component lifecycle regression suite [quick-entry-lifecycle.test.cjs](../../src/modules/gestures/__tests__/quick-entry-lifecycle.test.cjs) (5 tests covering Android/iOS Chat→Form & Form→Chat interruptions by close/manual/lock/unmount, stale async save callback guard, Search navigation timer cancellation, and Gesture Settings Test timer cancellation). Validated 29/29 passing across `gestures` and `search` suites and `npx tsc --noEmit` exit 0. Release notes skipped per user instruction; iOS/Android native transition timing verification remains part of final device sign-off.
 
-### GSQE-F05 — P2, source-confirmed: Search is absent from shake suppression
+### GSQE-F05 — P2 [FIXED]: Search is absent from shake suppression
 
 1. **Actual problem:** With manual/chat shake enabled, Search open and no other registered modal, the shake guard remains eligible. Whether another native modal appears above Search, is rejected or affects lock ordering requires native validation; no exploit or device overlap is claimed.
 2. **Cause/path:** [GeneralSearchModal](../../src/modules/search/components/general-search-modal.tsx:149) does not call `useRegisterActiveModal`; [Quick Entry sensor guard](../../src/modules/gestures/components/global-quick-entry-host.tsx:84) only reads Quick Entry/lock/active-modal state. Unlike Search, TransactionFormModal and Chat register themselves. Gesture settings also lacks registration.
 3. **Smallest reasonable fix:** Register Search and relevant gesture-settings visibility with the existing modal registry, keeping outer visibility guards. Assess explicit Settings Test as an intentional handoff rather than suppressing it accidentally. No new context or registry is necessary.
 4. **Regression proof:** Mount actual visibility wrappers and registry; assert shake subscription disabled during Search/settings/other modals and restored after close. Test lock/background, two rapid peaks and first-tap keyboard dismissal on both platforms.
+5. **Resolution (FIXED — December 1, 2026):**
+   - Registered [GeneralSearchModal](../../src/modules/search/components/general-search-modal.tsx) with `useRegisterActiveModal(isSearchOpen)` in its outer visibility wrapper (preserving the closed early-return guard so `useGeneralSearch` never mounts while closed).
+   - Registered [GesturesSettingsModal](../../src/modules/gestures/components/gestures-settings-modal.tsx) with `useRegisterActiveModal(visible)` while keeping `testTimerRef` in the mounted modal shell so physical shakes are suppressed while open, yet tapping **Test Shake Gesture** calls `onClose()` (releasing the registration immediately) and still completes the intentional 200ms Quick Entry handoff.
+   - Reset `lastCoordsRef` and `peakCountRef` inside `stopListening()` in [useShakeGesture](../../src/modules/gestures/hooks/use-shake-gesture.ts) so re-enabling after modal dismissal or backgrounding cannot compute a stale delta peak against pre-modal orientation.
+   - Added durable integration regression suite [shake-suppression.test.cjs](../../src/modules/gestures/__tests__/shake-suppression.test.cjs) wiring the real modal registry, `useShakeGesture`, `QuickEntryProvider`, `GeneralSearchModal`, and `GesturesSettingsModal` (3/3 passing; 32/32 passing across `gestures` and `search` suites; `npx tsc --noEmit` exit 0). Release notes skipped per user instruction; native physical-device shake, lock/background, and first-tap keyboard dismissal verification remains part of final device sign-off.
 
 ### GSQE-F06 — P2: opening Chat performs synchronous duplicate preset loads
 

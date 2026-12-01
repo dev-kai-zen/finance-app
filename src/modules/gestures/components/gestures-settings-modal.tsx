@@ -17,6 +17,7 @@ import {
   X,
 } from "lucide-react-native";
 import type { AppTheme } from "@/constants/theme";
+import { useRegisterActiveModal } from "@/hooks";
 import { useAppTheme, useThemeStyles } from "@/hooks/use-app-theme";
 import { useLocalization } from "@/infrastructure/localization";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -38,6 +39,7 @@ export function GesturesSettingsModal({
   onSelectShakeAction,
   onTestShake,
 }: GesturesSettingsModalProps) {
+  useRegisterActiveModal(visible);
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
   const styles = useThemeStyles(createStyles);

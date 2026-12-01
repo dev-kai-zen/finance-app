@@ -59,6 +59,7 @@ import {
 import { PageLoadingState } from "@/components/page-container";
 import { isTabletOrDesktop } from "@/constants/layout";
 import type { AppTheme } from "@/constants/theme";
+import { useRegisterActiveModal } from "@/hooks";
 import { useAppTheme, useThemeStyles } from "@/hooks/use-app-theme";
 import { useLocalization } from "@/infrastructure/localization";
 import { useSearch } from "../context/search-context";
@@ -149,6 +150,7 @@ function renderSearchIcon(name: string, color: string, size = 18) {
 
 export const GeneralSearchModal = memo(function GeneralSearchModal() {
   const { isSearchOpen, closeSearch } = useSearch();
+  useRegisterActiveModal(isSearchOpen);
   const pendingNavTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const cancelPendingNavigation = useCallback(() => {
