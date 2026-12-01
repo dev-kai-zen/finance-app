@@ -484,7 +484,14 @@ export function LocalBackupScreen() {
         onExport={handleExportFromList}
         onRestore={handleRestoreFromList}
         onRetry={handleRetryList}
-        visible={restoreListVisible}
+        visible={
+          restoreListVisible &&
+          !backup.notice &&
+          !backup.recordsOnlyPrompt &&
+          !confirmRestore &&
+          !deleteCandidate &&
+          passphraseMode === null
+        }
       />
 
       <BackupPassphraseModal
@@ -504,7 +511,11 @@ export function LocalBackupScreen() {
         pending={
           backup.operation === "creating" || backup.operation === "restoring"
         }
-        visible={passphraseMode !== null}
+        visible={
+          passphraseMode !== null &&
+          !backup.notice &&
+          !backup.recordsOnlyPrompt
+        }
       />
 
       <ConfirmModal
@@ -527,7 +538,7 @@ export function LocalBackupScreen() {
         pending={busy}
         title={t("localBackup.confirmRestore.title")}
         variant="restore"
-        visible={confirmRestore}
+        visible={confirmRestore && !backup.notice && !backup.recordsOnlyPrompt}
       />
 
       <ConfirmModal
@@ -548,7 +559,11 @@ export function LocalBackupScreen() {
         }}
         pending={backup.operation === "deleting"}
         title={t("localBackup.confirmDelete.title")}
-        visible={Boolean(deleteCandidate)}
+        visible={
+          Boolean(deleteCandidate) &&
+          !backup.notice &&
+          !backup.recordsOnlyPrompt
+        }
       />
 
       <ConfirmModal
@@ -567,12 +582,15 @@ export function LocalBackupScreen() {
         onCancel={() => {
           if (!busy) {
             Keyboard.dismiss();
+            setPassphraseMode(null);
+            setRestoreCandidate(null);
             backup.clearRecordsOnlyPrompt();
           }
         }}
         onConfirm={() => {
           const prompt = backup.recordsOnlyPrompt;
           if (!prompt || busy) return;
+          setPassphraseMode(null);
           if (prompt.action === "create") {
             void backup.createBackup(prompt.passphrase, {
               allowRecordsOnly: true,
@@ -586,7 +604,7 @@ export function LocalBackupScreen() {
         pending={busy}
         title={t("localBackup.recordsOnly.title")}
         variant="primary"
-        visible={Boolean(backup.recordsOnlyPrompt)}
+        visible={Boolean(backup.recordsOnlyPrompt) && !backup.notice}
       />
 
       <NotificationModal

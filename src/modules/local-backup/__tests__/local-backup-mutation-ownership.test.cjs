@@ -446,12 +446,12 @@ test('LB-F04: BackupPassphraseModal guards simultaneous keyboard submit and butt
       useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
     },
     'lucide-react-native': {
+      AlertCircle: 'AlertCircle',
       Check: 'Check',
       KeyRound: 'KeyRound',
       ShieldOff: 'ShieldOff',
       X: 'X',
     },
-    '@/components': { NotificationModal: 'NotificationModal' },
     '@/infrastructure/localization': {
       useLocalization: () => ({
         locale: 'en',
@@ -462,6 +462,7 @@ test('LB-F04: BackupPassphraseModal guards simultaneous keyboard submit and butt
       useAppTheme: () => ({
         colors: {
           primary: '#000',
+          danger: '#c00',
           textMuted: '#666',
           onPrimary: '#fff',
           overlay: '#0008',
@@ -484,6 +485,7 @@ test('LB-F04: BackupPassphraseModal guards simultaneous keyboard submit and butt
         factory({
           colors: {
             primary: '#000',
+            danger: '#c00',
             textMuted: '#666',
             onPrimary: '#fff',
             overlay: '#0008',

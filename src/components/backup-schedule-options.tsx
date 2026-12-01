@@ -358,9 +358,9 @@ function createStyles(theme: AppTheme) {
       alignItems: "center",
       backgroundColor: theme.colors.surfaceMuted,
       borderRadius: theme.borderRadius.small,
-      height: 36,
       justifyContent: "center",
-      width: 36,
+      minHeight: 44,
+      minWidth: 44,
     },
     stepperButtonText: {
       color: theme.colors.textPrimary,

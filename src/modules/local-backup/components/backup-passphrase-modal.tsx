@@ -12,9 +12,8 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Check, KeyRound, ShieldOff, X } from "lucide-react-native";
+import { AlertCircle, Check, KeyRound, ShieldOff, X } from "lucide-react-native";
 
-import { NotificationModal } from "@/components";
 import type { AppTheme } from "@/constants/theme";
 import { useAppTheme, useThemeStyles } from "@/hooks/use-app-theme";
 import { useLocalization } from "@/infrastructure/localization";
@@ -211,7 +210,10 @@ function BackupPassphraseModalContent({
                   autoCapitalize="none"
                   autoCorrect={false}
                   editable={!pending}
-                  onChangeText={setPassphrase}
+                  onChangeText={(next) => {
+                    setPassphrase(next);
+                    if (error) setError(null);
+                  }}
                   onSubmitEditing={mode === "restore" ? handleSubmit : undefined}
                   placeholder={t("localBackup.passphrase.passwordPlaceholder")}
                   placeholderTextColor={theme.colors.textMuted}
@@ -228,7 +230,10 @@ function BackupPassphraseModalContent({
                   autoCapitalize="none"
                   autoCorrect={false}
                   editable={!pending}
-                  onChangeText={setConfirmation}
+                  onChangeText={(next) => {
+                    setConfirmation(next);
+                    if (error) setError(null);
+                  }}
                   onSubmitEditing={handleSubmit}
                   placeholder={t("localBackup.passphrase.confirmPlaceholder")}
                   placeholderTextColor={theme.colors.textMuted}
@@ -237,6 +242,17 @@ function BackupPassphraseModalContent({
                   style={styles.input}
                   value={confirmation}
                 />
+              ) : null}
+
+              {error ? (
+                <View
+                  accessibilityLiveRegion="polite"
+                  accessibilityRole="alert"
+                  style={styles.errorBanner}
+                >
+                  <AlertCircle color={theme.colors.danger} size={16} />
+                  <Text style={styles.errorText}>{error}</Text>
+                </View>
               ) : null}
 
               <Text style={styles.warning}>
@@ -279,14 +295,6 @@ function BackupPassphraseModalContent({
           </View>
         </KeyboardAvoidingView>
       </Modal>
-
-      <NotificationModal
-        message={error ?? ""}
-        onClose={() => setError(null)}
-        title={t("localBackup.passphrase.checkTitle")}
-        variant="warning"
-        visible={Boolean(error)}
-      />
     </>
   );
 }
@@ -472,6 +480,23 @@ function createStyles(theme: AppTheme) {
     radioSelected: {
       backgroundColor: theme.colors.primary,
       borderColor: theme.colors.primary,
+    },
+    errorBanner: {
+      alignItems: "flex-start",
+      backgroundColor: `${theme.colors.danger}12`,
+      borderColor: `${theme.colors.danger}35`,
+      borderRadius: theme.borderRadius.medium,
+      borderWidth: 1,
+      flexDirection: "row",
+      gap: theme.spacing.sm,
+      padding: theme.spacing.sm,
+    },
+    errorText: {
+      color: theme.colors.danger,
+      flex: 1,
+      fontSize: theme.typography.fontSize.xs,
+      fontWeight: theme.typography.fontWeight.semibold,
+      lineHeight: theme.typography.lineHeight.xs,
     },
     warning: {
       color: theme.colors.textMuted,

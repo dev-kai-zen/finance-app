@@ -241,12 +241,12 @@ test('LB-F08: BackupPassphraseModal gates hooks when hidden, enforces >=44px clo
       useSafeAreaInsets: () => ({ top: 24, right: 0, bottom: 16, left: 0 }),
     },
     'lucide-react-native': {
+      AlertCircle: 'AlertCircle',
       Check: 'Check',
       KeyRound: 'KeyRound',
       ShieldOff: 'ShieldOff',
       X: 'X',
     },
-    '@/components': { NotificationModal: 'NotificationModal' },
     '@/infrastructure/localization': {
       useLocalization: () => ({ locale: 'es', t: tEs }),
     },
@@ -254,6 +254,7 @@ test('LB-F08: BackupPassphraseModal gates hooks when hidden, enforces >=44px clo
       useAppTheme: () => ({
         colors: {
           primary: '#000',
+          danger: '#c00',
           textMuted: '#666',
           onPrimary: '#fff',
           overlay: '#0008',
@@ -276,6 +277,7 @@ test('LB-F08: BackupPassphraseModal gates hooks when hidden, enforces >=44px clo
         factory({
           colors: {
             primary: '#000',
+            danger: '#c00',
             textMuted: '#666',
             onPrimary: '#fff',
             overlay: '#0008',
@@ -387,14 +389,16 @@ test('LB-F08: BackupPassphraseModal gates hooks when hidden, enforces >=44px clo
   assert.equal(inputs.length, 2);
   assert.equal(inputs[0].props.placeholder, es.localBackup.passphrase.passwordPlaceholder);
 
-  // Too short (<12)
+  // Too short (<12) -> inline alert banner (no nested NotificationModal)
   inputs[0].props.onChangeText('short');
   tree = renderModal();
   let submitBtn = findAll(tree, (n) => n.type === 'Pressable').at(-1);
   await submitBtn.props.onPress();
   tree = renderModal();
-  let notif = findAll(tree, (n) => n.type === 'NotificationModal')[0];
-  assert.equal(notif.props.message, es.localBackup.passphrase.errorTooShort);
+  assert.equal(findAll(tree, (n) => n.type === 'Modal').length, 1, 'Never stack a second native Modal');
+  let alertNode = findAll(tree, (n) => n.props?.accessibilityRole === 'alert')[0];
+  assert.ok(alertNode, 'Inline error alert must be rendered inside passphrase card');
+  assert.equal(findAll(alertNode, (n) => n.type === 'Text')[0].props.children, es.localBackup.passphrase.errorTooShort);
 
   // Too long (>128)
   inputs = findAll(tree, (n) => n.type === 'TextInput');
@@ -403,8 +407,8 @@ test('LB-F08: BackupPassphraseModal gates hooks when hidden, enforces >=44px clo
   submitBtn = findAll(tree, (n) => n.type === 'Pressable').at(-1);
   await submitBtn.props.onPress();
   tree = renderModal();
-  notif = findAll(tree, (n) => n.type === 'NotificationModal')[0];
-  assert.equal(notif.props.message, es.localBackup.passphrase.errorTooLong);
+  alertNode = findAll(tree, (n) => n.props?.accessibilityRole === 'alert')[0];
+  assert.equal(findAll(alertNode, (n) => n.type === 'Text')[0].props.children, es.localBackup.passphrase.errorTooLong);
 
   // Mismatch
   inputs = findAll(tree, (n) => n.type === 'TextInput');
@@ -414,8 +418,8 @@ test('LB-F08: BackupPassphraseModal gates hooks when hidden, enforces >=44px clo
   submitBtn = findAll(tree, (n) => n.type === 'Pressable').at(-1);
   await submitBtn.props.onPress();
   tree = renderModal();
-  notif = findAll(tree, (n) => n.type === 'NotificationModal')[0];
-  assert.equal(notif.props.message, es.localBackup.passphrase.errorMismatch);
+  alertNode = findAll(tree, (n) => n.props?.accessibilityRole === 'alert')[0];
+  assert.equal(findAll(alertNode, (n) => n.type === 'Text')[0].props.children, es.localBackup.passphrase.errorMismatch);
 
   // 4. LB-F09: scrollable body with keyboardShouldPersistTaps="handled" + KeyboardAvoidingView behavior
   const scrollViews = findAll(tree, (n) => n.type === 'ScrollView');
@@ -425,7 +429,7 @@ test('LB-F08: BackupPassphraseModal gates hooks when hidden, enforces >=44px clo
   assert.equal(kav.props.behavior, 'height');
 });
 
-test('LB-F09: layout containment guards bound operationBar, wrap responsive headers/schedules, and avoid fixed list overflow', () => {
+test('LB-F09: layout containment guards bound operationBar, wrap responsive headers/schedules, prevent modal stacking, and enforce >=44px steppers', () => {
   const passphraseSource = fs.readFileSync(
     path.join(root, 'src/modules/local-backup/components/backup-passphrase-modal.tsx'),
     'utf8',
@@ -433,6 +437,7 @@ test('LB-F09: layout containment guards bound operationBar, wrap responsive head
   assert.match(passphraseSource, /maxHeight:\s*"100%"/);
   assert.match(passphraseSource, /keyboardShouldPersistTaps="handled"/);
   assert.match(passphraseSource, /actions:\s*\{[\s\S]*?flexWrap:\s*"wrap"/);
+  assert.doesNotMatch(passphraseSource, /NotificationModal/);
 
   const screenSource = fs.readFileSync(
     path.join(root, 'src/modules/local-backup/screens/local-backup-screen.tsx'),
@@ -445,6 +450,8 @@ test('LB-F09: layout containment guards bound operationBar, wrap responsive head
   assert.match(screenSource, /rowCopy:\s*\{[^}]*minWidth:\s*0/);
   assert.match(screenSource, /backupList:\s*\{[\s\S]*?flexShrink:\s*1/);
   assert.doesNotMatch(screenSource, /backupList:\s*\{[\s\S]*?maxHeight:\s*460/);
+  assert.match(screenSource, /passphraseMode !== null &&\s*!backup\.notice &&\s*!backup\.recordsOnlyPrompt/);
+  assert.match(screenSource, /Boolean\(backup\.recordsOnlyPrompt\) && !backup\.notice/);
 
   const scheduleSource = fs.readFileSync(
     path.join(root, 'src/components/backup-schedule-options.tsx'),
@@ -453,5 +460,6 @@ test('LB-F09: layout containment guards bound operationBar, wrap responsive head
   assert.match(scheduleSource, /frequencyRow:\s*\{[\s\S]*?flexWrap:\s*"wrap"/);
   assert.match(scheduleSource, /selectableRow:\s*\{[\s\S]*?flexWrap:\s*"wrap"/);
   assert.match(scheduleSource, /dayOfMonthRow:\s*\{[\s\S]*?flexWrap:\s*"wrap"/);
+  assert.match(scheduleSource, /stepperButton:\s*\{[\s\S]*?minHeight:\s*44[\s\S]*?minWidth:\s*44/);
   assert.match(scheduleSource, /title=\{t\("backupSchedule\.timeLabel"\)\}/);
 });
