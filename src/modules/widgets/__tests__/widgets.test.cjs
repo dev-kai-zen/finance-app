@@ -271,37 +271,37 @@ test("widgets: components contain expected labels and actions", () => {
   const compDir = path.resolve(__dirname, "../components");
 
   const expenseCode = fs.readFileSync(path.join(compDir, "quick-expense-widget.tsx"), "utf8");
-  assert.match(expenseCode, /text="Expense"/);
+  assert.match(expenseCode, /widgets\.expense/);
 
   const incomeCode = fs.readFileSync(path.join(compDir, "quick-income-widget.tsx"), "utf8");
-  assert.match(incomeCode, /text="Income"/);
+  assert.match(incomeCode, /widgets\.income/);
 
   const transferCode = fs.readFileSync(path.join(compDir, "quick-transfer-widget.tsx"), "utf8");
-  assert.match(transferCode, /text="Transfer"/);
+  assert.match(transferCode, /widgets\.transfer/);
 
   const dualCode = fs.readFileSync(path.join(compDir, "dual-action-widget.tsx"), "utf8");
-  assert.match(dualCode, /text="Expense"/);
-  assert.match(dualCode, /text="Income"/);
+  assert.match(dualCode, /widgets\.expense/);
+  assert.match(dualCode, /widgets\.income/);
 
   const tripleCode = fs.readFileSync(path.join(compDir, "triple-action-widget.tsx"), "utf8");
-  assert.match(tripleCode, /text="Expense"/);
-  assert.match(tripleCode, /text="Income"/);
-  assert.match(tripleCode, /text="Transfer"/);
+  assert.match(tripleCode, /widgets\.expense/);
+  assert.match(tripleCode, /widgets\.income/);
+  assert.match(tripleCode, /widgets\.transfer/);
 
   const cashflowCode = fs.readFileSync(path.join(compDir, "monthly-cashflow-widget.tsx"), "utf8");
-  assert.match(cashflowCode, /text="Cash Flow"/);
-  assert.match(cashflowCode, /text="Income"/);
-  assert.match(cashflowCode, /text="Expense"/);
+  assert.match(cashflowCode, /widgets\.cashflowTitle/);
+  assert.match(cashflowCode, /widgets\.income/);
+  assert.match(cashflowCode, /widgets\.expense/);
 
   const netWorthCode = fs.readFileSync(path.join(compDir, "net-worth-widget.tsx"), "utf8");
-  assert.match(netWorthCode, /text="Net Worth"/);
-  assert.match(netWorthCode, /text="Assets"/);
-  assert.match(netWorthCode, /text="Liabilities"/);
+  assert.match(netWorthCode, /widgets\.netWorthTitle/);
+  assert.match(netWorthCode, /widgets\.assets/);
+  assert.match(netWorthCode, /widgets\.liabilities/);
 
   const budgetCode = fs.readFileSync(path.join(compDir, "monthly-budget-widget.tsx"), "utf8");
-  assert.match(budgetCode, /text="Monthly Budget"/);
-  assert.match(budgetCode, /text="Budget"/);
-  assert.match(budgetCode, /text="Spent"/);
+  assert.match(budgetCode, /widgets\.monthlyBudgetTitle/);
+  assert.match(budgetCode, /widgets\.budget/);
+  assert.match(budgetCode, /widgets\.spent/);
 });
 
 test("widgets: package.json points to root index.js and registers headless tasks", () => {
@@ -329,7 +329,7 @@ test("widgets: chart widgets gate behind Pro entitlement with LockedProWidget", 
 
   const lockedWidgetCode = fs.readFileSync(path.join(compDir, "locked-pro-widget.tsx"), "utf8");
   assert.match(lockedWidgetCode, /PRO_PAYWALL_DEEP_LINK/);
-  assert.match(lockedWidgetCode, /Claim Launch Offer|Tap to unlock/i);
+  assert.match(lockedWidgetCode, /widgets\.lockedCta/);
 
   const cashflowCode = fs.readFileSync(path.join(compDir, "monthly-cashflow-widget.tsx"), "utf8");
   assert.match(cashflowCode, /LockedProWidget/);

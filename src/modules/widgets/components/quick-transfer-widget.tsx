@@ -5,11 +5,24 @@ import {
   TextWidget,
 } from "react-native-android-widget";
 import {
+  translateForLocale,
+  type SupportedLocale,
+} from "@/infrastructure/localization";
+import {
   QUICK_TRANSFER_DEEP_LINK,
   WIDGET_THEME,
 } from "../constants/widget.constants";
 
-export function QuickTransferWidget() {
+interface QuickTransferWidgetProps {
+  locale?: SupportedLocale;
+}
+
+export function QuickTransferWidget({
+  locale,
+}: QuickTransferWidgetProps = {}) {
+  const transferLabel = translateForLocale(locale, "widgets.transfer");
+  const a11yLabel = translateForLocale(locale, "widgets.quickTransferA11y");
+
   return (
     <FlexWidget
       style={{
@@ -27,7 +40,7 @@ export function QuickTransferWidget() {
       }}
       clickAction="OPEN_URI"
       clickActionData={{ uri: QUICK_TRANSFER_DEEP_LINK }}
-      accessibilityLabel="Kaizen Quick Transfer: Tap to record a new transfer"
+      accessibilityLabel={a11yLabel}
     >
       <ImageWidget
         image={require("../../../../assets/kaizen-finance-app-logo.png")}
@@ -48,7 +61,7 @@ export function QuickTransferWidget() {
         }}
       >
         <TextWidget
-          text="Transfer"
+          text={transferLabel}
           style={{
             fontSize: 10,
             fontWeight: "bold",

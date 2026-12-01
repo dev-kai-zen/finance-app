@@ -1,5 +1,6 @@
 import { Platform } from "react-native";
 import * as Notifications from "expo-notifications";
+import type { SupportedLocale } from "@/infrastructure/localization";
 import {
   NOTIFICATION_CHANNELS,
   NOTIFICATION_IDENTIFIERS,
@@ -9,9 +10,32 @@ import type {
   ReminderSchedulerResult,
 } from "../types/notification.types";
 
+function getDailyReminderCopy(locale?: SupportedLocale) {
+  try {
+    const localization = require("@/infrastructure/localization") as typeof import("@/infrastructure/localization");
+    const effectiveLocale = locale ?? localization.getEffectiveAppLocale();
+    return {
+      title: localization.translateForLocale(
+        effectiveLocale,
+        "reminders.notifications.dailyTitle",
+      ),
+      body: localization.translateForLocale(
+        effectiveLocale,
+        "reminders.notifications.dailyBody",
+      ),
+    };
+  } catch {
+    return {
+      title: "Daily Expense Reminder",
+      body: "Take a moment to record your transactions and keep your finances up to date.",
+    };
+  }
+}
+
 export async function scheduleDailyReminder(
   enabled: boolean,
   timeString: string,
+  locale?: SupportedLocale,
 ): Promise<ReminderSchedulerResult> {
   if (Platform.OS === "web") {
     return { ok: true, scheduledCount: 0, cancelledCount: 0, failedCount: 0 };
@@ -33,13 +57,15 @@ export async function scheduleDailyReminder(
       type: "new-transaction",
     };
 
+    const copy = getDailyReminderCopy(locale);
+
     // Upsert directly by identifier so a native scheduling failure preserves
     // any previously scheduled daily reminder instead of wiping it first.
     await Notifications.scheduleNotificationAsync({
       identifier: NOTIFICATION_IDENTIFIERS.DAILY_REMINDER,
       content: {
-        title: "Daily Expense Reminder",
-        body: "Take a moment to record your transactions and keep your finances up to date.",
+        title: copy.title,
+        body: copy.body,
         sound: true,
         data: data as unknown as Record<string, unknown>,
         categoryIdentifier: "reminder",

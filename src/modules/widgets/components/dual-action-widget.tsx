@@ -4,12 +4,26 @@ import {
   TextWidget,
 } from "react-native-android-widget";
 import {
+  translateForLocale,
+  type SupportedLocale,
+} from "@/infrastructure/localization";
+import {
   QUICK_EXPENSE_DEEP_LINK,
   QUICK_INCOME_DEEP_LINK,
   WIDGET_THEME,
 } from "../constants/widget.constants";
 
-export function DualActionWidget() {
+interface DualActionWidgetProps {
+  locale?: SupportedLocale;
+}
+
+export function DualActionWidget({ locale }: DualActionWidgetProps = {}) {
+  const a11yLabel = translateForLocale(locale, "widgets.dualActionA11y");
+  const expenseLabel = translateForLocale(locale, "widgets.expense");
+  const incomeLabel = translateForLocale(locale, "widgets.income");
+  const expenseA11y = translateForLocale(locale, "widgets.recordExpenseA11y");
+  const incomeA11y = translateForLocale(locale, "widgets.recordIncomeA11y");
+
   return (
     <FlexWidget
       style={{
@@ -24,7 +38,7 @@ export function DualActionWidget() {
         justifyContent: "space-between",
         padding: 6,
       }}
-      accessibilityLabel="Kaizen Expense and Income Quick Actions"
+      accessibilityLabel={a11yLabel}
     >
       {/* Expense Action Button */}
       <FlexWidget
@@ -44,7 +58,7 @@ export function DualActionWidget() {
         }}
         clickAction="OPEN_URI"
         clickActionData={{ uri: QUICK_EXPENSE_DEEP_LINK }}
-        accessibilityLabel="Record new Expense"
+        accessibilityLabel={expenseA11y}
       >
         <FlexWidget
           style={{
@@ -67,7 +81,7 @@ export function DualActionWidget() {
         </FlexWidget>
 
         <TextWidget
-          text="Expense"
+          text={expenseLabel}
           style={{
             fontSize: 11,
             fontWeight: "bold",
@@ -95,7 +109,7 @@ export function DualActionWidget() {
         }}
         clickAction="OPEN_URI"
         clickActionData={{ uri: QUICK_INCOME_DEEP_LINK }}
-        accessibilityLabel="Record new Income"
+        accessibilityLabel={incomeA11y}
       >
         <FlexWidget
           style={{
@@ -118,7 +132,7 @@ export function DualActionWidget() {
         </FlexWidget>
 
         <TextWidget
-          text="Income"
+          text={incomeLabel}
           style={{
             fontSize: 11,
             fontWeight: "bold",

@@ -1,10 +1,15 @@
 import React from "react";
 import { FlexWidget, TextWidget } from "react-native-android-widget";
+import {
+  translateForLocale,
+  type SupportedLocale,
+} from "@/infrastructure/localization";
 import { WIDGET_THEME } from "../constants/widget.constants";
 
 interface UnavailableWidgetProps {
   title: string;
   deepLink: string;
+  locale?: SupportedLocale;
 }
 
 /**
@@ -12,7 +17,19 @@ interface UnavailableWidgetProps {
  * financial reads fail and no valid, fresh cached snapshot is available.
  * Avoids displaying misleading zero balances as observed financial totals.
  */
-export function UnavailableWidget({ title, deepLink }: UnavailableWidgetProps) {
+export function UnavailableWidget({
+  title,
+  deepLink,
+  locale,
+}: UnavailableWidgetProps) {
+  const badge = translateForLocale(locale, "widgets.unavailableBadge");
+  const headline = translateForLocale(locale, "widgets.unavailableTitle");
+  const subtitle = translateForLocale(locale, "widgets.unavailableSubtitle");
+  const cta = translateForLocale(locale, "widgets.unavailableCta");
+  const a11yLabel = translateForLocale(locale, "widgets.unavailableA11y", {
+    title,
+  });
+
   return (
     <FlexWidget
       style={{
@@ -28,7 +45,7 @@ export function UnavailableWidget({ title, deepLink }: UnavailableWidgetProps) {
       }}
       clickAction="OPEN_URI"
       clickActionData={{ uri: deepLink }}
-      accessibilityLabel={`${title}: Data temporarily unavailable. Tap to open app and refresh.`}
+      accessibilityLabel={a11yLabel}
     >
       <FlexWidget
         style={{
@@ -56,7 +73,7 @@ export function UnavailableWidget({ title, deepLink }: UnavailableWidgetProps) {
           }}
         >
           <TextWidget
-            text="Unavailable"
+            text={badge}
             style={{
               fontSize: 10,
               fontWeight: "bold",
@@ -74,7 +91,7 @@ export function UnavailableWidget({ title, deepLink }: UnavailableWidgetProps) {
         }}
       >
         <TextWidget
-          text="Data temporarily unavailable"
+          text={headline}
           style={{
             fontSize: 14,
             fontWeight: "bold",
@@ -82,7 +99,7 @@ export function UnavailableWidget({ title, deepLink }: UnavailableWidgetProps) {
           }}
         />
         <TextWidget
-          text="Tap to open app and refresh your latest balances."
+          text={subtitle}
           style={{
             fontSize: 11,
             color: WIDGET_THEME.textSecondary,
@@ -106,7 +123,7 @@ export function UnavailableWidget({ title, deepLink }: UnavailableWidgetProps) {
         }}
       >
         <TextWidget
-          text="Tap to refresh"
+          text={cta}
           style={{
             fontSize: 11,
             fontWeight: "bold",

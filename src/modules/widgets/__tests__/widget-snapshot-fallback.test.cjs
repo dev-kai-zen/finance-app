@@ -108,20 +108,46 @@ function createHarness(overrides = {}) {
     ...overrides,
   };
 
+  const enCatalog = loadTsx("../../../infrastructure/localization/translations/en.ts", {}).en;
+  const resolveKey = (catalog, key) =>
+    key.split(".").reduce((acc, part) => (acc ? acc[part] : undefined), catalog);
+  const localizationMock = {
+    getEffectiveAppLocale: () => state.locale ?? "en",
+    formatMonthYearForLocale: (date) => {
+      const months = [
+        "January", "February", "March", "April", "May", "June",
+        "July", "August", "September", "October", "November", "December",
+      ];
+      return `${months[date.getMonth()]} ${date.getFullYear()}`;
+    },
+    translateForLocale: (_locale, key, options = {}) => {
+      const raw = resolveKey(enCatalog, key);
+      if (typeof raw !== "string") return key;
+      return raw.replace(/%\{([^}]+)\}/g, (_, name) =>
+        options[name] === undefined || options[name] === null
+          ? ""
+          : String(options[name]),
+      );
+    },
+  };
+
   const constants = loadTsx("../constants/widget.constants.ts", {});
   const lockedMod = loadTsx("../components/locked-pro-widget.tsx", {
     react: fakeReact,
     "react-native-android-widget": { FlexWidget: "FlexWidget", TextWidget: "TextWidget" },
+    "@/infrastructure/localization": localizationMock,
     "../constants/widget.constants": constants,
   });
   const unavailableMod = loadTsx("../components/unavailable-widget.tsx", {
     react: fakeReact,
     "react-native-android-widget": { FlexWidget: "FlexWidget", TextWidget: "TextWidget" },
+    "@/infrastructure/localization": localizationMock,
     "../constants/widget.constants": constants,
   });
   const sharedWidgetDeps = {
     react: fakeReact,
     "react-native-android-widget": { FlexWidget: "FlexWidget", TextWidget: "TextWidget" },
+    "@/infrastructure/localization": localizationMock,
     "../constants/widget.constants": constants,
     "./locked-pro-widget": lockedMod,
     "./unavailable-widget": unavailableMod,
@@ -138,6 +164,7 @@ function createHarness(overrides = {}) {
       requestWidgetUpdate: async () => {},
     },
     "@/infrastructure/database/client": { db: {} },
+    "@/infrastructure/localization": localizationMock,
     "@/modules/dashboard": {
       getDashboardSummary: () => {
         state.dashboardReads += 1;
@@ -201,9 +228,14 @@ function createHarness(overrides = {}) {
         state.cachedRaw = serialized;
       },
     },
+    "../components/dual-action-widget": { DualActionWidget: () => null },
     "../components/monthly-cashflow-widget": cashflowMod,
     "../components/net-worth-widget": netWorthMod,
     "../components/monthly-budget-widget": budgetMod,
+    "../components/quick-expense-widget": { QuickExpenseWidget: () => null },
+    "../components/quick-income-widget": { QuickIncomeWidget: () => null },
+    "../components/quick-transfer-widget": { QuickTransferWidget: () => null },
+    "../components/triple-action-widget": { TripleActionWidget: () => null },
   });
 
   return {

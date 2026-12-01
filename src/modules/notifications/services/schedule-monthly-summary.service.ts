@@ -1,5 +1,6 @@
 import { Platform } from "react-native";
 import * as Notifications from "expo-notifications";
+import type { SupportedLocale } from "@/infrastructure/localization";
 import {
   NOTIFICATION_CHANNELS,
   NOTIFICATION_IDENTIFIERS,
@@ -9,10 +10,44 @@ import type {
   ReminderSchedulerResult,
 } from "../types/notification.types";
 
+function getMonthlySummaryCopy(
+  previousMonthDate: Date,
+  locale?: SupportedLocale,
+) {
+  try {
+    const localization = require("@/infrastructure/localization") as typeof import("@/infrastructure/localization");
+    const effectiveLocale = locale ?? localization.getEffectiveAppLocale();
+    const monthName = localization.formatMonthNameForLocale(
+      previousMonthDate,
+      effectiveLocale,
+    );
+    return {
+      title: localization.translateForLocale(
+        effectiveLocale,
+        "reminders.notifications.monthlySummaryTitle",
+      ),
+      body: localization.translateForLocale(
+        effectiveLocale,
+        "reminders.notifications.monthlySummaryBody",
+        { month: monthName },
+      ),
+    };
+  } catch {
+    const monthName = previousMonthDate.toLocaleString("en-US", {
+      month: "long",
+    });
+    return {
+      title: "Monthly Financial Summary",
+      body: `Your ${monthName} Financial Summary is ready. See your savings and top spending categories!`,
+    };
+  }
+}
+
 export async function scheduleMonthlySummary(
   enabled: boolean,
   timeString: string,
   now = new Date(),
+  locale?: SupportedLocale,
 ): Promise<ReminderSchedulerResult> {
   if (Platform.OS === "web") {
     return { ok: true, scheduledCount: 0, cancelledCount: 0, failedCount: 0 };
@@ -46,15 +81,13 @@ export async function scheduleMonthlySummary(
       targetDate.setMonth(targetDate.getMonth() + 1);
     }
 
-    // Compute previous month name for the message
+    // Compute previous month name for the message in the active app locale
     const previousMonthDate = new Date(
       targetDate.getFullYear(),
       targetDate.getMonth() - 1,
       1,
     );
-    const monthName = previousMonthDate.toLocaleString("en-US", {
-      month: "long",
-    });
+    const copy = getMonthlySummaryCopy(previousMonthDate, locale);
 
     const data: NotificationPayloadData = {
       type: "reports",
@@ -65,8 +98,8 @@ export async function scheduleMonthlySummary(
     await Notifications.scheduleNotificationAsync({
       identifier: NOTIFICATION_IDENTIFIERS.MONTHLY_SUMMARY,
       content: {
-        title: "Monthly Financial Summary",
-        body: `Your ${monthName} Financial Summary is ready. See your savings and top spending categories!`,
+        title: copy.title,
+        body: copy.body,
         sound: true,
         data: data as unknown as Record<string, unknown>,
         categoryIdentifier: "summary",

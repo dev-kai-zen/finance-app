@@ -1,3 +1,5 @@
+import type { SupportedLocale } from "@/infrastructure/localization";
+
 export type WidgetActionType =
   | "WIDGET_ADDED"
   | "WIDGET_UPDATE"
@@ -43,6 +45,7 @@ export interface FinancialWidgetSnapshot {
   hasExceededCategory?: boolean;
   exceededCategoryCount?: number;
   currencyCode: string;
+  locale?: SupportedLocale;
   isPro?: boolean;
   updatedAt: number;
   snapshotVersion?: number;

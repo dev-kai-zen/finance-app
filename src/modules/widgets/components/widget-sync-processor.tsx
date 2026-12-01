@@ -2,9 +2,13 @@ import { useEffect, useRef } from "react";
 import { Platform } from "react-native";
 import { scheduleAfterInteractions } from "@/utils/schedule-after-interactions";
 import { addDatabaseChangeListener } from "expo-sqlite";
+import { subscribeToLanguagePreference } from "@/infrastructure/localization";
 import { initializeProStatus, subscribeToProStatus } from "@/modules/pro";
 import { subscribeToCurrencyPreferences } from "@/modules/currencies";
-import { updateDataWidgets } from "../services/widget-snapshot.service";
+import {
+  updateAllWidgets,
+  updateDataWidgets,
+} from "../services/widget-snapshot.service";
 
 /**
  * Data tables that affect widget totals.
@@ -22,7 +26,7 @@ const SYNCED_TABLES = new Set([
 
 /**
  * Headless processor that listens for local database mutations and keeps
- * the Android home screen financial widgets (Cashflow & Net Worth) in sync.
+ * Android home screen financial and quick-action widgets in sync.
  */
 export function WidgetSyncProcessor(): null {
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -34,7 +38,7 @@ export function WidgetSyncProcessor(): null {
 
     const cancelInitial = scheduleAfterInteractions(() => {
       void initializeProStatus().then(() => {
-        void updateDataWidgets();
+        void updateAllWidgets();
       });
     });
 
@@ -46,6 +50,11 @@ export function WidgetSyncProcessor(): null {
     // React immediately whenever display currency or formatting preferences change
     const unsubscribeCurrency = subscribeToCurrencyPreferences(() => {
       void updateDataWidgets();
+    });
+
+    // React immediately whenever the user switches the app language
+    const unsubscribeLanguage = subscribeToLanguagePreference(() => {
+      void updateAllWidgets();
     });
 
     const subscription = addDatabaseChangeListener((event) => {
@@ -66,6 +75,7 @@ export function WidgetSyncProcessor(): null {
       cancelInitial();
       unsubscribePro();
       unsubscribeCurrency();
+      unsubscribeLanguage();
       subscription.remove();
       if (debounceTimerRef.current) {
         clearTimeout(debounceTimerRef.current);

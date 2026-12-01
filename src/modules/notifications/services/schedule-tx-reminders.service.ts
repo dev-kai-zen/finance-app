@@ -1,5 +1,6 @@
 import { Platform } from "react-native";
 import * as Notifications from "expo-notifications";
+import type { SupportedLocale } from "@/infrastructure/localization";
 import { getCalendarScheduleOccurrences } from "@/modules/scheduled-transactions";
 import {
   AVAILABLE_LEAD_DAYS,
@@ -16,6 +17,56 @@ const FALLBACK_MAX_LEAD_DAY = 7;
 
 function toErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+function getScheduledTxReminderCopy(
+  scheduleName: string,
+  offset: number,
+  locale?: SupportedLocale,
+) {
+  try {
+    const localization = require("@/infrastructure/localization") as typeof import("@/infrastructure/localization");
+    const effectiveLocale = locale ?? localization.getEffectiveAppLocale();
+    const dueText =
+      offset === 0
+        ? localization.translateForLocale(
+            effectiveLocale,
+            "reminders.notifications.txDueToday",
+          )
+        : offset === 1
+          ? localization.translateForLocale(
+              effectiveLocale,
+              "reminders.notifications.txDueTomorrow",
+            )
+          : localization.translateForLocale(
+              effectiveLocale,
+              "reminders.notifications.txDueInDays",
+              { count: offset },
+            );
+
+    return {
+      title: localization.translateForLocale(
+        effectiveLocale,
+        "reminders.notifications.scheduledTxTitle",
+      ),
+      body: localization.translateForLocale(
+        effectiveLocale,
+        "reminders.notifications.scheduledTxBody",
+        { scheduleName, dueText },
+      ),
+    };
+  } catch {
+    const dueText =
+      offset === 0
+        ? "today"
+        : offset === 1
+          ? "tomorrow"
+          : `in ${offset} days`;
+    return {
+      title: "Scheduled Transaction Reminder",
+      body: `${scheduleName} is scheduled for ${dueText}.`,
+    };
+  }
 }
 
 function resolveValidLeadDays(leadDays: number[]): number[] {
@@ -65,6 +116,7 @@ export async function scheduleTxReminders(
   leadDays: number[],
   now = new Date(),
   existingScheduled?: readonly Notifications.NotificationRequest[],
+  locale?: SupportedLocale,
 ): Promise<ReminderSchedulerResult> {
   if (Platform.OS === "web") {
     return { ok: true, scheduledCount: 0, cancelledCount: 0, failedCount: 0 };
@@ -156,12 +208,11 @@ export async function scheduleTxReminders(
           }
 
           const identifier = `${NOTIFICATION_IDENTIFIERS.SCHED_TX_PREFIX}${occ.scheduleId}_${occ.sequenceNumber}_${offset}`;
-          const dueText =
-            offset === 0
-              ? "today"
-              : offset === 1
-                ? "tomorrow"
-                : `in ${offset} days`;
+          const copy = getScheduledTxReminderCopy(
+            occ.scheduleName,
+            offset,
+            locale,
+          );
 
           const data: NotificationPayloadData = {
             type: "scheduled-transactions",
@@ -171,8 +222,8 @@ export async function scheduleTxReminders(
           desiredById.set(identifier, {
             identifier,
             content: {
-              title: `Scheduled Transaction Reminder`,
-              body: `${occ.scheduleName} is scheduled for ${dueText}.`,
+              title: copy.title,
+              body: copy.body,
               sound: true,
               data: data as unknown as Record<string, unknown>,
               categoryIdentifier: "schedule",

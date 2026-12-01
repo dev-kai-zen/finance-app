@@ -15,6 +15,19 @@ import type {
   SupportedLocale,
 } from "@/infrastructure/localization/types/localization.types";
 
+type LanguagePreferenceListener = (preference: LanguagePreference) => void;
+
+const languagePreferenceListeners = new Set<LanguagePreferenceListener>();
+
+export function subscribeToLanguagePreference(
+  listener: LanguagePreferenceListener,
+): () => void {
+  languagePreferenceListeners.add(listener);
+  return () => {
+    languagePreferenceListeners.delete(listener);
+  };
+}
+
 export function getLanguagePreference(
   context?: DbContext,
 ): LanguagePreference {
@@ -36,6 +49,13 @@ export function setLanguagePreference(
     context,
   );
   queueDebouncedQuickSync([LANGUAGE_PREFERENCE_SETTING_KEY]);
+  languagePreferenceListeners.forEach((listener) => {
+    try {
+      listener(preference);
+    } catch {
+      // Ignore subscriber errors
+    }
+  });
 }
 
 export function resolveSupportedLocale(

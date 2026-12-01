@@ -2,6 +2,11 @@ import React from "react";
 import { Platform } from "react-native";
 import { getWidgetInfo, requestWidgetUpdate } from "react-native-android-widget";
 import { db, type DbContext } from "@/infrastructure/database/client";
+import {
+  formatMonthYearForLocale,
+  getEffectiveAppLocale,
+  type SupportedLocale,
+} from "@/infrastructure/localization";
 import { getDashboardSummary, getMonthlyCashflow } from "@/modules/dashboard";
 import { getBudgetsSummary } from "@/modules/budgets";
 import { getCurrencyPreferences } from "@/modules/currencies";
@@ -14,10 +19,15 @@ import type {
 } from "../types/widget.types";
 import {
   DEFAULT_WIDGET_SNAPSHOT,
+  DUAL_ACTION_WIDGET_NAME,
   MAX_WIDGET_CACHE_AGE_MS,
   MONTHLY_BUDGET_WIDGET_NAME,
   MONTHLY_CASHFLOW_WIDGET_NAME,
   NET_WORTH_WIDGET_NAME,
+  QUICK_EXPENSE_WIDGET_NAME,
+  QUICK_INCOME_WIDGET_NAME,
+  QUICK_TRANSFER_WIDGET_NAME,
+  TRIPLE_ACTION_WIDGET_NAME,
   WIDGET_CACHE_FUTURE_SKEW_MS,
   WIDGET_SNAPSHOT_VERSION,
 } from "../constants/widget.constants";
@@ -25,9 +35,14 @@ import {
   readCachedWidgetSnapshotRaw,
   saveCachedWidgetSnapshotRaw,
 } from "../repositories/widget-snapshot.repository";
+import { DualActionWidget } from "../components/dual-action-widget";
 import { MonthlyCashflowWidget } from "../components/monthly-cashflow-widget";
 import { NetWorthWidget } from "../components/net-worth-widget";
 import { MonthlyBudgetWidget } from "../components/monthly-budget-widget";
+import { QuickExpenseWidget } from "../components/quick-expense-widget";
+import { QuickIncomeWidget } from "../components/quick-income-widget";
+import { QuickTransferWidget } from "../components/quick-transfer-widget";
+import { TripleActionWidget } from "../components/triple-action-widget";
 
 export { DEFAULT_WIDGET_SNAPSHOT };
 
@@ -92,9 +107,21 @@ function readWorkspaceScopeSafely(
   }
 }
 
-function buildLockedSnapshot(nowMs: number): FinancialWidgetSnapshot {
+function readEffectiveLocaleSafely(context: DbContext): SupportedLocale {
+  try {
+    return getEffectiveAppLocale(context);
+  } catch {
+    return "en";
+  }
+}
+
+function buildLockedSnapshot(
+  nowMs: number,
+  locale: SupportedLocale,
+): FinancialWidgetSnapshot {
   return {
     ...DEFAULT_WIDGET_SNAPSHOT,
+    locale,
     isPro: false,
     source: "unavailable",
     snapshotVersion: WIDGET_SNAPSHOT_VERSION,
@@ -105,10 +132,12 @@ function buildLockedSnapshot(nowMs: number): FinancialWidgetSnapshot {
 function buildUnavailableSnapshot(
   currencyCode: string,
   workspaceScope: WidgetWorkspaceScope | null,
+  locale: SupportedLocale,
 ): FinancialWidgetSnapshot {
   return {
     ...DEFAULT_WIDGET_SNAPSHOT,
     currencyCode,
+    locale,
     isPro: true,
     source: "unavailable",
     snapshotVersion: WIDGET_SNAPSHOT_VERSION,
@@ -121,6 +150,7 @@ export interface ValidateCachedWidgetSnapshotOptions {
   currentIsPro: boolean;
   expectedCurrency: string | null;
   expectedWorkspaceScope?: WidgetWorkspaceScope | null;
+  expectedLocale?: SupportedLocale;
   nowMs?: number;
   maxAgeMs?: number;
 }
@@ -212,8 +242,20 @@ export function validateCachedWidgetSnapshot(
     return null;
   }
 
+  const resolvedLocale: SupportedLocale | undefined =
+    options.expectedLocale ??
+    (candidate.locale === "en" ||
+    candidate.locale === "fil" ||
+    candidate.locale === "es"
+      ? candidate.locale
+      : undefined);
+
+  const monthLabel = resolvedLocale
+    ? formatMonthYearForLocale(new Date(updatedAt), resolvedLocale)
+    : (candidate.monthLabel as string);
+
   return {
-    monthLabel: candidate.monthLabel as string,
+    monthLabel,
     inflowMinorUnits: candidate.inflowMinorUnits as number,
     inflowFormatted: candidate.inflowFormatted as string,
     outflowMinorUnits: candidate.outflowMinorUnits as number,
@@ -248,6 +290,7 @@ export function validateCachedWidgetSnapshot(
         ? candidate.exceededCategoryCount
         : 0,
     currencyCode: cachedCurrency,
+    locale: resolvedLocale,
     isPro: true,
     updatedAt,
     snapshotVersion: WIDGET_SNAPSHOT_VERSION,
@@ -279,12 +322,13 @@ export function computeAndSaveFinancialSnapshot(
   now = new Date(),
 ): FinancialWidgetSnapshot {
   const nowMs = now.getTime();
+  const effectiveLocale = readEffectiveLocaleSafely(context);
 
   // Enforce current entitlement independently of financial reads (fail-closed)
   // and skip financial SQLite computation altogether for non-Pro users.
   const currentIsPro = readCurrentProEntitlement();
   if (!currentIsPro) {
-    return buildLockedSnapshot(nowMs);
+    return buildLockedSnapshot(nowMs, effectiveLocale);
   }
 
   const expectedCurrency = readExpectedCurrencySafely(context);
@@ -318,7 +362,7 @@ export function computeAndSaveFinancialSnapshot(
     const budgetPercentage = budgetSummary.overallPercentage;
 
     const snapshot: FinancialWidgetSnapshot = {
-      monthLabel: cashflow.monthLabel ?? "This Month",
+      monthLabel: formatMonthYearForLocale(now, effectiveLocale),
       inflowMinorUnits: inflow,
       inflowFormatted: formatCurrency(inflow, homeCurrency, false),
       outflowMinorUnits: outflow,
@@ -345,6 +389,7 @@ export function computeAndSaveFinancialSnapshot(
       hasExceededCategory,
       exceededCategoryCount,
       currencyCode: homeCurrency,
+      locale: effectiveLocale,
       isPro: true,
       updatedAt: nowMs,
       snapshotVersion: WIDGET_SNAPSHOT_VERSION,
@@ -368,6 +413,7 @@ export function computeAndSaveFinancialSnapshot(
           currentIsPro,
           expectedCurrency,
           expectedWorkspaceScope: workspaceScope,
+          expectedLocale: effectiveLocale,
           nowMs,
         });
         if (validated) {
@@ -381,12 +427,13 @@ export function computeAndSaveFinancialSnapshot(
     return buildUnavailableSnapshot(
       expectedCurrency ?? DEFAULT_BASE_CURRENCY,
       workspaceScope,
+      effectiveLocale,
     );
   }
 }
 
 /**
- * Triggers an immediate re-render of both Monthly Cashflow and Net Worth widgets on the home screen.
+ * Triggers an immediate re-render of pinned financial widgets on the home screen.
  */
 export async function updateDataWidgets(): Promise<void> {
   if (Platform.OS !== "android") {
@@ -410,21 +457,128 @@ export async function updateDataWidgets(): Promise<void> {
     }
 
     const snapshot = computeAndSaveFinancialSnapshot();
-    await Promise.allSettled([
-      requestWidgetUpdate({
-        widgetName: MONTHLY_CASHFLOW_WIDGET_NAME,
-        renderWidget: () => <MonthlyCashflowWidget snapshot={snapshot} />,
-      }),
-      requestWidgetUpdate({
-        widgetName: NET_WORTH_WIDGET_NAME,
-        renderWidget: () => <NetWorthWidget snapshot={snapshot} />,
-      }),
-      requestWidgetUpdate({
-        widgetName: MONTHLY_BUDGET_WIDGET_NAME,
-        renderWidget: () => <MonthlyBudgetWidget snapshot={snapshot} />,
-      }),
-    ]);
+    const updates: Promise<unknown>[] = [];
+    if (cashflowWidgets.length > 0) {
+      updates.push(
+        requestWidgetUpdate({
+          widgetName: MONTHLY_CASHFLOW_WIDGET_NAME,
+          renderWidget: () => <MonthlyCashflowWidget snapshot={snapshot} />,
+        }),
+      );
+    }
+    if (netWorthWidgets.length > 0) {
+      updates.push(
+        requestWidgetUpdate({
+          widgetName: NET_WORTH_WIDGET_NAME,
+          renderWidget: () => <NetWorthWidget snapshot={snapshot} />,
+        }),
+      );
+    }
+    if (budgetWidgets.length > 0) {
+      updates.push(
+        requestWidgetUpdate({
+          widgetName: MONTHLY_BUDGET_WIDGET_NAME,
+          renderWidget: () => <MonthlyBudgetWidget snapshot={snapshot} />,
+        }),
+      );
+    }
+
+    await Promise.allSettled(updates);
   } catch {
     // Graceful error handling for missing widgets
   }
+}
+
+/**
+ * Repaints pinned quick-action launcher widgets in the active app locale.
+ */
+export async function updatePinnedActionWidgets(): Promise<void> {
+  if (Platform.OS !== "android") {
+    return;
+  }
+
+  try {
+    const [
+      quickExpenseWidgets,
+      quickIncomeWidgets,
+      quickTransferWidgets,
+      dualActionWidgets,
+      tripleActionWidgets,
+    ] = await Promise.all([
+      getWidgetInfo(QUICK_EXPENSE_WIDGET_NAME).catch(() => []),
+      getWidgetInfo(QUICK_INCOME_WIDGET_NAME).catch(() => []),
+      getWidgetInfo(QUICK_TRANSFER_WIDGET_NAME).catch(() => []),
+      getWidgetInfo(DUAL_ACTION_WIDGET_NAME).catch(() => []),
+      getWidgetInfo(TRIPLE_ACTION_WIDGET_NAME).catch(() => []),
+    ]);
+
+    const hasActiveActionWidgets =
+      quickExpenseWidgets.length > 0 ||
+      quickIncomeWidgets.length > 0 ||
+      quickTransferWidgets.length > 0 ||
+      dualActionWidgets.length > 0 ||
+      tripleActionWidgets.length > 0;
+
+    if (!hasActiveActionWidgets) {
+      return;
+    }
+
+    const locale = readEffectiveLocaleSafely(db);
+    const updates: Promise<unknown>[] = [];
+
+    if (quickExpenseWidgets.length > 0) {
+      updates.push(
+        requestWidgetUpdate({
+          widgetName: QUICK_EXPENSE_WIDGET_NAME,
+          renderWidget: () => <QuickExpenseWidget locale={locale} />,
+        }),
+      );
+    }
+    if (quickIncomeWidgets.length > 0) {
+      updates.push(
+        requestWidgetUpdate({
+          widgetName: QUICK_INCOME_WIDGET_NAME,
+          renderWidget: () => <QuickIncomeWidget locale={locale} />,
+        }),
+      );
+    }
+    if (quickTransferWidgets.length > 0) {
+      updates.push(
+        requestWidgetUpdate({
+          widgetName: QUICK_TRANSFER_WIDGET_NAME,
+          renderWidget: () => <QuickTransferWidget locale={locale} />,
+        }),
+      );
+    }
+    if (dualActionWidgets.length > 0) {
+      updates.push(
+        requestWidgetUpdate({
+          widgetName: DUAL_ACTION_WIDGET_NAME,
+          renderWidget: () => <DualActionWidget locale={locale} />,
+        }),
+      );
+    }
+    if (tripleActionWidgets.length > 0) {
+      updates.push(
+        requestWidgetUpdate({
+          widgetName: TRIPLE_ACTION_WIDGET_NAME,
+          renderWidget: () => <TripleActionWidget locale={locale} />,
+        }),
+      );
+    }
+
+    await Promise.allSettled(updates);
+  } catch {
+    // Graceful error handling for missing widgets
+  }
+}
+
+/**
+ * Triggers an immediate re-render of all pinned financial and quick-action widgets.
+ */
+export async function updateAllWidgets(): Promise<void> {
+  if (Platform.OS !== "android") {
+    return;
+  }
+  await Promise.allSettled([updateDataWidgets(), updatePinnedActionWidgets()]);
 }

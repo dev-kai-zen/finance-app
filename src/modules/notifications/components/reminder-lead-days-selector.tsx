@@ -2,6 +2,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { AVAILABLE_LEAD_DAYS } from "../constants/reminder-settings.constants";
 import { useAppTheme, useThemeStyles } from "@/hooks/use-app-theme";
 import type { AppTheme } from "@/constants/theme";
+import { useLocalization } from "@/infrastructure/localization";
 
 interface ReminderLeadDaysSelectorProps {
   selectedDays: number[];
@@ -16,23 +17,27 @@ export function ReminderLeadDaysSelector({
 }: ReminderLeadDaysSelectorProps) {
   const styles = useThemeStyles(createStyles);
   const theme = useAppTheme();
+  const { t } = useLocalization();
 
   const getDayLabel = (day: number): string => {
-    if (day === 0) return "Exact day";
-    if (day === 1) return "1 day before";
-    return `${day} days before`;
+    if (day === 0) return t("reminders.leadDays.exactDay");
+    if (day === 1) return t("reminders.leadDays.oneDayBefore");
+    return t("reminders.leadDays.daysBefore", { count: day });
   };
 
   return (
     <View style={styles.container}>
-      <Text style={styles.sectionLabel}>Notify me</Text>
+      <Text style={styles.sectionLabel}>{t("reminders.leadDays.notifyMe")}</Text>
       <View style={styles.chipsContainer}>
         {AVAILABLE_LEAD_DAYS.map((day) => {
           const isSelected = selectedDays.includes(day);
+          const dayLabel = getDayLabel(day);
           return (
             <Pressable
               key={day}
-              accessibilityLabel={`Notify ${getDayLabel(day)}`}
+              accessibilityLabel={t("reminders.leadDays.notifyA11y", {
+                label: dayLabel,
+              })}
               accessibilityRole="checkbox"
               accessibilityState={{ checked: isSelected, disabled }}
               disabled={disabled}
@@ -51,7 +56,7 @@ export function ReminderLeadDaysSelector({
                   disabled && styles.chipTextDisabled,
                 ]}
               >
-                {getDayLabel(day)}
+                {dayLabel}
               </Text>
             </Pressable>
           );

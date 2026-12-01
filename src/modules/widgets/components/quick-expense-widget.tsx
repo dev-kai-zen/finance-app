@@ -5,11 +5,22 @@ import {
   TextWidget,
 } from "react-native-android-widget";
 import {
+  translateForLocale,
+  type SupportedLocale,
+} from "@/infrastructure/localization";
+import {
   QUICK_EXPENSE_DEEP_LINK,
   WIDGET_THEME,
 } from "../constants/widget.constants";
 
-export function QuickExpenseWidget() {
+interface QuickExpenseWidgetProps {
+  locale?: SupportedLocale;
+}
+
+export function QuickExpenseWidget({ locale }: QuickExpenseWidgetProps = {}) {
+  const expenseLabel = translateForLocale(locale, "widgets.expense");
+  const a11yLabel = translateForLocale(locale, "widgets.quickExpenseA11y");
+
   return (
     <FlexWidget
       style={{
@@ -27,7 +38,7 @@ export function QuickExpenseWidget() {
       }}
       clickAction="OPEN_URI"
       clickActionData={{ uri: QUICK_EXPENSE_DEEP_LINK }}
-      accessibilityLabel="Kaizen Quick Expense: Tap to record a new expense"
+      accessibilityLabel={a11yLabel}
     >
       <ImageWidget
         image={require("../../../../assets/kaizen-finance-app-logo.png")}
@@ -48,7 +59,7 @@ export function QuickExpenseWidget() {
         }}
       >
         <TextWidget
-          text="Expense"
+          text={expenseLabel}
           style={{
             fontSize: 10,
             fontWeight: "bold",

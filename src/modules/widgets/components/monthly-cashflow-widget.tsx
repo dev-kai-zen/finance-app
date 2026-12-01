@@ -3,6 +3,7 @@ import {
   FlexWidget,
   TextWidget,
 } from "react-native-android-widget";
+import { translateForLocale } from "@/infrastructure/localization";
 import {
   DASHBOARD_DEEP_LINK,
   WIDGET_THEME,
@@ -16,23 +17,32 @@ interface MonthlyCashflowWidgetProps {
 }
 
 export function MonthlyCashflowWidget({ snapshot }: MonthlyCashflowWidgetProps) {
+  const locale = snapshot?.locale;
+  const title = translateForLocale(locale, "widgets.cashflowTitle");
+
   if (!snapshot?.isPro) {
     return (
       <LockedProWidget
-        title="Cash Flow"
-        subtitle="Track live monthly inflow, outflow, and net savings rate."
+        locale={locale}
+        title={title}
+        subtitle={translateForLocale(locale, "widgets.cashflowLockedSubtitle")}
       />
     );
   }
 
   if (snapshot.source === "unavailable") {
     return (
-      <UnavailableWidget title="Cash Flow" deepLink={DASHBOARD_DEEP_LINK} />
+      <UnavailableWidget
+        locale={locale}
+        title={title}
+        deepLink={DASHBOARD_DEEP_LINK}
+      />
     );
   }
 
   const isCached = snapshot.source === "cached";
-  const month = snapshot?.monthLabel ?? "This Month";
+  const month =
+    snapshot?.monthLabel ?? translateForLocale(locale, "widgets.thisMonth");
   const inflow = snapshot?.inflowFormatted ?? "₱0.00";
   const outflow = snapshot?.outflowFormatted ?? "₱0.00";
   const net = snapshot?.netSavingsFormatted ?? "₱0.00";
@@ -40,6 +50,15 @@ export function MonthlyCashflowWidget({ snapshot }: MonthlyCashflowWidgetProps) 
   const isNetPositive = (snapshot?.netSavingsMinorUnits ?? 0) >= 0;
   const netColor = isNetPositive ? WIDGET_THEME.incomeAccent : WIDGET_THEME.expenseAccent;
   const netBg = isNetPositive ? "#10B98120" : "#EF444420";
+  const cachedBadge = translateForLocale(locale, "widgets.cachedBadge");
+  const cachedSuffix = isCached
+    ? translateForLocale(locale, "widgets.cachedA11ySuffix")
+    : "";
+  const savedLabel = translateForLocale(locale, "widgets.cashflowSaved", {
+    rate: savingsRate,
+  });
+  const incomeLabel = translateForLocale(locale, "widgets.income");
+  const expenseLabel = translateForLocale(locale, "widgets.expense");
 
   return (
     <FlexWidget
@@ -56,7 +75,12 @@ export function MonthlyCashflowWidget({ snapshot }: MonthlyCashflowWidgetProps) 
       }}
       clickAction="OPEN_URI"
       clickActionData={{ uri: DASHBOARD_DEEP_LINK }}
-      accessibilityLabel={`Cash Flow: Net ${net}. Income: ${inflow}, Expense: ${outflow}${isCached ? " (Cached data)" : ""}`}
+      accessibilityLabel={translateForLocale(locale, "widgets.cashflowA11y", {
+        net,
+        inflow,
+        outflow,
+        cachedSuffix,
+      })}
     >
       {/* Header: Title and Month label */}
       <FlexWidget
@@ -68,7 +92,7 @@ export function MonthlyCashflowWidget({ snapshot }: MonthlyCashflowWidgetProps) 
         }}
       >
         <TextWidget
-          text="Cash Flow"
+          text={title}
           style={{
             fontSize: 14,
             fontWeight: "bold",
@@ -77,7 +101,7 @@ export function MonthlyCashflowWidget({ snapshot }: MonthlyCashflowWidgetProps) 
         />
 
         <TextWidget
-          text={isCached ? `${month} • Cached` : month}
+          text={isCached ? `${month} • ${cachedBadge}` : month}
           style={{
             fontSize: 11,
             fontWeight: "bold",
@@ -116,7 +140,7 @@ export function MonthlyCashflowWidget({ snapshot }: MonthlyCashflowWidgetProps) 
           }}
         >
           <TextWidget
-            text={`${savingsRate}% Saved`}
+            text={savedLabel}
             style={{
               fontSize: 11,
               fontWeight: "bold",
@@ -164,7 +188,7 @@ export function MonthlyCashflowWidget({ snapshot }: MonthlyCashflowWidgetProps) 
               }}
             />
             <TextWidget
-              text="Income"
+              text={incomeLabel}
               style={{
                 fontSize: 11,
                 fontWeight: "bold",
@@ -213,7 +237,7 @@ export function MonthlyCashflowWidget({ snapshot }: MonthlyCashflowWidgetProps) 
               }}
             />
             <TextWidget
-              text="Expense"
+              text={expenseLabel}
               style={{
                 fontSize: 11,
                 fontWeight: "bold",

@@ -1,5 +1,6 @@
 import { Platform } from "react-native";
 import * as Notifications from "expo-notifications";
+import type { SupportedLocale } from "@/infrastructure/localization";
 import { getGoalsWithProgress } from "@/modules/goals";
 import {
   NOTIFICATION_CHANNELS,
@@ -12,6 +13,33 @@ import type {
 
 function toErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+function getGoalDeadlineCopy(
+  goalName: string,
+  percent: number,
+  locale?: SupportedLocale,
+) {
+  try {
+    const localization = require("@/infrastructure/localization") as typeof import("@/infrastructure/localization");
+    const effectiveLocale = locale ?? localization.getEffectiveAppLocale();
+    return {
+      title: localization.translateForLocale(
+        effectiveLocale,
+        "reminders.notifications.goalDeadlineTitle",
+      ),
+      body: localization.translateForLocale(
+        effectiveLocale,
+        "reminders.notifications.goalDeadlineBody",
+        { goalName, percent },
+      ),
+    };
+  } catch {
+    return {
+      title: "Savings Goal Deadline Approaching",
+      body: `${goalName} target deadline is in 7 days! You have reached ${percent}% so far.`,
+    };
+  }
 }
 
 export async function cancelGoalReminder(goalId: string): Promise<void> {
@@ -54,6 +82,7 @@ export async function scheduleGoalReminders(
   enabled: boolean,
   now = new Date(),
   existingScheduled?: readonly Notifications.NotificationRequest[],
+  locale?: SupportedLocale,
 ): Promise<ReminderSchedulerResult> {
   if (Platform.OS === "web") {
     return { ok: true, scheduledCount: 0, cancelledCount: 0, failedCount: 0 };
@@ -99,6 +128,11 @@ export async function scheduleGoalReminders(
         }
 
         const identifier = `${NOTIFICATION_IDENTIFIERS.GOAL_DEADLINE_PREFIX}${goal.id}`;
+        const copy = getGoalDeadlineCopy(
+          goal.name,
+          Math.round(goal.progressPercentage),
+          locale,
+        );
         const data: NotificationPayloadData = {
           type: "goals",
           url: "/goals",
@@ -107,8 +141,8 @@ export async function scheduleGoalReminders(
         desiredById.set(identifier, {
           identifier,
           content: {
-            title: "Savings Goal Deadline Approaching",
-            body: `${goal.name} target deadline is in 7 days! You have reached ${Math.round(goal.progressPercentage)}% so far.`,
+            title: copy.title,
+            body: copy.body,
             sound: true,
             data: data as unknown as Record<string, unknown>,
             categoryIdentifier: "goal",

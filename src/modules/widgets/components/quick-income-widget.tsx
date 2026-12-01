@@ -5,11 +5,22 @@ import {
   TextWidget,
 } from "react-native-android-widget";
 import {
+  translateForLocale,
+  type SupportedLocale,
+} from "@/infrastructure/localization";
+import {
   QUICK_INCOME_DEEP_LINK,
   WIDGET_THEME,
 } from "../constants/widget.constants";
 
-export function QuickIncomeWidget() {
+interface QuickIncomeWidgetProps {
+  locale?: SupportedLocale;
+}
+
+export function QuickIncomeWidget({ locale }: QuickIncomeWidgetProps = {}) {
+  const incomeLabel = translateForLocale(locale, "widgets.income");
+  const a11yLabel = translateForLocale(locale, "widgets.quickIncomeA11y");
+
   return (
     <FlexWidget
       style={{
@@ -27,7 +38,7 @@ export function QuickIncomeWidget() {
       }}
       clickAction="OPEN_URI"
       clickActionData={{ uri: QUICK_INCOME_DEEP_LINK }}
-      accessibilityLabel="Kaizen Quick Income: Tap to record a new income"
+      accessibilityLabel={a11yLabel}
     >
       <ImageWidget
         image={require("../../../../assets/kaizen-finance-app-logo.png")}
@@ -48,7 +59,7 @@ export function QuickIncomeWidget() {
         }}
       >
         <TextWidget
-          text="Income"
+          text={incomeLabel}
           style={{
             fontSize: 10,
             fontWeight: "bold",

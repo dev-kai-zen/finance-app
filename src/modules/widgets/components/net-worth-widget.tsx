@@ -3,6 +3,7 @@ import {
   FlexWidget,
   TextWidget,
 } from "react-native-android-widget";
+import { translateForLocale } from "@/infrastructure/localization";
 import {
   DASHBOARD_DEEP_LINK,
   WIDGET_THEME,
@@ -16,18 +17,26 @@ interface NetWorthWidgetProps {
 }
 
 export function NetWorthWidget({ snapshot }: NetWorthWidgetProps) {
+  const locale = snapshot?.locale;
+  const title = translateForLocale(locale, "widgets.netWorthTitle");
+
   if (!snapshot?.isPro) {
     return (
       <LockedProWidget
-        title="Net Worth"
-        subtitle="Track total assets, liabilities, and portfolio growth over time."
+        locale={locale}
+        title={title}
+        subtitle={translateForLocale(locale, "widgets.netWorthLockedSubtitle")}
       />
     );
   }
 
   if (snapshot.source === "unavailable") {
     return (
-      <UnavailableWidget title="Net Worth" deepLink={DASHBOARD_DEEP_LINK} />
+      <UnavailableWidget
+        locale={locale}
+        title={title}
+        deepLink={DASHBOARD_DEEP_LINK}
+      />
     );
   }
 
@@ -42,7 +51,7 @@ export function NetWorthWidget({ snapshot }: NetWorthWidgetProps) {
 
   const trendText =
     changePct === null || changePct === undefined
-      ? "Overall"
+      ? translateForLocale(locale, "widgets.netWorthOverall")
       : isPositiveChange
         ? `▲ +${changePct}%`
         : isNegativeChange
@@ -56,6 +65,12 @@ export function NetWorthWidget({ snapshot }: NetWorthWidgetProps) {
       : WIDGET_THEME.textSecondary;
 
   const trendBg = isNegativeChange ? "#EF444420" : "#10B98120";
+  const cachedBadge = translateForLocale(locale, "widgets.cachedBadge");
+  const cachedSuffix = isCached
+    ? translateForLocale(locale, "widgets.cachedA11ySuffix")
+    : "";
+  const assetsLabel = translateForLocale(locale, "widgets.assets");
+  const liabilitiesLabel = translateForLocale(locale, "widgets.liabilities");
 
   return (
     <FlexWidget
@@ -72,7 +87,12 @@ export function NetWorthWidget({ snapshot }: NetWorthWidgetProps) {
       }}
       clickAction="OPEN_URI"
       clickActionData={{ uri: DASHBOARD_DEEP_LINK }}
-      accessibilityLabel={`Net Worth: ${netWorth}. Assets: ${assets}, Liabilities: ${liabilities}${isCached ? " (Cached data)" : ""}`}
+      accessibilityLabel={translateForLocale(locale, "widgets.netWorthA11y", {
+        netWorth,
+        assets,
+        liabilities,
+        cachedSuffix,
+      })}
     >
       {/* Header: Clean title matching collapsed dashboard card */}
       <FlexWidget
@@ -84,7 +104,7 @@ export function NetWorthWidget({ snapshot }: NetWorthWidgetProps) {
         }}
       >
         <TextWidget
-          text="Net Worth"
+          text={title}
           style={{
             fontSize: 14,
             fontWeight: "bold",
@@ -94,7 +114,7 @@ export function NetWorthWidget({ snapshot }: NetWorthWidgetProps) {
 
         {isCached ? (
           <TextWidget
-            text="Cached"
+            text={cachedBadge}
             style={{
               fontSize: 11,
               fontWeight: "bold",
@@ -182,7 +202,7 @@ export function NetWorthWidget({ snapshot }: NetWorthWidgetProps) {
               }}
             />
             <TextWidget
-              text="Assets"
+              text={assetsLabel}
               style={{
                 fontSize: 11,
                 fontWeight: "bold",
@@ -231,7 +251,7 @@ export function NetWorthWidget({ snapshot }: NetWorthWidgetProps) {
               }}
             />
             <TextWidget
-              text="Liabilities"
+              text={liabilitiesLabel}
               style={{
                 fontSize: 11,
                 fontWeight: "bold",

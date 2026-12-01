@@ -257,6 +257,9 @@ test("NW-F09: NotificationsReminderProcessor wires both warm listener and cold-s
     "expo-sqlite": {
       addDatabaseChangeListener: () => ({ remove: () => {} }),
     },
+    "@/infrastructure/localization": {
+      subscribeToLanguagePreference: () => () => {},
+    },
     "@/utils/schedule-after-interactions": {
       scheduleAfterInteractions: (cb) => {
         const entry = { cb, cancelled: false };

@@ -33,7 +33,9 @@ export {
 export {
   getFinancialSnapshot,
   computeAndSaveFinancialSnapshot,
+  updateAllWidgets,
   updateDataWidgets,
+  updatePinnedActionWidgets,
   DEFAULT_WIDGET_SNAPSHOT,
 } from "./services/widget-snapshot.service";
 export {

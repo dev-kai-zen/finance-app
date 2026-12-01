@@ -4,13 +4,29 @@ import {
   TextWidget,
 } from "react-native-android-widget";
 import {
+  translateForLocale,
+  type SupportedLocale,
+} from "@/infrastructure/localization";
+import {
   QUICK_EXPENSE_DEEP_LINK,
   QUICK_INCOME_DEEP_LINK,
   QUICK_TRANSFER_DEEP_LINK,
   WIDGET_THEME,
 } from "../constants/widget.constants";
 
-export function TripleActionWidget() {
+interface TripleActionWidgetProps {
+  locale?: SupportedLocale;
+}
+
+export function TripleActionWidget({ locale }: TripleActionWidgetProps = {}) {
+  const a11yLabel = translateForLocale(locale, "widgets.tripleActionA11y");
+  const expenseLabel = translateForLocale(locale, "widgets.expense");
+  const incomeLabel = translateForLocale(locale, "widgets.income");
+  const transferLabel = translateForLocale(locale, "widgets.transfer");
+  const expenseA11y = translateForLocale(locale, "widgets.recordExpenseA11y");
+  const incomeA11y = translateForLocale(locale, "widgets.recordIncomeA11y");
+  const transferA11y = translateForLocale(locale, "widgets.recordTransferA11y");
+
   return (
     <FlexWidget
       style={{
@@ -25,7 +41,7 @@ export function TripleActionWidget() {
         justifyContent: "space-between",
         padding: 6,
       }}
-      accessibilityLabel="Kaizen Expense, Income and Transfer Quick Actions"
+      accessibilityLabel={a11yLabel}
     >
       {/* Expense Action Button */}
       <FlexWidget
@@ -45,7 +61,7 @@ export function TripleActionWidget() {
         }}
         clickAction="OPEN_URI"
         clickActionData={{ uri: QUICK_EXPENSE_DEEP_LINK }}
-        accessibilityLabel="Record new Expense"
+        accessibilityLabel={expenseA11y}
       >
         <FlexWidget
           style={{
@@ -68,7 +84,7 @@ export function TripleActionWidget() {
         </FlexWidget>
 
         <TextWidget
-          text="Expense"
+          text={expenseLabel}
           style={{
             fontSize: 10,
             fontWeight: "bold",
@@ -96,7 +112,7 @@ export function TripleActionWidget() {
         }}
         clickAction="OPEN_URI"
         clickActionData={{ uri: QUICK_INCOME_DEEP_LINK }}
-        accessibilityLabel="Record new Income"
+        accessibilityLabel={incomeA11y}
       >
         <FlexWidget
           style={{
@@ -119,7 +135,7 @@ export function TripleActionWidget() {
         </FlexWidget>
 
         <TextWidget
-          text="Income"
+          text={incomeLabel}
           style={{
             fontSize: 10,
             fontWeight: "bold",
@@ -147,7 +163,7 @@ export function TripleActionWidget() {
         }}
         clickAction="OPEN_URI"
         clickActionData={{ uri: QUICK_TRANSFER_DEEP_LINK }}
-        accessibilityLabel="Record new Transfer"
+        accessibilityLabel={transferA11y}
       >
         <FlexWidget
           style={{
@@ -170,7 +186,7 @@ export function TripleActionWidget() {
         </FlexWidget>
 
         <TextWidget
-          text="Transfer"
+          text={transferLabel}
           style={{
             fontSize: 10,
             fontWeight: "bold",

@@ -14,6 +14,7 @@ import { TripleActionWidget } from "../components/triple-action-widget";
 import { MonthlyCashflowWidget } from "../components/monthly-cashflow-widget";
 import { NetWorthWidget } from "../components/net-worth-widget";
 import { MonthlyBudgetWidget } from "../components/monthly-budget-widget";
+import { getEffectiveAppLocale } from "@/infrastructure/localization";
 import { initializeProStatus } from "@/modules/pro";
 import {
   DUAL_ACTION_WIDGET_NAME,
@@ -33,19 +34,20 @@ export async function widgetTaskHandler(props: WidgetTaskHandlerProps): Promise<
   switch (widgetAction) {
     case "WIDGET_ADDED":
     case "WIDGET_UPDATE":
-    case "WIDGET_RESIZED":
+    case "WIDGET_RESIZED": {
+      const locale = getEffectiveAppLocale();
       switch (widgetInfo?.widgetName) {
         case QUICK_INCOME_WIDGET_NAME:
-          renderWidget(<QuickIncomeWidget />);
+          renderWidget(<QuickIncomeWidget locale={locale} />);
           break;
         case QUICK_TRANSFER_WIDGET_NAME:
-          renderWidget(<QuickTransferWidget />);
+          renderWidget(<QuickTransferWidget locale={locale} />);
           break;
         case DUAL_ACTION_WIDGET_NAME:
-          renderWidget(<DualActionWidget />);
+          renderWidget(<DualActionWidget locale={locale} />);
           break;
         case TRIPLE_ACTION_WIDGET_NAME:
-          renderWidget(<TripleActionWidget />);
+          renderWidget(<TripleActionWidget locale={locale} />);
           break;
         case MONTHLY_CASHFLOW_WIDGET_NAME: {
           await initializeProStatus();
@@ -67,10 +69,11 @@ export async function widgetTaskHandler(props: WidgetTaskHandlerProps): Promise<
         }
         case QUICK_EXPENSE_WIDGET_NAME:
         default:
-          renderWidget(<QuickExpenseWidget />);
+          renderWidget(<QuickExpenseWidget locale={locale} />);
           break;
       }
       break;
+    }
     case "WIDGET_DELETED":
       // No cleanup required for stateless launcher widgets
       break;
@@ -165,9 +168,10 @@ export async function pinTripleActionWidget(): Promise<boolean> {
 export async function updateQuickExpenseWidgets(): Promise<void> {
   if (Platform.OS !== "android") return;
   try {
+    const locale = getEffectiveAppLocale();
     await requestWidgetUpdate({
       widgetName: QUICK_EXPENSE_WIDGET_NAME,
-      renderWidget: () => <QuickExpenseWidget />,
+      renderWidget: () => <QuickExpenseWidget locale={locale} />,
     });
   } catch {}
 }
@@ -178,9 +182,10 @@ export async function updateQuickExpenseWidgets(): Promise<void> {
 export async function updateQuickIncomeWidgets(): Promise<void> {
   if (Platform.OS !== "android") return;
   try {
+    const locale = getEffectiveAppLocale();
     await requestWidgetUpdate({
       widgetName: QUICK_INCOME_WIDGET_NAME,
-      renderWidget: () => <QuickIncomeWidget />,
+      renderWidget: () => <QuickIncomeWidget locale={locale} />,
     });
   } catch {}
 }
@@ -191,9 +196,10 @@ export async function updateQuickIncomeWidgets(): Promise<void> {
 export async function updateQuickTransferWidgets(): Promise<void> {
   if (Platform.OS !== "android") return;
   try {
+    const locale = getEffectiveAppLocale();
     await requestWidgetUpdate({
       widgetName: QUICK_TRANSFER_WIDGET_NAME,
-      renderWidget: () => <QuickTransferWidget />,
+      renderWidget: () => <QuickTransferWidget locale={locale} />,
     });
   } catch {}
 }
@@ -204,9 +210,10 @@ export async function updateQuickTransferWidgets(): Promise<void> {
 export async function updateDualActionWidgets(): Promise<void> {
   if (Platform.OS !== "android") return;
   try {
+    const locale = getEffectiveAppLocale();
     await requestWidgetUpdate({
       widgetName: DUAL_ACTION_WIDGET_NAME,
-      renderWidget: () => <DualActionWidget />,
+      renderWidget: () => <DualActionWidget locale={locale} />,
     });
   } catch {}
 }
@@ -217,9 +224,10 @@ export async function updateDualActionWidgets(): Promise<void> {
 export async function updateTripleActionWidgets(): Promise<void> {
   if (Platform.OS !== "android") return;
   try {
+    const locale = getEffectiveAppLocale();
     await requestWidgetUpdate({
       widgetName: TRIPLE_ACTION_WIDGET_NAME,
-      renderWidget: () => <TripleActionWidget />,
+      renderWidget: () => <TripleActionWidget locale={locale} />,
     });
   } catch {}
 }

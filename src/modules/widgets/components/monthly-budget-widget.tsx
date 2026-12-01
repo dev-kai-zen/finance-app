@@ -3,6 +3,7 @@ import {
   FlexWidget,
   TextWidget,
 } from "react-native-android-widget";
+import { translateForLocale } from "@/infrastructure/localization";
 import {
   BUDGETS_DEEP_LINK,
   WIDGET_THEME,
@@ -16,23 +17,35 @@ interface MonthlyBudgetWidgetProps {
 }
 
 export function MonthlyBudgetWidget({ snapshot }: MonthlyBudgetWidgetProps) {
+  const locale = snapshot?.locale;
+  const title = translateForLocale(locale, "widgets.monthlyBudgetTitle");
+
   if (!snapshot?.isPro) {
     return (
       <LockedProWidget
-        title="Monthly Budget"
-        subtitle="Monitor category spending progress and limit alerts in real time."
+        locale={locale}
+        title={title}
+        subtitle={translateForLocale(
+          locale,
+          "widgets.monthlyBudgetLockedSubtitle",
+        )}
       />
     );
   }
 
   if (snapshot.source === "unavailable") {
     return (
-      <UnavailableWidget title="Monthly Budget" deepLink={BUDGETS_DEEP_LINK} />
+      <UnavailableWidget
+        locale={locale}
+        title={title}
+        deepLink={BUDGETS_DEEP_LINK}
+      />
     );
   }
 
   const isCached = snapshot.source === "cached";
-  const month = snapshot?.monthLabel ?? "This Month";
+  const month =
+    snapshot?.monthLabel ?? translateForLocale(locale, "widgets.thisMonth");
   const hasActiveBudgets = snapshot?.hasActiveBudgets ?? false;
   const isBudgetExceeded = snapshot?.isBudgetExceeded ?? false;
   const hasExceededCategory = snapshot?.hasExceededCategory ?? false;
@@ -56,19 +69,33 @@ export function MonthlyBudgetWidget({ snapshot }: MonthlyBudgetWidgetProps) {
       : "#10B98120";
 
   const statusText = !hasActiveBudgets
-    ? "Set Budget"
+    ? translateForLocale(locale, "widgets.budgetSet")
     : isBudgetExceeded
-      ? `${percentage}% (Over)`
-      : `${percentage}% Used`;
+      ? translateForLocale(locale, "widgets.budgetOverPercent", {
+          percent: percentage,
+        })
+      : translateForLocale(locale, "widgets.budgetUsedPercent", {
+          percent: percentage,
+        });
 
   const primaryValue = !hasActiveBudgets
-    ? "No Budget Set"
+    ? translateForLocale(locale, "widgets.budgetNoSet")
     : isBudgetExceeded
-      ? `${remaining} Over`
-      : `${remaining} Left`;
+      ? translateForLocale(locale, "widgets.budgetOverAmount", {
+          amount: remaining,
+        })
+      : translateForLocale(locale, "widgets.budgetLeftAmount", {
+          amount: remaining,
+        });
 
   const primaryColor = isBudgetExceeded ? WIDGET_THEME.expenseAccent : "#FFFFFF";
   const clampedPercent = Math.min(100, Math.max(hasActiveBudgets ? 4 : 0, percentage));
+  const cachedBadge = translateForLocale(locale, "widgets.cachedBadge");
+  const cachedSuffix = isCached
+    ? translateForLocale(locale, "widgets.cachedA11ySuffix")
+    : "";
+  const budgetLabel = translateForLocale(locale, "widgets.budget");
+  const spentLabel = translateForLocale(locale, "widgets.spent");
 
   return (
     <FlexWidget
@@ -85,7 +112,16 @@ export function MonthlyBudgetWidget({ snapshot }: MonthlyBudgetWidgetProps) {
       }}
       clickAction="OPEN_URI"
       clickActionData={{ uri: BUDGETS_DEEP_LINK }}
-      accessibilityLabel={`Monthly Budget: ${primaryValue}. Budget: ${totalBudget}, Spent: ${totalSpent}${isCached ? " (Cached data)" : ""}`}
+      accessibilityLabel={translateForLocale(
+        locale,
+        "widgets.monthlyBudgetA11y",
+        {
+          primaryValue,
+          totalBudget,
+          totalSpent,
+          cachedSuffix,
+        },
+      )}
     >
       {/* Header: Title and Month label */}
       <FlexWidget
@@ -97,7 +133,7 @@ export function MonthlyBudgetWidget({ snapshot }: MonthlyBudgetWidgetProps) {
         }}
       >
         <TextWidget
-          text="Monthly Budget"
+          text={title}
           style={{
             fontSize: 14,
             fontWeight: "bold",
@@ -106,7 +142,7 @@ export function MonthlyBudgetWidget({ snapshot }: MonthlyBudgetWidgetProps) {
         />
 
         <TextWidget
-          text={isCached ? `${month} • Cached` : month}
+          text={isCached ? `${month} • ${cachedBadge}` : month}
           style={{
             fontSize: 11,
             fontWeight: "bold",
@@ -224,7 +260,7 @@ export function MonthlyBudgetWidget({ snapshot }: MonthlyBudgetWidgetProps) {
               }}
             />
             <TextWidget
-              text="Budget"
+              text={budgetLabel}
               style={{
                 fontSize: 11,
                 fontWeight: "bold",
@@ -273,7 +309,7 @@ export function MonthlyBudgetWidget({ snapshot }: MonthlyBudgetWidgetProps) {
               }}
             />
             <TextWidget
-              text="Spent"
+              text={spentLabel}
               style={{
                 fontSize: 11,
                 fontWeight: "bold",

@@ -6,7 +6,15 @@ export {
   getLanguagePreference,
   resolveSupportedLocale,
   setLanguagePreference,
+  subscribeToLanguagePreference,
 } from "./services/language-preference.service";
+export {
+  formatMonthNameForLocale,
+  formatMonthYearForLocale,
+  getEffectiveAppLocale,
+  toIntlLocaleTag,
+  translateForLocale,
+} from "./services/background-localization.service";
 export { filterLanguages } from "./utils/filter-languages";
 export {
   DEFAULT_LOCALE,

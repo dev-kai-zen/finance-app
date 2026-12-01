@@ -1,6 +1,7 @@
 import { Platform } from "react-native";
 import * as Notifications from "expo-notifications";
 import { subscribeToDatabaseReplacement } from "@/infrastructure/database/database-replacement";
+import type { SupportedLocale } from "@/infrastructure/localization";
 import { getReminderSettings } from "../repositories/reminder-settings.repository";
 import type {
   ReminderSchedulerResult,
@@ -202,6 +203,15 @@ function reconcileSyncStatus(
   }
 }
 
+function resolveEffectiveLocaleSafely(): SupportedLocale | undefined {
+  try {
+    const localization = require("@/infrastructure/localization") as typeof import("@/infrastructure/localization");
+    return localization.getEffectiveAppLocale();
+  } catch {
+    return undefined;
+  }
+}
+
 async function runSingleReminderSyncPass(
   domains: ReadonlySet<ReminderSyncDomain>,
   providedSettings: ReminderSettings | undefined,
@@ -212,8 +222,10 @@ async function runSingleReminderSyncPass(
     return { ok: true, failedDomains: [] };
   }
 
+  const effectiveLocale = resolveEffectiveLocaleSafely();
+
   configureNotificationHandler();
-  await ensureNotificationChannels();
+  await ensureNotificationChannels(effectiveLocale);
   if (runGeneration !== syncGeneration) {
     return { ok: true, skipped: "stale_generation", failedDomains: [] };
   }
@@ -276,6 +288,7 @@ async function runSingleReminderSyncPass(
       promise: scheduleDailyReminder(
         currentSettings.dailyReminderEnabled,
         currentSettings.dailyReminderTime,
+        effectiveLocale,
       ),
     });
   }
@@ -286,6 +299,7 @@ async function runSingleReminderSyncPass(
         currentSettings.monthlySummaryReminderEnabled,
         currentSettings.monthlySummaryReminderTime,
         effectiveNow,
+        effectiveLocale,
       ),
     });
   }
@@ -298,6 +312,7 @@ async function runSingleReminderSyncPass(
         currentSettings.creditCardsLeadDays,
         effectiveNow,
         sharedExistingScheduled,
+        effectiveLocale,
       ),
     });
   }
@@ -310,6 +325,7 @@ async function runSingleReminderSyncPass(
         currentSettings.scheduledTransactionsLeadDays,
         effectiveNow,
         sharedExistingScheduled,
+        effectiveLocale,
       ),
     });
   }
@@ -320,6 +336,7 @@ async function runSingleReminderSyncPass(
         currentSettings.savingsGoalAlertsEnabled,
         effectiveNow,
         sharedExistingScheduled,
+        effectiveLocale,
       ),
     });
   }
@@ -329,15 +346,21 @@ async function runSingleReminderSyncPass(
       promise: scheduleSubscriptionReminders(
         effectiveNow,
         undefined,
-        undefined,
+        effectiveLocale,
         sharedExistingScheduled,
       ),
     });
   }
   if (domains.has("instantAlerts")) {
     taskEntries.push(
-      { domain: "instantAlerts", promise: checkAndNotifyCreditLimit() },
-      { domain: "instantAlerts", promise: checkAndNotifyGoalMilestones() },
+      {
+        domain: "instantAlerts",
+        promise: checkAndNotifyCreditLimit(undefined, effectiveLocale),
+      },
+      {
+        domain: "instantAlerts",
+        promise: checkAndNotifyGoalMilestones(effectiveLocale),
+      },
     );
   }
 

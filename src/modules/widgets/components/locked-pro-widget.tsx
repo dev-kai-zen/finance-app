@@ -4,6 +4,10 @@ import {
   TextWidget,
 } from "react-native-android-widget";
 import {
+  translateForLocale,
+  type SupportedLocale,
+} from "@/infrastructure/localization";
+import {
   PRO_PAYWALL_DEEP_LINK,
   WIDGET_THEME,
 } from "../constants/widget.constants";
@@ -11,6 +15,7 @@ import {
 interface LockedProWidgetProps {
   title: string;
   subtitle?: string;
+  locale?: SupportedLocale;
 }
 
 /**
@@ -18,7 +23,18 @@ interface LockedProWidgetProps {
  * Displayed when a user on the Free tier adds or views Monthly Budget, Cashflow, or Net Worth widgets.
  * Tapping anywhere opens the app directly into the Pro Paywall modal.
  */
-export function LockedProWidget({ title, subtitle }: LockedProWidgetProps) {
+export function LockedProWidget({
+  title,
+  subtitle,
+  locale,
+}: LockedProWidgetProps) {
+  const proBadge = translateForLocale(locale, "widgets.proBadge");
+  const headline = translateForLocale(locale, "widgets.lockedHeadline");
+  const resolvedSubtitle =
+    subtitle ?? translateForLocale(locale, "widgets.lockedDefaultSubtitle");
+  const cta = translateForLocale(locale, "widgets.lockedCta");
+  const a11yLabel = translateForLocale(locale, "widgets.lockedA11y", { title });
+
   return (
     <FlexWidget
       style={{
@@ -34,7 +50,7 @@ export function LockedProWidget({ title, subtitle }: LockedProWidgetProps) {
       }}
       clickAction="OPEN_URI"
       clickActionData={{ uri: PRO_PAYWALL_DEEP_LINK }}
-      accessibilityLabel={`${title}: Kaizen Pro feature. Tap to unlock on your home screen.`}
+      accessibilityLabel={a11yLabel}
     >
       {/* Header: Feature Title + Gold PRO Badge */}
       <FlexWidget
@@ -65,7 +81,7 @@ export function LockedProWidget({ title, subtitle }: LockedProWidgetProps) {
           }}
         >
           <TextWidget
-            text="PRO"
+            text={proBadge}
             style={{
               fontSize: 10,
               fontWeight: "bold",
@@ -89,7 +105,7 @@ export function LockedProWidget({ title, subtitle }: LockedProWidgetProps) {
         }}
       >
         <TextWidget
-          text="✨ Your Finances at a Glance"
+          text={headline}
           style={{
             fontSize: 12,
             fontWeight: "bold",
@@ -97,10 +113,7 @@ export function LockedProWidget({ title, subtitle }: LockedProWidgetProps) {
           }}
         />
         <TextWidget
-          text={
-            subtitle ??
-            "Stay effortlessly mindful of your budget and net worth straight from your home screen with Kaizen Pro."
-          }
+          text={resolvedSubtitle}
           style={{
             fontSize: 10,
             color: WIDGET_THEME.textSecondary,
@@ -125,7 +138,7 @@ export function LockedProWidget({ title, subtitle }: LockedProWidgetProps) {
         }}
       >
         <TextWidget
-          text="Claim Launch Offer • 60% OFF →"
+          text={cta}
           style={{
             fontSize: 11,
             fontWeight: "bold",

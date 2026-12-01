@@ -28,7 +28,10 @@ import { AppButton, ModalScreenHeader, NotificationModal, ThemedSwitch } from "@
 import { PageContainer } from "@/components/page-container";
 import type { AppTheme } from "@/constants/theme";
 import { useAppTheme, useThemeStyles } from "@/hooks/use-app-theme";
-import { useLocalization } from "@/infrastructure/localization";
+import {
+  toIntlLocaleTag,
+  useLocalization,
+} from "@/infrastructure/localization";
 import { ProFeatureModal, useProGuard } from "@/modules/pro";
 import { TransactionDateTimePickerModal } from "@/modules/transactions";
 import { ReminderLeadDaysSelector } from "../components/reminder-lead-days-selector";
@@ -47,7 +50,7 @@ type ActivePickerTarget =
 export function ReminderSettingsScreen() {
   const theme = useAppTheme();
   const styles = useThemeStyles(createStyles);
-  const { t } = useLocalization();
+  const { locale, t } = useLocalization();
   const { hasPermission, openSettings, requestPermission } =
     useNotificationPermission();
   const {
@@ -105,6 +108,17 @@ export function ReminderSettingsScreen() {
     const parts = timeStr.split(":");
     const h = Number.parseInt(parts[0] || "0", 10);
     const m = Number.parseInt(parts[1] || "0", 10);
+    if (!Number.isNaN(h) && !Number.isNaN(m)) {
+      try {
+        const sampleDate = new Date(2026, 0, 1, h, m, 0, 0);
+        return new Intl.DateTimeFormat(toIntlLocaleTag(locale), {
+          hour: "numeric",
+          minute: "2-digit",
+        }).format(sampleDate);
+      } catch {
+        // Fall back to standard 12-hour format if Intl is unavailable
+      }
+    }
     const period = h >= 12 ? "PM" : "AM";
     const displayH = h % 12 === 0 ? 12 : h % 12;
     const displayM = m < 10 ? `0${m}` : `${m}`;
@@ -142,9 +156,8 @@ export function ReminderSettingsScreen() {
     if (Platform.OS === "web") {
       setNoticeModal({
         visible: true,
-        title: "Notice",
-        message:
-          "Notifications are only supported on physical devices and mobile simulators.",
+        title: t("reminders.settings.webNoticeTitle"),
+        message: t("reminders.settings.webNoticeMessage"),
         variant: "info",
       });
       return;
@@ -152,21 +165,19 @@ export function ReminderSettingsScreen() {
 
     setIsSendingTest(true);
     try {
-      const sent = await sendTestNotification();
+      const sent = await sendTestNotification(locale);
       if (sent) {
         setNoticeModal({
           visible: true,
-          title: "Test Sent",
-          message:
-            "A test reminder notification was scheduled! You should receive it in a few seconds.",
+          title: t("reminders.settings.testSentTitle"),
+          message: t("reminders.settings.testSentMessage"),
           variant: "success",
         });
       } else {
         setNoticeModal({
           visible: true,
-          title: "Permission Required",
-          message:
-            "Notifications are disabled. Please enable notifications in your device settings to receive reminders.",
+          title: t("reminders.settings.permissionRequiredTitle"),
+          message: t("reminders.settings.permissionRequiredMessage"),
           variant: "warning",
         });
       }
@@ -179,7 +190,7 @@ export function ReminderSettingsScreen() {
     <View style={styles.screenWrapper}>
       <ModalScreenHeader
         backAccessibilityLabel={t("common.goBack")}
-        title={t("settings.remindersTitle", { defaultValue: "Reminder Settings" })}
+        title={t("reminders.settings.screenTitle")}
       />
 
       <ScrollView
@@ -253,17 +264,16 @@ export function ReminderSettingsScreen() {
                 </View>
                 <View style={styles.permissionTextContainer}>
                   <Text style={styles.permissionTitle}>
-                    Notifications Disabled
+                    {t("reminders.settings.notificationsDisabledTitle")}
                   </Text>
                   <Text style={styles.permissionSubtitle}>
-                    Reminders are disabled at the system level. Enable them in
-                    your device settings to get timely alerts.
+                    {t("reminders.settings.notificationsDisabledSubtitle")}
                   </Text>
                 </View>
               </View>
               <View style={styles.permissionButtonRow}>
                 <AppButton
-                  label="Enable Notifications"
+                  label={t("reminders.settings.enableNotifications")}
                   onPress={async () => {
                     const granted = await requestPermission();
                     if (!granted) {
@@ -309,7 +319,9 @@ export function ReminderSettingsScreen() {
 
           {/* Section: Periodic Reminders */}
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Periodic Reminders</Text>
+            <Text style={styles.sectionTitle}>
+              {t("reminders.settings.sectionPeriodic")}
+            </Text>
             <View style={styles.card}>
               {/* Daily Reminder */}
               <View style={styles.row}>
@@ -317,13 +329,15 @@ export function ReminderSettingsScreen() {
                   <Bell color={theme.colors.primary} size={20} />
                 </View>
                 <View style={styles.settingCopy}>
-                  <Text style={styles.rowTitle}>Daily Expense Reminder</Text>
+                  <Text style={styles.rowTitle}>
+                    {t("reminders.settings.dailyTitle")}
+                  </Text>
                   <Text style={styles.rowSubtitle}>
-                    Get a daily nudge to record transactions and review spending
+                    {t("reminders.settings.dailySubtitle")}
                   </Text>
                 </View>
                 <ThemedSwitch
-                  accessibilityLabel="Enable daily expense reminder"
+                  accessibilityLabel={t("reminders.settings.dailySwitchA11y")}
                   onValueChange={(val) => {
                     void updateSetting("dailyReminderEnabled", val);
                   }}
@@ -335,7 +349,9 @@ export function ReminderSettingsScreen() {
                 <>
                   <View style={styles.divider} />
                   <Pressable
-                    accessibilityLabel={`Reminder time: ${formatTimeDisplay(settings.dailyReminderTime)}`}
+                    accessibilityLabel={t("reminders.settings.dailyTimeA11y", {
+                      time: formatTimeDisplay(settings.dailyReminderTime),
+                    })}
                     accessibilityRole="button"
                     onPress={() => setActivePicker("dailyReminderTime")}
                     style={({ pressed }) => [
@@ -347,9 +363,11 @@ export function ReminderSettingsScreen() {
                       <Clock color={theme.colors.textSecondary} size={18} />
                     </View>
                     <View style={styles.settingCopy}>
-                      <Text style={styles.rowTitle}>Daily Reminder Time</Text>
+                      <Text style={styles.rowTitle}>
+                        {t("reminders.settings.dailyTimeTitle")}
+                      </Text>
                       <Text style={styles.rowSubtitle}>
-                        When to send the daily notification
+                        {t("reminders.settings.dailyTimeSubtitle")}
                       </Text>
                     </View>
                     <View style={styles.timeBadge}>
@@ -373,20 +391,24 @@ export function ReminderSettingsScreen() {
                 </View>
                 <View style={styles.settingCopy}>
                   <View style={styles.titleRow}>
-                    <Text style={styles.rowTitle}>Monthly Financial Summary</Text>
+                    <Text style={styles.rowTitle}>
+                      {t("reminders.settings.monthlyTitle")}
+                    </Text>
                     {!isPro && (
                       <View style={styles.proChip}>
                         <Crown color="#D97706" size={10} />
-                        <Text style={styles.proChipText}>PRO</Text>
+                        <Text style={styles.proChipText}>
+                          {t("reminders.settings.proBadge")}
+                        </Text>
                       </View>
                     )}
                   </View>
                   <Text style={styles.rowSubtitle}>
-                    Overview of savings and spending on the 1st of every month
+                    {t("reminders.settings.monthlySubtitle")}
                   </Text>
                 </View>
                 <ThemedSwitch
-                  accessibilityLabel="Enable monthly financial summary reminder"
+                  accessibilityLabel={t("reminders.settings.monthlySwitchA11y")}
                   onValueChange={(val) => {
                     handleToggleProSetting(
                       "monthlySummaryReminderEnabled",
@@ -403,7 +425,11 @@ export function ReminderSettingsScreen() {
                 <>
                   <View style={styles.divider} />
                   <Pressable
-                    accessibilityLabel={`Monthly summary time: ${formatTimeDisplay(settings.monthlySummaryReminderTime)}`}
+                    accessibilityLabel={t("reminders.settings.monthlyTimeA11y", {
+                      time: formatTimeDisplay(
+                        settings.monthlySummaryReminderTime,
+                      ),
+                    })}
                     accessibilityRole="button"
                     onPress={() =>
                       setActivePicker("monthlySummaryReminderTime")
@@ -417,9 +443,11 @@ export function ReminderSettingsScreen() {
                       <Clock color={theme.colors.textSecondary} size={18} />
                     </View>
                     <View style={styles.settingCopy}>
-                      <Text style={styles.rowTitle}>Monthly Review Time</Text>
+                      <Text style={styles.rowTitle}>
+                        {t("reminders.settings.monthlyTimeTitle")}
+                      </Text>
                       <Text style={styles.rowSubtitle}>
-                        Delivered on the 1st of each month
+                        {t("reminders.settings.monthlyTimeSubtitle")}
                       </Text>
                     </View>
                     <View style={styles.timeBadge}>
@@ -438,7 +466,9 @@ export function ReminderSettingsScreen() {
 
           {/* Section: Credit Card Bills & Limits */}
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Credit Card Bills & Limits</Text>
+            <Text style={styles.sectionTitle}>
+              {t("reminders.settings.sectionCreditCards")}
+            </Text>
             <View style={styles.card}>
               <View style={styles.row}>
                 <View style={[styles.iconContainer, styles.ccIconContainer]}>
@@ -446,20 +476,24 @@ export function ReminderSettingsScreen() {
                 </View>
                 <View style={styles.settingCopy}>
                   <View style={styles.titleRow}>
-                    <Text style={styles.rowTitle}>Due Credit Card Bills</Text>
+                    <Text style={styles.rowTitle}>
+                      {t("reminders.settings.ccBillsTitle")}
+                    </Text>
                     {!isPro && (
                       <View style={styles.proChip}>
                         <Crown color="#D97706" size={10} />
-                        <Text style={styles.proChipText}>PRO</Text>
+                        <Text style={styles.proChipText}>
+                          {t("reminders.settings.proBadge")}
+                        </Text>
                       </View>
                     )}
                   </View>
                   <Text style={styles.rowSubtitle}>
-                    Reminders before statement payment due dates
+                    {t("reminders.settings.ccBillsSubtitle")}
                   </Text>
                 </View>
                 <ThemedSwitch
-                  accessibilityLabel="Enable due credit card bills reminder"
+                  accessibilityLabel={t("reminders.settings.ccBillsSwitchA11y")}
                   onValueChange={(val) => {
                     handleToggleProSetting(
                       "creditCardsReminderEnabled",
@@ -476,7 +510,11 @@ export function ReminderSettingsScreen() {
                 <>
                   <View style={styles.divider} />
                   <Pressable
-                    accessibilityLabel={`Alert time: ${formatTimeDisplay(settings.creditCardsReminderTime)}`}
+                    accessibilityLabel={t("reminders.settings.alertTimeA11y", {
+                      time: formatTimeDisplay(
+                        settings.creditCardsReminderTime,
+                      ),
+                    })}
                     accessibilityRole="button"
                     onPress={() => setActivePicker("creditCardsReminderTime")}
                     style={({ pressed }) => [
@@ -488,9 +526,11 @@ export function ReminderSettingsScreen() {
                       <Clock color={theme.colors.textSecondary} size={18} />
                     </View>
                     <View style={styles.settingCopy}>
-                      <Text style={styles.rowTitle}>Alert Time</Text>
+                      <Text style={styles.rowTitle}>
+                        {t("reminders.settings.alertTimeTitle")}
+                      </Text>
                       <Text style={styles.rowSubtitle}>
-                        Time of day to receive bill notifications
+                        {t("reminders.settings.ccAlertTimeSubtitle")}
                       </Text>
                     </View>
                     <View style={styles.timeBadge}>
@@ -521,21 +561,24 @@ export function ReminderSettingsScreen() {
                 </View>
                 <View style={styles.settingCopy}>
                   <View style={styles.titleRow}>
-                    <Text style={styles.rowTitle}>Credit Limit Warnings</Text>
+                    <Text style={styles.rowTitle}>
+                      {t("reminders.settings.ccLimitTitle")}
+                    </Text>
                     {!isPro && (
                       <View style={styles.proChip}>
                         <Crown color="#D97706" size={10} />
-                        <Text style={styles.proChipText}>PRO</Text>
+                        <Text style={styles.proChipText}>
+                          {t("reminders.settings.proBadge")}
+                        </Text>
                       </View>
                     )}
                   </View>
                   <Text style={styles.rowSubtitle}>
-                    Alert when card utilization crosses 80% or approaches the
-                    credit limit
+                    {t("reminders.settings.ccLimitSubtitle")}
                   </Text>
                 </View>
                 <ThemedSwitch
-                  accessibilityLabel="Enable credit limit warnings"
+                  accessibilityLabel={t("reminders.settings.ccLimitSwitchA11y")}
                   onValueChange={(val) => {
                     handleToggleProSetting(
                       "creditLimitAlertsEnabled",
@@ -552,7 +595,9 @@ export function ReminderSettingsScreen() {
 
           {/* Section: Due Scheduled Transactions */}
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Recurring Transactions</Text>
+            <Text style={styles.sectionTitle}>
+              {t("reminders.settings.sectionRecurring")}
+            </Text>
             <View style={styles.card}>
               <View style={styles.row}>
                 <View
@@ -563,21 +608,25 @@ export function ReminderSettingsScreen() {
                 <View style={styles.settingCopy}>
                   <View style={styles.titleRow}>
                     <Text style={styles.rowTitle}>
-                      Due Scheduled Transactions
+                      {t("reminders.settings.scheduledTxTitle")}
                     </Text>
                     {!isPro && (
                       <View style={styles.proChip}>
                         <Crown color="#D97706" size={10} />
-                        <Text style={styles.proChipText}>PRO</Text>
+                        <Text style={styles.proChipText}>
+                          {t("reminders.settings.proBadge")}
+                        </Text>
                       </View>
                     )}
                   </View>
                   <Text style={styles.rowSubtitle}>
-                    Reminders before recurring payments and transfers are due
+                    {t("reminders.settings.scheduledTxSubtitle")}
                   </Text>
                 </View>
                 <ThemedSwitch
-                  accessibilityLabel="Enable due scheduled transactions reminder"
+                  accessibilityLabel={t(
+                    "reminders.settings.scheduledTxSwitchA11y",
+                  )}
                   onValueChange={(val) => {
                     handleToggleProSetting(
                       "scheduledTransactionsReminderEnabled",
@@ -594,7 +643,11 @@ export function ReminderSettingsScreen() {
                 <>
                   <View style={styles.divider} />
                   <Pressable
-                    accessibilityLabel={`Alert time: ${formatTimeDisplay(settings.scheduledTransactionsReminderTime)}`}
+                    accessibilityLabel={t("reminders.settings.alertTimeA11y", {
+                      time: formatTimeDisplay(
+                        settings.scheduledTransactionsReminderTime,
+                      ),
+                    })}
                     accessibilityRole="button"
                     onPress={() =>
                       setActivePicker("scheduledTransactionsReminderTime")
@@ -608,9 +661,11 @@ export function ReminderSettingsScreen() {
                       <Clock color={theme.colors.textSecondary} size={18} />
                     </View>
                     <View style={styles.settingCopy}>
-                      <Text style={styles.rowTitle}>Alert Time</Text>
+                      <Text style={styles.rowTitle}>
+                        {t("reminders.settings.alertTimeTitle")}
+                      </Text>
                       <Text style={styles.rowSubtitle}>
-                        Time of day to receive scheduled payment alerts
+                        {t("reminders.settings.scheduledTxAlertTimeSubtitle")}
                       </Text>
                     </View>
                     <View style={styles.timeBadge}>
@@ -638,7 +693,9 @@ export function ReminderSettingsScreen() {
 
           {/* Section: Budgets & Goals Alerts */}
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Budgets & Goals Alerts</Text>
+            <Text style={styles.sectionTitle}>
+              {t("reminders.settings.sectionBudgetsGoals")}
+            </Text>
             <View style={styles.card}>
               {/* Budget Threshold Warnings */}
               <View style={styles.row}>
@@ -648,22 +705,25 @@ export function ReminderSettingsScreen() {
                 <View style={styles.settingCopy}>
                   <View style={styles.titleRow}>
                     <Text style={styles.rowTitle}>
-                      Budget Threshold Warnings
+                      {t("reminders.settings.budgetThresholdTitle")}
                     </Text>
                     {!isPro && (
                       <View style={styles.proChip}>
                         <Crown color="#D97706" size={10} />
-                        <Text style={styles.proChipText}>PRO</Text>
+                        <Text style={styles.proChipText}>
+                          {t("reminders.settings.proBadge")}
+                        </Text>
                       </View>
                     )}
                   </View>
                   <Text style={styles.rowSubtitle}>
-                    Instant alerts when spending reaches 80% or 100% of a
-                    category's monthly budget
+                    {t("reminders.settings.budgetThresholdSubtitle")}
                   </Text>
                 </View>
                 <ThemedSwitch
-                  accessibilityLabel="Enable budget threshold warnings"
+                  accessibilityLabel={t(
+                    "reminders.settings.budgetThresholdSwitchA11y",
+                  )}
                   onValueChange={(val) => {
                     handleToggleProSetting(
                       "budgetThresholdAlertsEnabled",
@@ -686,22 +746,23 @@ export function ReminderSettingsScreen() {
                 <View style={styles.settingCopy}>
                   <View style={styles.titleRow}>
                     <Text style={styles.rowTitle}>
-                      Savings Goals & Deadlines
+                      {t("reminders.settings.goalsTitle")}
                     </Text>
                     {!isPro && (
                       <View style={styles.proChip}>
                         <Crown color="#D97706" size={10} />
-                        <Text style={styles.proChipText}>PRO</Text>
+                        <Text style={styles.proChipText}>
+                          {t("reminders.settings.proBadge")}
+                        </Text>
                       </View>
                     )}
                   </View>
                   <Text style={styles.rowSubtitle}>
-                    Alerts 7 days before target deadlines and notifications when
-                    reaching milestones (50%, 75%, 100%)
+                    {t("reminders.settings.goalsSubtitle")}
                   </Text>
                 </View>
                 <ThemedSwitch
-                  accessibilityLabel="Enable savings goals alerts"
+                  accessibilityLabel={t("reminders.settings.goalsSwitchA11y")}
                   onValueChange={(val) => {
                     handleToggleProSetting(
                       "savingsGoalAlertsEnabled",
@@ -718,17 +779,20 @@ export function ReminderSettingsScreen() {
 
           {/* Section: Diagnostic Test Notification */}
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Diagnostics & Testing</Text>
+            <Text style={styles.sectionTitle}>
+              {t("reminders.settings.sectionDiagnostics")}
+            </Text>
             <View style={styles.card}>
               <View style={styles.row}>
                 <View style={styles.iconContainer}>
                   <Sparkles color={theme.colors.accent} size={20} />
                 </View>
                 <View style={styles.settingCopy}>
-                  <Text style={styles.rowTitle}>Send Test Notification</Text>
+                  <Text style={styles.rowTitle}>
+                    {t("reminders.settings.testTitle")}
+                  </Text>
                   <Text style={styles.rowSubtitle}>
-                    Verify that banners, sounds, and permissions are configured
-                    properly on your device
+                    {t("reminders.settings.testSubtitle")}
                   </Text>
                 </View>
               </View>
@@ -737,8 +801,8 @@ export function ReminderSettingsScreen() {
                   disabled={isSendingTest}
                   label={
                     isSendingTest
-                      ? "Sending Notification..."
-                      : "Send Test Notification"
+                      ? t("reminders.settings.sendingTest")
+                      : t("reminders.settings.testTitle")
                   }
                   leading={
                     <Send color={theme.colors.onControlSecondary} size={16} />
@@ -762,7 +826,7 @@ export function ReminderSettingsScreen() {
           mode="time"
           onClose={() => setActivePicker(null)}
           onConfirm={handleTimeConfirm}
-          title="Select Reminder Time"
+          title={t("reminders.settings.selectReminderTime")}
           value={getPickerInitialDate(activePicker)}
           visible={Boolean(activePicker)}
         />

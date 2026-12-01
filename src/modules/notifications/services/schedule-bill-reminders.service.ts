@@ -1,5 +1,6 @@
 import { Platform } from "react-native";
 import * as Notifications from "expo-notifications";
+import type { SupportedLocale } from "@/infrastructure/localization";
 import { getCreditCardMonitoring } from "@/modules/credit-cards";
 import {
   NOTIFICATION_CHANNELS,
@@ -14,12 +15,63 @@ function toErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+function getBillReminderCopy(
+  cardName: string,
+  offset: number,
+  locale?: SupportedLocale,
+) {
+  try {
+    const localization = require("@/infrastructure/localization") as typeof import("@/infrastructure/localization");
+    const effectiveLocale = locale ?? localization.getEffectiveAppLocale();
+    const dueText =
+      offset === 0
+        ? localization.translateForLocale(
+            effectiveLocale,
+            "reminders.notifications.billDueToday",
+          )
+        : offset === 1
+          ? localization.translateForLocale(
+              effectiveLocale,
+              "reminders.notifications.billDueTomorrow",
+            )
+          : localization.translateForLocale(
+              effectiveLocale,
+              "reminders.notifications.billDueInDays",
+              { count: offset },
+            );
+
+    return {
+      title: localization.translateForLocale(
+        effectiveLocale,
+        "reminders.notifications.creditCardBillTitle",
+      ),
+      body: localization.translateForLocale(
+        effectiveLocale,
+        "reminders.notifications.creditCardBillBody",
+        { cardName, dueText },
+      ),
+    };
+  } catch {
+    const dueText =
+      offset === 0
+        ? "due today"
+        : offset === 1
+          ? "due tomorrow"
+          : `due in ${offset} days`;
+    return {
+      title: "Credit Card Bill Reminder",
+      body: `${cardName} payment is ${dueText}.`,
+    };
+  }
+}
+
 export async function scheduleBillReminders(
   enabled: boolean,
   timeString: string,
   leadDays: number[],
   now = new Date(),
   existingScheduled?: readonly Notifications.NotificationRequest[],
+  locale?: SupportedLocale,
 ): Promise<ReminderSchedulerResult> {
   if (Platform.OS === "web") {
     return { ok: true, scheduledCount: 0, cancelledCount: 0, failedCount: 0 };
@@ -79,12 +131,7 @@ export async function scheduleBillReminders(
             }
 
             const identifier = `${NOTIFICATION_IDENTIFIERS.CC_PREFIX}${card.accountId}_${statement.id}_${offset}`;
-            const dueText =
-              offset === 0
-                ? "due today"
-                : offset === 1
-                  ? "due tomorrow"
-                  : `due in ${offset} days`;
+            const copy = getBillReminderCopy(card.accountName, offset, locale);
 
             const data: NotificationPayloadData = {
               type: "credit-cards",
@@ -94,8 +141,8 @@ export async function scheduleBillReminders(
             desiredById.set(identifier, {
               identifier,
               content: {
-                title: `Credit Card Bill Reminder`,
-                body: `${card.accountName} payment is ${dueText}.`,
+                title: copy.title,
+                body: copy.body,
                 sound: true,
                 data: data as unknown as Record<string, unknown>,
                 categoryIdentifier: "bill",
