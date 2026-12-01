@@ -472,6 +472,8 @@ export const es = {
         "Faltan o cambiaron uno o más archivos adjuntos de recibos o notas en este dispositivo. Puedes continuar guardando una copia solo de registros: tus registros financieros quedarán protegidos y los archivos intactos del dispositivo no se modificarán, pero los archivos adjuntos no se incluirán en esta copia.",
       messageSizeLimit:
         "Tu base de datos y los archivos adjuntos superan el límite de 32 MiB para copias portátiles. Puedes continuar guardando una copia solo de registros: tus registros financieros quedarán protegidos y los archivos del dispositivo no se modificarán, pero los archivos adjuntos no se incluirán en esta copia.",
+      messageAttachmentLimit:
+        "Tu espacio de trabajo tiene demasiados archivos adjuntos de recibos o notas para una sola copia portátil. Puedes continuar guardando una copia solo de registros: tus registros financieros quedarán protegidos y los archivos del dispositivo no se modificarán, pero los archivos adjuntos no se incluirán en esta copia.",
       proceedRecordsOnly: "Importar con copia solo de registros",
     },
     another: "Iniciar otra importación",
@@ -563,6 +565,8 @@ export const es = {
         "No se pudo crear una copia de seguridad completa porque faltan o cambiaron uno o más archivos de recibos o notas. Descarga los archivos faltantes o continúa con una copia solo de registros. No se importaron registros.",
       backupSizeLimit:
         "La copia de seguridad completa supera el límite de 32 MiB debido a los archivos adjuntos. Reduce el tamaño de los adjuntos o continúa con una copia solo de registros. No se importaron registros.",
+      backupAttachmentLimit:
+        "No se pudo crear una copia de seguridad completa porque tu espacio de trabajo tiene demasiados archivos adjuntos de recibos o notas para una sola copia portátil. Continúa con una copia solo de registros para proteger tus datos financieros. No se importaron registros.",
       backupStorage:
         "No hay suficiente almacenamiento en el dispositivo para guardar la copia de seguridad. Libera espacio o elimina copias antiguas en Copia local e inténtalo de nuevo. No se importaron registros.",
       load: "No se pudieron cargar los datos. Intenta recargarlos.",

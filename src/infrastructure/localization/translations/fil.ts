@@ -472,6 +472,8 @@ export const fil = {
         "May nawawala o nabagong file ng resibo o tala sa device na ito. Maaari kang magpatuloy gamit ang records-only safety backup—mapoprotektahan ang mga talang pinansyal at hindi gagalawin ang mga buong file sa device, ngunit hindi isasama ang mga attachment sa backup na ito.",
       messageSizeLimit:
         "Lumampas sa 32 MiB portable backup limit ang database at mga attachment file. Maaari kang magpatuloy gamit ang records-only safety backup—mapoprotektahan ang mga talang pinansyal at mananatili ang mga file sa device, ngunit hindi isasama ang mga attachment sa backup na ito.",
+      messageAttachmentLimit:
+        "Masyadong maraming attachment ng resibo o tala ang iyong workspace para sa isang portable backup. Maaari kang magpatuloy gamit ang records-only safety backup—mapoprotektahan ang mga talang pinansyal at mananatili ang mga file sa device, ngunit hindi isasama ang mga attachment sa backup na ito.",
       proceedRecordsOnly: "Mag-import gamit ang records-only backup",
     },
     another: "Magsimula ng panibagong import",
@@ -563,6 +565,8 @@ export const fil = {
         "Hindi nakagawa ng buong safety backup dahil may nawawala o nabagong file ng resibo o tala. I-download ang nawawalang attachment o magpatuloy gamit ang records-only safety backup. Walang tala ang na-import.",
       backupSizeLimit:
         "Lumampas sa 32 MiB portable backup limit ang buong safety backup dahil sa mga nakalakip na file. Bawasan ang laki ng attachment o magpatuloy gamit ang records-only safety backup. Walang tala ang na-import.",
+      backupAttachmentLimit:
+        "Hindi nakagawa ng buong safety backup dahil masyadong maraming attachment ng resibo o tala ang iyong workspace para sa isang portable backup. Magpatuloy gamit ang records-only safety backup upang maprotektahan ang iyong mga talang pinansyal. Walang tala ang na-import.",
       backupStorage:
         "Kulang ang storage sa device para mai-save ang safety backup. Magbura ng lumang backup sa Local Backup o magbakante ng espasyo, at subukang muli. Walang tala ang na-import.",
       load: "Hindi ma-load ang datos. Subukang i-load muli.",

@@ -487,7 +487,9 @@ export function LocalBackupScreen() {
         message={
           backup.recordsOnlyPrompt?.reason === "portable-size-limit"
             ? "Your database and attachment files exceed the 32 MiB portable backup limit. You can continue with a records-only copy—your financial records will be saved, but receipt and note files will not be bundled in that backup."
-            : "One or more receipt or note attachment files are missing or changed on this device. You can continue with a records-only copy—your financial records will be saved, and existing healthy files on this device remain untouched, but attachment files will not be bundled in that backup."
+            : backup.recordsOnlyPrompt?.reason === "portable-attachment-limit"
+              ? "Your workspace has too many receipt or note attachments for one portable backup. You can continue with a records-only copy—your financial records will be saved, and existing files on this device remain untouched, but attachment files will not be bundled in that backup."
+              : "One or more receipt or note attachment files are missing or changed on this device. You can continue with a records-only copy—your financial records will be saved, and existing healthy files on this device remain untouched, but attachment files will not be bundled in that backup."
         }
         onCancel={() => {
           if (!busy) backup.clearRecordsOnlyPrompt();

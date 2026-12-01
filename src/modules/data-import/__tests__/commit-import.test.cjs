@@ -717,6 +717,21 @@ test("IMP-F05: typed attachment, size-limit, and storage backup errors reject wi
   assert.equal(count("accounts"), 0);
   assert.equal(count("transactions"), 0);
 
+  // 2b. Portable attachment count/manifest limit rejects with backupAttachmentLimit and zero writes
+  backupAction = async () => {
+    throw new PortableBackupError(
+      "portable-attachment-limit",
+      "There are too many attachments for one portable backup.",
+    );
+  };
+  await assert.rejects(
+    commitImport(d.document, d.options, d.hash, "history.csv", d.preview().signature),
+    (err) => err.code === "backupAttachmentLimit",
+  );
+  assert.equal(count("accounts"), 0);
+  assert.equal(count("transactions"), 0);
+  assert.equal(count("import_batches"), 0);
+
   // 3. Insufficient storage rejects with backupStorage and zero writes
   backupAction = async () => {
     throw new PortableBackupError("insufficient-storage", "No disk space");

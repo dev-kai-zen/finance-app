@@ -76,7 +76,9 @@ export async function commitImport(
         throw new ImportValidationError(
           error.code === "portable-size-limit"
             ? "backupSizeLimit"
-            : "backupAttachments",
+            : error.code === "portable-attachment-limit"
+              ? "backupAttachmentLimit"
+              : "backupAttachments",
         );
       }
       if (

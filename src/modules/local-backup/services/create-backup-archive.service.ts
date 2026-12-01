@@ -54,8 +54,9 @@ export async function createBackupArchive(
       ) {
         // Explicit policy for background sync / scheduled backups: fall back to a
         // verified database-only snapshot only for classified attachment coverage
-        // errors (missing/changed file or 32 MiB portable size cap), never for
-        // corruption, storage, or database failures.
+        // errors (missing/changed file, 32 MiB portable size cap, or portable
+        // attachment count/manifest limit), never for corruption, storage, or
+        // database failures.
         payload = snapshot;
         attachmentCoverage = "legacy-records-only";
         attachmentFallbackReason = error.code;

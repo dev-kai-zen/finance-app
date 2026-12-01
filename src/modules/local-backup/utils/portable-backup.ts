@@ -8,7 +8,8 @@ const MAX_MANIFEST_BYTES = 1024 * 1024;
 
 export type BackupAttachmentFailureCode =
   | "attachment-missing-or-changed"
-  | "portable-size-limit";
+  | "portable-size-limit"
+  | "portable-attachment-limit";
 
 export type BackupAttachmentPolicy =
   | "strict"
@@ -41,7 +42,8 @@ export function isRecoverableAttachmentBackupError(
   return (
     error instanceof PortableBackupError &&
     (error.code === "attachment-missing-or-changed" ||
-      error.code === "portable-size-limit")
+      error.code === "portable-size-limit" ||
+      error.code === "portable-attachment-limit")
   );
 }
 export interface BackupAttachment {
@@ -100,8 +102,8 @@ export async function packPortableBackup(
   const size = 12 + manifest.length + database.length + attachments.reduce((sum, entry) => sum + entry.sizeBytes, 0);
   if (manifest.length > MAX_MANIFEST_BYTES) {
     throw new PortableBackupError(
-      "manifest-invalid",
-      "There are too many attachment details for one backup.",
+      "portable-attachment-limit",
+      "There are too many attachment details for one portable backup.",
     );
   }
   if (size > MAX_PORTABLE_BACKUP_BYTES) {

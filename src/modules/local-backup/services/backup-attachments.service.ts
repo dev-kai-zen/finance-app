@@ -51,6 +51,15 @@ async function readFileInto(
   } finally { handle.close(); }
 }
 
+function isAttachmentCountLimitError(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    (error as { code?: unknown }).code === "attachment-count-limit"
+  );
+}
+
 export async function createPortableSnapshot(
   snapshot: Uint8Array,
   assertCurrent?: () => void,
@@ -64,7 +73,21 @@ export async function createPortableSnapshot(
   }
   return withSnapshotDatabase(snapshot, async context => {
     assertCurrent?.();
-    const entries = [...await getNoteBackupAttachments(context), ...await getTransactionBackupAttachments(context)];
+    let entries: BackupAttachment[];
+    try {
+      const noteAttachments = await getNoteBackupAttachments(context);
+      assertCurrent?.();
+      const transactionAttachments = await getTransactionBackupAttachments(context);
+      entries = [...noteAttachments, ...transactionAttachments];
+    } catch (error) {
+      if (isAttachmentCountLimitError(error)) {
+        throw new PortableBackupError(
+          "portable-attachment-limit",
+          "There are too many attachments for one portable backup.",
+        );
+      }
+      throw error;
+    }
     assertCurrent?.();
     return packPortableBackup(snapshot, entries, (entry, destination) =>
       readFileInto(entry, destination, assertCurrent),

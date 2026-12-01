@@ -143,7 +143,7 @@ export function DataImportScreenContent({
     workspaceState.status === "pending";
   const [confirm, setConfirm] = useState(false),
     [recordsOnlyConfirm, setRecordsOnlyConfirm] = useState<
-      "backupAttachments" | "backupSizeLimit" | null
+      "backupAttachments" | "backupSizeLimit" | "backupAttachmentLimit" | null
     >(null),
     [discard, setDiscard] = useState(false);
   const [help, setHelp] = useState<
@@ -696,7 +696,8 @@ export function DataImportScreenContent({
             {t(`dataImport.errors.${state.error}` as TranslationKey)}
           </Text>
           {(state.error === "backupAttachments" ||
-            state.error === "backupSizeLimit") &&
+            state.error === "backupSizeLimit" ||
+            state.error === "backupAttachmentLimit") &&
             state.step === "review" &&
             state.preview?.ready &&
             personalWorkspace && (
@@ -706,7 +707,9 @@ export function DataImportScreenContent({
                   setRecordsOnlyConfirm(
                     state.error === "backupSizeLimit"
                       ? "backupSizeLimit"
-                      : "backupAttachments",
+                      : state.error === "backupAttachmentLimit"
+                        ? "backupAttachmentLimit"
+                        : "backupAttachments",
                   )
                 }
                 disabled={state.busy}
@@ -1553,7 +1556,9 @@ export function DataImportScreenContent({
         message={t(
           recordsOnlyConfirm === "backupSizeLimit"
             ? "dataImport.backupRecovery.messageSizeLimit"
-            : "dataImport.backupRecovery.messageAttachments",
+            : recordsOnlyConfirm === "backupAttachmentLimit"
+              ? "dataImport.backupRecovery.messageAttachmentLimit"
+              : "dataImport.backupRecovery.messageAttachments",
         )}
         confirmLabel={t("dataImport.backupRecovery.proceedRecordsOnly")}
         cancelLabel={t("dataImport.cancel")}

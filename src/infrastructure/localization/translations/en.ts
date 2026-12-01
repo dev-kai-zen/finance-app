@@ -465,6 +465,8 @@ export const en = {
         "One or more receipt or note attachment files are missing or changed on this device. You can continue by saving a records-only safety backup—your financial records will be protected and healthy files on this device remain untouched, but attachment files will not be bundled in this backup.",
       messageSizeLimit:
         "Your database and attachment files exceed the 32 MiB portable backup limit. You can continue by saving a records-only safety backup—your financial records will be protected and existing files on this device remain untouched, but attachment files will not be bundled in this backup.",
+      messageAttachmentLimit:
+        "Your workspace has too many receipt or note attachments for one portable backup. You can continue by saving a records-only safety backup—your financial records will be protected and existing files on this device remain untouched, but attachment files will not be bundled in this backup.",
       proceedRecordsOnly: "Import with records-only backup",
     },
     another: "Start another import",
@@ -556,6 +558,8 @@ export const en = {
         "A full safety backup could not be created because one or more receipt or note files are missing or changed. Download missing attachments or continue with a records-only safety backup. No records were imported.",
       backupSizeLimit:
         "A full safety backup exceeds the 32 MiB portable backup limit because of attached files. Free up attachment size or continue with a records-only safety backup. No records were imported.",
+      backupAttachmentLimit:
+        "A full safety backup could not be created because your workspace has too many receipt or note attachments for one portable backup. Continue with a records-only safety backup to protect your financial records. No records were imported.",
       backupStorage:
         "There is not enough device storage to save the safety backup. Free up space or remove old backups in Local Backup, then try again. No records were imported.",
       load: "Could not load import data. Reload to try again.",
