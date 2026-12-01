@@ -251,6 +251,8 @@ function QuickEntryActiveModals({
     sortBy: presetSortBy,
     setSortBy: setPresetSortBy,
     loading: presetsLoading,
+    archivedLoading: archivedPresetsLoading,
+    loadArchivedPresets,
     pending: presetPending,
     error: presetError,
     clearError: clearPresetError,
@@ -260,7 +262,7 @@ function QuickEntryActiveModals({
     restorePreset,
     permanentlyDeletePreset,
     reorderPresets,
-  } = useTransactionPresets();
+  } = useTransactionPresets({ skipQuery: !isFormOpen });
 
   const {
     recordTransaction: handleSaveTx,
@@ -435,6 +437,7 @@ function QuickEntryActiveModals({
         <TransactionFormModal
           accounts={accounts}
           archivedPresets={archivedPresets}
+          archivedPresetsLoading={archivedPresetsLoading}
           categories={categories}
           error={transactionError}
           initialTransaction={prefilledTransaction}
@@ -443,6 +446,7 @@ function QuickEntryActiveModals({
         onChangePresetSortBy={setPresetSortBy}
         onClearError={clearTransactionError}
         onClearPresetError={clearPresetError}
+        onLoadArchivedPresets={loadArchivedPresets}
         onClose={() => {
           const shouldReturnToChat = returnToChatOnFormCloseRef.current;
           returnToChatOnFormCloseRef.current = false;

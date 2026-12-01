@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useFocusEffect } from "expo-router";
+import { runDeferredSyncQuery } from "@/utils/run-deferred-sync-query";
 import {
   listActiveTransactionPresets,
   listArchivedTransactionPresets,
@@ -24,6 +25,7 @@ import {
 export type UseTransactionPresetsOptions = {
   initialSortBy?: PresetSortBy;
   skipQuery?: boolean;
+  includeArchived?: boolean;
 };
 
 export function useTransactionPresets(
@@ -34,47 +36,169 @@ export function useTransactionPresets(
       ? initialSortByOrOptions
       : { initialSortBy: initialSortByOrOptions };
   const skipQuery = options.skipQuery ?? false;
+  const includeArchived = options.includeArchived ?? false;
+  const hasExplicitInitialSort = options.initialSortBy !== undefined;
+
   const [sortBy, setSortByState] = useState<PresetSortBy>(
-    () => options.initialSortBy ?? readPresetSortPreference(),
+    () => options.initialSortBy ?? "sort_order",
   );
   const [presets, setPresets] = useState<TransactionPreset[]>([]);
   const [archivedPresets, setArchivedPresets] = useState<TransactionPreset[]>([]);
   const [loading, setLoading] = useState(!skipQuery);
+  const [archivedLoading, setArchivedLoading] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const refresh = useCallback(() => {
-    if (skipQuery) return;
-    try {
-      setLoading(true);
-      setPresets(listActiveTransactionPresets({ sortBy }));
-      setArchivedPresets(listArchivedTransactionPresets({ sortBy }));
-      setError(null);
-    } catch (cause) {
-      setError(transactionPresetErrorMessage(cause));
-    } finally {
-      setLoading(false);
+  const sortByRef = useRef<PresetSortBy>(sortBy);
+  sortByRef.current = sortBy;
+  const hasHydratedPrefRef = useRef(hasExplicitInitialSort);
+  const hasLoadedActiveRef = useRef(false);
+  const hasLoadedArchivedRef = useRef(false);
+  const archivedRequestedRef = useRef(includeArchived);
+  const focusedRef = useRef(false);
+  const activeRequestIdRef = useRef(0);
+  const archivedRequestIdRef = useRef(0);
+  const cancelActiveRef = useRef<(() => void) | null>(null);
+  const cancelArchivedRef = useRef<(() => void) | null>(null);
+
+  const cancelActive = useCallback(() => {
+    activeRequestIdRef.current += 1;
+    cancelActiveRef.current?.();
+    cancelActiveRef.current = null;
+  }, []);
+
+  const cancelArchived = useCallback(() => {
+    archivedRequestIdRef.current += 1;
+    cancelArchivedRef.current?.();
+    cancelArchivedRef.current = null;
+  }, []);
+
+  const resolveSortPreference = useCallback((): PresetSortBy => {
+    if (!hasHydratedPrefRef.current) {
+      hasHydratedPrefRef.current = true;
+      const persisted = readPresetSortPreference();
+      if (persisted !== sortByRef.current) {
+        sortByRef.current = persisted;
+        setSortByState(persisted);
+      }
     }
-  }, [skipQuery, sortBy]);
+    return sortByRef.current;
+  }, []);
+
+  const refresh = useCallback(() => {
+    cancelActive();
+    if (skipQuery) {
+      setLoading(false);
+      return;
+    }
+    const requestId = activeRequestIdRef.current;
+    const shouldIncludeArchived = includeArchived || archivedRequestedRef.current;
+    if (shouldIncludeArchived) {
+      cancelArchived();
+    }
+
+    cancelActiveRef.current = runDeferredSyncQuery(
+      {
+        hasCachedResult: hasLoadedActiveRef.current,
+        setLoading,
+        onMarkLoaded: () => {
+          hasLoadedActiveRef.current = true;
+        },
+      },
+      () => {
+        cancelActiveRef.current = null;
+        if (requestId !== activeRequestIdRef.current) return;
+        try {
+          const activeSort = resolveSortPreference();
+          setPresets(listActiveTransactionPresets({ sortBy: activeSort }));
+          if (shouldIncludeArchived) {
+            setArchivedPresets(
+              listArchivedTransactionPresets({ sortBy: activeSort }),
+            );
+            hasLoadedArchivedRef.current = true;
+            setArchivedLoading(false);
+          }
+          setError(null);
+        } catch (cause) {
+          setError(transactionPresetErrorMessage(cause));
+        }
+      },
+    );
+  }, [
+    cancelActive,
+    cancelArchived,
+    includeArchived,
+    resolveSortPreference,
+    skipQuery,
+  ]);
+
+  const loadArchivedPresets = useCallback(() => {
+    archivedRequestedRef.current = true;
+    cancelArchived();
+    if (skipQuery) {
+      setArchivedLoading(false);
+      return;
+    }
+    const requestId = archivedRequestIdRef.current;
+    cancelArchivedRef.current = runDeferredSyncQuery(
+      {
+        hasCachedResult: hasLoadedArchivedRef.current,
+        setLoading: setArchivedLoading,
+        onMarkLoaded: () => {
+          hasLoadedArchivedRef.current = true;
+        },
+      },
+      () => {
+        cancelArchivedRef.current = null;
+        if (requestId !== archivedRequestIdRef.current) return;
+        try {
+          const activeSort = resolveSortPreference();
+          setArchivedPresets(
+            listArchivedTransactionPresets({ sortBy: activeSort }),
+          );
+          setError(null);
+        } catch (cause) {
+          setError(transactionPresetErrorMessage(cause));
+        }
+      },
+    );
+  }, [cancelArchived, resolveSortPreference, skipQuery]);
 
   useFocusEffect(
     useCallback(() => {
-      if (!skipQuery) {
+      focusedRef.current = true;
+      if (skipQuery) {
+        cancelActive();
+        cancelArchived();
+        archivedRequestedRef.current = includeArchived;
+        setLoading(false);
+        setArchivedLoading(false);
+      } else {
+        if (includeArchived) {
+          archivedRequestedRef.current = true;
+        }
         refresh();
       }
-    }, [refresh, skipQuery]),
+      return () => {
+        focusedRef.current = false;
+        cancelActive();
+        cancelArchived();
+      };
+    }, [cancelActive, cancelArchived, includeArchived, refresh, skipQuery]),
   );
 
-  useEffect(() => {
-    if (!skipQuery) {
-      refresh();
-    }
-  }, [refresh, skipQuery]);
-
-  const setSortBy = useCallback((newSort: PresetSortBy) => {
-    setSortByState(newSort);
-    writePresetSortPreference(newSort);
-  }, []);
+  const setSortBy = useCallback(
+    (newSort: PresetSortBy) => {
+      hasHydratedPrefRef.current = true;
+      sortByRef.current = newSort;
+      setSortByState(newSort);
+      writePresetSortPreference(newSort);
+      if (!skipQuery && focusedRef.current) {
+        refresh();
+      }
+    },
+    [refresh, skipQuery],
+  );
 
   const save = useCallback(
     async (input: TransactionPresetInput, id?: string): Promise<boolean> => {
@@ -100,6 +224,7 @@ export function useTransactionPresets(
         setPending(true);
         setError(null);
         archiveTransactionPreset(id);
+        archivedRequestedRef.current = true;
         refresh();
         return true;
       } catch (cause) {
@@ -136,6 +261,7 @@ export function useTransactionPresets(
         setPending(true);
         setError(null);
         restoreTransactionPreset(id);
+        archivedRequestedRef.current = true;
         refresh();
         return true;
       } catch (cause) {
@@ -154,6 +280,7 @@ export function useTransactionPresets(
         setPending(true);
         setError(null);
         permanentlyDeleteTransactionPreset(id);
+        archivedRequestedRef.current = true;
         refresh();
         return true;
       } catch (cause) {
@@ -192,9 +319,11 @@ export function useTransactionPresets(
     sortBy,
     setSortBy,
     loading,
+    archivedLoading,
     pending,
     error,
     refresh,
+    loadArchivedPresets,
     savePreset: save,
     archivePreset: archive,
     deletePreset: remove,

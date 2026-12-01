@@ -126,6 +126,8 @@ function CalendarScreenContent() {
   const {
     presets,
     loading: presetsLoading,
+    archivedLoading: archivedPresetsLoading,
+    loadArchivedPresets,
     pending: presetPending,
     error: presetError,
     clearError: onClearPresetError,
@@ -545,6 +547,7 @@ function CalendarScreenContent() {
       <TransactionFormModal
         accounts={accounts}
         archivedPresets={archivedPresets}
+        archivedPresetsLoading={archivedPresetsLoading}
         categories={categories}
         error={txError}
         initialTransaction={prefilledTransaction}
@@ -552,6 +555,7 @@ function CalendarScreenContent() {
         onArchivePreset={archivePreset}
         onClearError={clearTxError}
         onClearPresetError={onClearPresetError}
+        onLoadArchivedPresets={loadArchivedPresets}
         onClose={() => {
           setFormModalOpen(false);
           setPrefilledTransaction(null);

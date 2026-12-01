@@ -383,6 +383,8 @@ function TransactionsScreenContent({
     presets,
     archivedPresets,
     loading: presetsLoading,
+    archivedLoading: archivedPresetsLoading,
+    loadArchivedPresets,
     pending: presetPending,
     error: presetError,
     refresh: refreshPresets,
@@ -1661,6 +1663,8 @@ function TransactionsScreenContent({
         onPermanentlyDeletePreset={permanentlyDeletePreset}
         onReorderPresets={reorderPresets}
         archivedPresets={archivedPresets}
+        archivedPresetsLoading={archivedPresetsLoading}
+        onLoadArchivedPresets={loadArchivedPresets}
         presetSortBy={presetSortBy}
         onChangePresetSortBy={setPresetSortBy}
         onUpdateTransaction={handleUpdateTransaction}
@@ -1674,6 +1678,7 @@ function TransactionsScreenContent({
       {/* Quick Presets Management Modal */}
       <QuickPresetsModal
         accounts={accounts}
+        archivedLoading={archivedPresetsLoading}
         categories={categories}
         error={presetError}
         loading={presetsLoading}
@@ -1681,6 +1686,7 @@ function TransactionsScreenContent({
         onClose={() => setIsPresetsModalOpen(false)}
         onDelete={deletePreset}
         onArchive={archivePreset}
+        onLoadArchived={loadArchivedPresets}
         onRestore={restorePreset}
         onPermanentlyDelete={permanentlyDeletePreset}
         onReorder={reorderPresets}

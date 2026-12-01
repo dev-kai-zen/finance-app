@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -54,10 +54,12 @@ interface QuickPresetsModalProps {
   pockets: PocketListItem[];
   categories: Category[];
   loading?: boolean;
+  archivedLoading?: boolean;
   pending?: boolean;
   error?: string | null;
   sortBy?: PresetSortBy;
   onChangeSortBy?: (sortBy: PresetSortBy) => void;
+  onLoadArchived?: () => void;
   onClearError: () => void;
   onClose: () => void;
   onSelect: (preset: TransactionPreset) => void;
@@ -101,10 +103,12 @@ function QuickPresetsModalContent({
   pockets,
   categories,
   loading = false,
+  archivedLoading = false,
   pending = false,
   error = null,
   sortBy,
   onChangeSortBy,
+  onLoadArchived,
   onClearError,
   onClose,
   onSelect,
@@ -129,6 +133,10 @@ function QuickPresetsModalContent({
     useScrollDownIndicator<ScrollView>();
 
   const currentSortBy = sortBy ?? internalSortBy;
+
+  useEffect(() => {
+    onLoadArchived?.();
+  }, [onLoadArchived]);
 
   const handleSortChange = (newSort: PresetSortBy) => {
     if (onChangeSortBy) {
@@ -447,7 +455,7 @@ function QuickPresetsModalContent({
             </View>
           )}
 
-          {loading ? (
+          {loading || archivedLoading ? (
             <ActivityIndicator color={theme.colors.primary} />
           ) : !hasAnyPresets ? (
             <View style={styles.emptyState}>

@@ -222,6 +222,8 @@ export interface TransactionFormModalProps {
   onPermanentlyDeletePreset?: (id: string) => Promise<boolean>;
   onReorderPresets: (orderedIds: string[]) => Promise<boolean>;
   archivedPresets?: TransactionPreset[];
+  archivedPresetsLoading?: boolean;
+  onLoadArchivedPresets?: () => void;
   presetSortBy?: PresetSortBy;
   onChangePresetSortBy?: (sortBy: PresetSortBy) => void;
   pending?: boolean;
@@ -296,6 +298,8 @@ function TransactionFormModalInner({
   onPermanentlyDeletePreset,
   onReorderPresets,
   archivedPresets,
+  archivedPresetsLoading = false,
+  onLoadArchivedPresets,
   presetSortBy,
   onChangePresetSortBy,
   pending = false,
@@ -3641,6 +3645,7 @@ function TransactionFormModalInner({
 
       <QuickPresetsModal
         accounts={accounts}
+        archivedLoading={archivedPresetsLoading}
         categories={categories}
         error={presetError}
         loading={presetsLoading}
@@ -3648,6 +3653,7 @@ function TransactionFormModalInner({
         onClose={() => setIsQuickPresetsOpen(false)}
         onDelete={onDeletePreset}
         onArchive={onArchivePreset}
+        onLoadArchived={onLoadArchivedPresets}
         onRestore={onRestorePreset}
         onPermanentlyDelete={onPermanentlyDeletePreset}
         onReorder={onReorderPresets}

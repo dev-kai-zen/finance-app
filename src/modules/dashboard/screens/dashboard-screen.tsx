@@ -169,6 +169,8 @@ function DashboardScreenContent() {
     presets,
     archivedPresets,
     loading: presetsLoading,
+    archivedLoading: archivedPresetsLoading,
+    loadArchivedPresets,
     pending: presetPending,
     error: presetError,
     refresh: refreshPresets,
@@ -713,6 +715,8 @@ function DashboardScreenContent() {
         onPermanentlyDeletePreset={permanentlyDeletePreset}
         onReorderPresets={reorderPresets}
         archivedPresets={archivedPresets}
+        archivedPresetsLoading={archivedPresetsLoading}
+        onLoadArchivedPresets={loadArchivedPresets}
         presetSortBy={presetSortBy}
         onChangePresetSortBy={setPresetSortBy}
         onUpdateTransaction={async (id, input, attachmentChanges) => {
