@@ -237,6 +237,10 @@ function createSearchHarness() {
     "@/modules/scheduled-transactions": { searchScheduledTransactions: makeDomainFn("schedules") },
     "@/modules/labels": { searchLabels: makeDomainFn("labels") },
     "@/modules/subscriptions": { searchSubscriptions: makeDomainFn("subscriptions") },
+    "@/modules/settings": {
+      usePrivacyMode: () => ({ isPrivate: false }),
+      formatPrivacyAmount: (amount, isPrivate) => (isPrivate ? "••••••" : amount),
+    },
   };
 
   const h = createHookHarness("../hooks/use-general-search.ts", imports);

@@ -148,6 +148,101 @@ function renderSearchIcon(name: string, color: string, size = 18) {
   }
 }
 
+type SearchStyles = ReturnType<typeof createStyles>;
+
+interface SearchResultRowProps {
+  chevronColor: string;
+  iconColor: string;
+  isGuide: boolean;
+  item: SearchResultItem;
+  onSelect: (item: SearchResultItem) => void;
+  styles: SearchStyles;
+}
+
+const SearchResultRow = memo(function SearchResultRow({
+  chevronColor,
+  iconColor,
+  isGuide,
+  item,
+  onSelect,
+  styles,
+}: SearchResultRowProps) {
+  const handlePress = useCallback(() => {
+    onSelect(item);
+  }, [item, onSelect]);
+
+  const normalizedDescription = item.description?.trim() ?? "";
+  const showDescription =
+    Boolean(normalizedDescription) && normalizedDescription !== item.badge;
+  const spokenDescription = (
+    item.accessibilityDescription ?? normalizedDescription
+  ).trim();
+  const accessibilityLabel =
+    spokenDescription && spokenDescription !== item.title
+      ? `${item.title}, ${spokenDescription}`
+      : item.badge
+        ? `${item.title}, ${item.badge}`
+        : item.title;
+
+  return (
+    <Pressable
+      accessibilityLabel={accessibilityLabel}
+      accessibilityRole="button"
+      onPress={handlePress}
+      style={({ pressed }) => [
+        styles.resultRow,
+        pressed && styles.resultRowPressed,
+      ]}
+    >
+      <View
+        style={[
+          styles.iconWrapper,
+          { backgroundColor: iconColor + "1A" },
+        ]}
+      >
+        {renderSearchIcon(item.iconName, iconColor, 18)}
+      </View>
+
+      <View style={styles.rowContent}>
+        <View style={styles.titleRow}>
+          <Text numberOfLines={2} style={styles.itemTitle}>
+            {item.title}
+          </Text>
+          {item.badge ? (
+            <View
+              style={[
+                styles.badgeChip,
+                isGuide && styles.badgeChipGuide,
+              ]}
+            >
+              <Text
+                numberOfLines={1}
+                style={[
+                  styles.badgeText,
+                  isGuide && styles.badgeTextGuide,
+                ]}
+              >
+                {item.badge}
+              </Text>
+            </View>
+          ) : null}
+        </View>
+        {showDescription ? (
+          <Text
+            ellipsizeMode="tail"
+            numberOfLines={2}
+            style={styles.itemDescription}
+          >
+            {normalizedDescription}
+          </Text>
+        ) : null}
+      </View>
+
+      <ChevronRight color={chevronColor} size={16} />
+    </Pressable>
+  );
+});
+
 export const GeneralSearchModal = memo(function GeneralSearchModal() {
   const { isSearchOpen, closeSearch } = useSearch();
   useRegisterActiveModal(isSearchOpen);
@@ -252,57 +347,20 @@ function GeneralSearchModalContent({
   const renderItem = useCallback(
     ({ item }: { item: SearchResultItem }) => {
       const iconColor = item.iconColor || theme.colors.primary;
-      const isGuide = item.openModal && item.category === "setting";
+      const isGuide = Boolean(item.openModal && item.category === "setting");
 
       return (
-        <Pressable
-          accessibilityLabel={`${item.title}, ${item.description}`}
-          accessibilityRole="button"
-          onPress={() => handleSelectItem(item)}
-          style={({ pressed }) => [
-            styles.resultRow,
-            pressed && styles.resultRowPressed,
-          ]}
-        >
-          <View
-            style={[
-              styles.iconWrapper,
-              { backgroundColor: iconColor + "1A" },
-            ]}
-          >
-            {renderSearchIcon(item.iconName, iconColor, 18)}
-          </View>
-
-          <View style={styles.rowContent}>
-            <View style={styles.titleRow}>
-              <Text numberOfLines={1} style={styles.itemTitle}>
-                {item.title}
-              </Text>
-              {item.badge ? (
-                <View
-                  style={[
-                    styles.badgeChip,
-                    isGuide && styles.badgeChipGuide,
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.badgeText,
-                      isGuide && styles.badgeTextGuide,
-                    ]}
-                  >
-                    {item.badge}
-                  </Text>
-                </View>
-              ) : null}
-            </View>
-          </View>
-
-          <ChevronRight color={theme.colors.textMuted} size={16} />
-        </Pressable>
+        <SearchResultRow
+          chevronColor={theme.colors.textMuted}
+          iconColor={iconColor}
+          isGuide={isGuide}
+          item={item}
+          onSelect={handleSelectItem}
+          styles={styles}
+        />
       );
     },
-    [handleSelectItem, styles, theme],
+    [handleSelectItem, styles, theme.colors.primary, theme.colors.textMuted],
   );
 
   return (
@@ -587,8 +645,9 @@ function createStyles(theme: AppTheme) {
       alignItems: "center",
       flexDirection: "row",
       gap: theme.spacing.md,
+      minHeight: 52,
       paddingHorizontal: theme.spacing.lg,
-      paddingVertical: 8,
+      paddingVertical: 10,
     },
     resultRowPressed: {
       backgroundColor: theme.colors.surfaceMuted,
@@ -602,11 +661,14 @@ function createStyles(theme: AppTheme) {
     },
     rowContent: {
       flex: 1,
+      gap: 2,
       justifyContent: "center",
+      minWidth: 0,
     },
     titleRow: {
       alignItems: "center",
       flexDirection: "row",
+      flexWrap: "wrap",
       gap: theme.spacing.xs,
     },
     itemTitle: {
@@ -615,6 +677,11 @@ function createStyles(theme: AppTheme) {
       fontSize: 15,
       fontWeight: "600",
       letterSpacing: -0.1,
+    },
+    itemDescription: {
+      color: theme.colors.textSecondary,
+      fontSize: 13,
+      lineHeight: 18,
     },
     badgeChip: {
       backgroundColor: theme.colors.surfaceMuted,

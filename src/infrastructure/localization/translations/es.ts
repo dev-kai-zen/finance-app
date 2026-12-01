@@ -646,6 +646,7 @@ export const es = {
       "No se pudieron cargar algunos datos de búsqueda. Inténtalo de nuevo.",
     partialErrorTitle: "No se pudieron cargar algunos resultados",
     partialErrorSections: "No disponible: %{sections}",
+    hiddenAmount: "Monto oculto",
     sectionActions: "ACCIONES RÁPIDAS",
     sectionScreens: "PANTALLAS Y FUNCIONES",
     sectionSettings: "AJUSTES Y SEGURIDAD",

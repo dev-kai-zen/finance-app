@@ -599,10 +599,15 @@ test("GSQE-F04: GeneralSearchModal prevents double-tap navigation and cancels pe
       item: sectionList.props.sections[0].data[1],
     });
 
-    row1.props.onPress();
+    const pressRow = (row) =>
+      typeof row.props.onPress === "function"
+        ? row.props.onPress()
+        : row.props.onSelect(row.props.item);
+
+    pressRow(row1);
     if (mode === "double_tap") {
       // Rapid second tap before modal unmounts
-      row2.props.onPress();
+      pressRow(row2);
       harness.rerender();
       assert.equal(harness.timers, 1);
       harness.advance(100);

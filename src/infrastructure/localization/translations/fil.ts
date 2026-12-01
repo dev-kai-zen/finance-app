@@ -645,6 +645,7 @@ export const fil = {
       "Hindi na-load ang ilang data sa paghahanap. Subukan muli.",
     partialErrorTitle: "Hindi na-load ang ilang resulta",
     partialErrorSections: "Hindi available: %{sections}",
+    hiddenAmount: "Nakatagong halaga",
     sectionActions: "MGA MABILISANG AKSYON",
     sectionScreens: "MGA SCREEN AT FEATURE",
     sectionSettings: "MGA SETTING AT SEGURIDAD",

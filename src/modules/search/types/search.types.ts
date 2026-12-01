@@ -70,6 +70,7 @@ export interface SearchResultItem {
   category: SearchCategory;
   title: string;
   description: string;
+  accessibilityDescription?: string;
   iconName: string;
   iconColor?: string;
   route: string;

@@ -132,6 +132,10 @@ function searchHarness() {
         return [{ id: "sub", name: "Match subscription", status: "active", billingCycle: "monthly", amountMinorUnits: 10, currencyCode: "PHP", nextRenewalDate: new Date(2026, 2, 1), archivedAt: null, color: null }];
       },
     },
+    "@/modules/settings": {
+      usePrivacyMode: () => ({ isPrivate: false }),
+      formatPrivacyAmount: (amount, isPrivate) => (isPrivate ? "••••••" : amount),
+    },
   };
   const h = createHarness("../hooks/use-general-search.ts", imports);
   let query = "", open = true;

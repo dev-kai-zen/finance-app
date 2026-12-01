@@ -23,6 +23,7 @@ import {
   searchSubscriptions,
   type SubscriptionSearchResult,
 } from "@/modules/subscriptions";
+import { formatPrivacyAmount, usePrivacyMode } from "@/modules/settings";
 import { scheduleAfterPaint } from "@/utils/schedule-after-paint";
 import { formatCurrency } from "@/utils/currency";
 import {
@@ -222,6 +223,7 @@ function executeBoundedSearch(
 
 export function useGeneralSearch(query: string, isOpen: boolean = false) {
   const { t } = useLocalization();
+  const { isPrivate } = usePrivacyMode();
   const normalizedQuery = isOpen ? query.trim().toLowerCase() : "";
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const [searchPending, setSearchPending] = useState(false);
@@ -379,6 +381,9 @@ export function useGeneralSearch(query: string, isOpen: boolean = false) {
     }
 
     const activeSnapshot = snapshot.query === trimmed ? snapshot : EMPTY_SNAPSHOT;
+    const hiddenAmountLabel = t("search.hiddenAmount", {
+      defaultValue: "Hidden amount",
+    });
 
     // 3. Map bounded accounts
     const matchedAccounts: SearchResultItem[] = activeSnapshot.accounts.map(
@@ -436,15 +441,20 @@ export function useGeneralSearch(query: string, isOpen: boolean = false) {
           month: "short",
           day: "numeric",
         });
-        const amountStr = formatCurrency(tx.amountMinorUnits, tx.currencyCode);
+        const rawAmountStr = formatCurrency(tx.amountMinorUnits, tx.currencyCode);
+        const amountStr = formatPrivacyAmount(rawAmountStr, isPrivate);
+        const visibleNote = !isPrivate && tx.note ? tx.note : null;
         const searchParam = encodeURIComponent(
           tx.name || tx.categoryName || tx.note || trimmed,
         );
         return {
           id: `user_tx_${tx.id}`,
           category: "transaction",
-          title: tx.name || tx.categoryName || tx.note || "Transaction",
-          description: `${dateStr} · ${amountStr}${tx.note ? ` · ${tx.note}` : ""}`,
+          title: tx.name || tx.categoryName || visibleNote || "Transaction",
+          description: `${dateStr} · ${amountStr}${visibleNote ? ` · ${visibleNote}` : ""}`,
+          accessibilityDescription: isPrivate
+            ? `${dateStr} · ${hiddenAmountLabel}`
+            : undefined,
           iconName: "receipt",
           iconColor: tx.type === "expense" ? "#EF4444" : "#10B981",
           route: `/transactions?search=${searchParam}&inspectId=${tx.id}`,
@@ -455,10 +465,11 @@ export function useGeneralSearch(query: string, isOpen: boolean = false) {
     // 7. Map bounded subscriptions
     const matchedSubscriptions: SearchResultItem[] =
       activeSnapshot.subscriptions.map((sub) => {
-        const amountStr = formatCurrency(
+        const rawAmountStr = formatCurrency(
           sub.amountMinorUnits,
           sub.currencyCode,
         );
+        const amountStr = formatPrivacyAmount(rawAmountStr, isPrivate);
         const cycleLabel =
           sub.billingCycle === "weekly"
             ? t("subscriptions.cycleWeekly", { defaultValue: "Weekly" })
@@ -493,11 +504,20 @@ export function useGeneralSearch(query: string, isOpen: boolean = false) {
         if (nextRenewalStr) descParts.push(nextRenewalStr);
         if (statusText) descParts.push(statusText);
 
+        const a11yParts = isPrivate
+          ? [cycleLabel, hiddenAmountLabel, nextRenewalStr, statusText].filter(
+              Boolean,
+            )
+          : null;
+
         return {
           id: `user_subscription_${sub.id}`,
           category: "subscription",
           title: sub.name,
           description: descParts.join(" · "),
+          accessibilityDescription: a11yParts
+            ? a11yParts.join(" · ")
+            : undefined,
           iconName: "repeat",
           iconColor: sub.color || "#8B5CF6",
           route: `/subscriptions?subscriptionId=${sub.id}`,
@@ -507,38 +527,57 @@ export function useGeneralSearch(query: string, isOpen: boolean = false) {
 
     // 8. Map bounded budgets
     const matchedBudgets: SearchResultItem[] = activeSnapshot.budgets.map(
-      (b) => ({
-        id: `user_budget_${b.id}`,
-        category: "budget",
-        title: b.categoryName,
-        description: `${t("search.sectionBudgets")} · ${formatCurrency(b.amountMinorUnits, b.currencyCode)}`,
-        iconName: "pie-chart",
-        iconColor: "#EC4899",
-        route: `/budgets?categoryId=${b.categoryId}`,
-        badge: t("search.sectionBudgets"),
-      }),
+      (b) => {
+        const amountStr = formatPrivacyAmount(
+          formatCurrency(b.amountMinorUnits, b.currencyCode),
+          isPrivate,
+        );
+        return {
+          id: `user_budget_${b.id}`,
+          category: "budget",
+          title: b.categoryName,
+          description: `${t("search.sectionBudgets")} · ${amountStr}`,
+          accessibilityDescription: isPrivate
+            ? `${t("search.sectionBudgets")} · ${hiddenAmountLabel}`
+            : undefined,
+          iconName: "pie-chart",
+          iconColor: "#EC4899",
+          route: `/budgets?categoryId=${b.categoryId}`,
+          badge: t("search.sectionBudgets"),
+        };
+      },
     );
 
     // 9. Map bounded savings goals
-    const matchedGoals: SearchResultItem[] = activeSnapshot.goals.map((g) => ({
-      id: `user_goal_${g.id}`,
-      category: "goal",
-      title: g.name,
-      description: `${t("search.sectionGoals")} · ${formatCurrency(g.targetAmountMinorUnits, g.currencyCode)}`,
-      iconName: "target",
-      iconColor: "#8B5CF6",
-      route: `/goals?goalId=${g.id}`,
-      badge: t("search.sectionGoals"),
-    }));
+    const matchedGoals: SearchResultItem[] = activeSnapshot.goals.map((g) => {
+      const amountStr = formatPrivacyAmount(
+        formatCurrency(g.targetAmountMinorUnits, g.currencyCode),
+        isPrivate,
+      );
+      return {
+        id: `user_goal_${g.id}`,
+        category: "goal",
+        title: g.name,
+        description: `${t("search.sectionGoals")} · ${amountStr}`,
+        accessibilityDescription: isPrivate
+          ? `${t("search.sectionGoals")} · ${hiddenAmountLabel}`
+          : undefined,
+        iconName: "target",
+        iconColor: "#8B5CF6",
+        route: `/goals?goalId=${g.id}`,
+        badge: t("search.sectionGoals"),
+      };
+    });
 
-    // 10. Map bounded notes (projected snippet only, never full bodies)
+    // 10. Map bounded notes (projected snippet only, hidden in privacy mode)
     const matchedNotes: SearchResultItem[] = activeSnapshot.notes.map((n) => ({
       id: `user_note_${n.id}`,
       category: "note",
       title: n.title || "Note",
-      description: n.contentPreview
-        ? n.contentPreview.slice(0, 40)
-        : t("search.sectionNotes"),
+      description:
+        !isPrivate && n.contentPreview
+          ? n.contentPreview.slice(0, 40)
+          : t("search.sectionNotes"),
       iconName: "file-text",
       iconColor: n.color || "#F59E0B",
       route: `/notes?noteId=${n.id}`,
@@ -547,16 +586,26 @@ export function useGeneralSearch(query: string, isOpen: boolean = false) {
 
     // 11. Map bounded scheduled transactions
     const matchedSchedules: SearchResultItem[] = activeSnapshot.schedules.map(
-      (s) => ({
-        id: `user_schedule_${s.id}`,
-        category: "schedule",
-        title: s.name || s.note || "Scheduled Transaction",
-        description: `${s.frequency} · ${formatCurrency(s.amountMinorUnits, s.currencyCode || "PHP")}`,
-        iconName: "calendar",
-        iconColor: "#3B82F6",
-        route: `/transactions/scheduled?scheduleId=${s.id}`,
-        badge: t("search.sectionSchedules"),
-      }),
+      (s) => {
+        const amountStr = formatPrivacyAmount(
+          formatCurrency(s.amountMinorUnits, s.currencyCode || "PHP"),
+          isPrivate,
+        );
+        const visibleNote = !isPrivate && s.note ? s.note : null;
+        return {
+          id: `user_schedule_${s.id}`,
+          category: "schedule",
+          title: s.name || visibleNote || "Scheduled Transaction",
+          description: `${s.frequency} · ${amountStr}`,
+          accessibilityDescription: isPrivate
+            ? `${s.frequency} · ${hiddenAmountLabel}`
+            : undefined,
+          iconName: "calendar",
+          iconColor: "#3B82F6",
+          route: `/transactions/scheduled?scheduleId=${s.id}`,
+          badge: t("search.sectionSchedules"),
+        };
+      },
     );
 
     // 12. Map bounded labels
@@ -667,7 +716,7 @@ export function useGeneralSearch(query: string, isOpen: boolean = false) {
     }
 
     return resultSections;
-  }, [loading, activeQuery, snapshot, t]);
+  }, [loading, activeQuery, snapshot, t, isPrivate]);
 
   const totalResults = useMemo(() => {
     return sections.reduce((acc, sec) => acc + sec.data.length, 0);
