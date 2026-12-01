@@ -1,5 +1,6 @@
 import { useState } from "react";
 import {
+  ActivityIndicator,
   Platform,
   Pressable,
   ScrollView,
@@ -51,6 +52,11 @@ export function ReminderSettingsScreen() {
     useNotificationPermission();
   const {
     settings,
+    isLoading,
+    loadError,
+    saveError,
+    retryLoad,
+    clearSaveError,
     toggleLeadDay,
     updateSetting,
     syncWarning,
@@ -181,6 +187,63 @@ export function ReminderSettingsScreen() {
         style={styles.scrollView}
       >
         <PageContainer>
+          {isLoading ? (
+            <View style={styles.loadingState}>
+              <ActivityIndicator color={theme.colors.primary} size="large" />
+            </View>
+          ) : loadError ? (
+            <View style={styles.errorCard}>
+              <View style={styles.permissionHeader}>
+                <View style={styles.errorIconBadge}>
+                  <AlertTriangle color={theme.colors.danger} size={20} />
+                </View>
+                <View style={styles.permissionTextContainer}>
+                  <Text style={styles.permissionTitle}>
+                    {t("settings.remindersLoadFailedTitle")}
+                  </Text>
+                  <Text style={styles.permissionSubtitle}>
+                    {t("settings.remindersLoadFailedSubtitle")}
+                  </Text>
+                </View>
+              </View>
+              <View style={styles.permissionButtonRow}>
+                <AppButton
+                  label={t("common.retry")}
+                  onPress={retryLoad}
+                  size="medium"
+                  variant="secondary"
+                />
+              </View>
+            </View>
+          ) : (
+            <>
+          {/* Save Failure Error Banner */}
+          {saveError ? (
+            <View style={styles.errorCard}>
+              <View style={styles.permissionHeader}>
+                <View style={styles.errorIconBadge}>
+                  <AlertTriangle color={theme.colors.danger} size={20} />
+                </View>
+                <View style={styles.permissionTextContainer}>
+                  <Text style={styles.permissionTitle}>
+                    {t("settings.remindersSaveFailedTitle")}
+                  </Text>
+                  <Text style={styles.permissionSubtitle}>
+                    {t("settings.remindersSaveFailedSubtitle")}
+                  </Text>
+                </View>
+              </View>
+              <View style={styles.permissionButtonRow}>
+                <AppButton
+                  label={t("common.ok")}
+                  onPress={clearSaveError}
+                  size="medium"
+                  variant="secondary"
+                />
+              </View>
+            </View>
+          ) : null}
+
           {/* Permission Warning Banner */}
           {hasPermission === false ? (
             <View style={styles.permissionCard}>
@@ -688,6 +751,8 @@ export function ReminderSettingsScreen() {
               </View>
             </View>
           </View>
+            </>
+          )}
         </PageContainer>
       </ScrollView>
 
@@ -732,6 +797,27 @@ function createStyles(theme: AppTheme) {
     },
     scrollContent: {
       paddingBottom: 40,
+    },
+    loadingState: {
+      alignItems: "center",
+      justifyContent: "center",
+      paddingVertical: 48,
+    },
+    errorCard: {
+      backgroundColor: theme.colors.surface,
+      borderColor: theme.colors.danger,
+      borderRadius: 16,
+      borderWidth: 1,
+      marginTop: 16,
+      padding: 16,
+    },
+    errorIconBadge: {
+      alignItems: "center",
+      backgroundColor: `${theme.colors.danger}18`,
+      borderRadius: 12,
+      height: 36,
+      justifyContent: "center",
+      width: 36,
     },
     section: {
       marginTop: 20,

@@ -928,6 +928,12 @@ export const en = {
     remindersSyncFailedTitle: "Some Reminders Could Not Be Updated",
     remindersSyncFailedSubtitle:
       "Your preferences were saved locally, but device notifications could not be fully scheduled. Tap Retry to try again.",
+    remindersLoadFailedTitle: "Unable to Load Reminder Settings",
+    remindersLoadFailedSubtitle:
+      "We could not read your saved reminder preferences from local storage. Tap Retry to try again.",
+    remindersSaveFailedTitle: "Could Not Save Preference",
+    remindersSaveFailedSubtitle:
+      "Your previous setting was kept because local storage could not be updated. Please try again.",
     widgetsTitle: "Home Screen Widgets",
     widgetsDescription:
       "Add quick actions and money insights to your home screen",

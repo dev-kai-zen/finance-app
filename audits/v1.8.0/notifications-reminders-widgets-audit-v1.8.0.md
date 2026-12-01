@@ -6,7 +6,7 @@
 
 **Working tree:** Clean before investigation. This pass adds only this report.
 
-**Stage:** Remediation in progress (`NW-F01`–`NW-F07` fixed and verified with host/SQLite regressions; `NW-F08`–`NW-F11` and native acceptance remain open).
+**Stage:** Remediation in progress (`NW-F01`–`NW-F08` fixed and verified with host/SQLite regressions; `NW-F09`–`NW-F11` and native acceptance remain open).
 
 **Result:** **NOT READY FOR FEATURE SIGN-OFF.** Five failure paths reproduced through production functions with controlled dependencies, and a migration-backed widget probe confirms unbounded history hydration. Existing financial calculations passed the independent fixture. Eleven findings below distinguish executed failures, source-confirmed implementation gaps, and native risks; no stored-ledger corruption or measured frame-rate failure was established.
 
@@ -128,7 +128,7 @@ Fixture inserts seed records directly to exercise reads; it does not establish c
 
 ## 5. Prioritized findings and mandatory four-question gates
 
-`NW-F01`–`NW-F07` are fixed; `NW-F08`–`NW-F11` remain open. P2 means important reliability, access, performance or usability work before feature sign-off; P3 means a smaller interaction issue within a broader surface. No P0/P1 stored-financial-data defect is established. Each recommendation answers AGENTS.md Section 20 before any future production edit.
+`NW-F01`–`NW-F08` are fixed; `NW-F09`–`NW-F11` remain open. P2 means important reliability, access, performance or usability work before feature sign-off; P3 means a smaller interaction issue within a broader surface. No P0/P1 stored-financial-data defect is established. Each recommendation answers AGENTS.md Section 20 before any future production edit.
 
 | ID | Priority / evidence | Finding |
 | --- | --- | --- |
@@ -139,7 +139,7 @@ Fixture inserts seed records directly to exercise reads; it does not establish c
 | NW-F05 | P2 — **[FIXED]** (reproduced in D; migrated SQLite regressions added) | Due-window cutoff excludes valid advance reminders inside the alert horizon. |
 | NW-F06 | P2 — **[FIXED]** (reproduced in E; host regressions added) | Financial-read fallback reuses stale entitlement and undated cached values as live output. |
 | NW-F07 | P2 — **[FIXED]** (reproduced in F/G/H; 10k migrated SQLite regressions added) | Widget snapshots synchronously hydrate complete ledger history. |
-| NW-F08 | P2 — source-confirmed | Settings query during render, read twice, and perform persistence inside state updaters without recovery. |
+| NW-F08 | P2 — **[FIXED]** (host regressions added) | Settings query during render, read twice, and perform persistence inside state updaters without recovery. |
 | NW-F09 | P2 — source risk / native validation needed | Cold-start notification response consumption is absent from the navigation implementation. |
 | NW-F10 | P2 — source-confirmed | Core notification and launcher-widget copy bypasses selected language. |
 | NW-F11 | P2 layout risk; P3 target sizing — native validation needed | Competing text/amount/control rows lack demonstrated containment; gallery actions miss the 44px minimum. |
@@ -229,12 +229,17 @@ Fixture inserts seed records directly to exercise reads; it does not establish c
    - Updated [widget-snapshot.service.tsx](../../src/modules/widgets/services/widget-snapshot.service.tsx) to pass `includeNetWorthHistory: false, includeNetWorthTrend: true`, eliminating the unbounded full-history `findAccountTransactionDeltasUpToDate` hydration during widget refreshes while preserving installed-widget gating and single shared snapshot computation.
    - Added real migrated-SQLite regression suite [widget-snapshot-bounded.test.cjs](../../src/modules/widgets/__tests__/widget-snapshot-bounded.test.cjs) verifying exact field-by-field parity against full historical Dashboard summaries (including FX USD/PHP, liabilities, refunds, transfers/fees, splits, archived accounts, and mid-month opening dates), bounded row counts (`<= 20` rows even with 10,000 nonzero prior-month transactions), indexed `EXPLAIN QUERY PLAN` execution, and zero-work gating without installed widgets (3/3 passing; 55/55 passing across `widgets`, `dashboard`, `account-balance-deltas`, and `budgets-summary` suites; `npx tsc --noEmit` exit 0). Release notes intentionally skipped per user instruction; release-device 10k-row JS frame timing remains part of final device sign-off.
 
-### NW-F08 — Preference reads and writes do not have a safe UI lifecycle
+### NW-F08 — P2 [FIXED]: Preference reads and writes do not have a safe UI lifecycle
 
 1. **Problem / source-confirmed:** Settings performs one blocking SQL read during render and repeats it on mount. A failed read cannot reach an error/retry screen. Preference writes and native scheduling are side effects inside functional state updaters; storage failures have no exposed state. React updater replay can repeat those effects; no native replay trace is claimed.
 2. **Cause / path:** [Initializer:12 and effect:16](../../src/modules/notifications/hooks/use-notification-settings.ts#L12), plus [updateSetting:46](../../src/modules/notifications/hooks/use-notification-settings.ts#L46) and `toggleLeadDay:63`. `persistReminderSettings` saves directly and queues sync; failures are not translated into hook errors. A resolved `updateSetting` is not proof its updater's side effects completed successfully.
 3. **Smallest reasonable fix:** One cancellable after-paint preference load with explicit loading/error/retry; keep persistence in an event/service path outside state updater functions. Publish the next local state only with a defined write outcome, and schedule OS reconciliation separately. Validate time/lead values at the service boundary when touching it; no empty pass-through abstraction is required.
 4. **Proof / performance:** Hook tests for one mount query, no render query, storage failure/retry, rapid changes, denied permission, Onboarding and remount. Exercise replay without duplicate persistence/scheduling. The current settings query returns at most 13 rows and is small; this finding is lifecycle/error correctness, not evidence of a measured frame overrun. A native-driven loading shell should paint before any nontrivial work.
+5. **Resolution (FIXED — December 1, 2026):**
+   - Added service-boundary validation (`validateReminderSettingsPatch`) in [persist-reminder-settings.service.ts](../../src/modules/notifications/services/persist-reminder-settings.service.ts) enforcing valid 24-hour `"HH:mm"` times, non-empty valid `AVAILABLE_LEAD_DAYS` (sorted & deduplicated), and boolean flags before writing to SQLite.
+   - Refactored [use-notification-settings.ts](../../src/modules/notifications/hooks/use-notification-settings.ts) to perform **zero** SQLite reads during render and **one** cancellable `scheduleAfterPaint` load on mount (plus database replacement reloads), exposing `{ isLoading, loadError, saveError, retryLoad, clearSaveError }`, and moved all `persistReminderSettings` and `syncAllReminders` side effects strictly outside `setSettings` updaters so Strict/Concurrent Mode replay cannot duplicate writes and `updateSetting` / `toggleLeadDay` return truthful `boolean` outcomes with automatic rollback on failure.
+   - Wired the native loading shell, localized (`en`/`fil`/`es`) read-error card with `Retry` (`size="medium"`), and dismissible save-error banner into [reminder-settings-screen.tsx](../../src/modules/notifications/screens/reminder-settings-screen.tsx) while preserving `OnboardingScreen`'s `{ settings, updateSetting }` contract.
+   - Added durable host regression suite [notification-settings-lifecycle.test.cjs](../../src/modules/notifications/__tests__/notification-settings-lifecycle.test.cjs) (5/5 passing; 61/61 passing across `notifications` and `widgets` suites; `npx tsc --noEmit` exit 0). Release notes intentionally skipped per user instruction; native screen transition/error-UI verification remains part of final device sign-off.
 
 ### NW-F09 — Cold-start notification navigation has no replay path
 

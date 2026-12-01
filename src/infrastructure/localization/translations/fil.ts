@@ -947,6 +947,12 @@ export const fil = {
     remindersSyncFailedTitle: "Hindi Na-update ang Ilang Paalala",
     remindersSyncFailedSubtitle:
       "Na-save na nang lokal ang iyong mga setting, ngunit hindi ganap na naiskedyul ang mga notipikasyon sa device. I-tap ang Subukan muli.",
+    remindersLoadFailedTitle: "Hindi Ma-load ang Mga Setting ng Paalala",
+    remindersLoadFailedSubtitle:
+      "Hindi mabasa ang iyong mga naka-save na setting ng paalala mula sa lokal na storage. I-tap ang Subukan muli.",
+    remindersSaveFailedTitle: "Hindi Ma-save ang Setting",
+    remindersSaveFailedSubtitle:
+      "Pinanatili ang nakaraang setting dahil hindi na-update ang lokal na storage. Pakisubukan muli.",
     widgetsTitle: "Mga Widget sa Home Screen",
     widgetsDescription:
       "Magdagdag ng mabilis na aksyon at buod ng pera sa iyong home screen",

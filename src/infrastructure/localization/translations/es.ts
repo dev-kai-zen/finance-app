@@ -939,6 +939,12 @@ export const es = {
     remindersSyncFailedTitle: "No se pudieron actualizar algunos recordatorios",
     remindersSyncFailedSubtitle:
       "Tus preferencias se guardaron localmente, pero no se pudieron programar todas las notificaciones del dispositivo. Toca Reintentar.",
+    remindersLoadFailedTitle: "No se pudieron cargar los recordatorios",
+    remindersLoadFailedSubtitle:
+      "No se pudieron leer tus preferencias de recordatorios desde el almacenamiento local. Toca Reintentar.",
+    remindersSaveFailedTitle: "No se pudo guardar la preferencia",
+    remindersSaveFailedSubtitle:
+      "Se mantuvo tu configuración anterior porque no se pudo actualizar el almacenamiento local. Inténtalo de nuevo.",
     widgetsTitle: "Widgets de Pantalla de Inicio",
     widgetsDescription:
       "Agrega acciones rápidas y resúmenes de dinero a tu pantalla de inicio",
