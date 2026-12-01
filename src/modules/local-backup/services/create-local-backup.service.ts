@@ -14,12 +14,19 @@ import { logTelemetryEvent } from "@/infrastructure/telemetry";
 
 const SAFETY_BACKUP_RETENTION = 10;
 
+export interface CreateLocalBackupOptions extends CreateBackupArchiveOptions {
+  assertBeforeSave?: () => void;
+}
+
 export async function createLocalBackup(
   passphrase: string | null,
   kind: LocalBackupKind = "manual",
-  options?: CreateBackupArchiveOptions,
+  options?: CreateLocalBackupOptions,
 ): Promise<LocalBackupFile> {
+  options?.assertCurrent?.();
   const archive = await createBackupArchive(passphrase, undefined, options);
+  options?.assertCurrent?.();
+  options?.assertBeforeSave?.();
   const result = await saveLocalBackupFile(archive.bytes, archive.createdAt, kind);
   if (kind === "safety") {
     try {

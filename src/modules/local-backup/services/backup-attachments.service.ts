@@ -12,7 +12,12 @@ function attachmentUri(entry: BackupAttachment): string {
   return entry.kind === "note" ? getNoteBackupAttachmentUri(entry.storageKey) : getTransactionBackupAttachmentUri(entry.storageKey);
 }
 
-async function readFileInto(entry: BackupAttachment, destination: Uint8Array): Promise<void> {
+async function readFileInto(
+  entry: BackupAttachment,
+  destination: Uint8Array,
+  assertCurrent?: () => void,
+): Promise<void> {
+  assertCurrent?.();
   const file = new File(attachmentUri(entry));
   if (!file.exists || file.size !== entry.sizeBytes) {
     throw new PortableBackupError(
@@ -24,6 +29,7 @@ async function readFileInto(entry: BackupAttachment, destination: Uint8Array): P
   try {
     let offset = 0;
     while (offset < destination.length) {
+      assertCurrent?.();
       const chunk = handle.readBytes(Math.min(BACKUP_CHUNK_BYTES, destination.length - offset));
       if (!chunk.length) {
         throw new PortableBackupError(
@@ -35,6 +41,7 @@ async function readFileInto(entry: BackupAttachment, destination: Uint8Array): P
       offset += chunk.length;
       await yieldBackupWork();
     }
+    assertCurrent?.();
     if (file.size !== entry.sizeBytes) {
       throw new PortableBackupError(
         "attachment-missing-or-changed",
@@ -44,7 +51,11 @@ async function readFileInto(entry: BackupAttachment, destination: Uint8Array): P
   } finally { handle.close(); }
 }
 
-export async function createPortableSnapshot(snapshot: Uint8Array): Promise<Uint8Array> {
+export async function createPortableSnapshot(
+  snapshot: Uint8Array,
+  assertCurrent?: () => void,
+): Promise<Uint8Array> {
+  assertCurrent?.();
   if (snapshot.length > MAX_PORTABLE_BACKUP_BYTES) {
     throw new PortableBackupError(
       "portable-size-limit",
@@ -52,8 +63,12 @@ export async function createPortableSnapshot(snapshot: Uint8Array): Promise<Uint
     );
   }
   return withSnapshotDatabase(snapshot, async context => {
+    assertCurrent?.();
     const entries = [...await getNoteBackupAttachments(context), ...await getTransactionBackupAttachments(context)];
-    return packPortableBackup(snapshot, entries, readFileInto);
+    assertCurrent?.();
+    return packPortableBackup(snapshot, entries, (entry, destination) =>
+      readFileInto(entry, destination, assertCurrent),
+    );
   });
 }
 

@@ -19,6 +19,7 @@ export interface CreatedBackupArchive {
 export interface CreateBackupArchiveOptions {
   skipAttachments?: boolean;
   attachmentPolicy?: BackupAttachmentPolicy;
+  assertCurrent?: () => void;
 }
 
 export async function createBackupArchive(
@@ -26,7 +27,9 @@ export async function createBackupArchive(
   createdAt = new Date(),
   options?: CreateBackupArchiveOptions,
 ): Promise<CreatedBackupArchive> {
+  options?.assertCurrent?.();
   const snapshot = await createDatabaseSnapshot();
+  options?.assertCurrent?.();
   const policy: BackupAttachmentPolicy =
     options?.attachmentPolicy ??
     (options?.skipAttachments ? "records-only" : "strict");
@@ -42,7 +45,7 @@ export async function createBackupArchive(
     attachmentFallbackReason = "skipped";
   } else {
     try {
-      payload = await createPortableSnapshot(snapshot);
+      payload = await createPortableSnapshot(snapshot, options?.assertCurrent);
       attachmentCoverage = "included";
     } catch (error) {
       if (
@@ -62,12 +65,14 @@ export async function createBackupArchive(
     }
   }
 
+  options?.assertCurrent?.();
   const bytes = await createDatabaseBackup(
     payload,
     passphrase,
     Constants.expoConfig?.version ?? "unknown",
     createdAt,
   );
+  options?.assertCurrent?.();
 
   return { bytes, createdAt, attachmentCoverage, attachmentFallbackReason };
 }

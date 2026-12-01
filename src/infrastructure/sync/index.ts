@@ -100,9 +100,11 @@ export type {
 
 export {
   getQuickSyncOperationGeneration,
+  getReplacementOperationGeneration,
   invalidateQuickSyncOperations,
   isQuickSyncOperationCurrent,
   isQuickSyncReplacementPending,
+  isReplacementOperationCurrent,
   trackQuickSyncOperation,
   withQuickSyncReplacement,
 } from "./quick-sync-operation-coordinator";
