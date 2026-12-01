@@ -9,6 +9,7 @@ import {
 } from "../constants/widget.constants";
 import type { FinancialWidgetSnapshot } from "../types/widget.types";
 import { LockedProWidget } from "./locked-pro-widget";
+import { UnavailableWidget } from "./unavailable-widget";
 
 interface NetWorthWidgetProps {
   snapshot?: FinancialWidgetSnapshot;
@@ -24,6 +25,13 @@ export function NetWorthWidget({ snapshot }: NetWorthWidgetProps) {
     );
   }
 
+  if (snapshot.source === "unavailable") {
+    return (
+      <UnavailableWidget title="Net Worth" deepLink={DASHBOARD_DEEP_LINK} />
+    );
+  }
+
+  const isCached = snapshot.source === "cached";
   const netWorth = snapshot?.netWorthFormatted ?? "₱0.00";
   const assets = snapshot?.totalAssetsFormatted ?? "₱0.00";
   const liabilities = snapshot?.totalLiabilitiesFormatted ?? "₱0.00";
@@ -64,7 +72,7 @@ export function NetWorthWidget({ snapshot }: NetWorthWidgetProps) {
       }}
       clickAction="OPEN_URI"
       clickActionData={{ uri: DASHBOARD_DEEP_LINK }}
-      accessibilityLabel={`Net Worth: ${netWorth}. Assets: ${assets}, Liabilities: ${liabilities}`}
+      accessibilityLabel={`Net Worth: ${netWorth}. Assets: ${assets}, Liabilities: ${liabilities}${isCached ? " (Cached data)" : ""}`}
     >
       {/* Header: Clean title matching collapsed dashboard card */}
       <FlexWidget
@@ -83,6 +91,17 @@ export function NetWorthWidget({ snapshot }: NetWorthWidgetProps) {
             color: WIDGET_THEME.textPrimary,
           }}
         />
+
+        {isCached ? (
+          <TextWidget
+            text="Cached"
+            style={{
+              fontSize: 11,
+              fontWeight: "bold",
+              color: "#F59E0B",
+            }}
+          />
+        ) : null}
       </FlexWidget>
 
       {/* Summary Row: Net Worth Amount + Trend Pill */}

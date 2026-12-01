@@ -18,6 +18,9 @@ export const BUDGETS_DEEP_LINK = "finance-app://budgets";
 export const PRO_PAYWALL_DEEP_LINK = "finance-app://settings?openPro=true";
 
 export const WIDGET_SNAPSHOT_SETTINGS_KEY = "widget_financial_snapshot";
+export const WIDGET_SNAPSHOT_VERSION = 1;
+export const MAX_WIDGET_CACHE_AGE_MS = 24 * 60 * 60 * 1000; // 24 hours
+export const WIDGET_CACHE_FUTURE_SKEW_MS = 5 * 60 * 1000; // 5 minutes
 
 export const DEFAULT_WIDGET_SNAPSHOT = {
   monthLabel: "This Month",
@@ -49,6 +52,8 @@ export const DEFAULT_WIDGET_SNAPSHOT = {
   currencyCode: "PHP",
   isPro: false,
   updatedAt: 0,
+  snapshotVersion: WIDGET_SNAPSHOT_VERSION,
+  source: "unavailable" as const,
 } as const;
 
 

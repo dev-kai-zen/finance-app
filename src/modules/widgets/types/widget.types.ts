@@ -11,6 +11,10 @@ export interface WidgetRouteParams {
   source?: "widget";
 }
 
+export type WidgetSnapshotSource = "live" | "cached" | "unavailable";
+
+export type WidgetWorkspaceScope = "sample" | "personal";
+
 export interface FinancialWidgetSnapshot {
   monthLabel: string;
   inflowMinorUnits: number;
@@ -41,5 +45,8 @@ export interface FinancialWidgetSnapshot {
   currencyCode: string;
   isPro?: boolean;
   updatedAt: number;
+  snapshotVersion?: number;
+  source?: WidgetSnapshotSource;
+  workspaceScope?: WidgetWorkspaceScope;
 }
 

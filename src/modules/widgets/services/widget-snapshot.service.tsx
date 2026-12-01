@@ -1,36 +1,274 @@
 import React from "react";
 import { Platform } from "react-native";
-import { eq } from "drizzle-orm";
 import { getWidgetInfo, requestWidgetUpdate } from "react-native-android-widget";
 import { db, type DbContext } from "@/infrastructure/database/client";
-import { settings } from "@/infrastructure/database/schema";
 import { getDashboardSummary, getMonthlyCashflow } from "@/modules/dashboard";
 import { getBudgetsSummary } from "@/modules/budgets";
 import { getCurrencyPreferences } from "@/modules/currencies";
+import { isSampleWorkspace } from "@/modules/onboarding";
 import { getCurrentProStatus } from "@/modules/pro";
 import { formatCurrency, DEFAULT_BASE_CURRENCY } from "@/utils/currency";
-import type { FinancialWidgetSnapshot } from "../types/widget.types";
+import type {
+  FinancialWidgetSnapshot,
+  WidgetWorkspaceScope,
+} from "../types/widget.types";
 import {
   DEFAULT_WIDGET_SNAPSHOT,
+  MAX_WIDGET_CACHE_AGE_MS,
   MONTHLY_BUDGET_WIDGET_NAME,
   MONTHLY_CASHFLOW_WIDGET_NAME,
   NET_WORTH_WIDGET_NAME,
-  WIDGET_SNAPSHOT_SETTINGS_KEY,
+  WIDGET_CACHE_FUTURE_SKEW_MS,
+  WIDGET_SNAPSHOT_VERSION,
 } from "../constants/widget.constants";
+import {
+  readCachedWidgetSnapshotRaw,
+  saveCachedWidgetSnapshotRaw,
+} from "../repositories/widget-snapshot.repository";
 import { MonthlyCashflowWidget } from "../components/monthly-cashflow-widget";
 import { NetWorthWidget } from "../components/net-worth-widget";
 import { MonthlyBudgetWidget } from "../components/monthly-budget-widget";
 
 export { DEFAULT_WIDGET_SNAPSHOT };
 
+const REQUIRED_STRING_FIELDS = [
+  "monthLabel",
+  "inflowFormatted",
+  "outflowFormatted",
+  "netSavingsFormatted",
+  "netWorthFormatted",
+  "totalAssetsFormatted",
+  "totalLiabilitiesFormatted",
+  "budgetTotalFormatted",
+  "budgetSpentFormatted",
+  "budgetRemainingFormatted",
+  "currencyCode",
+] as const;
+
+const REQUIRED_NUMBER_FIELDS = [
+  "inflowMinorUnits",
+  "outflowMinorUnits",
+  "netSavingsMinorUnits",
+  "savingsRatePercentage",
+  "netWorthMinorUnits",
+  "totalAssetsMinorUnits",
+  "totalLiabilitiesMinorUnits",
+  "budgetTotalMinorUnits",
+  "budgetSpentMinorUnits",
+  "budgetRemainingMinorUnits",
+  "budgetPercentage",
+  "updatedAt",
+] as const;
+
+const REQUIRED_BOOLEAN_FIELDS = [
+  "hasActiveBudgets",
+  "isBudgetExceeded",
+] as const;
+
+function readCurrentProEntitlement(): boolean {
+  try {
+    return Boolean(getCurrentProStatus()?.isPro);
+  } catch {
+    return false;
+  }
+}
+
+function readExpectedCurrencySafely(context: DbContext): string | null {
+  try {
+    const code = getCurrencyPreferences(context)?.defaultCurrency;
+    return typeof code === "string" && code.length > 0 ? code : null;
+  } catch {
+    return null;
+  }
+}
+
+function readWorkspaceScopeSafely(
+  context: DbContext,
+): WidgetWorkspaceScope | null {
+  try {
+    return isSampleWorkspace(context) ? "sample" : "personal";
+  } catch {
+    return null;
+  }
+}
+
+function buildLockedSnapshot(nowMs: number): FinancialWidgetSnapshot {
+  return {
+    ...DEFAULT_WIDGET_SNAPSHOT,
+    isPro: false,
+    source: "unavailable",
+    snapshotVersion: WIDGET_SNAPSHOT_VERSION,
+    updatedAt: nowMs,
+  };
+}
+
+function buildUnavailableSnapshot(
+  currencyCode: string,
+  workspaceScope: WidgetWorkspaceScope | null,
+): FinancialWidgetSnapshot {
+  return {
+    ...DEFAULT_WIDGET_SNAPSHOT,
+    currencyCode,
+    isPro: true,
+    source: "unavailable",
+    snapshotVersion: WIDGET_SNAPSHOT_VERSION,
+    workspaceScope: workspaceScope ?? undefined,
+    updatedAt: 0,
+  };
+}
+
+export interface ValidateCachedWidgetSnapshotOptions {
+  currentIsPro: boolean;
+  expectedCurrency: string | null;
+  expectedWorkspaceScope?: WidgetWorkspaceScope | null;
+  nowMs?: number;
+  maxAgeMs?: number;
+}
+
+/**
+ * Pure validator for cached widget snapshots.
+ * Enforces fail-closed Pro entitlement, full schema shape, freshness bounds,
+ * currency consistency, and workspace provenance before reusing cached output.
+ */
+export function validateCachedWidgetSnapshot(
+  raw: unknown,
+  options: ValidateCachedWidgetSnapshotOptions,
+): FinancialWidgetSnapshot | null {
+  if (!options.currentIsPro) {
+    return null;
+  }
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return null;
+  }
+
+  const candidate = raw as Record<string, unknown>;
+
+  for (const field of REQUIRED_STRING_FIELDS) {
+    const value = candidate[field];
+    if (typeof value !== "string" || value.trim().length === 0) {
+      return null;
+    }
+  }
+
+  for (const field of REQUIRED_NUMBER_FIELDS) {
+    const value = candidate[field];
+    if (typeof value !== "number" || !Number.isFinite(value)) {
+      return null;
+    }
+  }
+
+  for (const field of REQUIRED_BOOLEAN_FIELDS) {
+    if (typeof candidate[field] !== "boolean") {
+      return null;
+    }
+  }
+
+  const changePct = candidate.netWorthChangePercentage;
+  if (
+    changePct !== null &&
+    changePct !== undefined &&
+    (typeof changePct !== "number" || !Number.isFinite(changePct))
+  ) {
+    return null;
+  }
+
+  if (
+    candidate.snapshotVersion !== undefined &&
+    candidate.snapshotVersion !== WIDGET_SNAPSHOT_VERSION
+  ) {
+    return null;
+  }
+
+  const nowMs = options.nowMs ?? Date.now();
+  const maxAgeMs = options.maxAgeMs ?? MAX_WIDGET_CACHE_AGE_MS;
+  const updatedAt = candidate.updatedAt as number;
+
+  if (
+    updatedAt <= 0 ||
+    updatedAt > nowMs + WIDGET_CACHE_FUTURE_SKEW_MS ||
+    nowMs - updatedAt > maxAgeMs
+  ) {
+    return null;
+  }
+
+  const cachedCurrency = candidate.currencyCode as string;
+  if (options.expectedCurrency && cachedCurrency !== options.expectedCurrency) {
+    return null;
+  }
+
+  const cachedWorkspace = candidate.workspaceScope;
+  if (
+    cachedWorkspace !== undefined &&
+    cachedWorkspace !== "sample" &&
+    cachedWorkspace !== "personal"
+  ) {
+    return null;
+  }
+  if (
+    options.expectedWorkspaceScope &&
+    cachedWorkspace &&
+    cachedWorkspace !== options.expectedWorkspaceScope
+  ) {
+    return null;
+  }
+
+  return {
+    monthLabel: candidate.monthLabel as string,
+    inflowMinorUnits: candidate.inflowMinorUnits as number,
+    inflowFormatted: candidate.inflowFormatted as string,
+    outflowMinorUnits: candidate.outflowMinorUnits as number,
+    outflowFormatted: candidate.outflowFormatted as string,
+    netSavingsMinorUnits: candidate.netSavingsMinorUnits as number,
+    netSavingsFormatted: candidate.netSavingsFormatted as string,
+    savingsRatePercentage: candidate.savingsRatePercentage as number,
+    netWorthMinorUnits: candidate.netWorthMinorUnits as number,
+    netWorthFormatted: candidate.netWorthFormatted as string,
+    totalAssetsMinorUnits: candidate.totalAssetsMinorUnits as number,
+    totalAssetsFormatted: candidate.totalAssetsFormatted as string,
+    totalLiabilitiesMinorUnits: candidate.totalLiabilitiesMinorUnits as number,
+    totalLiabilitiesFormatted: candidate.totalLiabilitiesFormatted as string,
+    netWorthChangePercentage:
+      changePct === undefined ? null : (changePct as number | null),
+    budgetTotalMinorUnits: candidate.budgetTotalMinorUnits as number,
+    budgetTotalFormatted: candidate.budgetTotalFormatted as string,
+    budgetSpentMinorUnits: candidate.budgetSpentMinorUnits as number,
+    budgetSpentFormatted: candidate.budgetSpentFormatted as string,
+    budgetRemainingMinorUnits: candidate.budgetRemainingMinorUnits as number,
+    budgetRemainingFormatted: candidate.budgetRemainingFormatted as string,
+    budgetPercentage: candidate.budgetPercentage as number,
+    hasActiveBudgets: candidate.hasActiveBudgets as boolean,
+    isBudgetExceeded: candidate.isBudgetExceeded as boolean,
+    hasExceededCategory:
+      typeof candidate.hasExceededCategory === "boolean"
+        ? candidate.hasExceededCategory
+        : false,
+    exceededCategoryCount:
+      typeof candidate.exceededCategoryCount === "number" &&
+      Number.isFinite(candidate.exceededCategoryCount)
+        ? candidate.exceededCategoryCount
+        : 0,
+    currencyCode: cachedCurrency,
+    isPro: true,
+    updatedAt,
+    snapshotVersion: WIDGET_SNAPSHOT_VERSION,
+    source: "cached",
+    workspaceScope:
+      (cachedWorkspace as WidgetWorkspaceScope | undefined) ??
+      options.expectedWorkspaceScope ??
+      undefined,
+  };
+}
 
 /**
  * Retrieves the current financial snapshot for widgets.
- * Computes live totals from SQLite, updates the settings cache, and returns the fresh snapshot.
- * Safe against cold starts: falls back to cached snapshot or DEFAULT_WIDGET_SNAPSHOT if DB is busy.
+ * Applies current Pro entitlement fail-closed before reading financial data or cache.
+ * Falls back to a validated, freshness-checked cached snapshot or explicit unavailable state.
  */
-export function getFinancialSnapshot(context: DbContext = db): FinancialWidgetSnapshot {
-  return computeAndSaveFinancialSnapshot(context);
+export function getFinancialSnapshot(
+  context: DbContext = db,
+  now = new Date(),
+): FinancialWidgetSnapshot {
+  return computeAndSaveFinancialSnapshot(context, now);
 }
 
 /**
@@ -38,11 +276,23 @@ export function getFinancialSnapshot(context: DbContext = db): FinancialWidgetSn
  */
 export function computeAndSaveFinancialSnapshot(
   context: DbContext = db,
+  now = new Date(),
 ): FinancialWidgetSnapshot {
+  const nowMs = now.getTime();
+
+  // Enforce current entitlement independently of financial reads (fail-closed)
+  // and skip financial SQLite computation altogether for non-Pro users.
+  const currentIsPro = readCurrentProEntitlement();
+  if (!currentIsPro) {
+    return buildLockedSnapshot(nowMs);
+  }
+
+  const expectedCurrency = readExpectedCurrencySafely(context);
+  const workspaceScope = readWorkspaceScopeSafely(context);
+
   try {
-    const homeCurrency =
-      getCurrencyPreferences(context)?.defaultCurrency ?? DEFAULT_BASE_CURRENCY;
-    const summary = getDashboardSummary(context, new Date(), {
+    const homeCurrency = expectedCurrency ?? DEFAULT_BASE_CURRENCY;
+    const summary = getDashboardSummary(context, now, {
       includeRecentTransactions: false,
       includeCategoryBreakdown: false,
     });
@@ -55,7 +305,7 @@ export function computeAndSaveFinancialSnapshot(
     const totalAssets = summary.totalAssetsMinorUnits;
     const totalLiabilities = Math.abs(summary.totalLiabilitiesMinorUnits);
 
-    const budgetSummary = getBudgetsSummary(new Date(), context);
+    const budgetSummary = getBudgetsSummary(now, context);
     const hasActiveBudgets = budgetSummary.activeCount > 0;
     const isBudgetExceeded = budgetSummary.totalRemainingCents < 0;
     const hasExceededCategory = budgetSummary.exceededCount > 0;
@@ -93,26 +343,15 @@ export function computeAndSaveFinancialSnapshot(
       hasExceededCategory,
       exceededCategoryCount,
       currencyCode: homeCurrency,
-      isPro: getCurrentProStatus().isPro,
-      updatedAt: Date.now(),
+      isPro: true,
+      updatedAt: nowMs,
+      snapshotVersion: WIDGET_SNAPSHOT_VERSION,
+      source: "live",
+      workspaceScope: workspaceScope ?? undefined,
     };
 
     try {
-      context
-        .insert(settings)
-        .values({
-          key: WIDGET_SNAPSHOT_SETTINGS_KEY,
-          value: JSON.stringify(snapshot),
-          updatedAt: new Date(),
-        })
-        .onConflictDoUpdate({
-          target: settings.key,
-          set: {
-            value: JSON.stringify(snapshot),
-            updatedAt: new Date(),
-          },
-        })
-        .run();
+      saveCachedWidgetSnapshotRaw(JSON.stringify(snapshot), context, now);
     } catch {
       // Ignored if table is temporarily locked
     }
@@ -120,23 +359,27 @@ export function computeAndSaveFinancialSnapshot(
     return snapshot;
   } catch {
     try {
-      const row = context
-        .select({ value: settings.value })
-        .from(settings)
-        .where(eq(settings.key, WIDGET_SNAPSHOT_SETTINGS_KEY))
-        .get();
-
-      if (row?.value) {
-        const parsed = JSON.parse(row.value) as FinancialWidgetSnapshot;
-        if (parsed && typeof parsed.netWorthFormatted === "string") {
-          return parsed;
+      const rawValue = readCachedWidgetSnapshotRaw(context);
+      if (rawValue) {
+        const parsed: unknown = JSON.parse(rawValue);
+        const validated = validateCachedWidgetSnapshot(parsed, {
+          currentIsPro,
+          expectedCurrency,
+          expectedWorkspaceScope: workspaceScope,
+          nowMs,
+        });
+        if (validated) {
+          return validated;
         }
       }
     } catch {
-      // Ignored if settings table is inaccessible
+      // Ignored if settings table is inaccessible or JSON is corrupt
     }
 
-    return DEFAULT_WIDGET_SNAPSHOT;
+    return buildUnavailableSnapshot(
+      expectedCurrency ?? DEFAULT_BASE_CURRENCY,
+      workspaceScope,
+    );
   }
 }
 

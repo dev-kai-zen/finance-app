@@ -9,6 +9,7 @@ import {
 } from "../constants/widget.constants";
 import type { FinancialWidgetSnapshot } from "../types/widget.types";
 import { LockedProWidget } from "./locked-pro-widget";
+import { UnavailableWidget } from "./unavailable-widget";
 
 interface MonthlyBudgetWidgetProps {
   snapshot?: FinancialWidgetSnapshot;
@@ -24,6 +25,13 @@ export function MonthlyBudgetWidget({ snapshot }: MonthlyBudgetWidgetProps) {
     );
   }
 
+  if (snapshot.source === "unavailable") {
+    return (
+      <UnavailableWidget title="Monthly Budget" deepLink={BUDGETS_DEEP_LINK} />
+    );
+  }
+
+  const isCached = snapshot.source === "cached";
   const month = snapshot?.monthLabel ?? "This Month";
   const hasActiveBudgets = snapshot?.hasActiveBudgets ?? false;
   const isBudgetExceeded = snapshot?.isBudgetExceeded ?? false;
@@ -77,7 +85,7 @@ export function MonthlyBudgetWidget({ snapshot }: MonthlyBudgetWidgetProps) {
       }}
       clickAction="OPEN_URI"
       clickActionData={{ uri: BUDGETS_DEEP_LINK }}
-      accessibilityLabel={`Monthly Budget: ${primaryValue}. Budget: ${totalBudget}, Spent: ${totalSpent}`}
+      accessibilityLabel={`Monthly Budget: ${primaryValue}. Budget: ${totalBudget}, Spent: ${totalSpent}${isCached ? " (Cached data)" : ""}`}
     >
       {/* Header: Title and Month label */}
       <FlexWidget
@@ -98,11 +106,11 @@ export function MonthlyBudgetWidget({ snapshot }: MonthlyBudgetWidgetProps) {
         />
 
         <TextWidget
-          text={month}
+          text={isCached ? `${month} • Cached` : month}
           style={{
             fontSize: 11,
             fontWeight: "bold",
-            color: WIDGET_THEME.textSecondary,
+            color: isCached ? "#F59E0B" : WIDGET_THEME.textSecondary,
           }}
         />
       </FlexWidget>

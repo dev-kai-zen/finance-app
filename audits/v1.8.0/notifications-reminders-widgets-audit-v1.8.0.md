@@ -6,7 +6,7 @@
 
 **Working tree:** Clean before investigation. This pass adds only this report.
 
-**Stage:** Remediation in progress (`NW-F01`–`NW-F05` fixed and verified with host regressions; `NW-F06`–`NW-F11` and native acceptance remain open).
+**Stage:** Remediation in progress (`NW-F01`–`NW-F06` fixed and verified with host regressions; `NW-F07`–`NW-F11` and native acceptance remain open).
 
 **Result:** **NOT READY FOR FEATURE SIGN-OFF.** Five failure paths reproduced through production functions with controlled dependencies, and a migration-backed widget probe confirms unbounded history hydration. Existing financial calculations passed the independent fixture. Eleven findings below distinguish executed failures, source-confirmed implementation gaps, and native risks; no stored-ledger corruption or measured frame-rate failure was established.
 
@@ -128,7 +128,7 @@ Fixture inserts seed records directly to exercise reads; it does not establish c
 
 ## 5. Prioritized findings and mandatory four-question gates
 
-`NW-F01`–`NW-F05` are fixed; `NW-F06`–`NW-F11` remain open. P2 means important reliability, access, performance or usability work before feature sign-off; P3 means a smaller interaction issue within a broader surface. No P0/P1 stored-financial-data defect is established. Each recommendation answers AGENTS.md Section 20 before any future production edit.
+`NW-F01`–`NW-F06` are fixed; `NW-F07`–`NW-F11` remain open. P2 means important reliability, access, performance or usability work before feature sign-off; P3 means a smaller interaction issue within a broader surface. No P0/P1 stored-financial-data defect is established. Each recommendation answers AGENTS.md Section 20 before any future production edit.
 
 | ID | Priority / evidence | Finding |
 | --- | --- | --- |
@@ -137,7 +137,7 @@ Fixture inserts seed records directly to exercise reads; it does not establish c
 | NW-F03 | P2 — **[FIXED]** (reproduced in B; host regressions added) | Failed budget/goal scheduling consumes the retry key. |
 | NW-F04 | P2 — **[FIXED]** (reproduced in C; host regressions added) | Rebuild cancels existing reminders before a failing read, then hides failure. |
 | NW-F05 | P2 — **[FIXED]** (reproduced in D; migrated SQLite regressions added) | Due-window cutoff excludes valid advance reminders inside the alert horizon. |
-| NW-F06 | P2 — executed E | Financial-read fallback reuses stale entitlement and undated cached values as live output. |
+| NW-F06 | P2 — **[FIXED]** (reproduced in E; host regressions added) | Financial-read fallback reuses stale entitlement and undated cached values as live output. |
 | NW-F07 | P2 — executed F and migration-backed G/H | Widget snapshots synchronously hydrate complete ledger history. |
 | NW-F08 | P2 — source-confirmed | Settings query during render, read twice, and perform persistence inside state updaters without recovery. |
 | NW-F09 | P2 — source risk / native validation needed | Cold-start notification response consumption is absent from the navigation implementation. |
@@ -206,12 +206,17 @@ Fixture inserts seed records directly to exercise reads; it does not establish c
    - Updated [schedule-tx-reminders.service.ts](../../src/modules/notifications/services/schedule-tx-reminders.service.ts) to validate and clamp selected `leadDays` against `AVAILABLE_LEAD_DAYS` (max 7 days), compute the 30-day `alertWindowEnd` using DST-safe local calendar day arithmetic, and separate the due-date query window (`queryStartDate` at local start-of-day through `queryEndDate` at local end-of-day `alertWindowEnd + maxLeadDays`) from the strict 30-day alert-date filter (`nowMs < alertTimeMs <= alertWindowEndMs`).
    - Added real migrated-SQLite regression suite [tx-reminder-horizon.test.cjs](../../src/modules/notifications/__tests__/tx-reminder-horizon.test.cjs) running actual `saveScheduledTransactionInContext`, `getCalendarScheduleOccurrences`, and `scheduleTxReminders` across days 30/31/36/37/38 (including Probe D Dec 1 → Jan 1 / Dec 25 alert), short-month Jan 31 → Mar 3 boundaries, same-day midnight due dates, spring/fall DST transition dates, and out-of-range lead-day clamping (3/3 passing; 53/53 passing across `notifications`, `widgets`, and `get-calendar-schedules-remediation` suites; `npx tsc --noEmit` exit 0). Release notes intentionally skipped per user instruction; on-device timezone/clock acceptance remains part of final device sign-off.
 
-### NW-F06 — Cache fallback bypasses current access and freshness checks
+### NW-F06 — P2 [FIXED]: Cache fallback bypasses current access and freshness checks
 
 1. **Problem / executed evidence:** Probe E supplies a previously cached `isPro: true` snapshot with `updatedAt: 1`, current Pro false, and a failing Dashboard read. `getFinancialSnapshot` returns cached Pro true, performs **zero current Pro reads**, and `NetWorthWidget` renders the financial Flex subtree and amount label. This establishes a fail-open display path under read failure; normal successful downgrade refresh is not claimed broken.
 2. **Cause / path:** [Fallback:130](../../src/modules/widgets/services/widget-snapshot.service.tsx#L130) accepts any parsed object with a `netWorthFormatted` string and returns it unchanged. Widgets gate on `snapshot.isPro`. Cache date, currency/schema completeness and workspace provenance are not checked or displayed; current privacy policy is separately undecided.
 3. **Smallest reasonable fix:** Apply current entitlement independently of financial read success, validate cached shape and mark cached/unavailable output truthfully. Decide maximum age/workspace scope under Q-NW01/Q-NW05 before changing persistence format. A pure merge/validation step and current feature cache repository are enough; do not create a second ledger cache.
 4. **Proof / performance:** Cached Pro true/current false, incomplete/corrupt/old cache, read failure after currency/workspace change, and recovery back to fresh values. Assert visual and accessibility output, plus normal offline Pro operation. Constant-time checks should precede any heavy financial calculation; default zero must not masquerade as an observed zero balance.
+5. **Resolution (FIXED — December 1, 2026):**
+   - Extracted local SQLite cache persistence out of [widget-snapshot.service.tsx](../../src/modules/widgets/services/widget-snapshot.service.tsx) into [widget-snapshot.repository.ts](../../src/modules/widgets/repositories/widget-snapshot.repository.ts) (`readCachedWidgetSnapshotRaw`, `saveCachedWidgetSnapshotRaw`).
+   - Updated [widget-snapshot.service.tsx](../../src/modules/widgets/services/widget-snapshot.service.tsx) to enforce current Pro entitlement **first** (fail-closed — returning a locked snapshot with zero financial SQLite reads if `isPro` is false or `getCurrentProStatus()` throws), added `validateCachedWidgetSnapshot(...)` enforcing full required schema shape, `MAX_WIDGET_CACHE_AGE_MS` (24h) + future-skew bounds, live currency match, workspace provenance (`sample` vs `personal`), and live `isPro` override, and added `source: "live" | "cached" | "unavailable"` + `snapshotVersion` + `workspaceScope` in [widget.types.ts](../../src/modules/widgets/types/widget.types.ts) / [widget.constants.ts](../../src/modules/widgets/constants/widget.constants.ts).
+   - Created [unavailable-widget.tsx](../../src/modules/widgets/components/unavailable-widget.tsx) and updated [net-worth-widget.tsx](../../src/modules/widgets/components/net-worth-widget.tsx), [monthly-cashflow-widget.tsx](../../src/modules/widgets/components/monthly-cashflow-widget.tsx), and [monthly-budget-widget.tsx](../../src/modules/widgets/components/monthly-budget-widget.tsx) to render `LockedProWidget` when `!isPro`, `UnavailableWidget` when `source === "unavailable"` (never masquerading as `₱0.00`), and an explicit `"Cached"` header indicator + `"(Cached data)"` accessibility suffix when `source === "cached"` (preserving `BUD-F09` live output).
+   - Added durable host regression suite [widget-snapshot-fallback.test.cjs](../../src/modules/widgets/__tests__/widget-snapshot-fallback.test.cjs) (4/4 passing; 53/53 passing across `widgets` and `notifications` suites; `npx tsc --noEmit` exit 0). Release notes intentionally skipped per user instruction; `Q-NW01` (privacy masking) and final `Q-NW05` TTL policy remain explicitly noted for product sign-off, and native Android launcher rendering remains part of final device verification.
 
 ### NW-F07 — A widget refresh requests all historical chart data
 
