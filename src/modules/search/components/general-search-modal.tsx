@@ -14,6 +14,7 @@ import {
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
+  AlertCircle,
   Archive,
   ArrowDownLeft,
   ArrowLeftRight,
@@ -170,7 +171,8 @@ function GeneralSearchModalContent({
   const { t } = useLocalization();
 
   const [searchQuery, setSearchQuery] = useState("");
-  const { sections, hasQuery, loading } = useGeneralSearch(searchQuery, true);
+  const { sections, hasQuery, loading, error, failedSections, retry } =
+    useGeneralSearch(searchQuery, true);
 
   const handleClose = useCallback(() => {
     Keyboard.dismiss();
@@ -339,9 +341,74 @@ function GeneralSearchModalContent({
             keyboardDismissMode="on-drag"
             keyboardShouldPersistTaps="handled"
             keyExtractor={(item) => item.id}
+            ListHeaderComponent={
+              !loading && hasQuery && error && sections.length > 0 ? (
+                <View accessibilityRole="alert" style={styles.partialErrorBanner}>
+                  <View style={styles.partialErrorBody}>
+                    <AlertCircle color={theme.colors.danger} size={18} />
+                    <View style={styles.partialErrorCopy}>
+                      <Text style={styles.partialErrorTitle}>
+                        {t("search.partialErrorTitle")}
+                      </Text>
+                      {failedSections.length > 0 ? (
+                        <Text style={styles.partialErrorSubtitle}>
+                          {t("search.partialErrorSections", {
+                            sections: failedSections.join(", "),
+                          })}
+                        </Text>
+                      ) : null}
+                    </View>
+                  </View>
+                  <Pressable
+                    accessibilityLabel={t("common.retry")}
+                    accessibilityRole="button"
+                    onPress={retry}
+                    style={({ pressed }) => [
+                      styles.retryButtonSmall,
+                      pressed && styles.retryButtonPressed,
+                    ]}
+                  >
+                    <RotateCcw color={theme.colors.primary} size={14} />
+                    <Text style={styles.retryButtonSmallText}>
+                      {t("common.retry")}
+                    </Text>
+                  </Pressable>
+                </View>
+              ) : null
+            }
             ListEmptyComponent={
-              loading ? (
+              sections.length > 0 ? null : loading ? (
                 <PageLoadingState variant="list" />
+              ) : hasQuery && error ? (
+                <View accessibilityRole="alert" style={styles.emptyContainer}>
+                  <View style={styles.errorIconCircle}>
+                    <AlertCircle color={theme.colors.danger} size={32} />
+                  </View>
+                  <Text style={styles.emptyTitle}>
+                    {t("search.errorTitle")}
+                  </Text>
+                  <Text style={styles.emptySubtitle}>
+                    {failedSections.length > 0
+                      ? t("search.partialErrorSections", {
+                          sections: failedSections.join(", "),
+                        })
+                      : error}
+                  </Text>
+                  <Pressable
+                    accessibilityLabel={t("common.retry")}
+                    accessibilityRole="button"
+                    onPress={retry}
+                    style={({ pressed }) => [
+                      styles.retryButton,
+                      pressed && styles.retryButtonPressed,
+                    ]}
+                  >
+                    <RotateCcw color={theme.colors.onPrimary} size={16} />
+                    <Text style={styles.retryButtonText}>
+                      {t("common.retry")}
+                    </Text>
+                  </Pressable>
+                </View>
               ) : hasQuery ? (
                 <View style={styles.emptyContainer}>
                   <View style={styles.emptyIconCircle}>
@@ -546,6 +613,91 @@ function createStyles(theme: AppTheme) {
       fontSize: 13,
       lineHeight: 18,
       textAlign: "center",
+    },
+    errorIconCircle: {
+      alignItems: "center",
+      backgroundColor: theme.colors.danger + "1A",
+      borderRadius: theme.borderRadius.round,
+      height: 64,
+      justifyContent: "center",
+      marginBottom: theme.spacing.md,
+      width: 64,
+    },
+    retryButton: {
+      alignItems: "center",
+      backgroundColor: theme.colors.primary,
+      borderRadius: theme.borderRadius.medium,
+      flexDirection: "row",
+      gap: theme.spacing.xs,
+      justifyContent: "center",
+      marginTop: theme.spacing.md,
+      minHeight: 44,
+      minWidth: 120,
+      paddingHorizontal: theme.spacing.lg,
+      paddingVertical: theme.spacing.sm,
+    },
+    retryButtonText: {
+      color: theme.colors.onPrimary,
+      fontSize: 14,
+      fontWeight: "600",
+    },
+    retryButtonPressed: {
+      opacity: 0.75,
+    },
+    partialErrorBanner: {
+      alignItems: "center",
+      backgroundColor: theme.colors.danger + "12",
+      borderColor: theme.colors.danger + "38",
+      borderRadius: theme.borderRadius.medium,
+      borderWidth: 1,
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: theme.spacing.sm,
+      justifyContent: "space-between",
+      marginHorizontal: theme.spacing.md,
+      marginTop: theme.spacing.sm,
+      paddingHorizontal: theme.spacing.md,
+      paddingVertical: theme.spacing.sm,
+    },
+    partialErrorBody: {
+      alignItems: "flex-start",
+      flex: 1,
+      flexDirection: "row",
+      gap: theme.spacing.sm,
+      minWidth: 180,
+    },
+    partialErrorCopy: {
+      flex: 1,
+      minWidth: 0,
+    },
+    partialErrorTitle: {
+      color: theme.colors.textPrimary,
+      fontSize: 13,
+      fontWeight: "600",
+    },
+    partialErrorSubtitle: {
+      color: theme.colors.textSecondary,
+      fontSize: 12,
+      lineHeight: 16,
+      marginTop: 2,
+    },
+    retryButtonSmall: {
+      alignItems: "center",
+      backgroundColor: theme.colors.surface,
+      borderColor: theme.colors.border,
+      borderRadius: theme.borderRadius.small,
+      borderWidth: 1,
+      flexDirection: "row",
+      gap: 6,
+      justifyContent: "center",
+      minHeight: 44,
+      paddingHorizontal: theme.spacing.md,
+      paddingVertical: theme.spacing.xs,
+    },
+    retryButtonSmallText: {
+      color: theme.colors.primary,
+      fontSize: 13,
+      fontWeight: "600",
     },
   });
 }

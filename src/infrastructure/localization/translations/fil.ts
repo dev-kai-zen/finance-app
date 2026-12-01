@@ -640,6 +640,11 @@ export const fil = {
     noResultsTitle: "Walang tumugmang resulta",
     noResultsSubtitle:
       "Subukang maghanap gamit ang ibang mga keyword tulad ng 'password', 'gastos', o 'currency'.",
+    errorTitle: "Hindi makumpleto ang paghahanap",
+    errorSubtitle:
+      "Hindi na-load ang ilang data sa paghahanap. Subukan muli.",
+    partialErrorTitle: "Hindi na-load ang ilang resulta",
+    partialErrorSections: "Hindi available: %{sections}",
     sectionActions: "MGA MABILISANG AKSYON",
     sectionScreens: "MGA SCREEN AT FEATURE",
     sectionSettings: "MGA SETTING AT SEGURIDAD",

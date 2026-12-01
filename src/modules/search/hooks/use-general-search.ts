@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocalization } from "@/infrastructure/localization";
 import { useAccounts } from "@/modules/accounts";
 import { useCategories } from "@/modules/categories";
@@ -25,6 +25,9 @@ export function useGeneralSearch(query: string, isOpen: boolean = false) {
   const normalizedQuery = isOpen ? query.trim().toLowerCase() : "";
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const [searchPending, setSearchPending] = useState(false);
+  const [transactionError, setTransactionError] = useState<string | null>(null);
+  const [retryNonce, setRetryNonce] = useState(0);
+  const lastQueryRef = useRef("");
   const [transactionSnapshot, setTransactionSnapshot] = useState<{
     query: string;
     rows: ReturnType<typeof searchTransactions>;
@@ -32,25 +35,69 @@ export function useGeneralSearch(query: string, isOpen: boolean = false) {
 
   useEffect(() => {
     if (!normalizedQuery) {
+      lastQueryRef.current = "";
       setSearchPending(false);
       setDebouncedQuery("");
+      setTransactionError(null);
       setTransactionSnapshot({ query: "", rows: [] });
       return;
     }
-    setSearchPending(true);
+
+    const isRetryForSameQuery =
+      retryNonce > 0 && lastQueryRef.current === normalizedQuery;
+    lastQueryRef.current = normalizedQuery;
+
+    let cancelled = false;
     let cancelRead: (() => void) | undefined;
-    const timer = setTimeout(() => {
-      setDebouncedQuery(normalizedQuery);
+
+    const runTransactionSearch = () => {
       cancelRead = scheduleAfterPaint(() => {
-        setTransactionSnapshot({ query: normalizedQuery, rows: searchTransactions(normalizedQuery, 8) });
-        setSearchPending(false);
+        if (cancelled) return;
+        try {
+          const rows = searchTransactions(normalizedQuery, 8);
+          if (cancelled) return;
+          setTransactionError(null);
+          setTransactionSnapshot({ query: normalizedQuery, rows });
+        } catch (err) {
+          if (cancelled) return;
+          setTransactionError(
+            err instanceof Error && err.message
+              ? err.message
+              : "Transaction search failed",
+          );
+          setTransactionSnapshot({ query: normalizedQuery, rows: [] });
+        } finally {
+          if (!cancelled) {
+            setSearchPending(false);
+          }
+        }
       });
+    };
+
+    setSearchPending(true);
+    setTransactionError(null);
+
+    if (isRetryForSameQuery) {
+      setDebouncedQuery(normalizedQuery);
+      runTransactionSearch();
+      return () => {
+        cancelled = true;
+        cancelRead?.();
+      };
+    }
+
+    const timer = setTimeout(() => {
+      if (cancelled) return;
+      setDebouncedQuery(normalizedQuery);
+      runTransactionSearch();
     }, 150);
+
     return () => {
+      cancelled = true;
       clearTimeout(timer);
       cancelRead?.();
     };
-  }, [normalizedQuery]);
+  }, [normalizedQuery, retryNonce]);
 
   // Clear/close immediately, even before effects reset the debounced snapshot.
   const activeQuery = normalizedQuery ? debouncedQuery : "";
@@ -74,7 +121,15 @@ export function useGeneralSearch(query: string, isOpen: boolean = false) {
   const { labels } = labelsHook;
   const { subscriptions } = subscriptionsHook;
 
+  const loading = Boolean(normalizedQuery) && (
+    searchPending || normalizedQuery !== activeQuery || transactionSnapshot.query !== activeQuery ||
+    accountsHook.loading || categoriesHook.loading || budgetsHook.loading ||
+    goalsHook.loading || notesHook.loading || schedulesHook.loading ||
+    labelsHook.loading || subscriptionsHook.loading
+  );
+
   const sections = useMemo<SearchResultSection[]>(() => {
+    if (loading) return [];
     const trimmed = activeQuery;
 
     // 1. If query is empty, show curated suggestions
@@ -520,6 +575,7 @@ export function useGeneralSearch(query: string, isOpen: boolean = false) {
 
     return resultSections;
   }, [
+    loading,
     activeQuery,
     transactionSnapshot,
     t,
@@ -538,17 +594,96 @@ export function useGeneralSearch(query: string, isOpen: boolean = false) {
     return sections.reduce((acc, sec) => acc + sec.data.length, 0);
   }, [sections]);
 
-  const loading = Boolean(normalizedQuery) && (
-    searchPending || normalizedQuery !== activeQuery || transactionSnapshot.query !== activeQuery ||
-    accountsHook.loading || categoriesHook.loading || budgetsHook.loading ||
-    goalsHook.loading || notesHook.loading || schedulesHook.loading ||
-    labelsHook.loading || subscriptionsHook.loading
-  );
+  const accountsError = accountsHook.error ?? null;
+  const categoriesError = categoriesHook.error ?? null;
+  const budgetsError = budgetsHook.error ?? null;
+  const goalsError = goalsHook.error ?? null;
+  const notesError = notesHook.error ?? null;
+  const schedulesError = schedulesHook.error ?? null;
+  const labelsError = labelsHook.error ?? null;
+  const subscriptionsError = subscriptionsHook.error ?? null;
+
+  const accountsRefresh = accountsHook.refresh;
+  const categoriesRefresh = categoriesHook.refresh;
+  const budgetsRefresh = budgetsHook.refresh;
+  const goalsRefresh = goalsHook.refresh;
+  const notesRefresh = notesHook.refresh;
+  const schedulesRefresh = schedulesHook.refresh;
+  const labelsRefresh = labelsHook.refresh;
+  const subscriptionsRefresh = subscriptionsHook.refresh;
+
+  const failedSections = useMemo<string[]>(() => {
+    if (!normalizedQuery || loading) return [];
+    const failed: string[] = [];
+    if (transactionError) failed.push(t("search.sectionTransactions"));
+    if (accountsError) failed.push(t("search.sectionAccounts"));
+    if (categoriesError) failed.push(t("search.sectionCategories"));
+    if (budgetsError) failed.push(t("search.sectionBudgets"));
+    if (goalsError) failed.push(t("search.sectionGoals"));
+    if (notesError) failed.push(t("search.sectionNotes"));
+    if (schedulesError) failed.push(t("search.sectionSchedules"));
+    if (labelsError) failed.push(t("search.sectionLabels"));
+    if (subscriptionsError) failed.push(t("search.sectionSubscriptions"));
+    return failed;
+  }, [
+    normalizedQuery,
+    loading,
+    transactionError,
+    accountsError,
+    categoriesError,
+    budgetsError,
+    goalsError,
+    notesError,
+    schedulesError,
+    labelsError,
+    subscriptionsError,
+    t,
+  ]);
+
+  const error =
+    failedSections.length > 0 ? t("search.errorSubtitle") : null;
+
+  const retry = useCallback(() => {
+    if (!normalizedQuery) return;
+    if (transactionError) {
+      setRetryNonce((prev) => prev + 1);
+    }
+    if (accountsError) accountsRefresh?.();
+    if (categoriesError) categoriesRefresh?.();
+    if (budgetsError) budgetsRefresh?.();
+    if (goalsError) goalsRefresh?.();
+    if (notesError) notesRefresh?.();
+    if (schedulesError) schedulesRefresh?.();
+    if (labelsError) labelsRefresh?.();
+    if (subscriptionsError) subscriptionsRefresh?.();
+  }, [
+    normalizedQuery,
+    transactionError,
+    accountsError,
+    categoriesError,
+    budgetsError,
+    goalsError,
+    notesError,
+    schedulesError,
+    labelsError,
+    subscriptionsError,
+    accountsRefresh,
+    categoriesRefresh,
+    budgetsRefresh,
+    goalsRefresh,
+    notesRefresh,
+    schedulesRefresh,
+    labelsRefresh,
+    subscriptionsRefresh,
+  ]);
 
   return {
     sections: loading ? [] : sections,
     totalResults: loading ? 0 : totalResults,
     hasQuery: Boolean(normalizedQuery),
     loading,
+    error,
+    failedSections,
+    retry,
   };
 }

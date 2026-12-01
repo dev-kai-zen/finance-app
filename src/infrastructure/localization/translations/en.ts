@@ -634,6 +634,10 @@ export const en = {
     noResultsTitle: "No matching results",
     noResultsSubtitle:
       "Try searching with other keywords like 'password', 'expense', or 'currency'.",
+    errorTitle: "Couldn't complete search",
+    errorSubtitle: "Some search data couldn't be loaded. Try again.",
+    partialErrorTitle: "Some results couldn't be loaded",
+    partialErrorSections: "Unavailable: %{sections}",
     sectionActions: "QUICK ACTIONS",
     sectionScreens: "SCREENS & FEATURES",
     sectionSettings: "SETTINGS & SECURITY",

@@ -3,8 +3,8 @@
 **Date:** December 1, 2026 — Asia/Manila  
 **Reviewed commit:** `781ab42b411fa84553b0873885bebe27c8da43a3`  
 **Working tree:** Clean at the start. This audit adds only this report.  
-**Stage:** Remediation in progress (`GSQE-F01` and `Q-GSQE05` fixed and verified by durable SQLite/host regressions; `GSQE-F02`–`GSQE-F09` and `GSQE-V01` remain open).  
-**Result:** **NOT READY FOR FEATURE SIGN-OFF.** The P1 financial edit-round-trip defect (`GSQE-F01`) is fixed; search recovery/performance issues (`GSQE-F02`–`GSQE-F09`) and Quick Entry lifecycle issues remain open. Native interaction, containment, accessibility and release-device performance remain unverified.
+**Stage:** Remediation in progress (`GSQE-F01`/`Q-GSQE05` and `GSQE-F02`/`Q-GSQE01` fixed and verified by durable host regressions; `GSQE-F03`–`GSQE-F09` and `GSQE-V01` remain open).  
+**Result:** **NOT READY FOR FEATURE SIGN-OFF.** The P1 financial edit-round-trip defect (`GSQE-F01`) and Search error-recovery defect (`GSQE-F02`) are fixed; Search scaling/presentation issues and Quick Entry lifecycle issues (`GSQE-F03`–`GSQE-F09`) remain open. Native interaction, containment, accessibility and release-device performance remain unverified.
 
 This documentation-only review follows [AUDIT_CHECKLIST.md](../AUDIT_CHECKLIST.md) and [AGENTS.md](../../AGENTS.md), Sections 17–21. No production code, permanent tests, dependencies, migrations, release notes, versions or commits changed. Disposable probes are preserved in Appendix A. Source-confirmed paths, executed host reproductions, policy questions and native risks are distinguished throughout.
 
@@ -139,12 +139,18 @@ These are investigation results, not implemented fixes. Each entry answers AGENT
    - Updated all three Chat hosts ([global-quick-entry-host.tsx](../../src/modules/gestures/components/global-quick-entry-host.tsx), [dashboard-screen.tsx](../../src/modules/dashboard/screens/dashboard-screen.tsx), and [transactions-screen.tsx](../../src/modules/transactions/screens/transactions-screen.tsx)) to use the shared signed saved-result builders.
    - Added durable SQLite + host round-trip regression suite [chat-saved-roundtrip.test.cjs](../../src/modules/chat-with-kai/__tests__/chat-saved-roundtrip.test.cjs) (5 tests passing; 85/85 passing across `chat-with-kai`, `gestures`, and `transactions` suites; `npx tsc --noEmit` exit 0). Release notes intentionally skipped per user instruction; native end-to-end UI verification remains part of final device sign-off.
 
-### GSQE-F02 — P2: Search has no recoverable read-error state
+### GSQE-F02 — P2 [FIXED]: Search has no recoverable read-error state
 
 1. **Actual problem:** Injected transaction SQL failure escapes the scheduled callback; loading remains true with nothing queued. Injected domain errors are ignored by the returned API. The modal has loading/no-results states but no error/retry state. Reproduced with actual hook and controlled dependencies.
 2. **Cause/path:** [Deferred read](../../src/modules/search/hooks/use-general-search.ts:45) calls the synchronous service without catch/finally. [Return value](../../src/modules/search/hooks/use-general-search.ts:548) drops all domain errors and refresh callbacks. A failed domain may be rendered as missing/partial results after its loading flag clears.
 3. **Smallest reasonable fix:** Catch the deferred read error; resolve pending state consistently; expose a localized error and explicit retry that reloads the intended domains and transaction snapshot. Choose partial-result behavior explicitly (Q-GSQE01). Retain existing cancellation and after-paint scheduling.
 4. **Regression proof:** Throw independently from transaction and each domain read; assert no uncaught callback, no permanent skeleton, truthful error/partial state, retry success, immediate clear, and no result/error after close, query replacement or unmount. Test the rendered Retry control.
+5. **Resolution (FIXED — December 1, 2026):**
+   - Wrapped the deferred `searchTransactions` read in [useGeneralSearch](../../src/modules/search/hooks/use-general-search.ts) with `try / catch / finally` and a cancellation guard so SQLite failures never escape unhandled or leave `loading` permanently `true`; skipped `sections` computation while `loading` is `true`.
+   - Aggregated `transactionError` and all eight domain hooks' `.error` / `.refresh` into `{ error, failedSections, retry }`, where `retry()` targets only the failed domain(s) (re-running failed transaction search immediately after paint via `retryNonce` and calling `.refresh()` only on failing domain hooks).
+   - Implemented the `Q-GSQE01` partial-results policy in [GeneralSearchModal](../../src/modules/search/components/general-search-modal.tsx): renders a dedicated error state with a ≥ 44px localized **Retry** button in `ListEmptyComponent` when `sections.length === 0`, and a wrapping non-blocking warning banner with a ≥ 44px **Retry** button in `ListHeaderComponent` when remaining sections succeed.
+   - Added localized `search.errorTitle`, `search.errorSubtitle`, `search.partialErrorTitle`, and `search.partialErrorSections` strings in `en.ts`, `fil.ts`, and `es.ts` (reusing `common.retry`).
+   - Added durable hook + rendered-modal regression suite [search-error-recovery.test.cjs](../../src/modules/search/__tests__/search-error-recovery.test.cjs) (4/4 passing; 18/18 passing alongside `search.test.cjs`; all `useGeneralSearch` tests in `search-loading.test.cjs` passing; `npx tsc --noEmit` exit 0). Release notes intentionally skipped per user instruction; native visual/large-text confirmation remains part of §7 device verification.
 
 ### GSQE-F03 — P2: bounded transaction hits hide unbounded domain work
 
@@ -239,7 +245,7 @@ For every issue, append native device/OS, exact steps/data/language, width/inset
 
 | ID | Decision/question | Current disposition |
 | --- | --- | --- |
-| Q-GSQE01 | If one domain read fails, show remaining successful results with a retry banner, or block the entire query? | Open. Current silent omission/uncaught failure is not an acceptable chosen policy. |
+| Q-GSQE01 | If one domain read fails, show remaining successful results with a retry banner, or block the entire query? | **Resolved (Show remaining results + Retry banner):** Implemented in `GSQE-F02`. Partial failures keep healthy results accessible beneath a localized warning banner naming unavailable sections with a targeted Retry control; total failures render a dedicated error + Retry view instead of "No matching results". |
 | Q-GSQE02 | Does explicitly opening Search allow spoken/visible amounts and note previews in privacy mode? | Open, Search-specific. Currently amounts/note content can enter accessibilityLabel while only title/badge is visible. Dashboard/Import inspection exceptions do not automatically authorize Search. |
 | Q-GSQE03 | Desired bounded result count per domain and how users reach more matches? | Open. Transactions currently caps at eight; other sections have no cap. Preserve transparent scope and an owning-screen continuation path. |
 | Q-GSQE04 | Which archived/inactive records are discoverable, and how should unavailable/stale IDs be explained? | Open. Subscriptions/schedules include archived data; other domains differ. Decide intentionally rather than harmonizing archive semantics through a broad rewrite. |

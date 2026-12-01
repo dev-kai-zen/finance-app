@@ -641,6 +641,11 @@ export const es = {
     noResultsTitle: "Sin resultados coincidentes",
     noResultsSubtitle:
       "Intenta buscar con otras palabras clave como 'contraseña', 'gasto' o 'moneda'.",
+    errorTitle: "No se pudo completar la búsqueda",
+    errorSubtitle:
+      "No se pudieron cargar algunos datos de búsqueda. Inténtalo de nuevo.",
+    partialErrorTitle: "No se pudieron cargar algunos resultados",
+    partialErrorSections: "No disponible: %{sections}",
     sectionActions: "ACCIONES RÁPIDAS",
     sectionScreens: "PANTALLAS Y FUNCIONES",
     sectionSettings: "AJUSTES Y SEGURIDAD",
