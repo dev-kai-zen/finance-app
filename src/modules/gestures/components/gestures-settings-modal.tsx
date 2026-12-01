@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
+  Keyboard,
   Modal,
   Pressable,
   ScrollView,
@@ -68,6 +69,7 @@ export function GesturesSettingsModal({
 
   const handleClose = useCallback(() => {
     cancelPendingTest();
+    Keyboard.dismiss();
     onClose();
   }, [cancelPendingTest, onClose]);
 
@@ -116,6 +118,7 @@ export function GesturesSettingsModal({
             <Pressable
               accessibilityLabel={t("common.close", { defaultValue: "Close" })}
               accessibilityRole="button"
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               onPress={handleClose}
               style={({ pressed }) => [
                 styles.closeButton,
@@ -321,6 +324,7 @@ function createStyles(theme: AppTheme) {
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-between",
+      gap: 12,
       paddingHorizontal: 20,
       paddingTop: 18,
       paddingBottom: 14,
@@ -328,6 +332,8 @@ function createStyles(theme: AppTheme) {
       borderBottomColor: theme.colors.border,
     },
     headerLeft: {
+      flex: 1,
+      minWidth: 0,
       flexDirection: "row",
       alignItems: "center",
       gap: 10,
@@ -335,19 +341,26 @@ function createStyles(theme: AppTheme) {
     headerIconContainer: {
       width: 34,
       height: 34,
+      flexShrink: 0,
       borderRadius: 10,
       backgroundColor: `${theme.colors.primary}18`,
       alignItems: "center",
       justifyContent: "center",
     },
     title: {
+      flex: 1,
+      flexShrink: 1,
       fontSize: 18,
       fontWeight: "700",
       color: theme.colors.textPrimary,
     },
     closeButton: {
-      padding: 6,
-      borderRadius: 16,
+      minWidth: 44,
+      minHeight: 44,
+      flexShrink: 0,
+      alignItems: "center",
+      justifyContent: "center",
+      borderRadius: 22,
     },
     scrollContent: {
       padding: 16,
@@ -386,12 +399,14 @@ function createStyles(theme: AppTheme) {
     optionIconContainer: {
       width: 36,
       height: 36,
+      flexShrink: 0,
       borderRadius: 10,
       alignItems: "center",
       justifyContent: "center",
     },
     optionTextContainer: {
       flex: 1,
+      minWidth: 0,
       gap: 2,
     },
     optionTitle: {
@@ -407,6 +422,7 @@ function createStyles(theme: AppTheme) {
     radioCircle: {
       width: 22,
       height: 22,
+      flexShrink: 0,
       borderRadius: 11,
       borderWidth: 2,
       borderColor: theme.colors.border,
@@ -421,8 +437,10 @@ function createStyles(theme: AppTheme) {
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "center",
+      minHeight: 44,
       gap: 8,
       marginTop: 8,
+      paddingHorizontal: 14,
       paddingVertical: 12,
       borderRadius: 12,
       borderWidth: 1,
@@ -430,8 +448,10 @@ function createStyles(theme: AppTheme) {
       backgroundColor: `${theme.colors.primary}10`,
     },
     testButtonText: {
+      flexShrink: 1,
       fontSize: 14,
       fontWeight: "600",
+      textAlign: "center",
       color: theme.colors.primary,
     },
     buttonPressed: {

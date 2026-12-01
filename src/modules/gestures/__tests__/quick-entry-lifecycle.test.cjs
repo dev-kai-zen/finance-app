@@ -643,6 +643,7 @@ test("GSQE-F04: GesturesSettingsModal cancels pending 200ms Test timer on double
       path.resolve(__dirname, "../components/gestures-settings-modal.tsx"),
       () => ({
         "react-native": {
+          Keyboard: { dismiss: () => {} },
           Modal: "Modal",
           Pressable: "Pressable",
           ScrollView: "ScrollView",

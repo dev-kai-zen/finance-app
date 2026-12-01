@@ -393,49 +393,54 @@ function GeneralSearchModalContent({
         >
           {/* Header Search Box */}
           <View style={styles.searchBarContainer}>
-            <View style={styles.searchIconContainer}>
-              <Search color={theme.colors.primary} size={20} />
+            <View style={styles.searchInputGroup}>
+              <View style={styles.searchIconContainer}>
+                <Search color={theme.colors.primary} size={20} />
+              </View>
+              <TextInput
+                accessibilityLabel={t("search.searchPlaceholder")}
+                autoCapitalize="none"
+                autoCorrect={false}
+                autoFocus
+                clearButtonMode="while-editing"
+                multiline={false}
+                numberOfLines={1}
+                onChangeText={setSearchQuery}
+                placeholder={t("search.searchPlaceholder")}
+                placeholderTextColor={theme.colors.textMuted}
+                returnKeyType="search"
+                style={styles.searchInput}
+                value={searchQuery}
+              />
+              {searchQuery.length > 0 ? (
+                <Pressable
+                  accessibilityLabel={t("search.clearSearch")}
+                  accessibilityRole="button"
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  onPress={() => setSearchQuery("")}
+                  style={({ pressed }) => [
+                    styles.clearButton,
+                    pressed && styles.clearButtonPressed,
+                  ]}
+                >
+                  <X color={theme.colors.textMuted} size={16} />
+                </Pressable>
+              ) : null}
             </View>
-            <TextInput
-              accessibilityLabel={t("search.searchPlaceholder")}
-              autoCapitalize="none"
-              autoCorrect={false}
-              autoFocus
-              clearButtonMode="while-editing"
-              multiline={false}
-              numberOfLines={1}
-              onChangeText={setSearchQuery}
-              placeholder={t("search.searchPlaceholder")}
-              placeholderTextColor={theme.colors.textMuted}
-              returnKeyType="search"
-              style={styles.searchInput}
-              value={searchQuery}
-            />
-            {searchQuery.length > 0 ? (
-              <Pressable
-                accessibilityLabel={t("search.clearSearch")}
-                accessibilityRole="button"
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                onPress={() => setSearchQuery("")}
-                style={({ pressed }) => [
-                  styles.clearButton,
-                  pressed && styles.clearButtonPressed,
-                ]}
-              >
-                <X color={theme.colors.textMuted} size={16} />
-              </Pressable>
-            ) : null}
 
             <Pressable
               accessibilityLabel={t("common.cancel")}
               accessibilityRole="button"
+              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
               onPress={handleClose}
               style={({ pressed }) => [
                 styles.cancelButton,
                 pressed && styles.cancelButtonPressed,
               ]}
             >
-              <Text style={styles.cancelButtonText}>{t("common.cancel")}</Text>
+              <Text numberOfLines={1} style={styles.cancelButtonText}>
+                {t("common.cancel")}
+              </Text>
             </Pressable>
           </View>
 
@@ -581,9 +586,18 @@ function createStyles(theme: AppTheme) {
       alignItems: "center",
       borderBottomColor: theme.colors.border,
       borderBottomWidth: 1,
+      columnGap: theme.spacing.xs,
       flexDirection: "row",
+      flexWrap: "wrap",
       paddingHorizontal: theme.spacing.md,
       paddingVertical: theme.spacing.sm,
+      rowGap: theme.spacing.xs,
+    },
+    searchInputGroup: {
+      alignItems: "center",
+      flex: 1,
+      flexDirection: "row",
+      minWidth: 160,
     },
     searchIconContainer: {
       alignItems: "center",
@@ -595,24 +609,32 @@ function createStyles(theme: AppTheme) {
       color: theme.colors.textPrimary,
       flex: 1,
       fontSize: 16,
-      height: 44,
+      minHeight: 44,
+      minWidth: 0,
       paddingHorizontal: theme.spacing.xs,
+      paddingVertical: 8,
     },
     clearButton: {
       alignItems: "center",
       borderRadius: theme.borderRadius.round,
+      flexShrink: 0,
       height: 28,
       justifyContent: "center",
+      marginLeft: theme.spacing.xs,
       width: 28,
     },
     clearButtonPressed: {
       backgroundColor: theme.colors.surfaceMuted,
     },
     cancelButton: {
+      alignItems: "center",
       borderRadius: theme.borderRadius.small,
-      marginLeft: theme.spacing.xs,
+      flexShrink: 0,
+      justifyContent: "center",
+      minHeight: 44,
+      minWidth: 44,
       paddingHorizontal: theme.spacing.sm,
-      paddingVertical: 6,
+      paddingVertical: 8,
     },
     cancelButtonPressed: {
       opacity: 0.7,
@@ -686,6 +708,8 @@ function createStyles(theme: AppTheme) {
     badgeChip: {
       backgroundColor: theme.colors.surfaceMuted,
       borderRadius: theme.borderRadius.small,
+      flexShrink: 1,
+      maxWidth: "100%",
       paddingHorizontal: 6,
       paddingVertical: 2,
     },
