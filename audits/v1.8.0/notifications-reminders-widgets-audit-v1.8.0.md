@@ -6,7 +6,7 @@
 
 **Working tree:** Clean before investigation. This pass adds only this report.
 
-**Stage:** Remediation in progress (`NW-F01`–`NW-F04` fixed and verified with host regressions; `NW-F05`–`NW-F11` and native acceptance remain open).
+**Stage:** Remediation in progress (`NW-F01`–`NW-F05` fixed and verified with host regressions; `NW-F06`–`NW-F11` and native acceptance remain open).
 
 **Result:** **NOT READY FOR FEATURE SIGN-OFF.** Five failure paths reproduced through production functions with controlled dependencies, and a migration-backed widget probe confirms unbounded history hydration. Existing financial calculations passed the independent fixture. Eleven findings below distinguish executed failures, source-confirmed implementation gaps, and native risks; no stored-ledger corruption or measured frame-rate failure was established.
 
@@ -128,7 +128,7 @@ Fixture inserts seed records directly to exercise reads; it does not establish c
 
 ## 5. Prioritized findings and mandatory four-question gates
 
-`NW-F01`–`NW-F04` are fixed; `NW-F05`–`NW-F11` remain open. P2 means important reliability, access, performance or usability work before feature sign-off; P3 means a smaller interaction issue within a broader surface. No P0/P1 stored-financial-data defect is established. Each recommendation answers AGENTS.md Section 20 before any future production edit.
+`NW-F01`–`NW-F05` are fixed; `NW-F06`–`NW-F11` remain open. P2 means important reliability, access, performance or usability work before feature sign-off; P3 means a smaller interaction issue within a broader surface. No P0/P1 stored-financial-data defect is established. Each recommendation answers AGENTS.md Section 20 before any future production edit.
 
 | ID | Priority / evidence | Finding |
 | --- | --- | --- |
@@ -136,7 +136,7 @@ Fixture inserts seed records directly to exercise reads; it does not establish c
 | NW-F02 | P2 — **[FIXED]** (host regressions added) | Bill, schedule and subscription changes lack immediate general reminder invalidation. |
 | NW-F03 | P2 — **[FIXED]** (reproduced in B; host regressions added) | Failed budget/goal scheduling consumes the retry key. |
 | NW-F04 | P2 — **[FIXED]** (reproduced in C; host regressions added) | Rebuild cancels existing reminders before a failing read, then hides failure. |
-| NW-F05 | P2 — executed D with controlled occurrence provider | Due-window cutoff excludes valid advance reminders inside the alert horizon. |
+| NW-F05 | P2 — **[FIXED]** (reproduced in D; migrated SQLite regressions added) | Due-window cutoff excludes valid advance reminders inside the alert horizon. |
 | NW-F06 | P2 — executed E | Financial-read fallback reuses stale entitlement and undated cached values as live output. |
 | NW-F07 | P2 — executed F and migration-backed G/H | Widget snapshots synchronously hydrate complete ledger history. |
 | NW-F08 | P2 — source-confirmed | Settings query during render, read twice, and perform persistence inside state updaters without recovery. |
@@ -196,12 +196,15 @@ Fixture inserts seed records directly to exercise reads; it does not establish c
    - Surfaced a localized (`en`/`fil`/`es`), non-blocking sync warning banner with a `Retry` button (`size="medium"`) in [reminder-settings-screen.tsx](../../src/modules/notifications/screens/reminder-settings-screen.tsx) via [use-notification-settings.ts](../../src/modules/notifications/hooks/use-notification-settings.ts), keeping local SQLite preference writes immediately saved and offline-first.
    - Added durable host regression suite [reminder-rebuild-preservation.test.cjs](../../src/modules/notifications/__tests__/reminder-rebuild-preservation.test.cjs) (5/5 passing; 70/70 passing across `notifications`, `goals` lifecycle, `subscriptions`, and `widgets` suites; `npx tsc --noEmit` exit 0). Release notes intentionally skipped per user instruction; native OS alarm inspection/delivery remains part of final device sign-off.
 
-### NW-F05 — Advance reminders near the horizon are omitted
+### NW-F05 — P2 [FIXED]: Advance reminders near the horizon are omitted
 
 1. **Problem / executed evidence:** Probe D uses **Dec 1, 2026 00:00**, an occurrence due **Jan 1, 2027 09:00**, and seven-day lead. Its **Dec 25 09:00** alert is inside the 30-day alert horizon, but the coordinator requests occurrences only through **Dec 31 00:00**, so no alert is scheduled. The controlled occurrence provider honors that requested interval; the actual calendar service was source-traced, not substituted with an unbounded catalog.
 2. **Cause / path:** [scheduleTxReminders:35](../../src/modules/notifications/services/schedule-tx-reminders.service.ts#L35) uses the same end date for querying **due dates** and filtering **alert dates**. Calendar previews only include occurrences in their requested due range.
 3. **Smallest reasonable fix:** Extend the due-date query by the maximum allowed selected lead, then retain the original alert-date filter. Use local calendar arithmetic for offsets; avoid extra full-history hydration. This does not require a new scheduler or longer product retention policy.
 4. **Proof / performance:** Real migrated calendar/scheduler fixtures for due day 30/31/37 with lead 0/1/7, year/month boundaries and DST/timezone changes. Assert exact trigger dates and exclusion outside the alert horizon. Query size grows by at most the configured lead window, rather than becoming unbounded.
+5. **Resolution (FIXED — December 1, 2026):**
+   - Updated [schedule-tx-reminders.service.ts](../../src/modules/notifications/services/schedule-tx-reminders.service.ts) to validate and clamp selected `leadDays` against `AVAILABLE_LEAD_DAYS` (max 7 days), compute the 30-day `alertWindowEnd` using DST-safe local calendar day arithmetic, and separate the due-date query window (`queryStartDate` at local start-of-day through `queryEndDate` at local end-of-day `alertWindowEnd + maxLeadDays`) from the strict 30-day alert-date filter (`nowMs < alertTimeMs <= alertWindowEndMs`).
+   - Added real migrated-SQLite regression suite [tx-reminder-horizon.test.cjs](../../src/modules/notifications/__tests__/tx-reminder-horizon.test.cjs) running actual `saveScheduledTransactionInContext`, `getCalendarScheduleOccurrences`, and `scheduleTxReminders` across days 30/31/36/37/38 (including Probe D Dec 1 → Jan 1 / Dec 25 alert), short-month Jan 31 → Mar 3 boundaries, same-day midnight due dates, spring/fall DST transition dates, and out-of-range lead-day clamping (3/3 passing; 53/53 passing across `notifications`, `widgets`, and `get-calendar-schedules-remediation` suites; `npx tsc --noEmit` exit 0). Release notes intentionally skipped per user instruction; on-device timezone/clock acceptance remains part of final device sign-off.
 
 ### NW-F06 — Cache fallback bypasses current access and freshness checks
 

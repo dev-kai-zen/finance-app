@@ -2,6 +2,7 @@ import { Platform } from "react-native";
 import * as Notifications from "expo-notifications";
 import { getCalendarScheduleOccurrences } from "@/modules/scheduled-transactions";
 import {
+  AVAILABLE_LEAD_DAYS,
   NOTIFICATION_CHANNELS,
   NOTIFICATION_IDENTIFIERS,
 } from "../constants/reminder-settings.constants";
@@ -10,8 +11,31 @@ import type {
   ReminderSchedulerResult,
 } from "../types/notification.types";
 
+const ALERT_HORIZON_DAYS = 30;
+const FALLBACK_MAX_LEAD_DAY = 7;
+
 function toErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+function resolveValidLeadDays(leadDays: number[]): number[] {
+  const maxAllowedLeadDay =
+    Array.isArray(AVAILABLE_LEAD_DAYS) && AVAILABLE_LEAD_DAYS.length > 0
+      ? Math.max(...AVAILABLE_LEAD_DAYS)
+      : FALLBACK_MAX_LEAD_DAY;
+
+  const unique = new Set<number>();
+  for (const day of leadDays) {
+    if (
+      typeof day === "number" &&
+      Number.isInteger(day) &&
+      day >= 0 &&
+      day <= maxAllowedLeadDay
+    ) {
+      unique.add(day);
+    }
+  }
+  return Array.from(unique).sort((a, b) => a - b);
 }
 
 export async function cancelScheduledTransactionReminders(
@@ -53,24 +77,61 @@ export async function scheduleTxReminders(
 
   // Step 1: Build desired reminders BEFORE any cancellation so read failures preserve prior alarms.
   const desiredById = new Map<string, Notifications.NotificationRequestInput>();
+  const validLeadDays = resolveValidLeadDays(leadDays);
 
-  if (enabled && leadDays.length > 0) {
+  if (enabled && validLeadDays.length > 0) {
     try {
       const parts = timeString.split(":");
       const hour = Number.parseInt(parts[0] || "9", 10);
       const minute = Number.parseInt(parts[1] || "0", 10);
 
-      const windowEnd = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+      // Use local calendar day arithmetic so 30-day alert horizon does not drift
+      // by +/-1 hour across DST transitions.
+      const alertWindowEnd = new Date(
+        now.getFullYear(),
+        now.getMonth(),
+        now.getDate() + ALERT_HORIZON_DAYS,
+        now.getHours(),
+        now.getMinutes(),
+        now.getSeconds(),
+        now.getMilliseconds(),
+      );
+      const maxLeadDays = validLeadDays[validLeadDays.length - 1] ?? 0;
+
+      // Query from local start-of-day (preserving same-day midnight occurrences for
+      // later same-day reminder times) through local end-of-day + maxLeadDays so
+      // advance reminders falling inside the 30-day alert horizon are never omitted
+      // when their due date falls past day 30.
+      const queryStartDate = new Date(
+        now.getFullYear(),
+        now.getMonth(),
+        now.getDate(),
+        0,
+        0,
+        0,
+        0,
+      );
+      const queryEndDate = new Date(
+        alertWindowEnd.getFullYear(),
+        alertWindowEnd.getMonth(),
+        alertWindowEnd.getDate() + maxLeadDays,
+        23,
+        59,
+        59,
+        999,
+      );
+
       const occurrences = getCalendarScheduleOccurrences({
-        startDate: now,
-        endDate: windowEnd,
+        startDate: queryStartDate,
+        endDate: queryEndDate,
       });
 
       const activeOccurrences = occurrences.filter(
         (occ) => occ.status === "upcoming" || occ.status === "due",
       );
 
-      const windowEndMs = windowEnd.getTime();
+      const nowMs = now.getTime();
+      const alertWindowEndMs = alertWindowEnd.getTime();
 
       for (const occ of activeOccurrences) {
         const targetDate = occ.effectiveDueAt ?? occ.nominalDueAt;
@@ -78,7 +139,7 @@ export async function scheduleTxReminders(
         const dueMonth = targetDate.getMonth();
         const dueDay = targetDate.getDate();
 
-        for (const offset of leadDays) {
+        for (const offset of validLeadDays) {
           const alertDate = new Date(
             dueYear,
             dueMonth,
@@ -90,7 +151,7 @@ export async function scheduleTxReminders(
           );
 
           const alertTimeMs = alertDate.getTime();
-          if (alertTimeMs <= now.getTime() || alertTimeMs > windowEndMs) {
+          if (alertTimeMs <= nowMs || alertTimeMs > alertWindowEndMs) {
             continue;
           }
 
