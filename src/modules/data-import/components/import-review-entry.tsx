@@ -113,21 +113,21 @@ export function ImportReviewEntry({ row, state, wide = false, onUnlockPro }: { r
   return <View style={{ padding: theme.spacing.md, gap: theme.spacing.sm, backgroundColor: theme.colors.surface, borderWidth: 1,
     borderColor: group === "attention" ? theme.colors.danger : theme.colors.border, borderRadius: wide ? 0 : theme.borderRadius.large }}>
     <View style={{ flexDirection: wide ? "row" : "column", gap: theme.spacing.sm, alignItems: wide ? "center" : "stretch" }}>
-      <Text style={[textStyle, wide && { flex: 1 }]}>{displayDate}</Text>
-      <Text numberOfLines={2} style={[textStyle, { fontWeight: "600" }, wide && { flex: 2 }]}>{displayName}{row.companion ? ` (+${row.companion})` : ""}</Text>
-      <Text style={[textStyle, wide && { flex: 1 }]}>{displayAccountCol}</Text>
-      <View style={wide ? { flex: 1 } : undefined}>
-        <Text style={[textStyle, { fontWeight: "600" }]}>{displayAmount}</Text>
+      <Text style={[textStyle, wide && { flex: 1, minWidth: 0 }]}>{displayDate}</Text>
+      <Text numberOfLines={2} style={[textStyle, { fontWeight: "600" }, wide && { flex: 2, minWidth: 0 }]}>{displayName}{row.companion ? ` (+${row.companion})` : ""}</Text>
+      <Text style={[textStyle, wide && { flex: 1, minWidth: 0 }]}>{displayAccountCol}</Text>
+      <View style={wide ? { flex: 1, minWidth: 0 } : undefined}>
+        <Text style={[textStyle, { fontWeight: "600", flexShrink: 1 }]}>{displayAmount}</Text>
         {isAccounts ? (
-          <Text style={{ color: theme.colors.textSecondary }}>
-            {t("dataImport.fields.openingBalance")}{plannedAccount?.isArchived ? " · Archived" : ""}
+          <Text style={{ color: theme.colors.textSecondary, flexShrink: 1 }}>
+            {t("dataImport.fields.openingBalance")}{plannedAccount?.isArchived ? ` · ${t("dataImport.ui.archived")}` : ""}
           </Text>
         ) : (
-          (["expense", "income", "transfer"] as const).map((type) => resolved === type ? <Text key={type} style={{ color: theme.colors.textSecondary }}>{t(`dataImport.types.${type}`)}</Text> : null)
+          (["expense", "income", "transfer"] as const).map((type) => resolved === type ? <Text key={type} style={{ color: theme.colors.textSecondary, flexShrink: 1 }}>{t(`dataImport.types.${type}`)}</Text> : null)
         )}
       </View>
-      <View style={wide ? { flex: 1.3 } : undefined}><ImportChip label={label} tone={group} /></View>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: theme.spacing.sm, ...(wide ? { flex: 1.4 } : {}) }}>
+      <View style={wide ? { flex: 1.3, minWidth: 0 } : undefined}><ImportChip label={label} tone={group} /></View>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: theme.spacing.sm, ...(wide ? { flex: 1.4, minWidth: 0 } : {}) }}>
         {row.repeated ? <ImportAction size="small" variant="secondary" label={t("dataImport.ui.details")} onPress={() => setRepeatHelp(true)} /> : <>
           <ImportAction size="small" variant="secondary" label={t("dataImport.wizard.editEntry")} disabled={state.busy} onPress={edit} />
           <ImportAction size="small" variant="secondary" label={t(row.skip ? "dataImport.include" : "dataImport.exclude")} disabled={state.busy} onPress={() => { if (row.skip && resolved === "exclude") edit(); else state.decision(row.number, row.skip ? undefined : "skip"); }} />

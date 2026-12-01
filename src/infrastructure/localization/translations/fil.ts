@@ -171,6 +171,7 @@ export const fil = {
       details: "Mga detalye",
       showDetails: "Ipakita ang mga detalye",
       hideDetails: "Itago ang mga detalye",
+      archived: "Naka-archive",
       repeatHelp:
         "Na-save ang talang ito sa natapos nang import. Hindi ito isasama para hindi madoble, kahit nabura mo na ang orihinal na transaksyon.",
       draftOnly:

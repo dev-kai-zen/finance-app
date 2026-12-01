@@ -166,6 +166,7 @@ export const en = {
       details: "Details",
       showDetails: "Show details",
       hideDetails: "Hide details",
+      archived: "Archived",
       repeatHelp:
         "This entry was saved in a completed earlier import. It will be left out to avoid adding it twice, even if you later deleted the original transaction.",
       draftOnly: "Preview only. Records are saved when you tap Import records.",

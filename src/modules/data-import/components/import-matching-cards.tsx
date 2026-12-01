@@ -142,7 +142,7 @@ export function ImportAccountCard({ name, state }: { name: string; state: Import
             gap: theme.spacing.sm,
           }}>
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: theme.spacing.sm, flexWrap: "wrap" }}>
-              <Text style={{ color: theme.colors.textPrimary, fontWeight: "700", fontSize: 14 }}>
+              <Text style={{ color: theme.colors.textPrimary, fontWeight: "700", fontSize: 14, flexShrink: 1, minWidth: 0 }}>
                 {t("dataImport.wizard.creditCardDetailsTitle")}
               </Text>
               <ImportChip label={t("dataImport.ui.required")} tone="required" />
@@ -251,21 +251,21 @@ export function ImportCategoryCard({ category, state }: { category: ImportState[
         {t("dataImport.wizard.fromYourFile")}
       </Text>
       <View style={{ flexDirection: "row", alignItems: "center", gap: theme.spacing.md, flexWrap: "wrap", marginTop: 2 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap", maxWidth: "100%", flexShrink: 1 }}>
           <Text style={{ fontSize: 13, color: theme.colors.textSecondary }}>
             {t("dataImport.fields.type")}:
           </Text>
-          <View style={{ paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6, backgroundColor: typeBg }}>
-            <Text style={{ fontSize: 12, fontWeight: "600", color: typeColor }}>
+          <View style={{ paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6, backgroundColor: typeBg, maxWidth: "100%" }}>
+            <Text style={{ fontSize: 12, fontWeight: "600", color: typeColor, flexShrink: 1 }}>
               {t(`dataImport.types.${category.type}`)}
             </Text>
           </View>
         </View>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+        <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 6, flexWrap: "wrap", maxWidth: "100%", flexShrink: 1, minWidth: 0 }}>
           <Text style={{ fontSize: 13, color: theme.colors.textSecondary }}>
             {t("dataImport.fields.category")}:
           </Text>
-          <Text style={{ fontSize: 14, fontWeight: "600", color: theme.colors.textPrimary }}>
+          <Text style={{ fontSize: 14, fontWeight: "600", color: theme.colors.textPrimary, flexShrink: 1, minWidth: 0 }}>
             {[category.parent, category.name].filter(Boolean).join(" / ") || t("dataImport.ui.noCategory")}
           </Text>
         </View>

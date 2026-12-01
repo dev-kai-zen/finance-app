@@ -171,6 +171,7 @@ export const es = {
       details: "Detalles",
       showDetails: "Mostrar detalles",
       hideDetails: "Ocultar detalles",
+      archived: "Archivada",
       repeatHelp:
         "Este registro se guard\u00f3 en una importaci\u00f3n anterior completada. Se excluir\u00e1 para evitar duplicados, incluso si eliminaste la transacci\u00f3n original.",
       draftOnly:

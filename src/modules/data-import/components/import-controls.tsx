@@ -16,8 +16,8 @@ import type { ImportOptions, ImportTransactionType } from "../types/import.types
 const CHIP_COLORS = { required: "#B91C1C", optional: "#C2410C", ready: "#15803D", attention: "#B45309", excluded: "#475569" };
 export function ImportChip({ label, tone }: { label: string; tone: keyof typeof CHIP_COLORS }) {
   const theme = useAppTheme();
-  return <View style={{ alignSelf: "flex-start", borderRadius: theme.borderRadius.round, backgroundColor: CHIP_COLORS[tone], paddingHorizontal: theme.spacing.sm, paddingVertical: theme.spacing.xs }}>
-    <Text style={{ color: "#FFFFFF", fontSize: theme.typography.fontSize.xs, fontWeight: "700" }}>{label}</Text>
+  return <View style={{ alignSelf: "flex-start", maxWidth: "100%", borderRadius: theme.borderRadius.round, backgroundColor: CHIP_COLORS[tone], paddingHorizontal: theme.spacing.sm, paddingVertical: theme.spacing.xs }}>
+    <Text style={{ color: "#FFFFFF", fontSize: theme.typography.fontSize.xs, fontWeight: "700", flexShrink: 1 }}>{label}</Text>
   </View>;
 }
 export function ImportFieldButton({ label, value, onPress, disabled, hideLabel = false, tone }: {
@@ -31,7 +31,7 @@ export function ImportFieldButton({ label, value, onPress, disabled, hideLabel =
       style={({ pressed }) => ({ minHeight: 48, flexDirection: "row", alignItems: "center", gap: theme.spacing.sm, padding: theme.spacing.md,
         borderWidth: 1, borderColor: tone ? CHIP_COLORS[tone] : disabled ? theme.colors.border : theme.colors.borderStrong, borderRadius: theme.borderRadius.medium,
         backgroundColor: tone ? CHIP_COLORS[tone] : theme.colors.surface, opacity: disabled ? 0.5 : pressed ? 0.8 : 1 })}>
-      <Text style={{ flex: 1, color: tone ? "#FFFFFF" : theme.colors.textPrimary, fontSize: theme.typography.fontSize.base }}>{value}</Text>
+      <Text style={{ flex: 1, minWidth: 0, flexShrink: 1, color: tone ? "#FFFFFF" : theme.colors.textPrimary, fontSize: theme.typography.fontSize.base }}>{value}</Text>
       <ChevronDown color={tone ? "#FFFFFF" : theme.colors.textPrimary} size={18} />
     </Pressable>
   </View>;
@@ -74,16 +74,18 @@ export function ImportSelect({ label, value, items, onChange, disabled, hideLabe
             backgroundColor: value === item.value ? theme.colors.surfaceMuted : theme.colors.surface,
             opacity: item.disabled ? 0.45 : 1,
           }}>
-          <View style={{ flex: 1, gap: 2 }}>
+          <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
             <Text style={{
               color: item.disabled ? theme.colors.textSecondary : theme.colors.textPrimary,
               fontSize: theme.typography.fontSize.base,
               fontWeight: value === item.value ? "600" : "normal",
+              flexShrink: 1,
             }}>{item.label}</Text>
             {!!item.sublabel && <Text style={{
               color: item.disabled ? theme.colors.textMuted : theme.colors.textSecondary,
               fontSize: theme.typography.fontSize.xs,
               fontStyle: "italic",
+              flexShrink: 1,
             }}>{item.sublabel}</Text>}
           </View>
           {value === item.value && <Check size={20} color={theme.colors.primary} />}
@@ -133,7 +135,7 @@ export function ImportTypePicker({ value, onChange, disabled }: { value: string;
       onPress={() => onChange(type)} style={{ flexGrow: 1, minHeight: 48, justifyContent: "center", alignItems: "center", padding: theme.spacing.md,
         borderWidth: 1, borderColor: value === type ? theme.colors.primary : theme.colors.borderStrong, borderRadius: theme.borderRadius.medium,
         backgroundColor: value === type ? theme.colors.primary : theme.colors.surface, opacity: disabled ? 0.5 : 1 }}>
-      <Text style={{ fontWeight: "600", color: value === type ? theme.colors.onPrimary : theme.colors.textPrimary }}>{t(`dataImport.types.${type}`)}</Text>
+      <Text style={{ fontWeight: "600", flexShrink: 1, textAlign: "center", color: value === type ? theme.colors.onPrimary : theme.colors.textPrimary }}>{t(`dataImport.types.${type}`)}</Text>
     </Pressable>)}
   </View>;
 }

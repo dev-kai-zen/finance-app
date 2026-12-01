@@ -69,7 +69,7 @@ import {
   previousImportStep,
   requiredImportColumns,
 } from "../utils/import-wizard";
-import { getCurrencyMinorUnitExponent } from "@/utils/currency";
+import { formatCurrency } from "@/utils/currency";
 
 type Item = {
   key: string;
@@ -132,7 +132,10 @@ export function DataImportScreenContent({
     router = useRouter(),
     navigation = useNavigation(),
     insets = useSafeAreaInsets();
-  const wide = useWindowDimensions().width >= 1000;
+  const { width, fontScale } = useWindowDimensions();
+  const safeFontScale = fontScale || 1;
+  const wide = width >= 1000 && safeFontScale < 1.5;
+  const compactLayout = width < 420 || safeFontScale >= 1.3;
   const workspaceState = useWorkspace().state;
   const personalWorkspace =
     allowOnboarding ||
@@ -222,7 +225,7 @@ export function DataImportScreenContent({
     }
   };
   const money = (amount: number, currency: string) =>
-    `${currency} ${(amount / 10 ** getCurrencyMinorUnitExponent(currency)).toFixed(getCurrencyMinorUnitExponent(currency))}`;
+    formatCurrency(amount, currency);
   const select = (
     label: string,
     value: string,
@@ -355,8 +358,16 @@ export function DataImportScreenContent({
     ];
 
     return (
-      <View key={field} style={styles.mappingRow}>
-        <View style={[styles.mappingName, { gap: theme.spacing.xs }]}>
+      <View
+        key={field}
+        style={[styles.mappingRow, compactLayout && styles.mappingRowCompact]}
+      >
+        <View
+          style={[
+            !compactLayout && styles.mappingName,
+            { gap: theme.spacing.xs },
+          ]}
+        >
           <Text style={styles.label}>{t(`dataImport.fields.${field}`)}</Text>
           {!!formatLabel && <Text style={styles.example}>{formatLabel}</Text>}
           <ImportChip
@@ -372,7 +383,7 @@ export function DataImportScreenContent({
             }
           />
         </View>
-        <View style={styles.mappingValue}>
+        <View style={!compactLayout ? styles.mappingValue : undefined}>
           <ImportSelect
             hideLabel
             label={t(`dataImport.fields.${field}`)}
@@ -629,7 +640,7 @@ export function DataImportScreenContent({
       <View style={styles.card}>
         <Text style={styles.label}>{batch.fileName}</Text>
         <Text style={styles.body}>
-          {batch.createdAt.toLocaleString()} | {batch.source}
+          {batch.createdAt.toLocaleString(activeLanguage.code)} | {batch.source}
         </Text>
         {bullet(
           t("dataImport.counts", {
@@ -729,7 +740,10 @@ export function DataImportScreenContent({
             ))}
           </View>
           <View style={styles.titleRow}>
-            <Text accessibilityRole="header" style={styles.heading}>
+            <Text
+              accessibilityRole="header"
+              style={[styles.heading, { flex: 1, minWidth: 0 }]}
+            >
               {t(`dataImport.wizard.${stage}Title`)}
             </Text>
             <HelpIconButton
@@ -990,14 +1004,16 @@ export function DataImportScreenContent({
                 onPress={() => setHelp("mapping")}
               />
             </View>
-            <View style={styles.mappingRow}>
-              <Text style={[styles.label, styles.mappingName]}>
-                {t("dataImport.wizard.appColumn")}
-              </Text>
-              <Text style={[styles.label, styles.mappingValue]}>
-                {t("dataImport.wizard.fileColumn")}
-              </Text>
-            </View>
+            {!compactLayout && (
+              <View style={styles.mappingRow}>
+                <Text style={[styles.label, styles.mappingName]}>
+                  {t("dataImport.wizard.appColumn")}
+                </Text>
+                <Text style={[styles.label, styles.mappingValue]}>
+                  {t("dataImport.wizard.fileColumn")}
+                </Text>
+              </View>
+            )}
             {basicFields.map(columnRow)}
             {state.options.columns.account === undefined && (
               <>
@@ -1140,7 +1156,7 @@ export function DataImportScreenContent({
                   }}
                   style={{
                     flex: 1,
-                    minWidth: 90,
+                    minWidth: safeFontScale >= 1.3 ? 130 : 100,
                     minHeight: 72,
                     padding: theme.spacing.sm,
                     gap: theme.spacing.sm,
@@ -1185,15 +1201,18 @@ export function DataImportScreenContent({
               {(["date", "name", "account", "amount"] as const).map((field) => (
                 <Text
                   key={field}
-                  style={[styles.label, { flex: field === "name" ? 2 : 1 }]}
+                  style={[
+                    styles.label,
+                    { flex: field === "name" ? 2 : 1, minWidth: 0 },
+                  ]}
                 >
                   {t(`dataImport.fields.${field}`)}
                 </Text>
               ))}
-              <Text style={[styles.label, { flex: 1.3 }]}>
+              <Text style={[styles.label, { flex: 1.3, minWidth: 0 }]}>
                 {t("dataImport.ui.status")}
               </Text>
-              <View style={{ flex: 1.4 }} />
+              <View style={{ flex: 1.4, minWidth: 0 }} />
             </View>
           )}
         </>
@@ -1671,6 +1690,11 @@ function createStyles(theme: AppTheme) {
       paddingVertical: theme.spacing.sm,
       borderBottomWidth: 1,
       borderColor: theme.colors.border,
+    },
+    mappingRowCompact: {
+      flexDirection: "column",
+      alignItems: "stretch",
+      gap: theme.spacing.sm,
     },
     mappingName: { flex: 1, minWidth: 0 },
     mappingValue: { flex: 1.4, minWidth: 0 },
