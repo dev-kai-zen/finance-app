@@ -28,3 +28,18 @@ export interface NotificationPayloadData {
   url?: string;
   metadata?: Record<string, unknown>;
 }
+
+export interface ReminderSchedulerResult {
+  ok: boolean;
+  scheduledCount: number;
+  cancelledCount: number;
+  failedCount: number;
+  error?: string;
+}
+
+export interface ReminderSyncStatus {
+  ok: boolean;
+  failedDomains: string[];
+  error?: string;
+  updatedAt: number;
+}

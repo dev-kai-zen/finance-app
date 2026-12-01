@@ -6,7 +6,7 @@
 
 **Working tree:** Clean before investigation. This pass adds only this report.
 
-**Stage:** Remediation in progress (`NW-F01`–`NW-F03` fixed and verified with host regressions; `NW-F04`–`NW-F11` and native acceptance remain open).
+**Stage:** Remediation in progress (`NW-F01`–`NW-F04` fixed and verified with host regressions; `NW-F05`–`NW-F11` and native acceptance remain open).
 
 **Result:** **NOT READY FOR FEATURE SIGN-OFF.** Five failure paths reproduced through production functions with controlled dependencies, and a migration-backed widget probe confirms unbounded history hydration. Existing financial calculations passed the independent fixture. Eleven findings below distinguish executed failures, source-confirmed implementation gaps, and native risks; no stored-ledger corruption or measured frame-rate failure was established.
 
@@ -128,14 +128,14 @@ Fixture inserts seed records directly to exercise reads; it does not establish c
 
 ## 5. Prioritized findings and mandatory four-question gates
 
-`NW-F01`–`NW-F03` are fixed; `NW-F04`–`NW-F11` remain open. P2 means important reliability, access, performance or usability work before feature sign-off; P3 means a smaller interaction issue within a broader surface. No P0/P1 stored-financial-data defect is established. Each recommendation answers AGENTS.md Section 20 before any future production edit.
+`NW-F01`–`NW-F04` are fixed; `NW-F05`–`NW-F11` remain open. P2 means important reliability, access, performance or usability work before feature sign-off; P3 means a smaller interaction issue within a broader surface. No P0/P1 stored-financial-data defect is established. Each recommendation answers AGENTS.md Section 20 before any future production edit.
 
 | ID | Priority / evidence | Finding |
 | --- | --- | --- |
 | NW-F01 | P2 — **[FIXED]** (reproduced in A; host regressions added) | Active reminder synchronization drops later settings changes. |
 | NW-F02 | P2 — **[FIXED]** (host regressions added) | Bill, schedule and subscription changes lack immediate general reminder invalidation. |
 | NW-F03 | P2 — **[FIXED]** (reproduced in B; host regressions added) | Failed budget/goal scheduling consumes the retry key. |
-| NW-F04 | P2 — executed C | Rebuild cancels existing reminders before a failing read, then hides failure. |
+| NW-F04 | P2 — **[FIXED]** (reproduced in C; host regressions added) | Rebuild cancels existing reminders before a failing read, then hides failure. |
 | NW-F05 | P2 — executed D with controlled occurrence provider | Due-window cutoff excludes valid advance reminders inside the alert horizon. |
 | NW-F06 | P2 — executed E | Financial-read fallback reuses stale entitlement and undated cached values as live output. |
 | NW-F07 | P2 — executed F and migration-backed G/H | Widget snapshots synchronously hydrate complete ledger history. |
@@ -182,12 +182,19 @@ Fixture inserts seed records directly to exercise reads; it does not establish c
    - Preserved `BUD-F04`, `BUD-F10` (period/sibling deduplication), and `GOAL-F12` (paused/completed goal exclusion) with zero new imports or SQLite queries; durable cross-restart receipt policy remains tracked independently under `Q-NW04`.
    - Added durable host regression suite [instant-alert-retry.test.cjs](../../src/modules/notifications/__tests__/instant-alert-retry.test.cjs) (5/5 passing; 45/45 passing across `notifications`, `goals` lifecycle, and `widgets` suites; `npx tsc --noEmit` exit 0). Release notes intentionally skipped per user instruction; native delivery acceptance remains part of final device sign-off.
 
-### NW-F04 — Rebuild failure erases previously queued reminders
+### NW-F04 — P2 [FIXED]: Rebuild failure erases previously queued reminders
 
 1. **Problem / executed evidence:** Probe C starts with one card reminder, injects a monitoring read error and invokes actual `scheduleBillReminders`. The old reminder is cancelled, **zero remain**, and the function resolves instead of rejecting or returning a failed outcome.
 2. **Cause / path:** [Bill cancellation:20](../../src/modules/notifications/services/schedule-bill-reminders.service.ts#L20) precedes [monitoring read:35](../../src/modules/notifications/services/schedule-bill-reminders.service.ts#L35). Scheduled transactions, goals and subscriptions use the same cancel-before-read pattern. A failure halfway through new scheduling can also leave a partial set. Native queues cannot be made atomic with a SQLite transaction.
 3. **Smallest reasonable fix:** Build/validate the desired snapshot before destructive cancellation; reconcile identifiers with an explicit recoverable result and retry. Disabling/removing a reminder must still cancel it. Expose a truthful warning when scheduling fails, while keeping committed settings/finances successful. Prefer a focused change in current schedulers over a new general job platform.
 4. **Proof / performance:** Inject read, list, cancel and nth-schedule failures; inspect retained/new identifiers and successful retry. Cover deliberate disable/delete, not just preservation of obsolete reminders. Diffing a single fetched OS inventory can reduce repeated bridge enumeration; any preservation policy must be tested against stale deleted obligations.
+5. **Resolution (FIXED — December 1, 2026):**
+   - Added explicit structured return types (`ReminderSchedulerResult`, `ReminderSyncStatus`, `ReminderSyncResult`) in [notification.types.ts](../../src/modules/notifications/types/notification.types.ts) and [sync-all-reminders.service.ts](../../src/modules/notifications/services/sync-all-reminders.service.ts).
+   - Refactored all four prefix-based schedulers ([schedule-bill-reminders.service.ts](../../src/modules/notifications/services/schedule-bill-reminders.service.ts), [schedule-tx-reminders.service.ts](../../src/modules/notifications/services/schedule-tx-reminders.service.ts), [schedule-goal-reminders.service.ts](../../src/modules/notifications/services/schedule-goal-reminders.service.ts), and [schedule-sub-reminders.service.ts](../../src/modules/subscriptions/services/schedule-sub-reminders.service.ts)) to build the desired `Map<id, request>` **before** any cancellation, upsert desired notifications with per-item error isolation, and cancel only obsolete prefix IDs absent from `desiredById` (still cancelling all matching IDs when disabled or deleted).
+   - Refactored single-ID schedulers ([schedule-daily-reminder.service.ts](../../src/modules/notifications/services/schedule-daily-reminder.service.ts) and [schedule-monthly-summary.service.ts](../../src/modules/notifications/services/schedule-monthly-summary.service.ts)) to upsert directly by identifier when enabled (preserving prior alarms on scheduling failure) and cancel only when disabled.
+   - Updated [sync-all-reminders.service.ts](../../src/modules/notifications/services/sync-all-reminders.service.ts) to fetch the OS scheduled-notification inventory **once** per pass (cutting 4 bridge enumerations to 1), aggregate per-domain failures into `ReminderSyncResult` and `getLastReminderSyncStatus()` / `subscribeToReminderSyncStatus()`, and clear warnings upon successful retry or database replacement.
+   - Surfaced a localized (`en`/`fil`/`es`), non-blocking sync warning banner with a `Retry` button (`size="medium"`) in [reminder-settings-screen.tsx](../../src/modules/notifications/screens/reminder-settings-screen.tsx) via [use-notification-settings.ts](../../src/modules/notifications/hooks/use-notification-settings.ts), keeping local SQLite preference writes immediately saved and offline-first.
+   - Added durable host regression suite [reminder-rebuild-preservation.test.cjs](../../src/modules/notifications/__tests__/reminder-rebuild-preservation.test.cjs) (5/5 passing; 70/70 passing across `notifications`, `goals` lifecycle, `subscriptions`, and `widgets` suites; `npx tsc --noEmit` exit 0). Release notes intentionally skipped per user instruction; native OS alarm inspection/delivery remains part of final device sign-off.
 
 ### NW-F05 — Advance reminders near the horizon are omitted
 

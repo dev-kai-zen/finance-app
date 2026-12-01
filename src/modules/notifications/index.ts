@@ -34,13 +34,27 @@ export const invalidateReminderDomains = deferFunction(
     require("./services/sync-all-reminders.service").invalidateReminderDomains,
 ) as typeof import("./services/sync-all-reminders.service").invalidateReminderDomains;
 
+export const getLastReminderSyncStatus = deferFunction(
+  () =>
+    require("./services/sync-all-reminders.service").getLastReminderSyncStatus,
+) as typeof import("./services/sync-all-reminders.service").getLastReminderSyncStatus;
+
+export const subscribeToReminderSyncStatus = deferFunction(
+  () =>
+    require("./services/sync-all-reminders.service")
+      .subscribeToReminderSyncStatus,
+) as typeof import("./services/sync-all-reminders.service").subscribeToReminderSyncStatus;
+
 export const cancelScheduledTransactionReminders = deferFunction(
   () =>
     require("./services/schedule-tx-reminders.service")
       .cancelScheduledTransactionReminders,
 ) as typeof import("./services/schedule-tx-reminders.service").cancelScheduledTransactionReminders;
 
-export type { ReminderSyncDomain } from "./services/sync-all-reminders.service";
+export type {
+  ReminderSyncDomain,
+  ReminderSyncResult,
+} from "./services/sync-all-reminders.service";
 
 export const sendTestNotification = deferFunction(
   () => require("./services/send-test-notification.service").sendTestNotification,
@@ -101,7 +115,9 @@ export const saveReminderSettings = deferFunction(
 export type {
   NotificationChannelId,
   NotificationPayloadData,
+  ReminderSchedulerResult,
   ReminderSettings,
+  ReminderSyncStatus,
 } from "./types/notification.types";
 
 export {

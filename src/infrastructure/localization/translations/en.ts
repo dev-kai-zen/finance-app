@@ -925,6 +925,9 @@ export const en = {
     remindersTitle: "Reminders",
     remindersDescription: "Daily logging and due bill reminders",
     remindersAccessibility: "Configure reminder settings",
+    remindersSyncFailedTitle: "Some Reminders Could Not Be Updated",
+    remindersSyncFailedSubtitle:
+      "Your preferences were saved locally, but device notifications could not be fully scheduled. Tap Retry to try again.",
     widgetsTitle: "Home Screen Widgets",
     widgetsDescription:
       "Add quick actions and money insights to your home screen",

@@ -1,20 +1,45 @@
 import { useCallback, useEffect, useState } from "react";
 import { getReminderSettings } from "../repositories/reminder-settings.repository";
 import { persistReminderSettings } from "../services/persist-reminder-settings.service";
-import { syncAllReminders } from "../services/sync-all-reminders.service";
+import {
+  getLastReminderSyncStatus,
+  subscribeToReminderSyncStatus,
+  syncAllReminders,
+} from "../services/sync-all-reminders.service";
 import {
   checkNotificationPermissions,
   requestNotificationPermissions,
 } from "../services/notification-permissions.service";
-import type { ReminderSettings } from "../types/notification.types";
+import type {
+  ReminderSettings,
+  ReminderSyncStatus,
+} from "../types/notification.types";
 
 export function useNotificationSettings() {
   const [settings, setSettings] = useState<ReminderSettings>(() =>
     getReminderSettings(),
   );
+  const [syncStatus, setSyncStatus] = useState<ReminderSyncStatus>(() =>
+    getLastReminderSyncStatus(),
+  );
+  const [isRetryingSync, setIsRetryingSync] = useState(false);
 
   useEffect(() => {
     setSettings(getReminderSettings());
+    setSyncStatus(getLastReminderSyncStatus());
+    return subscribeToReminderSyncStatus((nextStatus) => {
+      setSyncStatus(nextStatus);
+    });
+  }, []);
+
+  const retryReminderSync = useCallback(async () => {
+    setIsRetryingSync(true);
+    try {
+      const result = await syncAllReminders();
+      return result.ok;
+    } finally {
+      setIsRetryingSync(false);
+    }
   }, []);
 
   const updateSetting = useCallback(
@@ -84,5 +109,9 @@ export function useNotificationSettings() {
     settings,
     updateSetting,
     toggleLeadDay,
+    syncStatus,
+    syncWarning: !syncStatus.ok,
+    isRetryingSync,
+    retryReminderSync,
   };
 }

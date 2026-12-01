@@ -1,7 +1,12 @@
 import { Platform } from "react-native";
+import * as Notifications from "expo-notifications";
 import { subscribeToDatabaseReplacement } from "@/infrastructure/database/database-replacement";
 import { getReminderSettings } from "../repositories/reminder-settings.repository";
-import type { ReminderSettings } from "../types/notification.types";
+import type {
+  ReminderSchedulerResult,
+  ReminderSettings,
+  ReminderSyncStatus,
+} from "../types/notification.types";
 import {
   checkAndNotifyCreditLimit,
   checkAndNotifyGoalMilestones,
@@ -26,6 +31,13 @@ export type ReminderSyncDomain =
   | "goals"
   | "subscriptions"
   | "instantAlerts";
+
+export interface ReminderSyncResult {
+  ok: boolean;
+  skipped?: "unsupported_platform" | "no_permission" | "stale_generation";
+  failedDomains: ReminderSyncDomain[];
+  error?: string;
+}
 
 export const ALL_REMINDER_SYNC_DOMAINS: readonly ReminderSyncDomain[] = [
   "daily",
@@ -84,7 +96,9 @@ function isDatabaseClosedError(error: unknown): boolean {
   );
 }
 
-let activeSyncPromise: Promise<void> | null = null;
+type ReminderSyncStatusListener = (status: ReminderSyncStatus) => void;
+
+let activeSyncPromise: Promise<ReminderSyncResult> | null = null;
 let hasPendingSync = false;
 const pendingDomains = new Set<ReminderSyncDomain>();
 let pendingProvidedSettings: ReminderSettings | undefined;
@@ -94,6 +108,37 @@ let syncGeneration = 0;
 let invalidationTimer: ReturnType<typeof setTimeout> | null = null;
 const debouncedDomains = new Set<ReminderSyncDomain>();
 let debouncedGeneration = 0;
+
+let lastSyncStatus: ReminderSyncStatus = {
+  ok: true,
+  failedDomains: [],
+  updatedAt: 0,
+};
+const syncStatusListeners = new Set<ReminderSyncStatusListener>();
+
+function emitSyncStatus(next: ReminderSyncStatus): void {
+  lastSyncStatus = next;
+  syncStatusListeners.forEach((listener) => {
+    try {
+      listener(next);
+    } catch {
+      // Ignore subscriber errors
+    }
+  });
+}
+
+export function getLastReminderSyncStatus(): ReminderSyncStatus {
+  return lastSyncStatus;
+}
+
+export function subscribeToReminderSyncStatus(
+  listener: ReminderSyncStatusListener,
+): () => void {
+  syncStatusListeners.add(listener);
+  return () => {
+    syncStatusListeners.delete(listener);
+  };
+}
 
 function clearDebouncedInvalidation(): void {
   if (invalidationTimer) {
@@ -110,29 +155,75 @@ export function invalidateReminderSync(): void {
   pendingDomains.clear();
   pendingProvidedSettings = undefined;
   pendingNow = undefined;
+  if (!lastSyncStatus.ok || lastSyncStatus.failedDomains.length > 0) {
+    emitSyncStatus({
+      ok: true,
+      failedDomains: [],
+      updatedAt: Date.now(),
+    });
+  }
 }
 
 subscribeToDatabaseReplacement(invalidateReminderSync);
+
+function reconcileSyncStatus(
+  attemptedDomains: ReadonlySet<ReminderSyncDomain>,
+  passResult: ReminderSyncResult,
+): void {
+  if (passResult.skipped) {
+    return;
+  }
+
+  const remainingFailed = new Set<string>(lastSyncStatus.failedDomains);
+  for (const domain of attemptedDomains) {
+    remainingFailed.delete(domain);
+  }
+  for (const failed of passResult.failedDomains) {
+    remainingFailed.add(failed);
+  }
+
+  const failedList = Array.from(remainingFailed);
+  const nextOk = failedList.length === 0;
+  const nextError = nextOk
+    ? undefined
+    : (passResult.error ?? lastSyncStatus.error);
+
+  if (
+    nextOk !== lastSyncStatus.ok ||
+    nextError !== lastSyncStatus.error ||
+    failedList.join(",") !== lastSyncStatus.failedDomains.join(",")
+  ) {
+    emitSyncStatus({
+      ok: nextOk,
+      failedDomains: failedList,
+      error: nextError,
+      updatedAt: Date.now(),
+    });
+  }
+}
 
 async function runSingleReminderSyncPass(
   domains: ReadonlySet<ReminderSyncDomain>,
   providedSettings: ReminderSettings | undefined,
   now: Date | undefined,
   runGeneration: number,
-): Promise<void> {
+): Promise<ReminderSyncResult> {
   if (domains.size === 0) {
-    return;
+    return { ok: true, failedDomains: [] };
   }
 
   configureNotificationHandler();
   await ensureNotificationChannels();
   if (runGeneration !== syncGeneration) {
-    return;
+    return { ok: true, skipped: "stale_generation", failedDomains: [] };
   }
 
   const hasPermission = await checkNotificationPermissions();
-  if (runGeneration !== syncGeneration || !hasPermission) {
-    return;
+  if (runGeneration !== syncGeneration) {
+    return { ok: true, skipped: "stale_generation", failedDomains: [] };
+  }
+  if (!hasPermission) {
+    return { ok: true, skipped: "no_permission", failedDomains: [] };
   }
 
   const needsSettings =
@@ -147,64 +238,142 @@ async function runSingleReminderSyncPass(
     : undefined;
   const effectiveNow = now ?? new Date();
 
-  const tasks: Promise<void>[] = [];
+  const needsInventory =
+    domains.has("creditCards") ||
+    domains.has("scheduledTransactions") ||
+    domains.has("goals") ||
+    domains.has("subscriptions");
+
+  // Fetch the OS scheduled notification inventory once per sync pass and share
+  // it across prefix-based schedulers to avoid repeated bridge enumeration.
+  let sharedExistingScheduled:
+    | readonly Notifications.NotificationRequest[]
+    | undefined;
+  if (
+    needsInventory &&
+    typeof Notifications.getAllScheduledNotificationsAsync === "function"
+  ) {
+    try {
+      sharedExistingScheduled =
+        await Notifications.getAllScheduledNotificationsAsync();
+    } catch {
+      // Leave undefined so individual schedulers attempt/report list failures truthfully.
+      sharedExistingScheduled = undefined;
+    }
+    if (runGeneration !== syncGeneration) {
+      return { ok: true, skipped: "stale_generation", failedDomains: [] };
+    }
+  }
+
+  const taskEntries: {
+    domain: ReminderSyncDomain;
+    promise: Promise<ReminderSchedulerResult | void>;
+  }[] = [];
 
   if (domains.has("daily") && currentSettings) {
-    tasks.push(
-      scheduleDailyReminder(
+    taskEntries.push({
+      domain: "daily",
+      promise: scheduleDailyReminder(
         currentSettings.dailyReminderEnabled,
         currentSettings.dailyReminderTime,
       ),
-    );
+    });
   }
   if (domains.has("monthly") && currentSettings) {
-    tasks.push(
-      scheduleMonthlySummary(
+    taskEntries.push({
+      domain: "monthly",
+      promise: scheduleMonthlySummary(
         currentSettings.monthlySummaryReminderEnabled,
         currentSettings.monthlySummaryReminderTime,
         effectiveNow,
       ),
-    );
+    });
   }
   if (domains.has("creditCards") && currentSettings) {
-    tasks.push(
-      scheduleBillReminders(
+    taskEntries.push({
+      domain: "creditCards",
+      promise: scheduleBillReminders(
         currentSettings.creditCardsReminderEnabled,
         currentSettings.creditCardsReminderTime,
         currentSettings.creditCardsLeadDays,
         effectiveNow,
+        sharedExistingScheduled,
       ),
-    );
+    });
   }
   if (domains.has("scheduledTransactions") && currentSettings) {
-    tasks.push(
-      scheduleTxReminders(
+    taskEntries.push({
+      domain: "scheduledTransactions",
+      promise: scheduleTxReminders(
         currentSettings.scheduledTransactionsReminderEnabled,
         currentSettings.scheduledTransactionsReminderTime,
         currentSettings.scheduledTransactionsLeadDays,
         effectiveNow,
+        sharedExistingScheduled,
       ),
-    );
+    });
   }
   if (domains.has("goals") && currentSettings) {
-    tasks.push(
-      scheduleGoalReminders(
+    taskEntries.push({
+      domain: "goals",
+      promise: scheduleGoalReminders(
         currentSettings.savingsGoalAlertsEnabled,
         effectiveNow,
+        sharedExistingScheduled,
       ),
-    );
+    });
   }
   if (domains.has("subscriptions")) {
-    tasks.push(scheduleSubscriptionReminders(effectiveNow));
+    taskEntries.push({
+      domain: "subscriptions",
+      promise: scheduleSubscriptionReminders(
+        effectiveNow,
+        undefined,
+        undefined,
+        sharedExistingScheduled,
+      ),
+    });
   }
   if (domains.has("instantAlerts")) {
-    tasks.push(checkAndNotifyCreditLimit(), checkAndNotifyGoalMilestones());
+    taskEntries.push(
+      { domain: "instantAlerts", promise: checkAndNotifyCreditLimit() },
+      { domain: "instantAlerts", promise: checkAndNotifyGoalMilestones() },
+    );
   }
 
-  await Promise.all(tasks);
+  const settled = await Promise.allSettled(taskEntries.map((entry) => entry.promise));
+  const failedDomainsSet = new Set<ReminderSyncDomain>();
+  let firstError: string | undefined;
+
+  settled.forEach((outcome, index) => {
+    const domain = taskEntries[index].domain;
+    if (outcome.status === "rejected") {
+      failedDomainsSet.add(domain);
+      firstError ??=
+        outcome.reason instanceof Error
+          ? outcome.reason.message
+          : String(outcome.reason);
+      console.warn(`[Notifications] Reminder domain "${domain}" failed:`, outcome.reason);
+      return;
+    }
+
+    const value = outcome.value;
+    if (value && typeof value === "object" && value.ok === false) {
+      failedDomainsSet.add(domain);
+      firstError ??= value.error;
+    }
+  });
+
+  const failedDomains = Array.from(failedDomainsSet);
+  return {
+    ok: failedDomains.length === 0,
+    failedDomains,
+    error: firstError,
+  };
 }
 
-async function drainReminderSyncQueue(): Promise<void> {
+async function drainReminderSyncQueue(): Promise<ReminderSyncResult> {
+  let latestResult: ReminderSyncResult = { ok: true, failedDomains: [] };
   try {
     while (hasPendingSync) {
       const domains = new Set(pendingDomains);
@@ -219,21 +388,34 @@ async function drainReminderSyncQueue(): Promise<void> {
       const runGeneration = syncGeneration;
 
       try {
-        await runSingleReminderSyncPass(
+        latestResult = await runSingleReminderSyncPass(
           domains,
           providedSettings,
           now,
           runGeneration,
         );
+        if (runGeneration === syncGeneration) {
+          reconcileSyncStatus(domains, latestResult);
+        }
       } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
         if (!isDatabaseClosedError(error)) {
           console.warn("[Notifications] Failed to sync all reminders:", error);
+          latestResult = {
+            ok: false,
+            failedDomains: Array.from(domains),
+            error: message,
+          };
+          if (runGeneration === syncGeneration) {
+            reconcileSyncStatus(domains, latestResult);
+          }
         }
       }
     }
   } finally {
     activeSyncPromise = null;
   }
+  return latestResult;
 }
 
 export async function syncReminderDomains(
@@ -242,8 +424,13 @@ export async function syncReminderDomains(
     providedSettings?: ReminderSettings;
     now?: Date;
   },
-): Promise<void> {
-  if (!isNativeNotificationPlatform() || domains.length === 0) return;
+): Promise<ReminderSyncResult> {
+  if (!isNativeNotificationPlatform()) {
+    return { ok: true, skipped: "unsupported_platform", failedDomains: [] };
+  }
+  if (domains.length === 0) {
+    return { ok: true, failedDomains: [] };
+  }
 
   for (const domain of domains) {
     pendingDomains.add(domain);
@@ -295,8 +482,10 @@ export function invalidateReminderDomains(
 export async function syncAllReminders(
   providedSettings?: ReminderSettings,
   now?: Date,
-): Promise<void> {
-  if (!isNativeNotificationPlatform()) return;
+): Promise<ReminderSyncResult> {
+  if (!isNativeNotificationPlatform()) {
+    return { ok: true, skipped: "unsupported_platform", failedDomains: [] };
+  }
 
   clearDebouncedInvalidation();
   return syncReminderDomains(ALL_REMINDER_SYNC_DOMAINS, {

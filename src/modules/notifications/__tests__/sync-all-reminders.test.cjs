@@ -71,6 +71,9 @@ function createHarness(overrides = {}) {
         },
       },
     },
+    "expo-notifications": {
+      getAllScheduledNotificationsAsync: async () => [],
+    },
     "@/infrastructure/database/database-replacement": {
       subscribeToDatabaseReplacement: (listener) => {
         replacementListeners.add(listener);

@@ -49,7 +49,14 @@ export function ReminderSettingsScreen() {
   const { t } = useLocalization();
   const { hasPermission, openSettings, requestPermission } =
     useNotificationPermission();
-  const { settings, toggleLeadDay, updateSetting } = useNotificationSettings();
+  const {
+    settings,
+    toggleLeadDay,
+    updateSetting,
+    syncWarning,
+    isRetryingSync,
+    retryReminderSync,
+  } = useNotificationSettings();
   const { isPro, guardAction, paywallVisible, closePaywall, guardMeta } =
     useProGuard();
 
@@ -201,6 +208,36 @@ export function ReminderSettingsScreen() {
                     }
                   }}
                   size="small"
+                  variant="secondary"
+                />
+              </View>
+            </View>
+          ) : null}
+
+          {/* Sync Failure Warning Banner */}
+          {syncWarning && hasPermission !== false ? (
+            <View style={styles.permissionCard}>
+              <View style={styles.permissionHeader}>
+                <View style={styles.permissionIconBadge}>
+                  <AlertTriangle color={theme.colors.warning} size={20} />
+                </View>
+                <View style={styles.permissionTextContainer}>
+                  <Text style={styles.permissionTitle}>
+                    {t("settings.remindersSyncFailedTitle")}
+                  </Text>
+                  <Text style={styles.permissionSubtitle}>
+                    {t("settings.remindersSyncFailedSubtitle")}
+                  </Text>
+                </View>
+              </View>
+              <View style={styles.permissionButtonRow}>
+                <AppButton
+                  label={t("common.retry")}
+                  loading={isRetryingSync}
+                  onPress={() => {
+                    void retryReminderSync();
+                  }}
+                  size="medium"
                   variant="secondary"
                 />
               </View>

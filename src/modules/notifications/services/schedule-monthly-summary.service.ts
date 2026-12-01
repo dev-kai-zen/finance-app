@@ -4,21 +4,27 @@ import {
   NOTIFICATION_CHANNELS,
   NOTIFICATION_IDENTIFIERS,
 } from "../constants/reminder-settings.constants";
-import type { NotificationPayloadData } from "../types/notification.types";
+import type {
+  NotificationPayloadData,
+  ReminderSchedulerResult,
+} from "../types/notification.types";
 
 export async function scheduleMonthlySummary(
   enabled: boolean,
   timeString: string,
   now = new Date(),
-): Promise<void> {
-  if (Platform.OS === "web") return;
+): Promise<ReminderSchedulerResult> {
+  if (Platform.OS === "web") {
+    return { ok: true, scheduledCount: 0, cancelledCount: 0, failedCount: 0 };
+  }
 
   try {
-    await Notifications.cancelScheduledNotificationAsync(
-      NOTIFICATION_IDENTIFIERS.MONTHLY_SUMMARY,
-    );
-
-    if (!enabled) return;
+    if (!enabled) {
+      await Notifications.cancelScheduledNotificationAsync(
+        NOTIFICATION_IDENTIFIERS.MONTHLY_SUMMARY,
+      );
+      return { ok: true, scheduledCount: 0, cancelledCount: 1, failedCount: 0 };
+    }
 
     const parts = timeString.split(":");
     const hour = Number.parseInt(parts[0] || "10", 10);
@@ -55,6 +61,7 @@ export async function scheduleMonthlySummary(
       url: "/reports",
     };
 
+    // Upsert directly by identifier so scheduling failures keep any prior alarm intact.
     await Notifications.scheduleNotificationAsync({
       identifier: NOTIFICATION_IDENTIFIERS.MONTHLY_SUMMARY,
       content: {
@@ -70,10 +77,18 @@ export async function scheduleMonthlySummary(
         channelId: NOTIFICATION_CHANNELS.REMINDERS.id,
       },
     });
+    return { ok: true, scheduledCount: 1, cancelledCount: 0, failedCount: 0 };
   } catch (error) {
     console.warn(
       "[Notifications] Failed to schedule monthly summary reminder:",
       error,
     );
+    return {
+      ok: false,
+      scheduledCount: 0,
+      cancelledCount: 0,
+      failedCount: 1,
+      error: error instanceof Error ? error.message : String(error),
+    };
   }
 }

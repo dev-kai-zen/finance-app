@@ -944,6 +944,9 @@ export const fil = {
     remindersTitle: "Mga Paalala",
     remindersDescription: "Araw-araw na pag-record at mga paalala sa bayarin",
     remindersAccessibility: "I-configure ang mga paalala",
+    remindersSyncFailedTitle: "Hindi Na-update ang Ilang Paalala",
+    remindersSyncFailedSubtitle:
+      "Na-save na nang lokal ang iyong mga setting, ngunit hindi ganap na naiskedyul ang mga notipikasyon sa device. I-tap ang Subukan muli.",
     widgetsTitle: "Mga Widget sa Home Screen",
     widgetsDescription:
       "Magdagdag ng mabilis na aksyon at buod ng pera sa iyong home screen",

@@ -936,6 +936,9 @@ export const es = {
     remindersTitle: "Recordatorios",
     remindersDescription: "Registro diario y alertas de facturas por vencer",
     remindersAccessibility: "Configurar recordatorios",
+    remindersSyncFailedTitle: "No se pudieron actualizar algunos recordatorios",
+    remindersSyncFailedSubtitle:
+      "Tus preferencias se guardaron localmente, pero no se pudieron programar todas las notificaciones del dispositivo. Toca Reintentar.",
     widgetsTitle: "Widgets de Pantalla de Inicio",
     widgetsDescription:
       "Agrega acciones rápidas y resúmenes de dinero a tu pantalla de inicio",
