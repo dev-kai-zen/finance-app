@@ -51,6 +51,7 @@ export function useDataImport(
     safetyBackupCoverage?: "included" | "legacy-records-only";
   } | null>(null);
   const locked = useRef(false);
+  const sessionGeneration = useRef(0);
   const sourceId = useRef<string | null>(null);
   if (sourceId.current === null) sourceId.current = `data-import-${nextImportHookId++}`;
   const refreshHistory = useCallback(() => {
@@ -88,26 +89,48 @@ export function useDataImport(
     };
     load();
     const unsubscribe = subscribeToDatabaseReplacement(() => {
+      sessionGeneration.current++;
+      locked.current = false;
+      setBusy(false);
+      setError(null);
       setFile(null);
+      setResolved(null);
+      setPreviewError(null);
       setStep("file");
       setResult(null);
       load();
     });
-    return () => { cancel(); unsubscribe(); };
+    return () => {
+      sessionGeneration.current++;
+      cancel();
+      unsubscribe();
+    };
   }, []);
-  const run = async (operation: () => Promise<void>): Promise<boolean> => {
+  const run = async (
+    operation: (isCurrent: () => boolean) => Promise<void>,
+  ): Promise<boolean> => {
     if (locked.current) return false;
+    const generation = sessionGeneration.current;
+    const isCurrent = () => sessionGeneration.current === generation;
     locked.current = true; setBusy(true); setError(null); setSavedTemplate(null);
     try {
       await new Promise<void>((resolve) => setTimeout(resolve, 0));
-      await operation();
-      return true;
+      if (!isCurrent()) return false;
+      await operation(isCurrent);
+      return isCurrent();
     }
     catch (e) {
-      if (!(e instanceof ImportWorkCancelled)) setError(e instanceof ImportValidationError ? e.code : "failed");
+      if (isCurrent() && !(e instanceof ImportWorkCancelled)) {
+        setError(e instanceof ImportValidationError ? e.code : "failed");
+      }
       return false;
     }
-    finally { locked.current = false; setBusy(false); }
+    finally {
+      if (isCurrent()) {
+        locked.current = false;
+        setBusy(false);
+      }
+    }
   };
   const patch = (value: Partial<ImportOptions>) => { if (!locked.current) setOptions((previous) => ({ ...previous, ...value })); };
   const [resolved, setResolved] = useState<{
@@ -122,6 +145,7 @@ export function useDataImport(
   const current = resolved?.file === file && resolved?.options === options && resolved?.catalog === catalog && resolved?.isPro === isPro;
   const preview = current ? resolved.preview : null;
   const [previewError, setPreviewError] = useState<typeof latestInputs.current | null>(null);
+  const [reloadCount, setReloadCount] = useState(0);
   const failed = previewError?.file === file && previewError?.options === options && previewError?.catalog === catalog && previewError?.isPro === isPro;
   const previewPending = Boolean(file && catalog && !current && !failed);
   const latestResolved = useRef(resolved);
@@ -153,24 +177,40 @@ export function useDataImport(
       });
     }, 150);
     return () => { requestId.current++; clearTimeout(timer); cancelScheduled(); };
-  }, [file, options, catalog, isPro]));
-  const matching = () => run(async () => {
+  }, [file, options, catalog, isPro, reloadCount]));
+  const matching = () => run(async (isCurrent) => {
     if (!file || !catalog) return;
     const prepared = await prepareImportMappingsAsync(file.document, options, catalog, {
-      isCancelled: () => latestInputs.current.file !== file || latestInputs.current.options !== options,
+      isCancelled: () => !isCurrent() || latestInputs.current.file !== file || latestInputs.current.options !== options,
     });
+    if (!isCurrent()) return;
     setOptions(prepared); setStep("matching");
   });
   return {
     catalog, history, file, options, step, setStep, busy, loading, error, savedTemplate, result, preview, previewPending,
     analysis: current ? resolved.analysis : null, patch, isPro,
     reload: () =>
-      run(async () => {
-        refresh();
+      run(async (isCurrent) => {
+        try {
+          refresh();
+          if (isCurrent()) {
+            setPreviewError(null);
+            setReloadCount((count) => count + 1);
+          }
+        } catch (e) {
+          if (isCurrent()) {
+            setResolved(null);
+            if (file && catalog) {
+              setPreviewError({ file, options, catalog, isPro });
+            }
+          }
+          throw e;
+        }
       }),
     chooseKind: (kind: ImportKind) => { if (!busy) { setOptions(defaults(kind, defaultCurrency)); setFile(null); } },
-    pick: () => run(async () => {
+    pick: () => run(async (isCurrent) => {
       const picked = await pickImportFile();
+      if (!isCurrent()) return;
       if (picked) {
         refresh();
         setFile(picked);
@@ -190,12 +230,15 @@ export function useDataImport(
         setStep("columns");
       }
     }),
-    template: () => run(() => shareImportTemplate(options.kind)),
-    downloadTemplate: () => run(async () => { setSavedTemplate(await downloadImportTemplate(options.kind)); }),
+    template: () => run(async () => { await shareImportTemplate(options.kind); }),
+    downloadTemplate: () => run(async (isCurrent) => {
+      const saved = await downloadImportTemplate(options.kind);
+      if (isCurrent()) setSavedTemplate(saved);
+    }),
     matching,
     updateRow: async (number: number, cells: string[], corrections?: { accounts?: Record<string, AccountMapping>; categories?: Record<string, string>; defaultAccount?: string; type?: ImportTransactionType }): Promise<boolean> => {
       if (locked.current || !file || !catalog) return false;
-      return await run(async () => {
+      return await run(async (isCurrent) => {
         const previous = options;
         const decisions = { ...previous.decisions };
         const row = preview?.rows.find((r) => r.number === number);
@@ -207,7 +250,8 @@ export function useDataImport(
           categories: { ...previous.categories, ...corrections?.categories },
           defaultAccount: corrections?.defaultAccount ?? previous.defaultAccount,
           rowTypes: corrections?.type ? { ...previous.rowTypes, [number]: corrections.type } : previous.rowTypes,
-        }, catalog, { isCancelled: () => latestInputs.current.file !== file || latestInputs.current.options !== previous });
+        }, catalog, { isCancelled: () => !isCurrent() || latestInputs.current.file !== file || latestInputs.current.options !== previous });
+        if (!isCurrent()) return;
         setOptions(prepared);
       });
     },
@@ -220,7 +264,7 @@ export function useDataImport(
       for (const number of numbers) { if (value) decisions[number] = value; else delete decisions[number]; }
       patch({ decisions });
     },
-    commit: (commitOptions?: { allowRecordsOnlySafetyBackup?: boolean }) => run(async () => {
+    commit: (commitOptions?: { allowRecordsOnlySafetyBackup?: boolean }) => run(async (isCurrent) => {
       if (!file || !preview?.ready) return;
       const saved = await commitImport(
         file.document,
@@ -235,6 +279,7 @@ export function useDataImport(
         },
       );
       DeviceEventEmitter.emit("FINANCE_APP_TRANSACTION_MUTATED", { sourceId: sourceId.current });
+      if (!isCurrent()) return;
       setResult(saved); setStep("done"); setFile(null);
       // Saving succeeded even if refreshing a presentation query subsequently fails.
       try {
