@@ -2,6 +2,7 @@ import {
   ActivityIndicator,
   Modal,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   useWindowDimensions,
@@ -11,6 +12,7 @@ import { AlertTriangle, ArrowDownAZ, RotateCcw, Trash2 } from "lucide-react-nati
 import { isTabletOrDesktop } from "@/constants/layout";
 import type { AppTheme } from "@/constants/theme";
 import { useAppTheme, useThemeStyles } from "@/hooks/use-app-theme";
+import { useLocalization } from "@/infrastructure/localization";
 
 export type ConfirmModalVariant = "destructive" | "restore" | "primary";
 
@@ -27,24 +29,35 @@ export interface ConfirmModalProps {
   onCancel: () => void;
 }
 
-export function ConfirmModal({
+export function ConfirmModal(props: ConfirmModalProps) {
+  if (!props.visible) return null;
+  return <ConfirmModalContent {...props} />;
+}
+
+function ConfirmModalContent({
   visible,
   title,
   message,
   confirmLabel,
-  cancelLabel = "Cancel",
+  cancelLabel,
   variant = "destructive",
   pending = false,
   error,
   onConfirm,
   onCancel,
 }: ConfirmModalProps) {
-  const { width } = useWindowDimensions();
+  const { width, fontScale } = useWindowDimensions();
+  const safeFontScale = fontScale || 1;
   const isDesktop = isTabletOrDesktop(width);
   const theme = useAppTheme();
   const styles = useThemeStyles(createStyles);
-
-  if (!visible) return null;
+  const { t } = useLocalization();
+  const resolvedCancelLabel = cancelLabel ?? t("common.cancel");
+  const stackActions =
+    safeFontScale >= 1.3 ||
+    width < 360 ||
+    confirmLabel.length > 18 ||
+    resolvedCancelLabel.length > 18;
 
   const iconColor =
     variant === "restore"
@@ -76,7 +89,7 @@ export function ConfirmModal({
     >
       <View style={styles.overlay}>
         <Pressable
-          accessibilityLabel="Dismiss confirmation"
+          accessibilityLabel={t("common.close")}
           accessibilityRole="button"
           disabled={pending}
           onPress={onCancel}
@@ -84,40 +97,51 @@ export function ConfirmModal({
         />
 
         <View style={[styles.card, isDesktop && styles.cardDesktop]}>
-          <View
-            style={[
-              styles.iconCircle,
-              { backgroundColor: iconBg, borderColor: iconBorder },
-            ]}
+          <ScrollView
+            bounces={false}
+            contentContainerStyle={styles.bodyContent}
+            showsVerticalScrollIndicator={false}
+            style={styles.bodyScroll}
           >
-            {variant === "restore" ? (
-              <RotateCcw color={iconColor} size={24} />
-            ) : variant === "primary" ? (
-              <ArrowDownAZ color={iconColor} size={24} />
-            ) : (
-              <Trash2 color={iconColor} size={24} />
-            )}
-          </View>
-
-          <Text style={styles.title}>{title}</Text>
-          <Text style={styles.message}>{message}</Text>
-
-          {error ? (
-            <View style={styles.errorBanner}>
-              <AlertTriangle color={theme.colors.danger} size={14} />
-              <Text style={styles.errorText}>{error}</Text>
+            <View
+              style={[
+                styles.iconCircle,
+                { backgroundColor: iconBg, borderColor: iconBorder },
+              ]}
+            >
+              {variant === "restore" ? (
+                <RotateCcw color={iconColor} size={24} />
+              ) : variant === "primary" ? (
+                <ArrowDownAZ color={iconColor} size={24} />
+              ) : (
+                <Trash2 color={iconColor} size={24} />
+              )}
             </View>
-          ) : null}
 
-          <View style={styles.actions}>
+            <Text style={styles.title}>{title}</Text>
+            <Text style={styles.message}>{message}</Text>
+
+            {error ? (
+              <View style={styles.errorBanner}>
+                <AlertTriangle color={theme.colors.danger} size={14} />
+                <Text style={styles.errorText}>{error}</Text>
+              </View>
+            ) : null}
+          </ScrollView>
+
+          <View style={[styles.actions, stackActions && styles.actionsStacked]}>
             <Pressable
-              accessibilityLabel={cancelLabel}
+              accessibilityLabel={resolvedCancelLabel}
               accessibilityRole="button"
               disabled={pending}
               onPress={onCancel}
-              style={[styles.cancelBtn, pending && styles.btnDisabled]}
+              style={[
+                styles.cancelBtn,
+                stackActions ? styles.btnStacked : styles.btnRow,
+                pending && styles.btnDisabled,
+              ]}
             >
-              <Text style={styles.cancelBtnText}>{cancelLabel}</Text>
+              <Text style={styles.cancelBtnText}>{resolvedCancelLabel}</Text>
             </Pressable>
 
             <Pressable
@@ -127,6 +151,7 @@ export function ConfirmModal({
               onPress={onConfirm}
               style={[
                 styles.confirmBtn,
+                stackActions ? styles.btnStacked : styles.btnRow,
                 variant === "restore"
                   ? styles.confirmBtnRestore
                   : variant === "primary"
@@ -174,6 +199,7 @@ function createStyles(theme: AppTheme) {
       borderColor: theme.colors.border,
       borderRadius: theme.borderRadius.large,
       borderWidth: 1,
+      maxHeight: "90%",
       maxWidth: 420,
       paddingHorizontal: theme.spacing.xl,
       paddingTop: theme.spacing.xl,
@@ -183,6 +209,13 @@ function createStyles(theme: AppTheme) {
     },
     cardDesktop: {
       maxWidth: 440,
+    },
+    bodyScroll: {
+      flexGrow: 0,
+      flexShrink: 1,
+    },
+    bodyContent: {
+      paddingBottom: theme.spacing.lg,
     },
     iconCircle: {
       alignItems: "center",
@@ -205,12 +238,23 @@ function createStyles(theme: AppTheme) {
       color: theme.colors.textSecondary,
       fontSize: theme.typography.fontSize.sm,
       lineHeight: theme.typography.lineHeight.sm,
-      marginBottom: theme.spacing.xl,
+      marginBottom: theme.spacing.sm,
       textAlign: "center",
     },
     actions: {
       flexDirection: "row",
       gap: theme.spacing.sm,
+      paddingTop: theme.spacing.xs,
+    },
+    actionsStacked: {
+      flexDirection: "column-reverse",
+    },
+    btnRow: {
+      flex: 1,
+      minWidth: 0,
+    },
+    btnStacked: {
+      width: "100%",
     },
     errorBanner: {
       alignItems: "center",
@@ -220,7 +264,7 @@ function createStyles(theme: AppTheme) {
       borderWidth: 1,
       flexDirection: "row",
       gap: theme.spacing.xs,
-      marginBottom: theme.spacing.md,
+      marginTop: theme.spacing.sm,
       paddingHorizontal: theme.spacing.sm,
       paddingVertical: theme.spacing.xs,
     },
@@ -237,25 +281,27 @@ function createStyles(theme: AppTheme) {
       borderColor: theme.colors.border,
       borderRadius: theme.borderRadius.medium,
       borderWidth: 1,
-      flex: 1,
       justifyContent: "center",
       minHeight: 46,
       paddingHorizontal: theme.spacing.md,
+      paddingVertical: theme.spacing.sm,
     },
     cancelBtnText: {
       color: theme.colors.textPrimary,
+      flexShrink: 1,
       fontSize: theme.typography.fontSize.sm,
       fontWeight: theme.typography.fontWeight.semibold,
+      textAlign: "center",
     },
     confirmBtn: {
       alignItems: "center",
       borderRadius: theme.borderRadius.medium,
-      flex: 1,
       flexDirection: "row",
       gap: theme.spacing.xs,
       justifyContent: "center",
       minHeight: 46,
       paddingHorizontal: theme.spacing.md,
+      paddingVertical: theme.spacing.sm,
     },
     confirmBtnDestructive: {
       backgroundColor: theme.colors.danger,
@@ -268,8 +314,10 @@ function createStyles(theme: AppTheme) {
     },
     confirmBtnText: {
       color: theme.colors.onPrimary,
+      flexShrink: 1,
       fontSize: theme.typography.fontSize.sm,
       fontWeight: theme.typography.fontWeight.bold,
+      textAlign: "center",
     },
     btnDisabled: {
       opacity: 0.6,
