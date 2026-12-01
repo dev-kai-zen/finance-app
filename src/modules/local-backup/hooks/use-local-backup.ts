@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import {
   getAutomaticBackupConfig,
@@ -32,11 +32,20 @@ export interface LocalBackupRecordsOnlyPrompt {
   candidate?: LocalRestoreCandidate;
 }
 
+export interface AutomaticConfigUpdateResult {
+  ok: boolean;
+  config: AutomaticBackupConfig;
+  error?: string;
+}
+
 export function useLocalBackup() {
   const [backups, setBackups] = useState<LocalBackupFile[]>([]);
   const [config, setConfig] = useState<AutomaticBackupConfig>(() =>
     getAutomaticBackupConfig(),
   );
+  const configRef = useRef<AutomaticBackupConfig>(config);
+  const mountedRef = useRef(true);
+  const scheduleBackupRunIdRef = useRef(0);
   const [operation, setOperation] =
     useState<LocalBackupOperation>("loading");
   const [notice, setNotice] = useState<BackupNotice | null>(() =>
@@ -45,10 +54,19 @@ export function useLocalBackup() {
   const [recordsOnlyPrompt, setRecordsOnlyPrompt] =
     useState<LocalBackupRecordsOnlyPrompt | null>(null);
 
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
   const refresh = useCallback(async (): Promise<void> => {
     try {
       setBackups(await listLocalBackupFiles());
-      setConfig(getAutomaticBackupConfig());
+      const nextConfig = getAutomaticBackupConfig();
+      configRef.current = nextConfig;
+      setConfig(nextConfig);
     } catch (error) {
       setNotice({ variant: "error", message: getErrorMessage(error) });
     } finally {
@@ -179,13 +197,57 @@ export function useLocalBackup() {
   );
 
   const updateAutomaticConfig = useCallback(
-    async (nextConfig: AutomaticBackupConfig): Promise<boolean> => {
+    (patch: Partial<AutomaticBackupConfig>): AutomaticConfigUpdateResult => {
+      const nextInput: AutomaticBackupConfig = {
+        ...configRef.current,
+        ...patch,
+      };
       try {
-        await configureAutomaticLocalBackup(nextConfig);
-        setConfig(nextConfig);
-        return true;
-      } catch {
-        return false;
+        const result = configureAutomaticLocalBackup(nextInput);
+        configRef.current = result.config;
+        setConfig(result.config);
+
+        const runId = ++scheduleBackupRunIdRef.current;
+        if (result.initialBackupPromise) {
+          void result.initialBackupPromise
+            .then(async (createdBackup) => {
+              if (
+                !mountedRef.current ||
+                runId !== scheduleBackupRunIdRef.current ||
+                !createdBackup
+              ) {
+                return;
+              }
+              try {
+                const listed = await listLocalBackupFiles();
+                if (mountedRef.current) {
+                  setBackups(listed);
+                }
+              } catch {
+                // Keep saved schedule state intact if background list refresh fails.
+              }
+            })
+            .catch((error: unknown) => {
+              if (
+                !mountedRef.current ||
+                runId !== scheduleBackupRunIdRef.current
+              ) {
+                return;
+              }
+              setNotice({
+                variant: "warning",
+                message: `Your automatic backup schedule was saved, but the initial backup could not be completed. ${getErrorMessage(error)}`,
+              });
+            });
+        }
+
+        return { ok: true, config: result.config };
+      } catch (error) {
+        return {
+          ok: false,
+          config: configRef.current,
+          error: getErrorMessage(error),
+        };
       }
     },
     [],

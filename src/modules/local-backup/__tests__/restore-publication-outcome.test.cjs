@@ -286,6 +286,13 @@ function createRestoreHarness(t, options = {}) {
           },
         ];
       },
+      useRef(initial) {
+        const idx = cursor++;
+        if (!(idx in slots)) {
+          slots[idx] = { current: initial };
+        }
+        return slots[idx];
+      },
       useCallback: (fn) => fn,
       useEffect: () => {},
     };

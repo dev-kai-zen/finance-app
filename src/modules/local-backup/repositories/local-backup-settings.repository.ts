@@ -1,6 +1,6 @@
 import { inArray } from "drizzle-orm";
 
-import { db } from "@/infrastructure/database/client";
+import { db, type DbContext } from "@/infrastructure/database/client";
 import { settings } from "@/infrastructure/database/schema";
 import type { AutomaticBackupConfig } from "@/modules/local-backup/types/backup.types";
 import {
@@ -24,8 +24,22 @@ const AUTOMATIC_BACKUP_KEYS = [
   AUTOMATIC_BACKUP_DAY_OF_MONTH_KEY,
 ];
 
-export function getAutomaticBackupConfig(): AutomaticBackupConfig {
-  const rows = db
+export function normalizeAutomaticBackupConfig(
+  config: AutomaticBackupConfig,
+): AutomaticBackupConfig {
+  return {
+    enabled: Boolean(config.enabled),
+    frequency: normalizeBackupScheduleFrequency(config.frequency),
+    timeOfDay: normalizeBackupScheduleTime(config.timeOfDay),
+    weekday: normalizeBackupScheduleWeekday(config.weekday),
+    dayOfMonth: normalizeBackupScheduleDayOfMonth(config.dayOfMonth),
+  };
+}
+
+export function getAutomaticBackupConfig(
+  context: DbContext = db,
+): AutomaticBackupConfig {
+  const rows = context
     .select({ key: settings.key, value: settings.value })
     .from(settings)
     .where(inArray(settings.key, AUTOMATIC_BACKUP_KEYS))
@@ -49,27 +63,28 @@ export function getAutomaticBackupConfig(): AutomaticBackupConfig {
 
 export function saveAutomaticBackupConfig(
   config: AutomaticBackupConfig,
-): void {
+  context: DbContext = db,
+): AutomaticBackupConfig {
+  const normalized = normalizeAutomaticBackupConfig(config);
   const updatedAt = new Date();
-  const entries = {
-    [AUTOMATIC_BACKUP_ENABLED_KEY]: String(config.enabled),
-    [AUTOMATIC_BACKUP_FREQUENCY_KEY]: config.frequency,
-    [AUTOMATIC_BACKUP_TIME_KEY]: normalizeBackupScheduleTime(config.timeOfDay),
-    [AUTOMATIC_BACKUP_WEEKDAY_KEY]: String(
-      normalizeBackupScheduleWeekday(config.weekday),
-    ),
-    [AUTOMATIC_BACKUP_DAY_OF_MONTH_KEY]: String(
-      normalizeBackupScheduleDayOfMonth(config.dayOfMonth),
-    ),
-  };
+  const entries: [string, string][] = [
+    [AUTOMATIC_BACKUP_ENABLED_KEY, String(normalized.enabled)],
+    [AUTOMATIC_BACKUP_FREQUENCY_KEY, normalized.frequency],
+    [AUTOMATIC_BACKUP_TIME_KEY, normalized.timeOfDay],
+    [AUTOMATIC_BACKUP_WEEKDAY_KEY, String(normalized.weekday)],
+    [AUTOMATIC_BACKUP_DAY_OF_MONTH_KEY, String(normalized.dayOfMonth)],
+  ];
 
-  Object.entries(entries).forEach(([key, value]) => {
-    db.insert(settings)
+  for (const [key, value] of entries) {
+    context
+      .insert(settings)
       .values({ key, value, updatedAt })
       .onConflictDoUpdate({
         target: settings.key,
         set: { value, updatedAt },
       })
       .run();
-  });
+  }
+
+  return normalized;
 }

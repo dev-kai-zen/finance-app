@@ -124,26 +124,23 @@ export function LocalBackupScreen() {
     void backup.restoreBackup(restoreCandidate, null);
   };
 
-  const updateAutomaticSchedule = async (
+  const updateAutomaticSchedule = (
     patch: Partial<AutomaticBackupConfig>,
   ) => {
     if (!isPro) {
       setProModalVisible(true);
       return;
     }
-    const nextConfig = {
-      ...backup.config,
-      ...patch,
-    };
-    const ok = await backup.updateAutomaticConfig(nextConfig);
+    const result = backup.updateAutomaticConfig(patch);
+    const savedConfig = result.config;
     const frequencyLabel =
-      nextConfig.frequency === "daily"
+      savedConfig.frequency === "daily"
         ? "daily"
-        : nextConfig.frequency === "weekly"
+        : savedConfig.frequency === "weekly"
           ? "weekly"
           : "monthly";
 
-    if (ok) {
+    if (result.ok) {
       if (patch.frequency !== undefined) {
         setToastState({
           visible: true,
@@ -154,17 +151,17 @@ export function LocalBackupScreen() {
       } else if (patch.enabled !== undefined) {
         setToastState({
           visible: true,
-          message: patch.enabled
+          message: savedConfig.enabled
             ? "Automatic backups enabled"
             : "Automatic backups turned off",
-          description: patch.enabled
+          description: savedConfig.enabled
             ? `Set to ${frequencyLabel} backups.`
             : undefined,
           variant: "success",
         });
       } else if (patch.weekday !== undefined) {
         const weekdayLabel =
-          BACKUP_SCHEDULE_WEEKDAY_LABELS[nextConfig.weekday] ?? "Sunday";
+          BACKUP_SCHEDULE_WEEKDAY_LABELS[savedConfig.weekday] ?? "Sunday";
         setToastState({
           visible: true,
           message: "Backup schedule updated",
@@ -175,14 +172,14 @@ export function LocalBackupScreen() {
         setToastState({
           visible: true,
           message: "Backup schedule updated",
-          description: `Scheduled monthly on day ${nextConfig.dayOfMonth}.`,
+          description: `Scheduled monthly on day ${savedConfig.dayOfMonth}.`,
           variant: "success",
         });
       } else {
         setToastState({
           visible: true,
           message: "Backup schedule updated",
-          description: `Scheduled for ${formatBackupScheduleTimeDisplay(nextConfig.timeOfDay)}.`,
+          description: `Scheduled for ${formatBackupScheduleTimeDisplay(savedConfig.timeOfDay)}.`,
           variant: "success",
         });
       }
@@ -190,6 +187,7 @@ export function LocalBackupScreen() {
       setToastState({
         visible: true,
         message: "Backup schedule update failed",
+        description: result.error,
         variant: "error",
       });
     }

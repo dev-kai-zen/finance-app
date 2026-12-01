@@ -177,6 +177,9 @@ function createIsolationHarness() {
   };
 
   const settingsRepo = {
+    normalizeAutomaticBackupConfig(next) {
+      return { ...next };
+    },
     getAutomaticBackupConfig() {
       settingsReadCount += 1;
       return { ...config };
@@ -184,6 +187,7 @@ function createIsolationHarness() {
     saveAutomaticBackupConfig(next) {
       config = { ...next };
       events.push(`settings.save:enabled=${next.enabled}`);
+      return { ...config };
     },
   };
 
@@ -269,6 +273,7 @@ function createIsolationHarness() {
   const configureService = loadTs(
     'src/modules/local-backup/services/configure-automatic-local-backup.service.ts',
     {
+      '@/infrastructure/database': databaseModule,
       '@/infrastructure/sync': syncModule,
       '@/modules/local-backup/repositories/local-backup-settings.repository': settingsRepo,
       '@/modules/pro': proModule,
@@ -425,20 +430,20 @@ test('LB-F02: disabling automatic backups mid-flight cancels publication, and re
   await gate.started;
 
   // User turns automatic backups OFF while firstRun is packing.
-  await env.configureService.configureAutomaticLocalBackup({
+  env.configureService.configureAutomaticLocalBackup({
     ...env.config,
     enabled: false,
   });
 
   // Re-enable immediately before firstRun settles to verify coalescing does not return stale null.
-  const reEnablePromise = env.configureService.configureAutomaticLocalBackup({
+  const reEnabled = env.configureService.configureAutomaticLocalBackup({
     ...env.config,
     enabled: true,
   });
 
   gate.release();
   const firstResult = await firstRun;
-  await reEnablePromise;
+  await reEnabled.initialBackupPromise;
 
   assert.equal(firstResult, null, 'Disabled in-flight job must not save');
   assert.equal(env.savedFiles.length, 1, 'Fresh run after re-enabling must save exactly one backup');
