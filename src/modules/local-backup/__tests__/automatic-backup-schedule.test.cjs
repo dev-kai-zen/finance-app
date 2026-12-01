@@ -210,6 +210,10 @@ function createScheduleHarness(t, options = {}) {
       '@/modules/local-backup/repositories/local-backup-settings.repository': settingsRepo,
       '@/modules/local-backup/repositories/local-backup-files.repository': {
         listLocalBackupFiles: async () => [...listedBackups],
+        getLatestLocalBackupSummary: async () => ({
+          latestBackup: listedBackups.find((f) => f.valid) ?? null,
+          totalCount: listedBackups.length,
+        }),
       },
       '@/modules/local-backup/services/configure-automatic-local-backup.service': configureService,
       '@/modules/local-backup/services/create-local-backup.service': {
@@ -236,7 +240,7 @@ function createScheduleHarness(t, options = {}) {
     return {
       render() {
         cursor = 0;
-        return hookModule.useLocalBackup();
+        return hookModule.useLocalBackup({ listVisible: true });
       },
       unmount() {
         for (const fn of cleanups) fn();

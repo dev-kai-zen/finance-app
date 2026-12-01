@@ -10,12 +10,26 @@ import { inspectDatabaseBackup, inspectDatabaseBackupHeader } from "@/modules/lo
 
 const LOCAL_BACKUPS_DIRECTORY = "local-backups";
 const BACKUP_FILE_PREFIX = "kaizen-finance";
+const BACKUP_FILENAME_TIMESTAMP_PATTERN =
+  /^kaizen-finance-(?:manual|automatic|safety)-(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})\.(\d{3})Z-[^.]+\.kfb$/i;
+
+export interface LocalBackupListOptions {
+  isCancelled?: () => boolean;
+}
+
+export interface LocalBackupSummary {
+  latestBackup: LocalBackupFile | null;
+  totalCount: number;
+}
 
 export function isLocalBackupStorageAvailable(): boolean {
   return process.env.EXPO_OS !== "web";
 }
 
-export async function listLocalBackupFiles(): Promise<LocalBackupFile[]> {
+export async function listLocalBackupFiles(
+  options?: LocalBackupListOptions,
+): Promise<LocalBackupFile[]> {
+  if (options?.isCancelled?.()) return [];
   const directory = getLocalBackupsDirectory();
   if (!directory.exists) return [];
 
@@ -24,13 +38,69 @@ export async function listLocalBackupFiles(): Promise<LocalBackupFile[]> {
   );
   const backups: LocalBackupFile[] = [];
   for (let index = 0; index < files.length; index++) {
+    if (options?.isCancelled?.()) return [];
     backups.push(await readLocalBackupMetadata(files[index]));
-    if (index % 8 === 7) await yieldBackupWork();
+    if (index % 8 === 7) {
+      await yieldBackupWork();
+      if (options?.isCancelled?.()) return [];
+    }
   }
 
   return backups.sort(
     (left, right) => right.createdAt.getTime() - left.createdAt.getTime(),
   );
+}
+
+/**
+ * Lightweight summary read for the manager screen when the full restore list
+ * modal is closed. Ranks .kfb candidates cheaply by filename timestamp / mtime
+ * and inspects headers one at a time until the newest valid backup is found
+ * (O(1) header reads in the common case instead of O(N)).
+ */
+export async function getLatestLocalBackupSummary(
+  options?: LocalBackupListOptions,
+): Promise<LocalBackupSummary> {
+  if (options?.isCancelled?.()) {
+    return { latestBackup: null, totalCount: 0 };
+  }
+  const directory = getLocalBackupsDirectory();
+  if (!directory.exists) {
+    return { latestBackup: null, totalCount: 0 };
+  }
+
+  const files = directory.list().filter(
+    (entry): entry is File =>
+      entry instanceof File && entry.name.toLowerCase().endsWith(".kfb"),
+  );
+  const totalCount = files.length;
+  if (totalCount === 0) {
+    return { latestBackup: null, totalCount: 0 };
+  }
+
+  const ranked = files
+    .map((file) => ({
+      file,
+      sortKey: getBackupFileSortTimestamp(file),
+    }))
+    .sort((left, right) => right.sortKey - left.sortKey);
+
+  for (let index = 0; index < ranked.length; index++) {
+    if (options?.isCancelled?.()) {
+      return { latestBackup: null, totalCount: 0 };
+    }
+    const metadata = await readLocalBackupMetadata(ranked[index].file);
+    if (metadata.valid) {
+      return { latestBackup: metadata, totalCount };
+    }
+    if (index % 8 === 7) {
+      await yieldBackupWork();
+      if (options?.isCancelled?.()) {
+        return { latestBackup: null, totalCount: 0 };
+      }
+    }
+  }
+
+  return { latestBackup: null, totalCount };
 }
 
 export async function saveLocalBackupFile(
@@ -169,6 +239,17 @@ function getBackupKind(name: string): LocalBackupKind {
   if (name.startsWith(`${BACKUP_FILE_PREFIX}-automatic-`)) return "automatic";
   if (name.startsWith(`${BACKUP_FILE_PREFIX}-safety-`)) return "safety";
   return "manual";
+}
+
+function getBackupFileSortTimestamp(file: File): number {
+  const match = BACKUP_FILENAME_TIMESTAMP_PATTERN.exec(file.name);
+  if (match) {
+    const parsed = Date.parse(
+      `${match[1]}T${match[2]}:${match[3]}:${match[4]}.${match[5]}Z`,
+    );
+    if (!Number.isNaN(parsed)) return parsed;
+  }
+  return file.lastModified ?? file.creationTime ?? 0;
 }
 
 function assertLocalBackupStorageAvailable(): void {

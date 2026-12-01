@@ -3,9 +3,13 @@ import { useFocusEffect } from "expo-router";
 
 import { subscribeToDatabaseReplacement } from "@/infrastructure/database";
 import {
+  DEFAULT_AUTOMATIC_BACKUP_CONFIG,
   getAutomaticBackupConfig,
 } from "@/modules/local-backup/repositories/local-backup-settings.repository";
-import { listLocalBackupFiles } from "@/modules/local-backup/repositories/local-backup-files.repository";
+import {
+  getLatestLocalBackupSummary,
+  listLocalBackupFiles,
+} from "@/modules/local-backup/repositories/local-backup-files.repository";
 import { configureAutomaticLocalBackup } from "@/modules/local-backup/services/configure-automatic-local-backup.service";
 import { createLocalBackup } from "@/modules/local-backup/services/create-local-backup.service";
 import { deleteLocalBackup } from "@/modules/local-backup/services/delete-local-backup.service";
@@ -55,29 +59,44 @@ type LocalBackupMutationOperation = Exclude<
   "idle" | "loading"
 >;
 
-export function useLocalBackup() {
+export interface UseLocalBackupOptions {
+  listVisible?: boolean;
+}
+
+export function useLocalBackup(options?: UseLocalBackupOptions) {
+  const listVisible = Boolean(options?.listVisible);
   const sourceIdRef = useRef<string | null>(null);
   if (sourceIdRef.current === null) {
     sourceIdRef.current = `local-backup-hook-${++hookInstanceCounter}`;
   }
   const [backups, setBackups] = useState<LocalBackupFile[]>([]);
+  const [latestBackup, setLatestBackup] = useState<LocalBackupFile | null>(null);
+  const [totalBackupCount, setTotalBackupCount] = useState(0);
+  const [summaryError, setSummaryError] = useState<string | null>(null);
   const [listError, setListError] = useState<string | null>(null);
-  const [config, setConfig] = useState<AutomaticBackupConfig>(() =>
-    getAutomaticBackupConfig(),
+  const [config, setConfig] = useState<AutomaticBackupConfig>(
+    DEFAULT_AUTOMATIC_BACKUP_CONFIG,
   );
+  const [isConfigLoaded, setIsConfigLoaded] = useState(false);
   const [automaticStatus, setAutomaticStatus] = useState<AutomaticBackupStatus>(
     () => getAutomaticBackupStatus(),
   );
   const configRef = useRef<AutomaticBackupConfig>(config);
+  const listVisibleRef = useRef(listVisible);
+  listVisibleRef.current = listVisible;
+  const wasListVisibleRef = useRef(listVisible);
   const mountedRef = useRef(true);
   const isFocusedRef = useRef(false);
   const dirtyWhileBlurredRef = useRef(false);
   const pendingRefreshCancelRef = useRef<(() => void) | null>(null);
+  const pendingListCancelRef = useRef<(() => void) | null>(null);
   const scheduleBackupRunIdRef = useRef(0);
   const activeMutationTokenRef = useRef<number | null>(null);
   const nextMutationTokenRef = useRef(0);
-  const refreshRequestIdRef = useRef(0);
-  const [isLoadingList, setIsLoadingList] = useState(true);
+  const summaryRequestIdRef = useRef(0);
+  const listRequestIdRef = useRef(0);
+  const [isLoadingSummary, setIsLoadingSummary] = useState(true);
+  const [isLoadingList, setIsLoadingList] = useState(listVisible);
   const [mutationOperation, setMutationOperation] =
     useState<LocalBackupMutationOperation | null>(null);
   const operation: LocalBackupOperation =
@@ -95,16 +114,25 @@ export function useLocalBackup() {
     }
   }, []);
 
+  const cancelPendingScheduledList = useCallback(() => {
+    if (pendingListCancelRef.current) {
+      pendingListCancelRef.current();
+      pendingListCancelRef.current = null;
+    }
+  }, []);
+
   useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
       isFocusedRef.current = false;
       cancelPendingScheduledRefresh();
-      refreshRequestIdRef.current += 1;
+      cancelPendingScheduledList();
+      summaryRequestIdRef.current += 1;
+      listRequestIdRef.current += 1;
       activeMutationTokenRef.current = null;
     };
-  }, [cancelPendingScheduledRefresh]);
+  }, [cancelPendingScheduledList, cancelPendingScheduledRefresh]);
 
   const beginMutation = useCallback(
     (nextOperation: LocalBackupMutationOperation): number | null => {
@@ -125,33 +153,84 @@ export function useLocalBackup() {
     }
   }, []);
 
-  const refresh = useCallback(async (): Promise<boolean> => {
+  const loadConfig = useCallback((): void => {
+    const nextConfig = getAutomaticBackupConfig();
+    configRef.current = nextConfig;
+    setConfig(nextConfig);
+    setIsConfigLoaded(true);
+  }, []);
+
+  const refreshSummary = useCallback(async (): Promise<boolean> => {
     cancelPendingScheduledRefresh();
-    const requestId = ++refreshRequestIdRef.current;
+    const requestId = ++summaryRequestIdRef.current;
+    setIsLoadingSummary(true);
+    try {
+      loadConfig();
+      const summary = await getLatestLocalBackupSummary({
+        isCancelled: () =>
+          !mountedRef.current || requestId !== summaryRequestIdRef.current,
+      });
+      if (!mountedRef.current || requestId !== summaryRequestIdRef.current) {
+        return false;
+      }
+      setLatestBackup(summary.latestBackup);
+      setTotalBackupCount(summary.totalCount);
+      setSummaryError(null);
+      return true;
+    } catch (error) {
+      if (!mountedRef.current || requestId !== summaryRequestIdRef.current) {
+        return false;
+      }
+      setSummaryError(getErrorMessage(error));
+      return false;
+    } finally {
+      if (mountedRef.current && requestId === summaryRequestIdRef.current) {
+        setIsLoadingSummary(false);
+      }
+    }
+  }, [cancelPendingScheduledRefresh, loadConfig]);
+
+  const refreshList = useCallback(async (): Promise<boolean> => {
+    cancelPendingScheduledList();
+    const requestId = ++listRequestIdRef.current;
     setIsLoadingList(true);
     try {
-      const listed = await listLocalBackupFiles();
-      if (!mountedRef.current || requestId !== refreshRequestIdRef.current) {
+      loadConfig();
+      const listed = await listLocalBackupFiles({
+        isCancelled: () =>
+          !mountedRef.current || requestId !== listRequestIdRef.current,
+      });
+      if (!mountedRef.current || requestId !== listRequestIdRef.current) {
         return false;
       }
       setBackups(listed);
+      setLatestBackup(listed.find(({ valid }) => valid) ?? null);
+      setTotalBackupCount(listed.length);
       setListError(null);
-      const nextConfig = getAutomaticBackupConfig();
-      configRef.current = nextConfig;
-      setConfig(nextConfig);
+      setSummaryError(null);
       return true;
     } catch (error) {
-      if (!mountedRef.current || requestId !== refreshRequestIdRef.current) {
+      if (!mountedRef.current || requestId !== listRequestIdRef.current) {
         return false;
       }
-      setListError(getErrorMessage(error));
+      const message = getErrorMessage(error);
+      setListError(message);
+      setSummaryError(message);
       return false;
     } finally {
-      if (mountedRef.current && requestId === refreshRequestIdRef.current) {
+      if (mountedRef.current && requestId === listRequestIdRef.current) {
         setIsLoadingList(false);
       }
     }
-  }, [cancelPendingScheduledRefresh]);
+  }, [cancelPendingScheduledList, loadConfig]);
+
+  const refresh = useCallback(async (): Promise<boolean> => {
+    if (listVisibleRef.current) {
+      cancelPendingScheduledRefresh();
+      return refreshList();
+    }
+    return refreshSummary();
+  }, [cancelPendingScheduledRefresh, refreshList, refreshSummary]);
 
   const scheduleCoalescedRefresh = useCallback(() => {
     cancelPendingScheduledRefresh();
@@ -164,6 +243,34 @@ export function useLocalBackup() {
     });
   }, [cancelPendingScheduledRefresh, refresh]);
 
+  useEffect(() => {
+    const previouslyVisible = wasListVisibleRef.current;
+    wasListVisibleRef.current = listVisible;
+
+    if (listVisible && !previouslyVisible) {
+      cancelPendingScheduledList();
+      setIsLoadingList(true);
+      pendingListCancelRef.current = scheduleAfterPaint(() => {
+        pendingListCancelRef.current = null;
+        if (!mountedRef.current || !listVisibleRef.current) {
+          return;
+        }
+        void refreshList();
+      });
+    } else if (!listVisible && previouslyVisible) {
+      cancelPendingScheduledList();
+      listRequestIdRef.current += 1;
+      setIsLoadingList(false);
+    }
+
+    return () => {
+      if (listVisible) {
+        cancelPendingScheduledList();
+        listRequestIdRef.current += 1;
+      }
+    };
+  }, [cancelPendingScheduledList, listVisible, refreshList]);
+
   useFocusEffect(
     useCallback(() => {
       isFocusedRef.current = true;
@@ -174,12 +281,19 @@ export function useLocalBackup() {
       return () => {
         isFocusedRef.current = false;
         cancelPendingScheduledRefresh();
-        refreshRequestIdRef.current += 1;
+        cancelPendingScheduledList();
+        summaryRequestIdRef.current += 1;
+        listRequestIdRef.current += 1;
         if (mountedRef.current) {
+          setIsLoadingSummary(false);
           setIsLoadingList(false);
         }
       };
-    }, [cancelPendingScheduledRefresh, scheduleCoalescedRefresh]),
+    }, [
+      cancelPendingScheduledList,
+      cancelPendingScheduledRefresh,
+      scheduleCoalescedRefresh,
+    ]),
   );
 
   useEffect(() => {
@@ -370,6 +484,7 @@ export function useLocalBackup() {
         deleteLocalBackup(file.uri, {
           sourceId: sourceIdRef.current ?? undefined,
         });
+        setBackups((prev) => prev.filter((entry) => entry.uri !== file.uri));
         const refreshed = await refresh();
         if (!mountedRef.current || activeMutationTokenRef.current !== token) {
           return false;
@@ -455,10 +570,16 @@ export function useLocalBackup() {
     automaticStatus,
     backups,
     config,
+    isConfigLoaded,
+    isLoadingList,
+    isLoadingSummary,
+    latestBackup,
     listError,
     notice,
     operation,
     recordsOnlyPrompt,
+    summaryError,
+    totalBackupCount,
     clearNotice: () => setNotice(null),
     clearRecordsOnlyPrompt: () => setRecordsOnlyPrompt(null),
     createBackup,
@@ -466,6 +587,7 @@ export function useLocalBackup() {
     exportBackup,
     pickBackup,
     refresh,
+    refreshList,
     removeBackup,
     restoreBackup,
     updateAutomaticConfig,

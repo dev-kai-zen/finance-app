@@ -91,6 +91,14 @@ function createEnvironment(options = {}) {
       listCalls += 1;
       return listHandler(listCalls);
     },
+    getLatestLocalBackupSummary: async () => {
+      listCalls += 1;
+      const items = await listHandler(listCalls);
+      return {
+        latestBackup: items.find((f) => f.valid) ?? null,
+        totalCount: items.length,
+      };
+    },
     saveLocalBackupFile: async (bytes, createdAt, kind) =>
       saveHandler(bytes, createdAt, kind),
     deleteLocalBackupFile: (uri) => {
@@ -104,6 +112,13 @@ function createEnvironment(options = {}) {
   };
 
   const settingsRepo = {
+    DEFAULT_AUTOMATIC_BACKUP_CONFIG: {
+      enabled: false,
+      frequency: 'daily',
+      timeOfDay: '02:00',
+      weekday: 0,
+      dayOfMonth: 1,
+    },
     getAutomaticBackupConfig: () => ({ ...config }),
     normalizeAutomaticBackupConfig: (c) => ({ ...c }),
     saveAutomaticBackupConfig: (c) => {
@@ -295,7 +310,7 @@ function createEnvironment(options = {}) {
 
     const render = () => {
       cursor = 0;
-      const result = hookModule.useLocalBackup();
+      const result = hookModule.useLocalBackup({ listVisible: true });
       effectsMounted = true;
       return result;
     };

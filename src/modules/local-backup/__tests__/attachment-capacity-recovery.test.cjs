@@ -575,17 +575,27 @@ test("LB-F05: useLocalBackup opens explicit records-only consent for portable-at
       },
     },
     "@/modules/local-backup/repositories/local-backup-settings.repository": {
+      DEFAULT_AUTOMATIC_BACKUP_CONFIG: {
+        enabled: false,
+        frequency: "daily",
+        timeOfDay: "02:00",
+        weekday: 0,
+        dayOfMonth: 1,
+      },
       getAutomaticBackupConfig: () => ({
         enabled: false,
         frequency: "daily",
-        hour: 9,
-        minute: 0,
-        weekday: 1,
+        timeOfDay: "02:00",
+        weekday: 0,
         dayOfMonth: 1,
       }),
     },
     "@/modules/local-backup/repositories/local-backup-files.repository": {
       listLocalBackupFiles: async () => [],
+      getLatestLocalBackupSummary: async () => ({
+        latestBackup: null,
+        totalCount: 0,
+      }),
     },
     "@/modules/local-backup/services/configure-automatic-local-backup.service": {
       configureAutomaticLocalBackup: async () => ({

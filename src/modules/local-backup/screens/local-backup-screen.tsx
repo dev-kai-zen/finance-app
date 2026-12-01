@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Animated,
@@ -55,6 +55,8 @@ import {
   formatBackupScheduleTimeDisplay,
 } from "@/utils/backup-schedule";
 
+const backupKeyExtractor = (file: LocalBackupFile): string => file.id;
+
 export function LocalBackupScreen() {
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -63,7 +65,8 @@ export function LocalBackupScreen() {
   const styles = useThemeStyles(createStyles);
   const { t } = useLocalization();
   const workspace = useWorkspace();
-  const backup = useLocalBackup();
+  const [restoreListVisible, setRestoreListVisible] = useState(false);
+  const backup = useLocalBackup({ listVisible: restoreListVisible });
   const { isPro } = useProStatus();
   const [proModalVisible, setProModalVisible] = useState(false);
   const [passphraseMode, setPassphraseMode] = useState<
@@ -72,7 +75,6 @@ export function LocalBackupScreen() {
   const [restoreCandidate, setRestoreCandidate] =
     useState<LocalRestoreCandidate | null>(null);
   const [confirmRestore, setConfirmRestore] = useState(false);
-  const [restoreListVisible, setRestoreListVisible] = useState(false);
   const [deleteCandidate, setDeleteCandidate] =
     useState<LocalBackupFile | null>(null);
   const [storageHelpVisible, setStorageHelpVisible] = useState(false);
@@ -92,13 +94,13 @@ export function LocalBackupScreen() {
 
   const busy = backup.operation !== "idle" && backup.operation !== "loading";
   const personalWorkspace = workspace.state.mode === "personal";
-  const latestBackup = backup.backups.find(({ valid }) => valid) ?? null;
+  const latestBackup = backup.latestBackup;
   const operationLabel = useMemo(
     () => getOperationLabel(backup.operation),
     [backup.operation],
   );
 
-  const beginRestore = (file: LocalBackupFile) => {
+  const beginRestore = useCallback((file: LocalBackupFile) => {
     if (!file.valid || file.passwordProtected === null) return;
     setRestoreCandidate({
       name: file.name,
@@ -107,7 +109,36 @@ export function LocalBackupScreen() {
       passwordProtected: file.passwordProtected,
     });
     setConfirmRestore(true);
-  };
+  }, []);
+
+  const handleCloseRestoreList = useCallback(() => {
+    if (!busy) setRestoreListVisible(false);
+  }, [busy]);
+
+  const handleDeleteFromList = useCallback((file: LocalBackupFile) => {
+    setRestoreListVisible(false);
+    setDeleteCandidate(file);
+  }, []);
+
+  const handleExportFromList = useCallback(
+    (file: LocalBackupFile) => {
+      setRestoreListVisible(false);
+      void backup.exportBackup(file);
+    },
+    [backup.exportBackup],
+  );
+
+  const handleRestoreFromList = useCallback(
+    (file: LocalBackupFile) => {
+      setRestoreListVisible(false);
+      beginRestore(file);
+    },
+    [beginRestore],
+  );
+
+  const handleRetryList = useCallback(() => {
+    void backup.refreshList();
+  }, [backup.refreshList]);
 
   const importBackup = async () => {
     const candidate = await backup.pickBackup();
@@ -215,7 +246,7 @@ export function LocalBackupScreen() {
           <Text style={styles.summaryDescription}>{t("googleDriveBackup.attachmentCoverage")}</Text>
       <View style={styles.summaryCard}>
         <View style={styles.summaryIcon}>
-          {backup.listError && !latestBackup ? (
+          {backup.summaryError && !latestBackup ? (
             <AlertTriangle color={theme.colors.danger} size={24} />
           ) : (
             <Archive color={theme.colors.primary} size={26} />
@@ -225,23 +256,27 @@ export function LocalBackupScreen() {
           <Text accessibilityRole="header" style={styles.summaryTitle}>
             {latestBackup
               ? "Your latest backup is ready"
-              : backup.listError
+              : backup.summaryError
                 ? "Could not load local backups"
-                : "No local backup yet"}
+                : backup.isLoadingSummary
+                  ? "Checking local backups..."
+                  : "No local backup yet"}
           </Text>
           <Text selectable style={styles.summaryDescription}>
             {latestBackup
               ? `${formatDateTime(latestBackup.createdAt)} · ${formatFileSize(latestBackup.size)}`
-              : backup.listError
-                ? backup.listError
-                : "No backup created yet"}
+              : backup.summaryError
+                ? backup.summaryError
+                : backup.isLoadingSummary
+                  ? "Reading your latest local backup"
+                  : "No backup created yet"}
           </Text>
         </View>
-        {backup.listError ? (
+        {backup.summaryError ? (
           <Pressable
             accessibilityLabel="Retry loading local backups"
             accessibilityRole="button"
-            disabled={busy || backup.operation === "loading"}
+            disabled={busy || backup.isLoadingSummary}
             onPress={() => void backup.refresh()}
             style={({ pressed }) => [
               styles.inlineRetryButton,
@@ -322,7 +357,7 @@ export function LocalBackupScreen() {
             </View>
             <ThemedSwitch
               accessibilityLabel="Automatic backups"
-              disabled={!personalWorkspace || busy}
+              disabled={!personalWorkspace || busy || !backup.isConfigLoaded}
               onValueChange={(enabled) => {
                 if (enabled && !isPro) {
                   setProModalVisible(true);
@@ -334,7 +369,7 @@ export function LocalBackupScreen() {
             />
           </Pressable>
 
-          {isPro && backup.config.enabled ? (
+          {isPro && backup.isConfigLoaded && backup.config.enabled ? (
             <BackupScheduleOptions
               disabled={busy}
               onChange={(schedule) => updateAutomaticSchedule(schedule)}
@@ -398,149 +433,20 @@ export function LocalBackupScreen() {
         </View>
       ) : null}
 
-      <Modal
-        animationType="slide"
-        onRequestClose={() => {
-          if (!busy) setRestoreListVisible(false);
-        }}
-        transparent
+      <LocalBackupListModal
+        backups={backup.backups}
+        busy={busy}
+        insetBottom={insets.bottom}
+        isDesktop={isDesktop}
+        isLoading={backup.isLoadingList}
+        listError={backup.listError}
+        onClose={handleCloseRestoreList}
+        onDelete={handleDeleteFromList}
+        onExport={handleExportFromList}
+        onRestore={handleRestoreFromList}
+        onRetry={handleRetryList}
         visible={restoreListVisible}
-      >
-        <View style={styles.modalOverlay}>
-          <Pressable
-            accessibilityLabel="Close local backup list"
-            accessibilityRole="button"
-            disabled={busy}
-            onPress={() => setRestoreListVisible(false)}
-            style={styles.modalBackdrop}
-          />
-          <View
-            style={[
-              styles.backupListModal,
-              isDesktop && styles.backupListModalDesktop,
-              { paddingBottom: Math.max(insets.bottom, theme.spacing.lg) },
-            ]}
-          >
-            <View style={styles.modalHeader}>
-              <View style={styles.modalTitleCopy}>
-                <Text accessibilityRole="header" style={styles.modalTitle}>
-                  Restore from local backup
-                </Text>
-                <Text selectable style={styles.modalDescription}>
-                  Choose a backup saved inside this app.
-                </Text>
-              </View>
-              <Pressable
-                accessibilityLabel="Close"
-                accessibilityRole="button"
-                disabled={busy}
-                hitSlop={10}
-                onPress={() => setRestoreListVisible(false)}
-                style={({ pressed }) => [
-                  styles.modalClose,
-                  pressed && styles.pressed,
-                ]}
-              >
-                <X color={theme.colors.textMuted} size={22} />
-              </Pressable>
-            </View>
-
-            <View style={styles.modalToolbar}>
-              <Text style={styles.backupCount}>
-                {backup.backups.length} backup
-                {backup.backups.length === 1 ? "" : "s"}
-              </Text>
-            </View>
-
-            {backup.operation === "loading" && backup.backups.length === 0 ? (
-              <BackupListSkeleton />
-            ) : backup.listError && backup.backups.length === 0 ? (
-              <View style={styles.emptyCard}>
-                <AlertTriangle color={theme.colors.danger} size={28} />
-                <Text style={styles.emptyTitle}>
-                  Could not load saved backups
-                </Text>
-                <Text selectable style={styles.emptyDescription}>
-                  {backup.listError}
-                </Text>
-                <AppButton
-                  disabled={busy || backup.operation === "loading"}
-                  label="Retry"
-                  leading={<RefreshCw color={theme.colors.onPrimary} size={16} />}
-                  onPress={() => void backup.refresh()}
-                  style={styles.retryActionButton}
-                />
-              </View>
-            ) : backup.backups.length === 0 ? (
-              <View style={styles.emptyCard}>
-                <FileArchive color={theme.colors.textMuted} size={28} />
-                <Text style={styles.emptyTitle}>No saved backups</Text>
-                <Text selectable style={styles.emptyDescription}>
-                  Create a backup first, or use Import backup to choose an exported
-                  file.
-                </Text>
-              </View>
-            ) : (
-              <>
-                {backup.listError ? (
-                  <View
-                    accessibilityLiveRegion="polite"
-                    style={[styles.statusBanner, styles.statusBannerError]}
-                  >
-                    <AlertTriangle color={theme.colors.danger} size={18} />
-                    <View style={styles.statusBannerCopy}>
-                      <Text style={styles.statusBannerTitle}>
-                        Could not refresh backup list
-                      </Text>
-                      <Text selectable style={styles.statusBannerText}>
-                        {backup.listError}
-                      </Text>
-                    </View>
-                    <Pressable
-                      accessibilityLabel="Retry loading saved backups"
-                      accessibilityRole="button"
-                      disabled={busy || backup.operation === "loading"}
-                      onPress={() => void backup.refresh()}
-                      style={({ pressed }) => [
-                        styles.inlineRetryButton,
-                        pressed && styles.pressed,
-                      ]}
-                    >
-                      <RefreshCw color={theme.colors.primary} size={15} />
-                      <Text style={styles.inlineRetryText}>Retry</Text>
-                    </Pressable>
-                  </View>
-                ) : null}
-                <FlatList
-                  contentContainerStyle={styles.backupListContent}
-                  data={backup.backups}
-                  keyExtractor={(file) => file.id}
-                  renderItem={({ item: file }) => (
-                    <BackupRow
-                      disabled={busy}
-                      file={file}
-                      onDelete={() => {
-                        setRestoreListVisible(false);
-                        setDeleteCandidate(file);
-                      }}
-                      onExport={() => {
-                        setRestoreListVisible(false);
-                        void backup.exportBackup(file);
-                      }}
-                      onRestore={() => {
-                        setRestoreListVisible(false);
-                        beginRestore(file);
-                      }}
-                    />
-                  )}
-                  showsVerticalScrollIndicator
-                  style={styles.backupList}
-                />
-              </>
-            )}
-          </View>
-        </View>
-      </Modal>
+      />
 
       <BackupPassphraseModal
         mode={passphraseMode ?? "create"}
@@ -727,7 +633,188 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-function BackupRow({
+interface LocalBackupListModalProps {
+  visible: boolean;
+  backups: LocalBackupFile[];
+  busy: boolean;
+  isLoading: boolean;
+  listError: string | null;
+  isDesktop: boolean;
+  insetBottom: number;
+  onClose: () => void;
+  onDelete: (file: LocalBackupFile) => void;
+  onExport: (file: LocalBackupFile) => void;
+  onRestore: (file: LocalBackupFile) => void;
+  onRetry: () => void;
+}
+
+function LocalBackupListModal(props: LocalBackupListModalProps) {
+  if (!props.visible) return null;
+  return <LocalBackupListModalContent {...props} />;
+}
+
+function LocalBackupListModalContent({
+  backups,
+  busy,
+  isLoading,
+  listError,
+  isDesktop,
+  insetBottom,
+  onClose,
+  onDelete,
+  onExport,
+  onRestore,
+  onRetry,
+}: LocalBackupListModalProps) {
+  const theme = useAppTheme();
+  const styles = useThemeStyles(createStyles);
+
+  const renderItem = useCallback(
+    ({ item }: { item: LocalBackupFile }) => (
+      <BackupRow
+        disabled={busy}
+        file={item}
+        onDelete={onDelete}
+        onExport={onExport}
+        onRestore={onRestore}
+      />
+    ),
+    [busy, onDelete, onExport, onRestore],
+  );
+
+  return (
+    <Modal
+      animationType="slide"
+      onRequestClose={onClose}
+      transparent
+      visible
+    >
+      <View style={styles.modalOverlay}>
+        <Pressable
+          accessibilityLabel="Close local backup list"
+          accessibilityRole="button"
+          disabled={busy}
+          onPress={onClose}
+          style={styles.modalBackdrop}
+        />
+        <View
+          style={[
+            styles.backupListModal,
+            isDesktop && styles.backupListModalDesktop,
+            { paddingBottom: Math.max(insetBottom, theme.spacing.lg) },
+          ]}
+        >
+          <View style={styles.modalHeader}>
+            <View style={styles.modalTitleCopy}>
+              <Text accessibilityRole="header" style={styles.modalTitle}>
+                Restore from local backup
+              </Text>
+              <Text selectable style={styles.modalDescription}>
+                Choose a backup saved inside this app.
+              </Text>
+            </View>
+            <Pressable
+              accessibilityLabel="Close"
+              accessibilityRole="button"
+              disabled={busy}
+              hitSlop={10}
+              onPress={onClose}
+              style={({ pressed }) => [
+                styles.modalClose,
+                pressed && styles.pressed,
+              ]}
+            >
+              <X color={theme.colors.textMuted} size={22} />
+            </Pressable>
+          </View>
+
+          <View style={styles.modalToolbar}>
+            <Text style={styles.backupCount}>
+              {backups.length} backup
+              {backups.length === 1 ? "" : "s"}
+            </Text>
+          </View>
+
+          {isLoading && backups.length === 0 ? (
+            <BackupListSkeleton />
+          ) : listError && backups.length === 0 ? (
+            <View style={styles.emptyCard}>
+              <AlertTriangle color={theme.colors.danger} size={28} />
+              <Text style={styles.emptyTitle}>
+                Could not load saved backups
+              </Text>
+              <Text selectable style={styles.emptyDescription}>
+                {listError}
+              </Text>
+              <AppButton
+                disabled={busy || isLoading}
+                label="Retry"
+                leading={<RefreshCw color={theme.colors.onPrimary} size={16} />}
+                onPress={onRetry}
+                style={styles.retryActionButton}
+              />
+            </View>
+          ) : backups.length === 0 ? (
+            <View style={styles.emptyCard}>
+              <FileArchive color={theme.colors.textMuted} size={28} />
+              <Text style={styles.emptyTitle}>No saved backups</Text>
+              <Text selectable style={styles.emptyDescription}>
+                Create a backup first, or use Import backup to choose an exported
+                file.
+              </Text>
+            </View>
+          ) : (
+            <>
+              {listError ? (
+                <View
+                  accessibilityLiveRegion="polite"
+                  style={[styles.statusBanner, styles.statusBannerError]}
+                >
+                  <AlertTriangle color={theme.colors.danger} size={18} />
+                  <View style={styles.statusBannerCopy}>
+                    <Text style={styles.statusBannerTitle}>
+                      Could not refresh backup list
+                    </Text>
+                    <Text selectable style={styles.statusBannerText}>
+                      {listError}
+                    </Text>
+                  </View>
+                  <Pressable
+                    accessibilityLabel="Retry loading saved backups"
+                    accessibilityRole="button"
+                    disabled={busy || isLoading}
+                    onPress={onRetry}
+                    style={({ pressed }) => [
+                      styles.inlineRetryButton,
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <RefreshCw color={theme.colors.primary} size={15} />
+                    <Text style={styles.inlineRetryText}>Retry</Text>
+                  </Pressable>
+                </View>
+              ) : null}
+              <FlatList
+                contentContainerStyle={styles.backupListContent}
+                data={backups}
+                initialNumToRender={10}
+                keyExtractor={backupKeyExtractor}
+                maxToRenderPerBatch={10}
+                removeClippedSubviews={process.env.EXPO_OS === "android"}
+                renderItem={renderItem}
+                showsVerticalScrollIndicator
+                style={styles.backupList}
+                windowSize={5}
+              />
+            </>
+          )}
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+const BackupRow = memo(function BackupRow({
   file,
   disabled,
   onDelete,
@@ -736,9 +823,9 @@ function BackupRow({
 }: {
   file: LocalBackupFile;
   disabled: boolean;
-  onDelete: () => void;
-  onExport: () => void;
-  onRestore: () => void;
+  onDelete: (file: LocalBackupFile) => void;
+  onExport: (file: LocalBackupFile) => void;
+  onRestore: (file: LocalBackupFile) => void;
 }) {
   const theme = useAppTheme();
   const styles = useThemeStyles(createStyles);
@@ -749,6 +836,10 @@ function BackupRow({
       : file.kind === "safety"
         ? "Safety backup"
         : "Manual backup";
+  const formattedDate = formatDateTime(file.createdAt);
+  const handleExport = useCallback(() => onExport(file), [file, onExport]);
+  const handleRestore = useCallback(() => onRestore(file), [file, onRestore]);
+  const handleDelete = useCallback(() => onDelete(file), [file, onDelete]);
 
   return (
     <View style={styles.backupRow}>
@@ -761,37 +852,45 @@ function BackupRow({
         </View>
         <View style={styles.backupCopy}>
           <Text style={styles.rowTitle}>{kindLabel}</Text>
-          {file.valid && <Text style={styles.rowDescription}>{t(file.attachmentCoverage === "included" ? "googleDriveBackup.attachmentsIncluded" : "googleDriveBackup.attachmentRecordsOnly")}</Text>}
+          {file.valid && (
+            <Text style={styles.rowDescription}>
+              {t(
+                file.attachmentCoverage === "included"
+                  ? "googleDriveBackup.attachmentsIncluded"
+                  : "googleDriveBackup.attachmentRecordsOnly",
+              )}
+            </Text>
+          )}
           <Text selectable style={styles.rowDescription}>
             {file.valid
-              ? `${formatDateTime(file.createdAt)} · ${formatFileSize(file.size)} · ${file.passwordProtected ? "Protected" : "Unprotected"}`
+              ? `${formattedDate} · ${formatFileSize(file.size)} · ${file.passwordProtected ? "Protected" : "Unprotected"}`
               : `${file.name} · Invalid or damaged`}
           </Text>
         </View>
       </View>
       <View style={styles.backupActions}>
         <IconAction
-          accessibilityLabel={`Export backup from ${formatDateTime(file.createdAt)}`}
+          accessibilityLabel={`Export backup from ${formattedDate}`}
           disabled={disabled}
           icon={<Share2 color={theme.colors.primary} size={18} />}
-          onPress={onExport}
+          onPress={handleExport}
         />
         <IconAction
-          accessibilityLabel={`Restore backup from ${formatDateTime(file.createdAt)}`}
+          accessibilityLabel={`Restore backup from ${formattedDate}`}
           disabled={disabled || !file.valid}
           icon={<RotateCcw color={theme.colors.success} size={18} />}
-          onPress={onRestore}
+          onPress={handleRestore}
         />
         <IconAction
-          accessibilityLabel={`Delete backup from ${formatDateTime(file.createdAt)}`}
+          accessibilityLabel={`Delete backup from ${formattedDate}`}
           disabled={disabled}
           icon={<Trash2 color={theme.colors.danger} size={18} />}
-          onPress={onDelete}
+          onPress={handleDelete}
         />
       </View>
     </View>
   );
-}
+});
 
 function IconAction({
   accessibilityLabel,

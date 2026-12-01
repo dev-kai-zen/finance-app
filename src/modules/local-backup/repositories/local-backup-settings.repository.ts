@@ -24,6 +24,14 @@ const AUTOMATIC_BACKUP_KEYS = [
   AUTOMATIC_BACKUP_DAY_OF_MONTH_KEY,
 ];
 
+export const DEFAULT_AUTOMATIC_BACKUP_CONFIG: AutomaticBackupConfig = {
+  enabled: false,
+  frequency: DEFAULT_BACKUP_SCHEDULE.frequency,
+  timeOfDay: DEFAULT_BACKUP_SCHEDULE.timeOfDay,
+  weekday: DEFAULT_BACKUP_SCHEDULE.weekday,
+  dayOfMonth: DEFAULT_BACKUP_SCHEDULE.dayOfMonth,
+};
+
 export function normalizeAutomaticBackupConfig(
   config: AutomaticBackupConfig,
 ): AutomaticBackupConfig {

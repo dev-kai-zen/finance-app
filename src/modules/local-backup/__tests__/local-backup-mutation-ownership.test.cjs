@@ -140,6 +140,7 @@ function createUseLocalBackupHarness(overrides = {}) {
       },
     },
     '@/modules/local-backup/repositories/local-backup-settings.repository': {
+      DEFAULT_AUTOMATIC_BACKUP_CONFIG: { ...config },
       getAutomaticBackupConfig: () => ({ ...config }),
     },
     '@/modules/local-backup/repositories/local-backup-files.repository': {
@@ -148,6 +149,16 @@ function createUseLocalBackupHarness(overrides = {}) {
         return overrides.listLocalBackupFiles
           ? overrides.listLocalBackupFiles(counts.list)
           : [];
+      },
+      getLatestLocalBackupSummary: async () => {
+        counts.list += 1;
+        const items = overrides.listLocalBackupFiles
+          ? await overrides.listLocalBackupFiles(counts.list)
+          : [];
+        return {
+          latestBackup: items.find((f) => f.valid) ?? null,
+          totalCount: items.length,
+        };
       },
     },
     '@/modules/local-backup/services/configure-automatic-local-backup.service': {
@@ -201,7 +212,7 @@ function createUseLocalBackupHarness(overrides = {}) {
 
   function render() {
     mockReact.resetCursor();
-    return hookModule.useLocalBackup();
+    return hookModule.useLocalBackup({ listVisible: true });
   }
 
   return {
