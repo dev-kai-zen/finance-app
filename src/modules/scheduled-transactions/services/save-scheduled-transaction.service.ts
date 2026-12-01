@@ -1,4 +1,5 @@
 import { db, type DbContext } from "@/infrastructure/database/client";
+import { invalidateReminderDomains } from "@/modules/notifications";
 import {
   requireAccount,
   requirePocketForAccount,
@@ -23,9 +24,11 @@ export function saveScheduledTransaction(
   input: SaveScheduledTransactionInput,
   id?: string,
 ): ScheduledTransaction {
-  return db.transaction((tx) =>
+  const result = db.transaction((tx) =>
     saveScheduledTransactionInContext(input, id, tx),
   );
+  invalidateReminderDomains(["scheduledTransactions"]);
+  return result;
 }
 
 export function saveScheduledTransactionInContext(

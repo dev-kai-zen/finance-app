@@ -1,8 +1,13 @@
 import { useEffect } from "react";
-import { AppState } from "react-native";
+import { AppState, Platform } from "react-native";
 import { useRouter } from "expo-router";
+import { addDatabaseChangeListener } from "expo-sqlite";
 import { scheduleAfterInteractions } from "@/utils/schedule-after-interactions";
-import { syncAllReminders } from "../services/sync-all-reminders.service";
+import {
+  getReminderDomainsForTable,
+  invalidateReminderDomains,
+  syncAllReminders,
+} from "../services/sync-all-reminders.service";
 import { subscribeToNotificationResponses } from "../services/notification-navigation.service";
 
 export function NotificationsReminderProcessor() {
@@ -31,6 +36,19 @@ export function NotificationsReminderProcessor() {
       }
     });
 
+    // Listen for local SQLite obligation changes and coalesce into domain-scoped rebuilds.
+    // Never runs SQLite reads inside the synchronous SQLite update hook.
+    const dbChangeSub =
+      Platform.OS === "ios" || Platform.OS === "android"
+        ? addDatabaseChangeListener((event) => {
+            const domains = getReminderDomainsForTable(event.tableName);
+            if (!domains) {
+              return;
+            }
+            invalidateReminderDomains(domains);
+          })
+        : null;
+
     // 3. Handle notification response taps
     const unsubscribeResponses = subscribeToNotificationResponses((route) => {
       try {
@@ -45,6 +63,7 @@ export function NotificationsReminderProcessor() {
       if (resumeTimer) clearTimeout(resumeTimer);
       if (cancelResumeSchedule) cancelResumeSchedule();
       appStateSub.remove();
+      dbChangeSub?.remove();
       unsubscribeResponses();
     };
   }, [router]);

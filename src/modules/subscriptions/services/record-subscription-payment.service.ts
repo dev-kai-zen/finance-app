@@ -1,5 +1,6 @@
 import { DeviceEventEmitter } from "react-native";
 import { db, type DbContext } from "@/infrastructure/database/client";
+import { invalidateReminderDomains } from "@/modules/notifications";
 import { resolveScheduleOccurrencePaidInContext } from "@/modules/scheduled-transactions";
 import { getDefaultExpenseCategoryId } from "@/modules/categories";
 import { subscriptionFormSchema } from "../schemas/subscription.schema";
@@ -32,6 +33,12 @@ export function recordSubscriptionPayment(
     recordSubscriptionPaymentInContext(subscriptionId, options, tx),
   );
   DeviceEventEmitter.emit("FINANCE_APP_TRANSACTION_MUTATED");
+  invalidateReminderDomains([
+    "subscriptions",
+    "scheduledTransactions",
+    "creditCards",
+    "goals",
+  ]);
   return result;
 }
 

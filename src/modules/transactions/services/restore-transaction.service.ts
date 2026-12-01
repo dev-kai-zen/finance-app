@@ -1,4 +1,5 @@
 import { db } from "@/infrastructure/database/client";
+import { invalidateReminderDomains } from "@/modules/notifications";
 import {
   findTransactionById,
   findTransactionsByGroupId,
@@ -69,4 +70,5 @@ export function restoreTransaction(id: string, context: DbContext = db): void {
   } else {
     run(context);
   }
+  invalidateReminderDomains(["creditCards", "goals"]);
 }

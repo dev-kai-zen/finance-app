@@ -6,7 +6,7 @@
 
 **Working tree:** Clean before investigation. This pass adds only this report.
 
-**Stage:** Remediation in progress (`NW-F01` fixed and verified with host regressions; `NW-F02`–`NW-F11` and native acceptance remain open).
+**Stage:** Remediation in progress (`NW-F01` and `NW-F02` fixed and verified with host regressions; `NW-F03`–`NW-F11` and native acceptance remain open).
 
 **Result:** **NOT READY FOR FEATURE SIGN-OFF.** Five failure paths reproduced through production functions with controlled dependencies, and a migration-backed widget probe confirms unbounded history hydration. Existing financial calculations passed the independent fixture. Eleven findings below distinguish executed failures, source-confirmed implementation gaps, and native risks; no stored-ledger corruption or measured frame-rate failure was established.
 
@@ -128,12 +128,12 @@ Fixture inserts seed records directly to exercise reads; it does not establish c
 
 ## 5. Prioritized findings and mandatory four-question gates
 
-`NW-F01` is fixed; `NW-F02`–`NW-F11` remain open. P2 means important reliability, access, performance or usability work before feature sign-off; P3 means a smaller interaction issue within a broader surface. No P0/P1 stored-financial-data defect is established. Each recommendation answers AGENTS.md Section 20 before any future production edit.
+`NW-F01` and `NW-F02` are fixed; `NW-F03`–`NW-F11` remain open. P2 means important reliability, access, performance or usability work before feature sign-off; P3 means a smaller interaction issue within a broader surface. No P0/P1 stored-financial-data defect is established. Each recommendation answers AGENTS.md Section 20 before any future production edit.
 
 | ID | Priority / evidence | Finding |
 | --- | --- | --- |
 | NW-F01 | P2 — **[FIXED]** (reproduced in A; host regressions added) | Active reminder synchronization drops later settings changes. |
-| NW-F02 | P2 — source-confirmed | Bill, schedule and subscription changes lack immediate general reminder invalidation. |
+| NW-F02 | P2 — **[FIXED]** (host regressions added) | Bill, schedule and subscription changes lack immediate general reminder invalidation. |
 | NW-F03 | P2 — executed B; same source path for goals | Failed budget/goal scheduling consumes the retry key. |
 | NW-F04 | P2 — executed C | Rebuild cancels existing reminders before a failing read, then hides failure. |
 | NW-F05 | P2 — executed D with controlled occurrence provider | Due-window cutoff excludes valid advance reminders inside the alert horizon. |
@@ -156,12 +156,19 @@ Fixture inserts seed records directly to exercise reads; it does not establish c
    - Isolated per-pass errors inside the drain loop so a failing active pass still drains queued updates and never wedges subsequent syncs; local SQLite persistence remains non-blocking and offline-first.
    - Added durable host regression suite [sync-all-reminders.test.cjs](../../src/modules/notifications/__tests__/sync-all-reminders.test.cjs) (7/7 passing; 27/27 passing across `notifications` and `widgets` suites; `npx tsc --noEmit` exit 0). Release notes intentionally skipped per user instruction; on-device native scheduling verification remains part of final device sign-off.
 
-### NW-F02 — Existing reminders can survive obligation changes
+### NW-F02 — P2 [FIXED]: Existing reminders can survive obligation changes
 
 1. **Problem / source-confirmed:** After a successful scheduling pass, editing/deleting a future schedule or pausing/marking paid a subscription can leave its old OS date/name queued until startup/resume or an unrelated setting change. Similarly, settling a card bill does not directly invalidate its due reminder. User-facing delivery after those actions awaits native reproduction.
 2. **Cause / path:** [Processor](../../src/modules/notifications/components/notifications-reminder-processor.tsx) subscribes to AppState and notification taps, but no finance mutation events. Repository-wide scheduling call-site inspection finds general sync only here and in the settings hook. Subscription writes/hook refreshes do not invoke their reminder generator. **Goals are an exception:** GOAL-F12's cancellation/invalidation remains implemented and its tests pass. [DatabaseProvider:20](../../src/infrastructure/database/database-provider.tsx#L20) also remounts processors after replacement, so ordinary replacement refresh is not reported missing.
 3. **Smallest reasonable fix:** Reuse existing post-commit domain events or focused public invalidation functions, coalesced through one reminder owner. Cancel obsolete known identifiers promptly. Keep notification work outside committed ledger transactions and preserve original mutation source ownership.
 4. **Proof / performance:** Schedule, then rename/change date/post/skip/delete/restore; separately pause/pay/archive a subscription and pay a card bill. Assert native queue contents without any resume/settings action. Test transfer-linked goal funding and in-flight replacement as adjacent gaps, without claiming existing goal save/delete invalidation is broken. Burst writes should trigger one deferred rebuild rather than one all-domain scan per row.
+5. **Resolution (FIXED — December 1, 2026):**
+   - Extended [sync-all-reminders.service.ts](../../src/modules/notifications/services/sync-all-reminders.service.ts) to act as the single coalesced reminder invalidation owner (`syncReminderDomains`, `invalidateReminderDomains`, `REMINDER_WATCHED_TABLE_DOMAINS`, `getReminderDomainsForTable`), sharing one single-flight queue, one debounced domain bucket, and `syncGeneration` invalidation (clearing pending debounce timers on database replacement and absorbing debounced domains when `syncAllReminders` runs).
+   - Routed `invalidateGoalReminders` in [schedule-goal-reminders.service.ts](../../src/modules/notifications/services/schedule-goal-reminders.service.ts) through `invalidateReminderDomains(["goals"])` while preserving `GOAL-F12`'s `cancelGoalReminder(goalId)` and `rescheduleGoalRemindersNow` contracts.
+   - Added prompt identifier-prefix cancellation helpers `cancelScheduledTransactionReminders(scheduleId)` in [schedule-tx-reminders.service.ts](../../src/modules/notifications/services/schedule-tx-reminders.service.ts) and `cancelSubscriptionReminders(subscriptionId)` in [schedule-sub-reminders.service.ts](../../src/modules/subscriptions/services/schedule-sub-reminders.service.ts), exporting public invalidation/cancellation APIs via [notifications/index.ts](../../src/modules/notifications/index.ts).
+   - Wired `addDatabaseChangeListener` into [notifications-reminder-processor.tsx](../../src/modules/notifications/components/notifications-reminder-processor.tsx) with O(1) table-to-domain mapping (explicitly excluding `settings` and non-obligation tables, running zero SQL inside the SQLite update hook, and cleaning up on unmount).
+   - Wired post-commit (strictly outside `db.transaction`) invalidation and prompt cancellation across scheduled-transaction write services (`save-scheduled-transaction`, `manage-scheduled-transaction`, `advance-post-schedule`, `process-due-schedules`), subscription write services (`save-subscription`, `toggle-subscription-status`, `delete-subscription`, `record-subscription-payment`), and transaction write services (`record-transaction` including the previously uncovered `transfer` branch for card bill payments and transfer-linked goal funding/milestones, `update-transaction`, `update-transfer`, `delete-transaction`, `restore-transaction`).
+   - Added durable host regression suite [obligation-invalidation.test.cjs](../../src/modules/notifications/__tests__/obligation-invalidation.test.cjs) (9/9 passing; 114/114 passing across `notifications`, `widgets`, `goals`, `subscriptions`, `transactions`, and `scheduled-transactions` suites; `npx tsc --noEmit` exit 0). Release notes intentionally skipped per user instruction; native OS alarm inspection/delivery remains part of final device sign-off.
 
 ### NW-F03 — Failed delivery cannot retry in the same process
 

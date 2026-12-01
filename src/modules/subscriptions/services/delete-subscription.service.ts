@@ -1,5 +1,7 @@
 import { DeviceEventEmitter } from "react-native";
 import { db, type DbContext } from "@/infrastructure/database/client";
+import { invalidateReminderDomains } from "@/modules/notifications";
+import { cancelSubscriptionReminders } from "./schedule-sub-reminders.service";
 import {
   archiveSubscriptionRecord,
   findSubscriptionById,
@@ -36,6 +38,8 @@ export function checkSubscriptionHasPayments(subscriptionId: string): boolean {
 
 export function archiveSubscription(subscriptionId: string): void {
   db.transaction((tx) => archiveSubscriptionInContext(subscriptionId, tx));
+  void cancelSubscriptionReminders(subscriptionId);
+  invalidateReminderDomains(["subscriptions", "scheduledTransactions"]);
 }
 
 export function archiveSubscriptionInContext(
@@ -62,6 +66,7 @@ export function restoreSubscription(subscriptionId: string): void {
   } catch {
     // Ignore if processing encounters an issue
   }
+  invalidateReminderDomains(["subscriptions", "scheduledTransactions"]);
 }
 
 export function restoreSubscriptionInContext(
@@ -99,6 +104,8 @@ export function restoreSubscriptionInContext(
 
 export function permanentlyDeleteSubscription(subscriptionId: string): void {
   db.transaction((tx) => permanentlyDeleteSubscriptionInContext(subscriptionId, tx));
+  void cancelSubscriptionReminders(subscriptionId);
+  invalidateReminderDomains(["subscriptions", "scheduledTransactions"]);
 }
 
 export function getExistingSubscriptionIdSet(
@@ -130,7 +137,12 @@ export function permanentlyDeleteSubscriptionInContext(
 export function deleteOrArchiveSubscription(
   subscriptionId: string,
 ): RemoveSubscriptionResult {
-  return db.transaction((tx) => deleteOrArchiveSubscriptionInContext(subscriptionId, tx));
+  const result = db.transaction((tx) =>
+    deleteOrArchiveSubscriptionInContext(subscriptionId, tx),
+  );
+  void cancelSubscriptionReminders(subscriptionId);
+  invalidateReminderDomains(["subscriptions", "scheduledTransactions"]);
+  return result;
 }
 
 export function deleteOrArchiveSubscriptionInContext(

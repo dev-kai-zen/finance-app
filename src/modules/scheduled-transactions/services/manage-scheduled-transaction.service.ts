@@ -1,4 +1,8 @@
 import { db, type DbContext } from "@/infrastructure/database/client";
+import {
+  cancelScheduledTransactionReminders,
+  invalidateReminderDomains,
+} from "@/modules/notifications";
 import type { ScheduledTransaction } from "../types/scheduled-transaction.types";
 import { calculateScheduleOccurrence } from "../utils/recurrence";
 import { processDueSchedules, resolveRecordedOccurrence } from "./process-due-schedules.service";
@@ -78,6 +82,8 @@ export function permanentlyDeleteScheduledTransaction(id: string): void {
     if (!schedule) throw new Error("Scheduled transaction was not found.");
     deleteScheduledTransactionRecord(id, tx);
   });
+  void cancelScheduledTransactionReminders(id);
+  invalidateReminderDomains(["scheduledTransactions"]);
 }
 
 export function setScheduledTransactionPaused(
@@ -105,13 +111,16 @@ export function setScheduledTransactionPaused(
     runner(context);
   } else {
     db.transaction(runner);
-    if (!paused) {
+    if (paused) {
+      void cancelScheduledTransactionReminders(id);
+    } else {
       try {
         processDueSchedules(new Date(), 1);
       } catch {
         // Ignore
       }
     }
+    invalidateReminderDomains(["scheduledTransactions"]);
   }
 }
 
@@ -130,6 +139,8 @@ export function endScheduledTransaction(id: string): void {
       tx,
     );
   });
+  void cancelScheduledTransactionReminders(id);
+  invalidateReminderDomains(["scheduledTransactions"]);
 }
 
 export function getScheduledTransaction(
@@ -175,7 +186,13 @@ export function removeScheduledTransaction(
     return "archived";
   };
 
-  return context ? runner(context) : db.transaction(runner);
+  if (context) {
+    return runner(context);
+  }
+  const result = db.transaction(runner);
+  void cancelScheduledTransactionReminders(id);
+  invalidateReminderDomains(["scheduledTransactions"]);
+  return result;
 }
 
 export function restoreScheduledTransaction(
@@ -250,6 +267,7 @@ export function restoreScheduledTransaction(
         // Ignore background due processing errors.
       }
     }
+    invalidateReminderDomains(["scheduledTransactions"]);
   }
   return result;
 }

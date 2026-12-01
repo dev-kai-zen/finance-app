@@ -36,19 +36,11 @@ export async function rescheduleGoalRemindersNow(now = new Date()): Promise<void
   }
 }
 
-let invalidationTimer: ReturnType<typeof setTimeout> | null = null;
-
 export function invalidateGoalReminders(delayMs = 300): void {
-  if (Platform.OS === "web") return;
+  if (Platform.OS !== "ios" && Platform.OS !== "android") return;
 
-  if (invalidationTimer) {
-    clearTimeout(invalidationTimer);
-  }
-
-  invalidationTimer = setTimeout(() => {
-    invalidationTimer = null;
-    void rescheduleGoalRemindersNow();
-  }, delayMs);
+  const { invalidateReminderDomains } = require("./sync-all-reminders.service") as typeof import("./sync-all-reminders.service");
+  invalidateReminderDomains(["goals"], delayMs);
 }
 
 export async function scheduleGoalReminders(

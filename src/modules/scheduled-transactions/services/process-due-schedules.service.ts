@@ -1,6 +1,7 @@
 import { reconcileImportedCreditCardBillingWork } from "@/modules/credit-cards";
 import { DeviceEventEmitter } from "react-native";
 import { db, type DbContext } from "@/infrastructure/database/client";
+import { invalidateReminderDomains } from "@/modules/notifications";
 import {
   recordTransactionInContext,
   type Transaction,
@@ -326,6 +327,12 @@ export function postScheduledOccurrence(
     );
   });
   DeviceEventEmitter.emit("FINANCE_APP_TRANSACTION_MUTATED");
+  invalidateReminderDomains([
+    "scheduledTransactions",
+    "subscriptions",
+    "creditCards",
+    "goals",
+  ]);
 }
 
 export function skipScheduledOccurrence(
@@ -349,6 +356,7 @@ export function skipScheduledOccurrence(
       tx,
     );
   });
+  invalidateReminderDomains(["scheduledTransactions"]);
 }
 
 export function postSnapshot(

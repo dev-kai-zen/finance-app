@@ -1,4 +1,5 @@
 import { db, type DbContext } from "@/infrastructure/database/client";
+import { invalidateReminderDomains } from "@/modules/notifications";
 import { requireAccount } from "@/modules/accounts";
 import {
   findTransactionById,
@@ -62,6 +63,7 @@ export async function updateTransaction(
   }
 
   triggerTransactionAttachmentSync();
+  invalidateReminderDomains(["creditCards", "goals"]);
 }
 
 export function updateTransactionInContext(

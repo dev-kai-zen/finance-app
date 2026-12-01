@@ -27,6 +27,7 @@ import {
   checkAndNotifyCreditLimit,
   checkAndNotifyGoalMilestones,
   invalidateGoalReminders,
+  invalidateReminderDomains,
 } from "@/modules/notifications";
 import { logTelemetryEvent } from "@/infrastructure/telemetry";
 
@@ -118,6 +119,10 @@ export async function recordTransaction(
     }
     void checkAndNotifyGoalMilestones();
     invalidateGoalReminders();
+    invalidateReminderDomains(["creditCards"]);
+  } else {
+    void checkAndNotifyGoalMilestones();
+    invalidateReminderDomains(["creditCards", "goals"]);
   }
 
   logTelemetryEvent("transaction_created", {

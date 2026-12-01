@@ -1,5 +1,7 @@
 import { DeviceEventEmitter } from "react-native";
 import { db, type DbContext } from "@/infrastructure/database/client";
+import { invalidateReminderDomains } from "@/modules/notifications";
+import { cancelSubscriptionReminders } from "./schedule-sub-reminders.service";
 import type { NewSubscriptionRecord } from "@/infrastructure/database/schema";
 import { DEFAULT_BASE_CURRENCY } from "@/utils/currency";
 import { findAccountById } from "@/modules/accounts";
@@ -207,6 +209,10 @@ export function saveSubscription(
   } catch {
     // Ignore
   }
+  if (input.status === "paused" || input.status === "cancelled") {
+    void cancelSubscriptionReminders(result);
+  }
+  invalidateReminderDomains(["subscriptions", "scheduledTransactions"]);
   return result;
 }
 

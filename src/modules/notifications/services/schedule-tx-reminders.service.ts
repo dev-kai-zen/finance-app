@@ -7,6 +7,27 @@ import {
 } from "../constants/reminder-settings.constants";
 import type { NotificationPayloadData } from "../types/notification.types";
 
+export async function cancelScheduledTransactionReminders(
+  scheduleId: string,
+): Promise<void> {
+  if (Platform.OS !== "ios" && Platform.OS !== "android") return;
+  try {
+    const prefix = `${NOTIFICATION_IDENTIFIERS.SCHED_TX_PREFIX}${scheduleId}_`;
+    const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+    const matching = scheduled.filter((item) =>
+      item.identifier.startsWith(prefix),
+    );
+    for (const item of matching) {
+      await Notifications.cancelScheduledNotificationAsync(item.identifier);
+    }
+  } catch (error) {
+    console.warn(
+      "[Notifications] Failed to cancel scheduled transaction reminders:",
+      error,
+    );
+  }
+}
+
 export async function scheduleTxReminders(
   enabled: boolean,
   timeString: string,

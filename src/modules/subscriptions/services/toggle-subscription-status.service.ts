@@ -1,5 +1,7 @@
 import { DeviceEventEmitter } from "react-native";
 import { db, type DbContext } from "@/infrastructure/database/client";
+import { invalidateReminderDomains } from "@/modules/notifications";
+import { cancelSubscriptionReminders } from "./schedule-sub-reminders.service";
 import {
   findSubscriptionById,
   updateSubscriptionRecord,
@@ -23,7 +25,10 @@ export function setSubscriptionStatus(
     } catch {
       // Ignore
     }
+  } else {
+    void cancelSubscriptionReminders(subscriptionId);
   }
+  invalidateReminderDomains(["subscriptions", "scheduledTransactions"]);
 }
 
 export function setSubscriptionStatusInContext(

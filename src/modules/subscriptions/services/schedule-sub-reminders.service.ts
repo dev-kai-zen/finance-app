@@ -75,6 +75,24 @@ export function getSubscriptionReminderCopy(
   return { title, body };
 }
 
+export async function cancelSubscriptionReminders(
+  subscriptionId: string,
+): Promise<void> {
+  if (Platform.OS !== "ios" && Platform.OS !== "android") return;
+  try {
+    const prefix = `${NOTIFICATION_SUB_PREFIX}${subscriptionId}_`;
+    const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+    const matching = scheduled.filter((item) =>
+      item.identifier.startsWith(prefix),
+    );
+    for (const item of matching) {
+      await Notifications.cancelScheduledNotificationAsync(item.identifier);
+    }
+  } catch (error) {
+    console.warn("[Subscriptions] Failed to cancel reminders:", error);
+  }
+}
+
 export async function scheduleSubscriptionReminders(
   now = new Date(),
   timeString = "09:00",

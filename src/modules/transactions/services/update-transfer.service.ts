@@ -1,4 +1,5 @@
 import { db, type DbContext } from "@/infrastructure/database/client";
+import { invalidateReminderDomains } from "@/modules/notifications";
 import { findAccountById, requirePocketForAccount } from "@/modules/accounts";
 import { reconcileCreditCardBillingInContext } from "@/modules/credit-cards";
 import {
@@ -56,6 +57,7 @@ export async function updateTransfer(
   }
 
   triggerTransactionAttachmentSync();
+  invalidateReminderDomains(["creditCards", "goals"]);
 }
 
 export function updateTransferInContext(

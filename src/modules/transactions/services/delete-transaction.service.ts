@@ -1,4 +1,5 @@
 import { db } from "@/infrastructure/database/client";
+import { invalidateReminderDomains } from "@/modules/notifications";
 import {
   findTransactionById,
   findTransactionsByGroupId,
@@ -51,4 +52,5 @@ export function removeTransaction(id: string, context: DbContext = db): void {
   }
 
   logTelemetryEvent("transaction_deleted", { type: deletedType });
+  invalidateReminderDomains(["creditCards", "goals"]);
 }

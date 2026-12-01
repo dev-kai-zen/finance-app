@@ -1,5 +1,6 @@
 import { DeviceEventEmitter } from "react-native";
 import { db } from "@/infrastructure/database/client";
+import { invalidateReminderDomains } from "@/modules/notifications";
 import {
   findScheduledTransaction,
   insertScheduleOccurrence,
@@ -112,5 +113,6 @@ export function advancePostScheduledTransaction(
   DeviceEventEmitter.emit("FINANCE_APP_TRANSACTION_MUTATED", {
     sourceId: "schedule-advance-post",
   });
+  invalidateReminderDomains(["scheduledTransactions", "creditCards", "goals"]);
 }
 
