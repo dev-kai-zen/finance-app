@@ -5,11 +5,13 @@ import {
   KeyboardAvoidingView,
   Modal,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Check, KeyRound, ShieldOff, X } from "lucide-react-native";
 
 import { NotificationModal } from "@/components";
@@ -40,6 +42,7 @@ function BackupPassphraseModalContent({
   const theme = useAppTheme();
   const styles = useThemeStyles(createStyles);
   const { t } = useLocalization();
+  const insets = useSafeAreaInsets();
   const [passphrase, setPassphrase] = useState("");
   const [confirmation, setConfirmation] = useState("");
   const [protection, setProtection] = useState<"password" | "none">("none");
@@ -113,8 +116,16 @@ function BackupPassphraseModalContent({
         visible
       >
         <KeyboardAvoidingView
-          behavior={process.env.EXPO_OS === "ios" ? "padding" : undefined}
-          style={styles.overlay}
+          behavior={process.env.EXPO_OS === "ios" ? "padding" : "height"}
+          style={[
+            styles.overlay,
+            {
+              paddingTop: Math.max(insets.top, theme.spacing.lg),
+              paddingBottom: Math.max(insets.bottom, theme.spacing.lg),
+              paddingLeft: Math.max(insets.left, theme.spacing.lg),
+              paddingRight: Math.max(insets.right, theme.spacing.lg),
+            },
+          ]}
         >
           <Pressable
             accessibilityLabel={t("localBackup.passphrase.dismissAccessibility")}
@@ -160,72 +171,80 @@ function BackupPassphraseModalContent({
               </Pressable>
             </View>
 
-            {mode === "create" ? (
-              <View style={styles.protectionChoices}>
-                <ProtectionChoice
-                  description={t("localBackup.passphrase.noPasswordDescription")}
-                  disabled={pending}
-                  icon="none"
-                  label={t("localBackup.passphrase.noPasswordLabel")}
-                  onPress={() => {
-                    setProtection("none");
-                    setError(null);
-                  }}
-                  selected={protection === "none"}
+            <ScrollView
+              bounces={false}
+              contentContainerStyle={styles.bodyContent}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator
+              style={styles.bodyScroll}
+            >
+              {mode === "create" ? (
+                <View style={styles.protectionChoices}>
+                  <ProtectionChoice
+                    description={t("localBackup.passphrase.noPasswordDescription")}
+                    disabled={pending}
+                    icon="none"
+                    label={t("localBackup.passphrase.noPasswordLabel")}
+                    onPress={() => {
+                      setProtection("none");
+                      setError(null);
+                    }}
+                    selected={protection === "none"}
+                  />
+                  <ProtectionChoice
+                    description={t("localBackup.passphrase.usePasswordDescription")}
+                    disabled={pending}
+                    icon="password"
+                    label={t("localBackup.passphrase.usePasswordLabel")}
+                    onPress={() => {
+                      setProtection("password");
+                      setError(null);
+                    }}
+                    selected={protection === "password"}
+                  />
+                </View>
+              ) : null}
+
+              {mode === "restore" || protection === "password" ? (
+                <TextInput
+                  accessibilityLabel={t("localBackup.passphrase.passwordAccessibility")}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  editable={!pending}
+                  onChangeText={setPassphrase}
+                  onSubmitEditing={mode === "restore" ? handleSubmit : undefined}
+                  placeholder={t("localBackup.passphrase.passwordPlaceholder")}
+                  placeholderTextColor={theme.colors.textMuted}
+                  returnKeyType={mode === "restore" ? "done" : "next"}
+                  secureTextEntry
+                  style={styles.input}
+                  value={passphrase}
                 />
-                <ProtectionChoice
-                  description={t("localBackup.passphrase.usePasswordDescription")}
-                  disabled={pending}
-                  icon="password"
-                  label={t("localBackup.passphrase.usePasswordLabel")}
-                  onPress={() => {
-                    setProtection("password");
-                    setError(null);
-                  }}
-                  selected={protection === "password"}
+              ) : null}
+
+              {mode === "create" && protection === "password" ? (
+                <TextInput
+                  accessibilityLabel={t("localBackup.passphrase.confirmAccessibility")}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  editable={!pending}
+                  onChangeText={setConfirmation}
+                  onSubmitEditing={handleSubmit}
+                  placeholder={t("localBackup.passphrase.confirmPlaceholder")}
+                  placeholderTextColor={theme.colors.textMuted}
+                  returnKeyType="done"
+                  secureTextEntry
+                  style={styles.input}
+                  value={confirmation}
                 />
-              </View>
-            ) : null}
+              ) : null}
 
-            {mode === "restore" || protection === "password" ? (
-              <TextInput
-                accessibilityLabel={t("localBackup.passphrase.passwordAccessibility")}
-                autoCapitalize="none"
-                autoCorrect={false}
-                editable={!pending}
-                onChangeText={setPassphrase}
-                onSubmitEditing={mode === "restore" ? handleSubmit : undefined}
-                placeholder={t("localBackup.passphrase.passwordPlaceholder")}
-                placeholderTextColor={theme.colors.textMuted}
-                returnKeyType={mode === "restore" ? "done" : "next"}
-                secureTextEntry
-                style={styles.input}
-                value={passphrase}
-              />
-            ) : null}
-
-            {mode === "create" && protection === "password" ? (
-              <TextInput
-                accessibilityLabel={t("localBackup.passphrase.confirmAccessibility")}
-                autoCapitalize="none"
-                autoCorrect={false}
-                editable={!pending}
-                onChangeText={setConfirmation}
-                onSubmitEditing={handleSubmit}
-                placeholder={t("localBackup.passphrase.confirmPlaceholder")}
-                placeholderTextColor={theme.colors.textMuted}
-                returnKeyType="done"
-                secureTextEntry
-                style={styles.input}
-                value={confirmation}
-              />
-            ) : null}
-
-            <Text style={styles.warning}>
-              {mode === "create" && protection === "none"
-                ? t("localBackup.passphrase.warningUnencrypted")
-                : t("localBackup.passphrase.warningPassword")}
-            </Text>
+              <Text style={styles.warning}>
+                {mode === "create" && protection === "none"
+                  ? t("localBackup.passphrase.warningUnencrypted")
+                  : t("localBackup.passphrase.warningPassword")}
+              </Text>
+            </ScrollView>
 
             <View style={styles.actions}>
               <Pressable
@@ -340,10 +359,19 @@ function createStyles(theme: AppTheme) {
       borderRadius: theme.borderRadius.large,
       borderWidth: 1,
       gap: theme.spacing.md,
+      maxHeight: "100%",
       maxWidth: 440,
+      overflow: "hidden",
       padding: theme.spacing.xl,
       width: "100%",
       ...theme.shadows.modal,
+    },
+    bodyScroll: {
+      flexGrow: 0,
+      flexShrink: 1,
+    },
+    bodyContent: {
+      gap: theme.spacing.md,
     },
     header: {
       alignItems: "flex-start",
@@ -364,6 +392,7 @@ function createStyles(theme: AppTheme) {
       flex: 1,
       flexDirection: "row",
       gap: theme.spacing.md,
+      minWidth: 0,
     },
     iconCircle: {
       alignItems: "center",
@@ -376,6 +405,7 @@ function createStyles(theme: AppTheme) {
     titleCopy: {
       flex: 1,
       gap: 2,
+      minWidth: 0,
     },
     title: {
       color: theme.colors.textPrimary,
@@ -418,6 +448,7 @@ function createStyles(theme: AppTheme) {
     protectionCopy: {
       flex: 1,
       gap: 2,
+      minWidth: 0,
     },
     protectionLabel: {
       color: theme.colors.textPrimary,
@@ -448,16 +479,19 @@ function createStyles(theme: AppTheme) {
     },
     actions: {
       flexDirection: "row",
+      flexWrap: "wrap",
       gap: theme.spacing.sm,
       paddingTop: theme.spacing.xs,
     },
     button: {
       alignItems: "center",
       borderRadius: theme.borderRadius.medium,
-      flex: 1,
+      flexGrow: 1,
       justifyContent: "center",
       minHeight: 46,
+      minWidth: 110,
       paddingHorizontal: theme.spacing.md,
+      paddingVertical: theme.spacing.sm,
     },
     cancelButton: {
       backgroundColor: theme.colors.surfaceMuted,

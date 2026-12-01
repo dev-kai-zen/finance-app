@@ -436,10 +436,14 @@ test('LB-F04: BackupPassphraseModal guards simultaneous keyboard submit and butt
       KeyboardAvoidingView: 'KeyboardAvoidingView',
       Modal: 'Modal',
       Pressable: 'Pressable',
+      ScrollView: 'ScrollView',
       StyleSheet: { create: (s) => s },
       Text: 'Text',
       TextInput: 'TextInput',
       View: 'View',
+    },
+    'react-native-safe-area-context': {
+      useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
     },
     'lucide-react-native': {
       Check: 'Check',

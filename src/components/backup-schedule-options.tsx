@@ -228,7 +228,7 @@ export function BackupScheduleOptions({
           onChange({ ...schedule, timeOfDay: `${h}:${m}` });
           setTimePickerVisible(false);
         }}
-        title="Backup time"
+        title={t("backupSchedule.timeLabel")}
         value={timePickerValue}
         visible={timePickerVisible}
       />
@@ -242,14 +242,17 @@ function createStyles(theme: AppTheme) {
     frequencyRow: {
       alignItems: "center",
       flexDirection: "row",
+      flexWrap: "wrap",
       gap: theme.spacing.md,
       justifyContent: "space-between",
       padding: theme.spacing.lg,
     },
     frequencyLabel: {
       color: theme.colors.textPrimary,
+      flexShrink: 1,
       fontSize: theme.typography.fontSize.sm,
       fontWeight: theme.typography.fontWeight.medium,
+      minWidth: 0,
     },
     frequencyOptions: {
       backgroundColor: theme.colors.surfaceMuted,
@@ -261,7 +264,10 @@ function createStyles(theme: AppTheme) {
       padding: theme.spacing.xxs,
     },
     frequencyOption: {
+      alignItems: "center",
       borderRadius: theme.borderRadius.small,
+      justifyContent: "center",
+      minHeight: 44,
       minWidth: 64,
       paddingHorizontal: theme.spacing.sm,
       paddingVertical: theme.spacing.sm,
@@ -277,6 +283,7 @@ function createStyles(theme: AppTheme) {
     selectableRow: {
       alignItems: "center",
       flexDirection: "row",
+      flexWrap: "wrap",
       gap: theme.spacing.md,
       minHeight: 72,
       padding: theme.spacing.lg,
@@ -287,7 +294,7 @@ function createStyles(theme: AppTheme) {
       justifyContent: "center",
       width: 24,
     },
-    rowCopy: { flex: 1, gap: theme.spacing.xxs },
+    rowCopy: { flex: 1, gap: theme.spacing.xxs, minWidth: 0 },
     rowTitle: {
       color: theme.colors.textPrimary,
       fontSize: theme.typography.fontSize.sm,
@@ -318,8 +325,11 @@ function createStyles(theme: AppTheme) {
       gap: theme.spacing.xs,
     },
     weekdayOption: {
+      alignItems: "center",
       backgroundColor: theme.colors.surfaceMuted,
       borderRadius: theme.borderRadius.small,
+      justifyContent: "center",
+      minHeight: 44,
       minWidth: 44,
       paddingHorizontal: theme.spacing.sm,
       paddingVertical: theme.spacing.sm,
@@ -335,6 +345,7 @@ function createStyles(theme: AppTheme) {
     dayOfMonthRow: {
       alignItems: "center",
       flexDirection: "row",
+      flexWrap: "wrap",
       gap: theme.spacing.md,
       padding: theme.spacing.lg,
     },

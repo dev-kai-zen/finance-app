@@ -231,10 +231,14 @@ test('LB-F08: BackupPassphraseModal gates hooks when hidden, enforces >=44px clo
       KeyboardAvoidingView: 'KeyboardAvoidingView',
       Modal: 'Modal',
       Pressable: 'Pressable',
+      ScrollView: 'ScrollView',
       StyleSheet: { create: (s) => s },
       Text: 'Text',
       TextInput: 'TextInput',
       View: 'View',
+    },
+    'react-native-safe-area-context': {
+      useSafeAreaInsets: () => ({ top: 24, right: 0, bottom: 16, left: 0 }),
     },
     'lucide-react-native': {
       Check: 'Check',
@@ -412,4 +416,42 @@ test('LB-F08: BackupPassphraseModal gates hooks when hidden, enforces >=44px clo
   tree = renderModal();
   notif = findAll(tree, (n) => n.type === 'NotificationModal')[0];
   assert.equal(notif.props.message, es.localBackup.passphrase.errorMismatch);
+
+  // 4. LB-F09: scrollable body with keyboardShouldPersistTaps="handled" + KeyboardAvoidingView behavior
+  const scrollViews = findAll(tree, (n) => n.type === 'ScrollView');
+  assert.equal(scrollViews.length, 1);
+  assert.equal(scrollViews[0].props.keyboardShouldPersistTaps, 'handled');
+  const kav = findAll(tree, (n) => n.type === 'KeyboardAvoidingView')[0];
+  assert.equal(kav.props.behavior, 'height');
+});
+
+test('LB-F09: layout containment guards bound operationBar, wrap responsive headers/schedules, and avoid fixed list overflow', () => {
+  const passphraseSource = fs.readFileSync(
+    path.join(root, 'src/modules/local-backup/components/backup-passphrase-modal.tsx'),
+    'utf8',
+  );
+  assert.match(passphraseSource, /maxHeight:\s*"100%"/);
+  assert.match(passphraseSource, /keyboardShouldPersistTaps="handled"/);
+  assert.match(passphraseSource, /actions:\s*\{[\s\S]*?flexWrap:\s*"wrap"/);
+
+  const screenSource = fs.readFileSync(
+    path.join(root, 'src/modules/local-backup/screens/local-backup-screen.tsx'),
+    'utf8',
+  );
+  assert.match(screenSource, /operationBar:\s*\{[\s\S]*?left:\s*theme\.spacing\.lg[\s\S]*?right:\s*theme\.spacing\.lg/);
+  assert.match(screenSource, /operationText:\s*\{[\s\S]*?flexShrink:\s*1/);
+  assert.match(screenSource, /titleRow:\s*\{[\s\S]*?flexWrap:\s*"wrap"/);
+  assert.match(screenSource, /summaryCopy:\s*\{[^}]*minWidth:\s*0/);
+  assert.match(screenSource, /rowCopy:\s*\{[^}]*minWidth:\s*0/);
+  assert.match(screenSource, /backupList:\s*\{[\s\S]*?flexShrink:\s*1/);
+  assert.doesNotMatch(screenSource, /backupList:\s*\{[\s\S]*?maxHeight:\s*460/);
+
+  const scheduleSource = fs.readFileSync(
+    path.join(root, 'src/components/backup-schedule-options.tsx'),
+    'utf8',
+  );
+  assert.match(scheduleSource, /frequencyRow:\s*\{[\s\S]*?flexWrap:\s*"wrap"/);
+  assert.match(scheduleSource, /selectableRow:\s*\{[\s\S]*?flexWrap:\s*"wrap"/);
+  assert.match(scheduleSource, /dayOfMonthRow:\s*\{[\s\S]*?flexWrap:\s*"wrap"/);
+  assert.match(scheduleSource, /title=\{t\("backupSchedule\.timeLabel"\)\}/);
 });

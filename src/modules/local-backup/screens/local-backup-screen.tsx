@@ -460,7 +460,13 @@ export function LocalBackupScreen() {
       </Section>
 
       {operationLabel ? (
-        <View accessibilityLiveRegion="polite" style={styles.operationBar}>
+        <View
+          accessibilityLiveRegion="polite"
+          style={[
+            styles.operationBar,
+            { bottom: Math.max(insets.bottom, theme.spacing.lg) },
+          ]}
+        >
           <ActivityIndicator color={theme.colors.primary} size="small" />
           <Text style={styles.operationText}>{operationLabel}</Text>
         </View>
@@ -1032,6 +1038,7 @@ function createStyles(theme: AppTheme) {
       borderRadius: theme.borderRadius.large,
       borderWidth: 1,
       flexDirection: "row",
+      flexWrap: "wrap",
       gap: theme.spacing.md,
       padding: theme.spacing.lg,
       ...theme.shadows.card,
@@ -1044,7 +1051,7 @@ function createStyles(theme: AppTheme) {
       justifyContent: "center",
       width: 48,
     },
-    summaryCopy: { flex: 1, gap: theme.spacing.xs },
+    summaryCopy: { flex: 1, gap: theme.spacing.xs, minWidth: 0 },
     summaryTitle: {
       color: theme.colors.textPrimary,
       fontSize: theme.typography.fontSize.base,
@@ -1079,6 +1086,7 @@ function createStyles(theme: AppTheme) {
       alignItems: "flex-start",
       borderTopWidth: 1,
       flexDirection: "row",
+      flexWrap: "wrap",
       gap: theme.spacing.sm,
       padding: theme.spacing.md,
     },
@@ -1180,7 +1188,7 @@ function createStyles(theme: AppTheme) {
       justifyContent: "center",
       width: 40,
     },
-    rowCopy: { flex: 1, gap: theme.spacing.xs },
+    rowCopy: { flex: 1, gap: theme.spacing.xs, minWidth: 0 },
     rowTitle: {
       color: theme.colors.textPrimary,
       fontSize: theme.typography.fontSize.sm,
@@ -1303,7 +1311,7 @@ function createStyles(theme: AppTheme) {
       alignItems: "center",
       backgroundColor: theme.colors.surfaceElevated,
       borderColor: theme.colors.border,
-      borderRadius: theme.borderRadius.round,
+      borderRadius: theme.borderRadius.large,
       borderWidth: 1,
       bottom: theme.spacing.lg,
       flexDirection: "row",
@@ -1312,10 +1320,12 @@ function createStyles(theme: AppTheme) {
       paddingHorizontal: theme.spacing.lg,
       paddingVertical: theme.spacing.sm,
       position: "absolute",
+      right: theme.spacing.lg,
       ...theme.shadows.modal,
     },
     operationText: {
       color: theme.colors.textPrimary,
+      flexShrink: 1,
       fontSize: theme.typography.fontSize.sm,
       fontWeight: theme.typography.fontWeight.medium,
     },
@@ -1361,6 +1371,7 @@ function createStyles(theme: AppTheme) {
     modalTitleCopy: {
       flex: 1,
       gap: theme.spacing.xs,
+      minWidth: 0,
     },
     modalTitle: {
       color: theme.colors.textPrimary,
@@ -1381,7 +1392,7 @@ function createStyles(theme: AppTheme) {
     },
     backupList: {
       flexGrow: 0,
-      maxHeight: 460,
+      flexShrink: 1,
     },
     backupListContent: {
       gap: theme.spacing.sm,
@@ -1401,6 +1412,7 @@ function createStyles(theme: AppTheme) {
     titleRow: {
       alignItems: "center",
       flexDirection: "row",
+      flexWrap: "wrap",
       gap: 6,
     },
     proChip: {
