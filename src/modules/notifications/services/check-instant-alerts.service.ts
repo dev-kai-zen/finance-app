@@ -16,6 +16,29 @@ import { checkNotificationPermissions } from "./notification-permissions.service
 import type { NotificationPayloadData } from "../types/notification.types";
 
 const deliveredAlertKeys = new Set<string>();
+const inFlightAlertKeys = new Set<string>();
+
+async function scheduleInstantAlertOnce(
+  alertKey: string,
+  request: Notifications.NotificationRequestInput,
+  failureLabel: string,
+): Promise<boolean> {
+  if (deliveredAlertKeys.has(alertKey) || inFlightAlertKeys.has(alertKey)) {
+    return false;
+  }
+
+  inFlightAlertKeys.add(alertKey);
+  try {
+    await Notifications.scheduleNotificationAsync(request);
+    deliveredAlertKeys.add(alertKey);
+    return true;
+  } catch (error) {
+    console.warn(`[Notifications] Failed to schedule ${failureLabel}:`, error);
+    return false;
+  } finally {
+    inFlightAlertKeys.delete(alertKey);
+  }
+}
 
 export async function checkAndNotifyBudgetThreshold(options: {
   categoryId: string;
@@ -58,48 +81,50 @@ export async function checkAndNotifyBudgetThreshold(options: {
 
     if (zeroLimit || percent >= 100) {
       const alertKey = `${NOTIFICATION_IDENTIFIERS.BUDGET_ALERT_PREFIX}100-${periodScope}`;
-      if (deliveredAlertKeys.has(alertKey)) return;
-      deliveredAlertKeys.add(alertKey);
-
       const data: NotificationPayloadData = {
         type: "budgets",
         url: "/budgets",
       };
 
-      await Notifications.scheduleNotificationAsync({
-        identifier: alertKey,
-        content: {
-          title: zeroLimit ? "Budget Exceeded" : "Budget Exceeded (100% Limit)",
-          body: zeroLimit
-            ? `You are ${formatCurrency(result.exceededByCents, result.budgetCurrencyCode, false)} over your zero-limit ${result.categoryName} budget for ${result.periodLabel}.`
-            : `You have reached 100% of your ${result.categoryName} budget for ${result.periodLabel || "this month"}.`,
-          sound: true,
-          data: data as unknown as Record<string, unknown>,
-          categoryIdentifier: "budget",
+      await scheduleInstantAlertOnce(
+        alertKey,
+        {
+          identifier: alertKey,
+          content: {
+            title: zeroLimit ? "Budget Exceeded" : "Budget Exceeded (100% Limit)",
+            body: zeroLimit
+              ? `You are ${formatCurrency(result.exceededByCents, result.budgetCurrencyCode, false)} over your zero-limit ${result.categoryName} budget for ${result.periodLabel}.`
+              : `You have reached 100% of your ${result.categoryName} budget for ${result.periodLabel || "this month"}.`,
+            sound: true,
+            data: data as unknown as Record<string, unknown>,
+            categoryIdentifier: "budget",
+          },
+          trigger: null, // deliver immediately
         },
-        trigger: null, // deliver immediately
-      });
+        "budget exceeded alert",
+      );
     } else if (percent >= 80) {
       const alertKey = `${NOTIFICATION_IDENTIFIERS.BUDGET_ALERT_PREFIX}80-${periodScope}`;
-      if (deliveredAlertKeys.has(alertKey)) return;
-      deliveredAlertKeys.add(alertKey);
-
       const data: NotificationPayloadData = {
         type: "budgets",
         url: "/budgets",
       };
 
-      await Notifications.scheduleNotificationAsync({
-        identifier: alertKey,
-        content: {
-          title: "Budget Warning (80% Limit)",
-          body: `You have reached ${Math.round(percent)}% of your ${result.categoryName} budget for ${result.periodLabel || "this month"}.`,
-          sound: true,
-          data: data as unknown as Record<string, unknown>,
-          categoryIdentifier: "budget",
+      await scheduleInstantAlertOnce(
+        alertKey,
+        {
+          identifier: alertKey,
+          content: {
+            title: "Budget Warning (80% Limit)",
+            body: `You have reached ${Math.round(percent)}% of your ${result.categoryName} budget for ${result.periodLabel || "this month"}.`,
+            sound: true,
+            data: data as unknown as Record<string, unknown>,
+            categoryIdentifier: "budget",
+          },
+          trigger: null, // deliver immediately
         },
-        trigger: null, // deliver immediately
-      });
+        "budget warning alert",
+      );
     }
   } catch (error) {
     console.warn("[Notifications] Failed to check budget threshold:", error);
@@ -130,36 +155,38 @@ export async function checkAndNotifyCreditLimit(
 
       if (util >= 100) {
         const alertKey = `${NOTIFICATION_IDENTIFIERS.CC_LIMIT_PREFIX}100-${card.accountId}`;
-        if (deliveredAlertKeys.has(alertKey)) continue;
-
-        await Notifications.scheduleNotificationAsync({
-          identifier: alertKey,
-          content: {
-            title: "Credit Limit Reached",
-            body: `${card.accountName} is at ${Math.round(util)}% utilization, reaching its credit limit.`,
-            sound: true,
-            data: data as unknown as Record<string, unknown>,
-            categoryIdentifier: "credit-limit",
+        await scheduleInstantAlertOnce(
+          alertKey,
+          {
+            identifier: alertKey,
+            content: {
+              title: "Credit Limit Reached",
+              body: `${card.accountName} is at ${Math.round(util)}% utilization, reaching its credit limit.`,
+              sound: true,
+              data: data as unknown as Record<string, unknown>,
+              categoryIdentifier: "credit-limit",
+            },
+            trigger: null,
           },
-          trigger: null,
-        });
-        deliveredAlertKeys.add(alertKey);
+          "credit limit alert",
+        );
       } else if (util >= 80) {
         const alertKey = `${NOTIFICATION_IDENTIFIERS.CC_LIMIT_PREFIX}80-${card.accountId}`;
-        if (deliveredAlertKeys.has(alertKey)) continue;
-
-        await Notifications.scheduleNotificationAsync({
-          identifier: alertKey,
-          content: {
-            title: "High Credit Utilization Warning",
-            body: `${card.accountName} is at ${Math.round(util)}% credit utilization. Consider making a payment.`,
-            sound: true,
-            data: data as unknown as Record<string, unknown>,
-            categoryIdentifier: "credit-limit",
+        await scheduleInstantAlertOnce(
+          alertKey,
+          {
+            identifier: alertKey,
+            content: {
+              title: "High Credit Utilization Warning",
+              body: `${card.accountName} is at ${Math.round(util)}% credit utilization. Consider making a payment.`,
+              sound: true,
+              data: data as unknown as Record<string, unknown>,
+              categoryIdentifier: "credit-limit",
+            },
+            trigger: null,
           },
-          trigger: null,
-        });
-        deliveredAlertKeys.add(alertKey);
+          "credit utilization alert",
+        );
       }
     }
   } catch (error) {
@@ -190,52 +217,55 @@ export async function checkAndNotifyGoalMilestones(): Promise<void> {
 
       if (goal.progressPercentage >= 100) {
         const alertKey = `${NOTIFICATION_IDENTIFIERS.GOAL_MILESTONE_PREFIX}100-${goal.id}`;
-        if (deliveredAlertKeys.has(alertKey)) continue;
-        deliveredAlertKeys.add(alertKey);
-
-        await Notifications.scheduleNotificationAsync({
-          identifier: alertKey,
-          content: {
-            title: "🎉 Goal Achieved!",
-            body: `Congratulations! You've reached 100% of your savings goal: ${goal.name}!`,
-            sound: true,
-            data: data as unknown as Record<string, unknown>,
-            categoryIdentifier: "goal",
+        await scheduleInstantAlertOnce(
+          alertKey,
+          {
+            identifier: alertKey,
+            content: {
+              title: "🎉 Goal Achieved!",
+              body: `Congratulations! You've reached 100% of your savings goal: ${goal.name}!`,
+              sound: true,
+              data: data as unknown as Record<string, unknown>,
+              categoryIdentifier: "goal",
+            },
+            trigger: null,
           },
-          trigger: null,
-        });
+          "goal achieved alert",
+        );
       } else if (goal.progressPercentage >= 75) {
         const alertKey = `${NOTIFICATION_IDENTIFIERS.GOAL_MILESTONE_PREFIX}75-${goal.id}`;
-        if (deliveredAlertKeys.has(alertKey)) continue;
-        deliveredAlertKeys.add(alertKey);
-
-        await Notifications.scheduleNotificationAsync({
-          identifier: alertKey,
-          content: {
-            title: "🎯 Savings Goal: 75% Reached!",
-            body: `Great job! You have saved 75% of your ${goal.name} goal!`,
-            sound: true,
-            data: data as unknown as Record<string, unknown>,
-            categoryIdentifier: "goal",
+        await scheduleInstantAlertOnce(
+          alertKey,
+          {
+            identifier: alertKey,
+            content: {
+              title: "🎯 Savings Goal: 75% Reached!",
+              body: `Great job! You have saved 75% of your ${goal.name} goal!`,
+              sound: true,
+              data: data as unknown as Record<string, unknown>,
+              categoryIdentifier: "goal",
+            },
+            trigger: null,
           },
-          trigger: null,
-        });
+          "goal 75% milestone alert",
+        );
       } else if (goal.progressPercentage >= 50) {
         const alertKey = `${NOTIFICATION_IDENTIFIERS.GOAL_MILESTONE_PREFIX}50-${goal.id}`;
-        if (deliveredAlertKeys.has(alertKey)) continue;
-        deliveredAlertKeys.add(alertKey);
-
-        await Notifications.scheduleNotificationAsync({
-          identifier: alertKey,
-          content: {
-            title: "🎯 Savings Goal: 50% Reached!",
-            body: `Halfway there! You've reached 50% of your ${goal.name} goal!`,
-            sound: true,
-            data: data as unknown as Record<string, unknown>,
-            categoryIdentifier: "goal",
+        await scheduleInstantAlertOnce(
+          alertKey,
+          {
+            identifier: alertKey,
+            content: {
+              title: "🎯 Savings Goal: 50% Reached!",
+              body: `Halfway there! You've reached 50% of your ${goal.name} goal!`,
+              sound: true,
+              data: data as unknown as Record<string, unknown>,
+              categoryIdentifier: "goal",
+            },
+            trigger: null,
           },
-          trigger: null,
-        });
+          "goal 50% milestone alert",
+        );
       }
     }
   } catch (error) {

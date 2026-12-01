@@ -6,7 +6,7 @@
 
 **Working tree:** Clean before investigation. This pass adds only this report.
 
-**Stage:** Remediation in progress (`NW-F01` and `NW-F02` fixed and verified with host regressions; `NW-F03`–`NW-F11` and native acceptance remain open).
+**Stage:** Remediation in progress (`NW-F01`–`NW-F03` fixed and verified with host regressions; `NW-F04`–`NW-F11` and native acceptance remain open).
 
 **Result:** **NOT READY FOR FEATURE SIGN-OFF.** Five failure paths reproduced through production functions with controlled dependencies, and a migration-backed widget probe confirms unbounded history hydration. Existing financial calculations passed the independent fixture. Eleven findings below distinguish executed failures, source-confirmed implementation gaps, and native risks; no stored-ledger corruption or measured frame-rate failure was established.
 
@@ -128,13 +128,13 @@ Fixture inserts seed records directly to exercise reads; it does not establish c
 
 ## 5. Prioritized findings and mandatory four-question gates
 
-`NW-F01` and `NW-F02` are fixed; `NW-F03`–`NW-F11` remain open. P2 means important reliability, access, performance or usability work before feature sign-off; P3 means a smaller interaction issue within a broader surface. No P0/P1 stored-financial-data defect is established. Each recommendation answers AGENTS.md Section 20 before any future production edit.
+`NW-F01`–`NW-F03` are fixed; `NW-F04`–`NW-F11` remain open. P2 means important reliability, access, performance or usability work before feature sign-off; P3 means a smaller interaction issue within a broader surface. No P0/P1 stored-financial-data defect is established. Each recommendation answers AGENTS.md Section 20 before any future production edit.
 
 | ID | Priority / evidence | Finding |
 | --- | --- | --- |
 | NW-F01 | P2 — **[FIXED]** (reproduced in A; host regressions added) | Active reminder synchronization drops later settings changes. |
 | NW-F02 | P2 — **[FIXED]** (host regressions added) | Bill, schedule and subscription changes lack immediate general reminder invalidation. |
-| NW-F03 | P2 — executed B; same source path for goals | Failed budget/goal scheduling consumes the retry key. |
+| NW-F03 | P2 — **[FIXED]** (reproduced in B; host regressions added) | Failed budget/goal scheduling consumes the retry key. |
 | NW-F04 | P2 — executed C | Rebuild cancels existing reminders before a failing read, then hides failure. |
 | NW-F05 | P2 — executed D with controlled occurrence provider | Due-window cutoff excludes valid advance reminders inside the alert horizon. |
 | NW-F06 | P2 — executed E | Financial-read fallback reuses stale entitlement and undated cached values as live output. |
@@ -170,12 +170,17 @@ Fixture inserts seed records directly to exercise reads; it does not establish c
    - Wired post-commit (strictly outside `db.transaction`) invalidation and prompt cancellation across scheduled-transaction write services (`save-scheduled-transaction`, `manage-scheduled-transaction`, `advance-post-schedule`, `process-due-schedules`), subscription write services (`save-subscription`, `toggle-subscription-status`, `delete-subscription`, `record-subscription-payment`), and transaction write services (`record-transaction` including the previously uncovered `transfer` branch for card bill payments and transfer-linked goal funding/milestones, `update-transaction`, `update-transfer`, `delete-transaction`, `restore-transaction`).
    - Added durable host regression suite [obligation-invalidation.test.cjs](../../src/modules/notifications/__tests__/obligation-invalidation.test.cjs) (9/9 passing; 114/114 passing across `notifications`, `widgets`, `goals`, `subscriptions`, `transactions`, and `scheduled-transactions` suites; `npx tsc --noEmit` exit 0). Release notes intentionally skipped per user instruction; native OS alarm inspection/delivery remains part of final device sign-off.
 
-### NW-F03 — Failed delivery cannot retry in the same process
+### NW-F03 — P2 [FIXED]: Failed delivery cannot retry in the same process
 
 1. **Problem / executed evidence:** Probe B makes the native scheduler reject the budget alert. Two identical checks produce only **one native scheduling attempt**; the second silently returns. Goal milestone branches have the same before-await key insertion, although a goal-specific failure probe was not executed.
 2. **Cause / path:** [Budget key insertion:62](../../src/modules/notifications/services/check-instant-alerts.service.ts#L62) and [goal key insertion:194](../../src/modules/notifications/services/check-instant-alerts.service.ts#L194) precede the awaited schedule call. Catch logs but does not release keys. Card keys are added after success and must retain that distinction. This is the failed-delivery follow-up to BUD-F10, not a claim its period/split fix is absent.
 3. **Smallest reasonable fix:** Separate an in-flight reservation from successful scheduling, or remove the reservation on rejection. Preserve concurrent duplicate suppression. Decide durable deduplication independently under Q-NW04.
 4. **Proof / performance:** Reject first budget/goal attempt, succeed second; then verify concurrent identical requests produce one successful notification. Preserve daily/weekly/sibling/split and threshold regressions. Constant-time Set operations remain sufficient for process-local correctness; no extra financial reads are needed for retry bookkeeping.
+5. **Resolution (FIXED — December 1, 2026):**
+   - Separated process-local in-flight reservation (`inFlightAlertKeys`) from confirmed delivery (`deliveredAlertKeys`) inside [check-instant-alerts.service.ts](../../src/modules/notifications/services/check-instant-alerts.service.ts) via `scheduleInstantAlertOnce(...)`.
+   - Routed all budget threshold (`100%`/zero-limit and `80%`), credit limit (`100%` and `80%`), and goal milestone (`100%`, `75%`, `50%`) alerts through `scheduleInstantAlertOnce(...)` so rejected native scheduling releases its in-flight reservation for retry, concurrent identical calls remain suppressed with one native call, and per-item failures inside card/goal loops no longer abort remaining items in the same pass.
+   - Preserved `BUD-F04`, `BUD-F10` (period/sibling deduplication), and `GOAL-F12` (paused/completed goal exclusion) with zero new imports or SQLite queries; durable cross-restart receipt policy remains tracked independently under `Q-NW04`.
+   - Added durable host regression suite [instant-alert-retry.test.cjs](../../src/modules/notifications/__tests__/instant-alert-retry.test.cjs) (5/5 passing; 45/45 passing across `notifications`, `goals` lifecycle, and `widgets` suites; `npx tsc --noEmit` exit 0). Release notes intentionally skipped per user instruction; native delivery acceptance remains part of final device sign-off.
 
 ### NW-F04 — Rebuild failure erases previously queued reminders
 
