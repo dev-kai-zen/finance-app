@@ -646,6 +646,9 @@ export const fil = {
     partialErrorTitle: "Hindi na-load ang ilang resulta",
     partialErrorSections: "Hindi available: %{sections}",
     hiddenAmount: "Nakatagong halaga",
+    fallbackTransaction: "Transaksyon",
+    fallbackNote: "Tala",
+    fallbackSchedule: "Naka-iskedyul na Transaksyon",
     sectionActions: "MGA MABILISANG AKSYON",
     sectionScreens: "MGA SCREEN AT FEATURE",
     sectionSettings: "MGA SETTING AT SEGURIDAD",
@@ -4000,6 +4003,8 @@ export const fil = {
     },
   },
   transactions: {
+    saveRecord: "I-save ang Rekord",
+    savingRecord: "Nagsi-save...",
     budgetWarningCheckFailed: "Hindi masuri ang mga badyet. Pakisubukang i-save muli.",
     budgetWarningTitle: "Lumampas sa Badyet",
     budgetWarningMultiple: "Lalampas sa limitasyon ang %{count} badyet.",

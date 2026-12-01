@@ -3,8 +3,8 @@
 **Date:** December 1, 2026 — Asia/Manila  
 **Reviewed commit:** `781ab42b411fa84553b0873885bebe27c8da43a3`  
 **Working tree:** Clean at the start. This audit adds only this report.  
-**Stage:** Remediation in progress (`GSQE-F01`/`Q-GSQE05`, `GSQE-F02`/`Q-GSQE01`, `GSQE-F03`, `GSQE-F04`, `GSQE-F05`, `GSQE-F06`, and `GSQE-F07`/`Q-GSQE02` fixed and verified by durable SQLite/host regressions; `GSQE-F08`–`GSQE-F09` and `GSQE-V01` remain open).  
-**Result:** **NOT READY FOR FEATURE SIGN-OFF.** `GSQE-F01`–`GSQE-F07` are fixed; Search/form localization and layout/target issues (`GSQE-F08`–`GSQE-F09`) remain open. Native interaction, containment, accessibility and release-device performance remain unverified.
+**Stage:** Remediation in progress (`GSQE-F01`/`Q-GSQE05`, `GSQE-F02`/`Q-GSQE01`, `GSQE-F03`, `GSQE-F04`, `GSQE-F05`, `GSQE-F06`, `GSQE-F07`/`Q-GSQE02`, and `GSQE-F08` fixed and verified by durable SQLite/host regressions; `GSQE-F09` and `GSQE-V01` remain open).  
+**Result:** **NOT READY FOR FEATURE SIGN-OFF.** `GSQE-F01`–`GSQE-F08` are fixed; Search/Gesture layout & target sizing (`GSQE-F09`) and `GSQE-V01` remain open. Native interaction, containment, accessibility and release-device performance remain unverified.
 
 This documentation-only review follows [AUDIT_CHECKLIST.md](../AUDIT_CHECKLIST.md) and [AGENTS.md](../../AGENTS.md), Sections 17–21. No production code, permanent tests, dependencies, migrations, release notes, versions or commits changed. Disposable probes are preserved in Appendix A. Source-confirmed paths, executed host reproductions, policy questions and native risks are distinguished throughout.
 
@@ -219,12 +219,17 @@ These are investigation results, not implemented fixes. Each entry answers AGENT
    - Extracted a `React.memo`-wrapped `SearchResultRow` component in [general-search-modal.tsx](../../src/modules/search/components/general-search-modal.tsx) with stable press callbacks, `rowContent` (`minWidth: 0`), wrapping `titleRow`, and a 2-line secondary `item.description` line (skipping redundant descriptions that duplicate `item.badge`, such as Labels).
    - Added durable presentation & privacy regression suite [search-disambiguation-privacy.test.cjs](../../src/modules/search/__tests__/search-disambiguation-privacy.test.cjs) (3/3 passing; 32/32 passing across `search` and `gestures` suites; `npx tsc --noEmit` exit 0). Release notes skipped per user instruction; native narrow-width, large-text, and TalkBack/VoiceOver visual verification remains part of §7 device sign-off.
 
-### GSQE-F08 — P2, source-confirmed: alternate-entry copy is not fully localized
+### GSQE-F08 — P2 [FIXED]: alternate-entry copy is not fully localized
 
 1. **Actual problem:** Global Search uses device-default dates and English dynamic fallbacks; scheduled descriptions expose raw recurrence enums. Global Manual Entry still displays/speaks English “Save Record”/“Saving...” in Filipino and Spanish. Catalog translation tests do not cover these paths.
 2. **Cause/path:** [Search date formatting](../../src/modules/search/hooks/use-general-search.ts:237) passes `undefined` locale; fallback titles include Transaction/Note/Scheduled Transaction; schedule description interpolates `s.frequency`. [Shared form save action](../../src/modules/transactions/components/transaction-form-modal.tsx:3323) hardcodes its visible/accessibility copy. This is a shared Transactions-owned gap, not a request to rewrite the form.
 3. **Smallest reasonable fix:** Use current app locale and existing localized recurrence/fallback helpers; add only missing keys in en/fil/es. Localize the shared save action at its owner, checking all callers. Keep formatting pure; no new locale provider or SQL is necessary.
 4. **Regression proof:** App language independent of device language, blank names/content, weekly/monthly schedules, pending save and validation failures; compare keys/placeholders and rendered/spoken copy in all three languages. Retest every shared form caller.
+5. **Resolution (FIXED — December 1, 2026):**
+   - Added pure BCP-47 locale resolution (`resolveSearchDateLocale`) and schedule recurrence formatting (`formatSearchScheduleFrequency` reusing `scheduledTransactions.recurrence.*` for `once`, `daily`, `weekly`, `monthly`, `yearly`, and `intervalCount > 1` intervals) in [useGeneralSearch](../../src/modules/search/hooks/use-general-search.ts), projecting `intervalCount` in [findSearchScheduledTransactionRows](../../src/modules/scheduled-transactions/repositories/scheduled-transactions.repository.ts) (zero extra queries).
+   - Replaced hardcoded English fallbacks (`"Transaction"`, `"Note"`, `"Scheduled Transaction"`) with localized `search.fallbackTransaction`, `search.fallbackNote`, and `search.fallbackSchedule` across `en.ts`, `fil.ts`, and `es.ts`, and passed the resolved app locale to `toLocaleDateString` for transaction and subscription dates.
+   - Localized the shared footer actions (`Cancel`, `Save Record`, `Saving...` — both visible text and `accessibilityLabel`) at their owner in [TransactionFormModal](../../src/modules/transactions/components/transaction-form-modal.tsx) using `common.cancel`, `transactions.saveRecord`, and `transactions.savingRecord` across `en.ts`, `fil.ts`, and `es.ts`.
+   - Added durable localization regression suite [search-localization.test.cjs](../../src/modules/search/__tests__/search-localization.test.cjs) (2/2 passing across EN/FIL/ES; 43/43 passing across `search`, `form-integrity`, and `gestures` suites; `npx tsc --noEmit` exit 0). Release notes skipped per user instruction; native visual verification in EN/FIL/ES remains part of §7 device sign-off.
 
 ### GSQE-F09 — P2, source risk / needs native validation: containment and action targets
 

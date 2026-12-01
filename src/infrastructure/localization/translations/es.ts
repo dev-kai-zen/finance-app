@@ -647,6 +647,9 @@ export const es = {
     partialErrorTitle: "No se pudieron cargar algunos resultados",
     partialErrorSections: "No disponible: %{sections}",
     hiddenAmount: "Monto oculto",
+    fallbackTransaction: "Transacción",
+    fallbackNote: "Nota",
+    fallbackSchedule: "Transacción programada",
     sectionActions: "ACCIONES RÁPIDAS",
     sectionScreens: "PANTALLAS Y FUNCIONES",
     sectionSettings: "AJUSTES Y SEGURIDAD",
@@ -3983,6 +3986,8 @@ export const es = {
     },
   },
   transactions: {
+    saveRecord: "Guardar registro",
+    savingRecord: "Guardando...",
     budgetWarningCheckFailed: "No se pudieron comprobar los presupuestos. Intenta guardar de nuevo.",
     budgetWarningTitle: "Presupuesto Superado",
     budgetWarningMultiple: "%{count} presupuestos superarían sus límites.",

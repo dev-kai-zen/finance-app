@@ -639,6 +639,9 @@ export const en = {
     partialErrorTitle: "Some results couldn't be loaded",
     partialErrorSections: "Unavailable: %{sections}",
     hiddenAmount: "Hidden amount",
+    fallbackTransaction: "Transaction",
+    fallbackNote: "Note",
+    fallbackSchedule: "Scheduled Transaction",
     sectionActions: "QUICK ACTIONS",
     sectionScreens: "SCREENS & FEATURES",
     sectionSettings: "SETTINGS & SECURITY",
@@ -3944,6 +3947,8 @@ export const en = {
     },
   },
   transactions: {
+    saveRecord: "Save Record",
+    savingRecord: "Saving...",
     budgetWarningCheckFailed: "Unable to check budgets. Please try saving again.",
     budgetWarningTitle: "Budget Exceeded",
     budgetWarningMultiple: "%{count} budgets would exceed their limits.",

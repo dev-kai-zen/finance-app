@@ -37,6 +37,64 @@ import type {
 
 export const SEARCH_SECTION_LIMIT = 8;
 
+function resolveSearchDateLocale(locale?: string): string {
+  if (locale === "fil") return "fil-PH";
+  if (locale === "es") return "es-ES";
+  return "en-US";
+}
+
+function formatSearchScheduleFrequency(
+  frequency: string,
+  intervalCount: number | undefined,
+  t: ReturnType<typeof useLocalization>["t"],
+): string {
+  const count = intervalCount && intervalCount > 1 ? intervalCount : 1;
+  switch (frequency) {
+    case "once":
+      return t("scheduledTransactions.recurrence.once", {
+        defaultValue: "Once",
+      });
+    case "daily":
+      return count > 1
+        ? t("scheduledTransactions.recurrence.everyDays", {
+            count,
+            defaultValue: `Every ${count} days`,
+          })
+        : t("scheduledTransactions.recurrence.daily", {
+            defaultValue: "Daily",
+          });
+    case "weekly":
+      return count > 1
+        ? t("scheduledTransactions.recurrence.everyWeeks", {
+            count,
+            defaultValue: `Every ${count} weeks`,
+          })
+        : t("scheduledTransactions.recurrence.weekly", {
+            defaultValue: "Weekly",
+          });
+    case "monthly":
+      return count > 1
+        ? t("scheduledTransactions.recurrence.everyMonths", {
+            count,
+            defaultValue: `Every ${count} months`,
+          })
+        : t("scheduledTransactions.recurrence.monthly", {
+            defaultValue: "Monthly",
+          });
+    case "yearly":
+      return count > 1
+        ? t("scheduledTransactions.recurrence.everyYears", {
+            count,
+            defaultValue: `Every ${count} years`,
+          })
+        : t("scheduledTransactions.recurrence.yearly", {
+            defaultValue: "Yearly",
+          });
+    default:
+      return frequency;
+  }
+}
+
 type SearchDomainKey =
   | "transactions"
   | "accounts"
@@ -222,7 +280,7 @@ function executeBoundedSearch(
 }
 
 export function useGeneralSearch(query: string, isOpen: boolean = false) {
-  const { t } = useLocalization();
+  const { locale, t } = useLocalization();
   const { isPrivate } = usePrivacyMode();
   const normalizedQuery = isOpen ? query.trim().toLowerCase() : "";
   const [debouncedQuery, setDebouncedQuery] = useState("");
@@ -381,8 +439,18 @@ export function useGeneralSearch(query: string, isOpen: boolean = false) {
     }
 
     const activeSnapshot = snapshot.query === trimmed ? snapshot : EMPTY_SNAPSHOT;
+    const dateLocale = resolveSearchDateLocale(locale);
     const hiddenAmountLabel = t("search.hiddenAmount", {
       defaultValue: "Hidden amount",
+    });
+    const fallbackTransactionTitle = t("search.fallbackTransaction", {
+      defaultValue: "Transaction",
+    });
+    const fallbackNoteTitle = t("search.fallbackNote", {
+      defaultValue: "Note",
+    });
+    const fallbackScheduleTitle = t("search.fallbackSchedule", {
+      defaultValue: "Scheduled Transaction",
     });
 
     // 3. Map bounded accounts
@@ -437,7 +505,7 @@ export function useGeneralSearch(query: string, isOpen: boolean = false) {
     // 6. Map bounded transactions
     const matchedTransactions: SearchResultItem[] =
       activeSnapshot.transactions.map((tx) => {
-        const dateStr = new Date(tx.occurredAt).toLocaleDateString(undefined, {
+        const dateStr = new Date(tx.occurredAt).toLocaleDateString(dateLocale, {
           month: "short",
           day: "numeric",
         });
@@ -450,7 +518,8 @@ export function useGeneralSearch(query: string, isOpen: boolean = false) {
         return {
           id: `user_tx_${tx.id}`,
           category: "transaction",
-          title: tx.name || tx.categoryName || visibleNote || "Transaction",
+          title:
+            tx.name || tx.categoryName || visibleNote || fallbackTransactionTitle,
           description: `${dateStr} · ${amountStr}${visibleNote ? ` · ${visibleNote}` : ""}`,
           accessibilityDescription: isPrivate
             ? `${dateStr} · ${hiddenAmountLabel}`
@@ -486,7 +555,7 @@ export function useGeneralSearch(query: string, isOpen: boolean = false) {
                   : t("subscriptions.cycleYearly", { defaultValue: "Yearly" });
 
         const nextRenewalStr = sub.nextRenewalDate
-          ? new Date(sub.nextRenewalDate).toLocaleDateString(undefined, {
+          ? new Date(sub.nextRenewalDate).toLocaleDateString(dateLocale, {
               month: "short",
               day: "numeric",
             })
@@ -573,7 +642,7 @@ export function useGeneralSearch(query: string, isOpen: boolean = false) {
     const matchedNotes: SearchResultItem[] = activeSnapshot.notes.map((n) => ({
       id: `user_note_${n.id}`,
       category: "note",
-      title: n.title || "Note",
+      title: n.title || fallbackNoteTitle,
       description:
         !isPrivate && n.contentPreview
           ? n.contentPreview.slice(0, 40)
@@ -592,13 +661,18 @@ export function useGeneralSearch(query: string, isOpen: boolean = false) {
           isPrivate,
         );
         const visibleNote = !isPrivate && s.note ? s.note : null;
+        const frequencyLabel = formatSearchScheduleFrequency(
+          s.frequency,
+          s.intervalCount,
+          t,
+        );
         return {
           id: `user_schedule_${s.id}`,
           category: "schedule",
-          title: s.name || visibleNote || "Scheduled Transaction",
-          description: `${s.frequency} · ${amountStr}`,
+          title: s.name || visibleNote || fallbackScheduleTitle,
+          description: `${frequencyLabel} · ${amountStr}`,
           accessibilityDescription: isPrivate
-            ? `${s.frequency} · ${hiddenAmountLabel}`
+            ? `${frequencyLabel} · ${hiddenAmountLabel}`
             : undefined,
           iconName: "calendar",
           iconColor: "#3B82F6",
@@ -716,7 +790,7 @@ export function useGeneralSearch(query: string, isOpen: boolean = false) {
     }
 
     return resultSections;
-  }, [loading, activeQuery, snapshot, t, isPrivate]);
+  }, [loading, activeQuery, snapshot, locale, t, isPrivate]);
 
   const totalResults = useMemo(() => {
     return sections.reduce((acc, sec) => acc + sec.data.length, 0);

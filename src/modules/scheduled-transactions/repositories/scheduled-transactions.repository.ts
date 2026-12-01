@@ -547,6 +547,7 @@ export interface SearchScheduledTransactionRow {
   name: string | null;
   note: string | null;
   frequency: string;
+  intervalCount?: number;
   amountMinorUnits: number;
   currencyCode: string;
 }
@@ -563,6 +564,7 @@ export function findSearchScheduledTransactionRows(
       name: transactionSchedules.name,
       note: transactionSchedules.note,
       frequency: transactionSchedules.frequency,
+      intervalCount: transactionSchedules.intervalCount,
       amountMinorUnits: transactionSchedules.amountMinorUnits,
       currencyCode: sql<string>`coalesce(${accounts.currencyCode}, ${transactionSchedules.currencyCode})`,
     })

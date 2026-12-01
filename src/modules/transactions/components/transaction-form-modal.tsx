@@ -3314,24 +3314,42 @@ function TransactionFormModalInner({
             <View style={styles.footerRow}>
               <Pressable
                 ref={cancelRef}
-                accessibilityLabel="Cancel"
+                accessibilityLabel={t("common.cancel", {
+                  defaultValue: "Cancel",
+                })}
                 accessibilityRole="button"
                 onPress={handleRequestClose}
                 style={styles.cancelBtn}
               >
-                <Text style={styles.cancelBtnText}>Cancel</Text>
+                <Text style={styles.cancelBtnText}>
+                  {t("common.cancel", { defaultValue: "Cancel" })}
+                </Text>
               </Pressable>
 
               <Pressable
                 ref={saveRef}
-                accessibilityLabel={pending ? "Saving..." : "Save Record"}
+                accessibilityLabel={
+                  pending
+                    ? t("transactions.savingRecord", {
+                        defaultValue: "Saving...",
+                      })
+                    : t("transactions.saveRecord", {
+                        defaultValue: "Save Record",
+                      })
+                }
                 accessibilityRole="button"
                 disabled={pending}
                 onPress={() => handleSave(false)}
                 style={[styles.saveBtn, pending && styles.saveBtnDisabled]}
               >
                 <Text style={styles.saveBtnText}>
-                  {pending ? "Saving..." : "Save Record"}
+                  {pending
+                    ? t("transactions.savingRecord", {
+                        defaultValue: "Saving...",
+                      })
+                    : t("transactions.saveRecord", {
+                        defaultValue: "Save Record",
+                      })}
                 </Text>
               </Pressable>
             </View>
