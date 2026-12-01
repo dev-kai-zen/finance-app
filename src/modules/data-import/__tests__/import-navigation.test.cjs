@@ -603,3 +603,78 @@ test("IMP-F04: history card bounds details by default and expands on user reques
   assert.ok(textElements.length <= 5, `Expected <= 5 Text elements after collapsing back, got ${textElements.length}`);
 });
 
+test("IMP-F05: backupAttachments / backupSizeLimit errors offer explicit records-only confirmation and done screen discloses coverage", async () => {
+  const commitCalls = [];
+  state = {
+    step: "review",
+    error: "backupAttachments",
+    busy: false,
+    loading: false,
+    previewPending: false,
+    isPro: false,
+    file: { name: "ledger.csv", hash: "h", document: { headers: ["Date"], rows: [{ number: 2, cells: ["2026-01-01"] }] } },
+    catalog: { accounts: [], accountTypes: [], categories: [], currencies: ["PHP"], fingerprints: [], sourceKeys: [] },
+    options: { kind: "transactions", source: "CSV", columns: {}, dateFormat: "ymd", decimal: ".", defaultCurrency: "PHP", defaultAccount: "", transferMode: "single", accounts: {}, categories: {}, decisions: {} },
+    preview: { rows: [], accounts: [], balances: [], ready: true, accepted: 1, skipped: 0, errors: 0, income: {}, expense: {}, signature: "sig" },
+    history: [],
+    accountNames: [],
+    categoryNames: [],
+    result: null,
+    reload: () => {},
+    restart: () => {},
+    setStep: () => {},
+    commit: async (opts) => {
+      commitCalls.push(opts);
+      return true;
+    },
+  };
+
+  hooks = [];
+  hookIndex = 0;
+  let tree = DataImportScreen();
+  const flatList = walk(tree, (n) => n.type === "FlatList");
+  const header = flatList.props.ListHeaderComponent;
+  const headerTexts = textNodes(header).flat();
+  assert.ok(headerTexts.includes("dataImport.errors.backupAttachments"));
+
+  // Recovery CTA must appear for backupAttachments on ready review step
+  const proceedBtn = walk(header, (n) => n.type === "ImportAction" && n.props.label === "dataImport.backupRecovery.proceedRecordsOnly");
+  assert.ok(proceedBtn, "Expected records-only recovery button in error banner");
+  proceedBtn.props.onPress();
+
+  // Re-render to observe open consent ConfirmModal
+  hookIndex = 0;
+  tree = DataImportScreen();
+  const recoveryModal = walk(
+    tree,
+    (n) => n.type === "ConfirmModal" && n.props.title === "dataImport.backupRecovery.title",
+  );
+  assert.ok(recoveryModal, "Expected records-only ConfirmModal");
+  assert.equal(recoveryModal.props.visible, true);
+  assert.equal(recoveryModal.props.message, "dataImport.backupRecovery.messageAttachments");
+
+  // Confirming invokes commit with allowRecordsOnlySafetyBackup: true
+  await recoveryModal.props.onConfirm();
+  assert.deepEqual(commitCalls, [{ allowRecordsOnlySafetyBackup: true }]);
+
+  // Done step with records-only safety backup discloses recoveryRecordsOnly
+  state.step = "done";
+  state.error = null;
+  state.result = { imported: 1, skipped: 0, safetyBackupCoverage: "legacy-records-only" };
+  hookIndex = 0;
+  tree = DataImportScreen();
+  const doneHeader = walk(tree, (n) => n.type === "FlatList").props.ListHeaderComponent;
+  const doneTexts = textNodes(doneHeader).flat();
+  assert.ok(doneTexts.includes("dataImport.recoveryRecordsOnly"), "Expected records-only recovery disclosure on Done screen");
+  assert.ok(!doneTexts.includes("dataImport.recovery"), "Should not show full-backup recovery message when records-only");
+
+  // Done step with full safety backup shows standard recovery message
+  state.result = { imported: 1, skipped: 0, safetyBackupCoverage: "included" };
+  hookIndex = 0;
+  tree = DataImportScreen();
+  const fullDoneHeader = walk(tree, (n) => n.type === "FlatList").props.ListHeaderComponent;
+  const fullDoneTexts = textNodes(fullDoneHeader).flat();
+  assert.ok(fullDoneTexts.includes("dataImport.recovery"), "Expected standard recovery message when attachments were included");
+});
+
+

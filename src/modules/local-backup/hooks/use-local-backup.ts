@@ -13,6 +13,10 @@ import {
   restoreLocalBackup,
 } from "@/modules/local-backup/services/restore-local-backup.service";
 import { shareLocalBackup } from "@/modules/local-backup/services/share-local-backup.service";
+import {
+  isRecoverableAttachmentBackupError,
+  type BackupAttachmentFailureCode,
+} from "@/modules/local-backup/utils/portable-backup";
 import type {
   AutomaticBackupConfig,
   BackupNotice,
@@ -20,6 +24,13 @@ import type {
   LocalBackupOperation,
   LocalRestoreCandidate,
 } from "@/modules/local-backup/types/backup.types";
+
+export interface LocalBackupRecordsOnlyPrompt {
+  action: "create" | "restore";
+  reason: BackupAttachmentFailureCode;
+  passphrase: string | null;
+  candidate?: LocalRestoreCandidate;
+}
 
 export function useLocalBackup() {
   const [backups, setBackups] = useState<LocalBackupFile[]>([]);
@@ -32,6 +43,8 @@ export function useLocalBackup() {
     const message = consumeLocalRestoreNotice();
     return message ? { variant: "success", message } : null;
   });
+  const [recordsOnlyPrompt, setRecordsOnlyPrompt] =
+    useState<LocalBackupRecordsOnlyPrompt | null>(null);
 
   const refresh = useCallback(async (): Promise<void> => {
     try {
@@ -49,18 +62,35 @@ export function useLocalBackup() {
   }, [refresh]);
 
   const createBackup = useCallback(
-    async (passphrase: string | null): Promise<boolean> => {
+    async (
+      passphrase: string | null,
+      options?: { allowRecordsOnly?: boolean },
+    ): Promise<boolean> => {
       setOperation("creating");
       setNotice(null);
+      setRecordsOnlyPrompt(null);
       try {
-        const created = await createLocalBackup(passphrase);
+        const created = await createLocalBackup(passphrase, "manual", {
+          attachmentPolicy: options?.allowRecordsOnly ? "records-only" : "strict",
+        });
         await refresh();
+        const isRecordsOnly = created.attachmentCoverage === "legacy-records-only";
         setNotice({
-          variant: "success",
-          message: `${passphrase ? "Password-protected" : "Unprotected"} backup saved in this app (${formatFileSize(created.size)}). Export a copy if you want it to survive an uninstall.`,
+          variant: isRecordsOnly ? "warning" : "success",
+          message: isRecordsOnly
+            ? `${passphrase ? "Password-protected" : "Unprotected"} records-only backup saved in this app (${formatFileSize(created.size)}). Receipt and note attachment files were not bundled in this copy.`
+            : `${passphrase ? "Password-protected" : "Unprotected"} backup saved in this app (${formatFileSize(created.size)}). Export a copy if you want it to survive an uninstall.`,
         });
         return true;
       } catch (error) {
+        if (!options?.allowRecordsOnly && isRecoverableAttachmentBackupError(error)) {
+          setRecordsOnlyPrompt({
+            action: "create",
+            reason: error.code,
+            passphrase,
+          });
+          return false;
+        }
         setNotice({ variant: "error", message: getErrorMessage(error) });
         return false;
       } finally {
@@ -87,13 +117,29 @@ export function useLocalBackup() {
     async (
       candidate: LocalRestoreCandidate,
       passphrase: string | null,
+      options?: { allowRecordsOnlySafetyBackup?: boolean },
     ): Promise<boolean> => {
       setOperation("restoring");
       setNotice(null);
+      setRecordsOnlyPrompt(null);
       try {
-        await restoreLocalBackup(candidate.uri, passphrase);
+        await restoreLocalBackup(candidate.uri, passphrase, {
+          allowRecordsOnlySafetyBackup: options?.allowRecordsOnlySafetyBackup,
+        });
         return true;
       } catch (error) {
+        if (
+          !options?.allowRecordsOnlySafetyBackup &&
+          isRecoverableAttachmentBackupError(error)
+        ) {
+          setRecordsOnlyPrompt({
+            action: "restore",
+            reason: error.code,
+            passphrase,
+            candidate,
+          });
+          return false;
+        }
         setNotice({ variant: "error", message: getErrorMessage(error) });
         return false;
       } finally {
@@ -151,7 +197,9 @@ export function useLocalBackup() {
     config,
     notice,
     operation,
+    recordsOnlyPrompt,
     clearNotice: () => setNotice(null),
+    clearRecordsOnlyPrompt: () => setRecordsOnlyPrompt(null),
     createBackup,
     exportBackup,
     pickBackup,

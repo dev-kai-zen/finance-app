@@ -10,4 +10,15 @@ export {
 
 export { createLocalBackup } from "./services/create-local-backup.service";
 
-export { prepareBackupRestore, legacyAttachmentNotice } from "./services/backup-attachments.service";
+export {
+  PortableBackupError,
+  isRecoverableAttachmentBackupError,
+  type BackupAttachmentFailureCode,
+  type BackupAttachmentFallbackReason,
+  type BackupAttachmentPolicy,
+  type PortableBackupErrorCode,
+} from "./utils/portable-backup";
+export {
+  prepareBackupRestore,
+  legacyAttachmentNotice,
+} from "./services/backup-attachments.service";

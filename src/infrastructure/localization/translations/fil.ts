@@ -461,6 +461,16 @@ export const fil = {
     goToDashboard: "Pumunta sa Homepage",
     recovery:
       "May safety backup bago ang pag-import. Ibalik ito sa Local Backup kung kailangan. Papalitan nito ang datos, pati ang mga pagbabagong ginawa pagkatapos ng backup.",
+    recoveryRecordsOnly:
+      "May na-save na records-only safety backup bago ang pag-import. Napoprotektahan nito ang mga talang pinansyal, ngunit hindi kasama ang mga file ng resibo at tala sa kopyang ito. Ibalik ito sa Local Backup kung kailangan.",
+    backupRecovery: {
+      title: "Magpatuloy gamit ang records-only safety backup?",
+      messageAttachments:
+        "May nawawala o nabagong file ng resibo o tala sa device na ito. Maaari kang magpatuloy gamit ang records-only safety backup—mapoprotektahan ang mga talang pinansyal at hindi gagalawin ang mga buong file sa device, ngunit hindi isasama ang mga attachment sa backup na ito.",
+      messageSizeLimit:
+        "Lumampas sa 32 MiB portable backup limit ang database at mga attachment file. Maaari kang magpatuloy gamit ang records-only safety backup—mapoprotektahan ang mga talang pinansyal at mananatili ang mga file sa device, ngunit hindi isasama ang mga attachment sa backup na ito.",
+      proceedRecordsOnly: "Mag-import gamit ang records-only backup",
+    },
     another: "Magsimula ng panibagong import",
     emptyHistory:
       "Wala pang natapos na import. Makikita rito ang pinakahuling 30 import.",
@@ -546,6 +556,12 @@ export const fil = {
         "Nagbago ang datos mula sa preview. I-load muli at suriin ang balanse.",
       backup:
         "Hindi na-save ang safety backup. Suriin ang storage. Walang tala ang na-import.",
+      backupAttachments:
+        "Hindi nakagawa ng buong safety backup dahil may nawawala o nabagong file ng resibo o tala. I-download ang nawawalang attachment o magpatuloy gamit ang records-only safety backup. Walang tala ang na-import.",
+      backupSizeLimit:
+        "Lumampas sa 32 MiB portable backup limit ang buong safety backup dahil sa mga nakalakip na file. Bawasan ang laki ng attachment o magpatuloy gamit ang records-only safety backup. Walang tala ang na-import.",
+      backupStorage:
+        "Kulang ang storage sa device para mai-save ang safety backup. Magbura ng lumang backup sa Local Backup o magbakante ng espasyo, at subukang muli. Walang tala ang na-import.",
       load: "Hindi ma-load ang datos. Subukang i-load muli.",
       failed:
         "Hindi natapos ang gawain. Nananatili ang draft para masuri at masubukang muli.",

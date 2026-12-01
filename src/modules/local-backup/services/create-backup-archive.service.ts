@@ -3,15 +3,22 @@ import { createPortableSnapshot } from "./backup-attachments.service";
 
 import { createDatabaseSnapshot } from "@/infrastructure/database";
 import { createDatabaseBackup } from "@/modules/local-backup/utils/backup-format";
+import {
+  isRecoverableAttachmentBackupError,
+  type BackupAttachmentFallbackReason,
+  type BackupAttachmentPolicy,
+} from "@/modules/local-backup/utils/portable-backup";
 
 export interface CreatedBackupArchive {
   attachmentCoverage: "included" | "legacy-records-only";
+  attachmentFallbackReason?: BackupAttachmentFallbackReason;
   bytes: Uint8Array;
   createdAt: Date;
 }
 
 export interface CreateBackupArchiveOptions {
   skipAttachments?: boolean;
+  attachmentPolicy?: BackupAttachmentPolicy;
 }
 
 export async function createBackupArchive(
@@ -20,20 +27,38 @@ export async function createBackupArchive(
   options?: CreateBackupArchiveOptions,
 ): Promise<CreatedBackupArchive> {
   const snapshot = await createDatabaseSnapshot();
-  let payload: Uint8Array = snapshot;
-  let attachmentCoverage: "included" | "legacy-records-only" = "legacy-records-only";
+  const policy: BackupAttachmentPolicy =
+    options?.attachmentPolicy ??
+    (options?.skipAttachments ? "records-only" : "strict");
 
-  if (!options?.skipAttachments) {
+  let payload: Uint8Array = snapshot;
+  let attachmentCoverage: "included" | "legacy-records-only" =
+    "legacy-records-only";
+  let attachmentFallbackReason: BackupAttachmentFallbackReason | undefined;
+
+  if (policy === "records-only") {
+    payload = snapshot;
+    attachmentCoverage = "legacy-records-only";
+    attachmentFallbackReason = "skipped";
+  } else {
     try {
       payload = await createPortableSnapshot(snapshot);
       attachmentCoverage = "included";
-    } catch {
-      // If local attachment files are missing or modified (e.g. user upgraded from v1.7.0,
-      // or attachments exist in Drive but are not yet cached on this device),
-      // safely fall back to a database-only snapshot ("legacy-records-only")
-      // so financial records are never blocked from backing up or syncing.
-      payload = snapshot;
-      attachmentCoverage = "legacy-records-only";
+    } catch (error) {
+      if (
+        policy === "allow-records-only-fallback" &&
+        isRecoverableAttachmentBackupError(error)
+      ) {
+        // Explicit policy for background sync / scheduled backups: fall back to a
+        // verified database-only snapshot only for classified attachment coverage
+        // errors (missing/changed file or 32 MiB portable size cap), never for
+        // corruption, storage, or database failures.
+        payload = snapshot;
+        attachmentCoverage = "legacy-records-only";
+        attachmentFallbackReason = error.code;
+      } else {
+        throw error;
+      }
     }
   }
 
@@ -44,5 +69,5 @@ export async function createBackupArchive(
     createdAt,
   );
 
-  return { bytes, createdAt, attachmentCoverage };
+  return { bytes, createdAt, attachmentCoverage, attachmentFallbackReason };
 }

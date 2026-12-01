@@ -4,7 +4,7 @@ import { hashFileIncrementally } from "@/infrastructure/files/hash-file";
 import { withSnapshotDatabase } from "@/infrastructure/database";
 import { getNoteBackupAttachments, getNoteBackupAttachmentUri, rebindNoteBackupAttachments } from "@/modules/notes";
 import { getTransactionBackupAttachments, getTransactionBackupAttachmentUri, rebindTransactionBackupAttachments } from "@/modules/transactions";
-import { BACKUP_CHUNK_BYTES, MAX_PORTABLE_BACKUP_BYTES, hashBackupBytes, packPortableBackup, validateAttachment, yieldBackupWork, type BackupAttachment } from "../utils/portable-backup";
+import { BACKUP_CHUNK_BYTES, MAX_PORTABLE_BACKUP_BYTES, PortableBackupError, hashBackupBytes, packPortableBackup, validateAttachment, yieldBackupWork, type BackupAttachment } from "../utils/portable-backup";
 import type { DecryptedBackup } from "../utils/backup-format";
 
 function attachmentUri(entry: BackupAttachment): string {
@@ -14,23 +14,43 @@ function attachmentUri(entry: BackupAttachment): string {
 
 async function readFileInto(entry: BackupAttachment, destination: Uint8Array): Promise<void> {
   const file = new File(attachmentUri(entry));
-  if (!file.exists || file.size !== entry.sizeBytes) throw new Error("An attachment is missing or changed. Download missing attachments before backing up.");
+  if (!file.exists || file.size !== entry.sizeBytes) {
+    throw new PortableBackupError(
+      "attachment-missing-or-changed",
+      "An attachment is missing or changed. Download missing attachments before backing up.",
+    );
+  }
   const handle = file.open(FileMode.ReadOnly);
   try {
     let offset = 0;
     while (offset < destination.length) {
       const chunk = handle.readBytes(Math.min(BACKUP_CHUNK_BYTES, destination.length - offset));
-      if (!chunk.length) throw new Error("An attachment could not be read completely.");
+      if (!chunk.length) {
+        throw new PortableBackupError(
+          "attachment-missing-or-changed",
+          "An attachment could not be read completely.",
+        );
+      }
       destination.set(chunk, offset);
       offset += chunk.length;
       await yieldBackupWork();
     }
-    if (file.size !== entry.sizeBytes) throw new Error("An attachment changed while backing up.");
+    if (file.size !== entry.sizeBytes) {
+      throw new PortableBackupError(
+        "attachment-missing-or-changed",
+        "An attachment changed while backing up.",
+      );
+    }
   } finally { handle.close(); }
 }
 
 export async function createPortableSnapshot(snapshot: Uint8Array): Promise<Uint8Array> {
-  if (snapshot.length > MAX_PORTABLE_BACKUP_BYTES) throw new Error("This backup exceeds the supported 32 MiB portable backup size.");
+  if (snapshot.length > MAX_PORTABLE_BACKUP_BYTES) {
+    throw new PortableBackupError(
+      "portable-size-limit",
+      "This backup exceeds the supported 32 MiB portable backup size.",
+    );
+  }
   return withSnapshotDatabase(snapshot, async context => {
     const entries = [...await getNoteBackupAttachments(context), ...await getTransactionBackupAttachments(context)];
     return packPortableBackup(snapshot, entries, readFileInto);

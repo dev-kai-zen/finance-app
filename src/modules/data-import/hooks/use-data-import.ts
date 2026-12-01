@@ -45,7 +45,11 @@ export function useDataImport(
   const [busy, setBusy] = useState(false), [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [savedTemplate, setSavedTemplate] = useState<string | null>(null);
-  const [result, setResult] = useState<{ imported: number; skipped: number } | null>(null);
+  const [result, setResult] = useState<{
+    imported: number;
+    skipped: number;
+    safetyBackupCoverage?: "included" | "legacy-records-only";
+  } | null>(null);
   const locked = useRef(false);
   const sourceId = useRef<string | null>(null);
   if (sourceId.current === null) sourceId.current = `data-import-${nextImportHookId++}`;
@@ -216,7 +220,7 @@ export function useDataImport(
       for (const number of numbers) { if (value) decisions[number] = value; else delete decisions[number]; }
       patch({ decisions });
     },
-    commit: () => run(async () => {
+    commit: (commitOptions?: { allowRecordsOnlySafetyBackup?: boolean }) => run(async () => {
       if (!file || !preview?.ready) return;
       const saved = await commitImport(
         file.document,
@@ -224,7 +228,11 @@ export function useDataImport(
         file.hash,
         file.name,
         preview.signature,
-        { allowOnboarding },
+        {
+          allowOnboarding,
+          allowRecordsOnlySafetyBackup:
+            commitOptions?.allowRecordsOnlySafetyBackup,
+        },
       );
       DeviceEventEmitter.emit("FINANCE_APP_TRANSACTION_MUTATED", { sourceId: sourceId.current });
       setResult(saved); setStep("done"); setFile(null);

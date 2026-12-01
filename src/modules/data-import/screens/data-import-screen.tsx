@@ -139,6 +139,9 @@ export function DataImportScreenContent({
     workspaceState.mode === "personal" ||
     workspaceState.status === "pending";
   const [confirm, setConfirm] = useState(false),
+    [recordsOnlyConfirm, setRecordsOnlyConfirm] = useState<
+      "backupAttachments" | "backupSizeLimit" | null
+    >(null),
     [discard, setDiscard] = useState(false);
   const [help, setHelp] = useState<
     | "overview"
@@ -671,6 +674,23 @@ export function DataImportScreenContent({
           <Text style={styles.error}>
             {t(`dataImport.errors.${state.error}` as TranslationKey)}
           </Text>
+          {(state.error === "backupAttachments" ||
+            state.error === "backupSizeLimit") &&
+            state.step === "review" &&
+            state.preview?.ready &&
+            personalWorkspace && (
+              <ImportAction
+                label={t("dataImport.backupRecovery.proceedRecordsOnly")}
+                onPress={() =>
+                  setRecordsOnlyConfirm(
+                    state.error === "backupSizeLimit"
+                      ? "backupSizeLimit"
+                      : "backupAttachments",
+                  )
+                }
+                disabled={state.busy}
+              />
+            )}
           <ImportAction
             variant="secondary"
             label={t("dataImport.reload")}
@@ -1189,7 +1209,13 @@ export function DataImportScreenContent({
               skipped: state.result?.skipped,
             })}
           </Text>
-          <Text style={styles.body}>{t("dataImport.recovery")}</Text>
+          <Text style={styles.body}>
+            {t(
+              state.result?.safetyBackupCoverage === "legacy-records-only"
+                ? "dataImport.recoveryRecordsOnly"
+                : "dataImport.recovery",
+            )}
+          </Text>
           {onComplete ? (
             <ImportAction
               label={t("onboarding.continue")}
@@ -1488,6 +1514,27 @@ export function DataImportScreenContent({
             await state.commit();
           } finally {
             setConfirm(false);
+          }
+        }}
+      />
+      <ConfirmModal
+        visible={recordsOnlyConfirm !== null}
+        variant="primary"
+        title={t("dataImport.backupRecovery.title")}
+        message={t(
+          recordsOnlyConfirm === "backupSizeLimit"
+            ? "dataImport.backupRecovery.messageSizeLimit"
+            : "dataImport.backupRecovery.messageAttachments",
+        )}
+        confirmLabel={t("dataImport.backupRecovery.proceedRecordsOnly")}
+        cancelLabel={t("dataImport.cancel")}
+        pending={state.busy}
+        onCancel={() => setRecordsOnlyConfirm(null)}
+        onConfirm={async () => {
+          try {
+            await state.commit({ allowRecordsOnlySafetyBackup: true });
+          } finally {
+            setRecordsOnlyConfirm(null);
           }
         }}
       />

@@ -22,6 +22,7 @@ let restoreNotice: string | null = null;
 export async function restoreLocalBackup(
   uri: string,
   passphrase: string | null,
+  options?: { allowRecordsOnlySafetyBackup?: boolean },
 ): Promise<void> {
   return withQuickSyncReplacement(async (assertCurrent) => {
     let replacementStarted = false;
@@ -29,7 +30,11 @@ export async function restoreLocalBackup(
       const archive = await readLocalBackupFile(uri);
       const backup = await readDatabaseBackup(archive, passphrase);
 
-      await createLocalBackup(null, "safety");
+      const safetyBackup = await createLocalBackup(null, "safety", {
+        attachmentPolicy: options?.allowRecordsOnlySafetyBackup
+          ? "records-only"
+          : "strict",
+      });
       const snapshot = await prepareBackupRestore(backup, assertCurrent);
       assertCurrent();
       setDatabaseReplacing(true);
@@ -47,7 +52,15 @@ export async function restoreLocalBackup(
         setDatabaseReplacing(false);
       }
 
-      restoreNotice = `Backup from ${backup.createdAt.toLocaleString()} restored successfully. A pre-restore safety copy was saved.` + legacyAttachmentNotice(backup);
+      const safetyCoverageNote =
+        safetyBackup?.attachmentCoverage === "legacy-records-only" ||
+        options?.allowRecordsOnlySafetyBackup
+          ? " A records-only pre-restore safety copy was saved (without receipt or note files)."
+          : " A pre-restore safety copy was saved.";
+      restoreNotice =
+        `Backup from ${backup.createdAt.toLocaleString()} restored successfully.` +
+        safetyCoverageNote +
+        legacyAttachmentNotice(backup);
     } finally {
       if (replacementStarted) {
         try { assertCurrent(); } catch {

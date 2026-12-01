@@ -39,7 +39,9 @@ async function performAutomaticBackup(): Promise<LocalBackupFile | null> {
     return null;
   }
 
-  const backup = await createLocalBackup(null, "automatic");
+  const backup = await createLocalBackup(null, "automatic", {
+    attachmentPolicy: "allow-records-only-fallback",
+  });
   await pruneAutomaticLocalBackups(AUTOMATIC_BACKUP_RETENTION);
   return backup;
 }

@@ -1,3 +1,5 @@
+import type { BackupAttachmentFallbackReason } from "@/modules/local-backup/utils/portable-backup";
+
 export interface BackupNotice {
   variant: "success" | "warning" | "error";
   message: string;
@@ -14,6 +16,7 @@ export interface LocalBackupFile {
   kind: LocalBackupKind;
   passwordProtected: boolean | null;
   attachmentCoverage?: "included" | "legacy-records-only";
+  attachmentFallbackReason?: BackupAttachmentFallbackReason;
   valid: boolean;
 }
 

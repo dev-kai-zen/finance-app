@@ -5,6 +5,45 @@ const MAGIC = new TextEncoder().encode("KAIZENF2");
 export const MAX_PORTABLE_BACKUP_BYTES = 32 * 1024 * 1024;
 export const BACKUP_CHUNK_BYTES = 64 * 1024;
 const MAX_MANIFEST_BYTES = 1024 * 1024;
+
+export type BackupAttachmentFailureCode =
+  | "attachment-missing-or-changed"
+  | "portable-size-limit";
+
+export type BackupAttachmentPolicy =
+  | "strict"
+  | "allow-records-only-fallback"
+  | "records-only";
+
+export type BackupAttachmentFallbackReason =
+  | BackupAttachmentFailureCode
+  | "skipped";
+
+export type PortableBackupErrorCode =
+  | BackupAttachmentFailureCode
+  | "insufficient-storage"
+  | "attachment-invalid"
+  | "manifest-invalid";
+
+export class PortableBackupError extends Error {
+  constructor(
+    public readonly code: PortableBackupErrorCode,
+    message: string,
+  ) {
+    super(message);
+    this.name = "PortableBackupError";
+  }
+}
+
+export function isRecoverableAttachmentBackupError(
+  error: unknown,
+): error is PortableBackupError & { code: BackupAttachmentFailureCode } {
+  return (
+    error instanceof PortableBackupError &&
+    (error.code === "attachment-missing-or-changed" ||
+      error.code === "portable-size-limit")
+  );
+}
 export interface BackupAttachment {
   id: string;
   kind: "note" | "transaction";
@@ -59,9 +98,17 @@ export async function packPortableBackup(
   }
   const manifest = new TextEncoder().encode(JSON.stringify({ version: 2, databaseBytes: database.length, attachments }));
   const size = 12 + manifest.length + database.length + attachments.reduce((sum, entry) => sum + entry.sizeBytes, 0);
-  if (manifest.length > MAX_MANIFEST_BYTES) throw new Error("There are too many attachment details for one backup.");
+  if (manifest.length > MAX_MANIFEST_BYTES) {
+    throw new PortableBackupError(
+      "manifest-invalid",
+      "There are too many attachment details for one backup.",
+    );
+  }
   if (size > MAX_PORTABLE_BACKUP_BYTES) {
-    throw new Error("This backup exceeds the supported 32 MiB portable backup size.");
+    throw new PortableBackupError(
+      "portable-size-limit",
+      "This backup exceeds the supported 32 MiB portable backup size.",
+    );
   }
   const output = new Uint8Array(size);
   output.set(MAGIC);
@@ -73,7 +120,12 @@ export async function packPortableBackup(
   for (const entry of attachments) {
     const destination = output.subarray(offset, offset + entry.sizeBytes);
     await readInto(entry, destination);
-    if (await hashBackupBytes(destination) !== entry.sha256) throw new Error("An attachment changed while backing up. Please try again.");
+    if (await hashBackupBytes(destination) !== entry.sha256) {
+      throw new PortableBackupError(
+        "attachment-missing-or-changed",
+        "An attachment changed while backing up. Please try again.",
+      );
+    }
     offset += entry.sizeBytes;
     await yieldBackupWork();
   }

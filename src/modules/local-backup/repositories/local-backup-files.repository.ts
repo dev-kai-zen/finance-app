@@ -1,4 +1,4 @@
-import { yieldBackupWork } from "../utils/portable-backup";
+import { PortableBackupError, yieldBackupWork } from "../utils/portable-backup";
 import { randomUUID } from "expo-crypto";
 import { Directory, File, FileMode, Paths } from "expo-file-system";
 
@@ -39,6 +39,16 @@ export async function saveLocalBackupFile(
   kind: LocalBackupKind,
 ): Promise<LocalBackupFile> {
   assertLocalBackupStorageAvailable();
+  if (
+    typeof Paths.availableDiskSpace === "number" &&
+    Number.isFinite(Paths.availableDiskSpace) &&
+    Paths.availableDiskSpace < bytes.byteLength + 1024 * 1024
+  ) {
+    throw new PortableBackupError(
+      "insufficient-storage",
+      "There is not enough device storage to save this backup.",
+    );
+  }
   const directory = getLocalBackupsDirectory();
   directory.create({ idempotent: true, intermediates: true });
 
@@ -98,6 +108,22 @@ export async function pruneAutomaticLocalBackups(
   automaticBackups.slice(Math.max(0, retainCount)).forEach(({ uri }) => {
     deleteLocalBackupFile(uri);
   });
+}
+
+export async function pruneSafetyLocalBackups(
+  retainCount: number,
+  preserveUri?: string,
+): Promise<void> {
+  const safetyBackups = (await listLocalBackupFiles()).filter(
+    ({ kind }) => kind === "safety",
+  );
+
+  safetyBackups
+    .slice(Math.max(1, retainCount))
+    .filter(({ uri }) => uri !== preserveUri)
+    .forEach(({ uri }) => {
+      deleteLocalBackupFile(uri);
+    });
 }
 
 function getLocalBackupsDirectory(): Directory {

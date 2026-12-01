@@ -516,6 +516,9 @@ async function performSync(
     cancelDebouncedQuickSync();
     const archive = await createBackupArchive(null, undefined, {
       skipAttachments: !config.syncAttachments,
+      attachmentPolicy: config.syncAttachments
+        ? "allow-records-only-fallback"
+        : "records-only",
     });
     if (!isQuickSyncOperationCurrent(operationGeneration)) return false;
 

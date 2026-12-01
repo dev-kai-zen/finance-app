@@ -454,6 +454,16 @@ export const en = {
     goToDashboard: "Go to Homepage",
     recovery:
       "A safety backup was saved before importing. Restore it from Local Backup if needed. Restoring replaces your data, including changes made after the backup.",
+    recoveryRecordsOnly:
+      "A records-only safety backup was saved before importing. It preserves your financial records, but receipt and note attachment files were not bundled in this copy. Restore it from Local Backup if needed.",
+    backupRecovery: {
+      title: "Continue with a records-only safety backup?",
+      messageAttachments:
+        "One or more receipt or note attachment files are missing or changed on this device. You can continue by saving a records-only safety backup—your financial records will be protected and healthy files on this device remain untouched, but attachment files will not be bundled in this backup.",
+      messageSizeLimit:
+        "Your database and attachment files exceed the 32 MiB portable backup limit. You can continue by saving a records-only safety backup—your financial records will be protected and existing files on this device remain untouched, but attachment files will not be bundled in this backup.",
+      proceedRecordsOnly: "Import with records-only backup",
+    },
     another: "Start another import",
     emptyHistory:
       "No completed imports yet. The most recent 30 imports appear here.",
@@ -539,6 +549,12 @@ export const en = {
         "Your data changed since the preview. Reload data and review the balances again before importing.",
       backup:
         "The safety backup could not be saved. Check device storage and try again. No records were imported.",
+      backupAttachments:
+        "A full safety backup could not be created because one or more receipt or note files are missing or changed. Download missing attachments or continue with a records-only safety backup. No records were imported.",
+      backupSizeLimit:
+        "A full safety backup exceeds the 32 MiB portable backup limit because of attached files. Free up attachment size or continue with a records-only safety backup. No records were imported.",
+      backupStorage:
+        "There is not enough device storage to save the safety backup. Free up space or remove old backups in Local Backup, then try again. No records were imported.",
       load: "Could not load import data. Reload to try again.",
       failed:
         "Could not complete this action. Your draft is kept so you can review it and try again.",

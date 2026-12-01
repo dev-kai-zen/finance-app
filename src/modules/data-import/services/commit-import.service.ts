@@ -5,7 +5,11 @@ import { createImportedAccount } from "@/modules/accounts";
 import { resolveImportedCategory } from "@/modules/categories";
 import { reconcileImportedCreditCardBillingWork } from "@/modules/credit-cards";
 import { resolveImportLabels } from "@/modules/labels";
-import { createLocalBackup } from "@/modules/local-backup";
+import {
+  createLocalBackup,
+  isRecoverableAttachmentBackupError,
+  PortableBackupError,
+} from "@/modules/local-backup";
 import {
   canImportWorkspaceData,
   clearSampleWorkspaceIfNeeded,
@@ -36,21 +40,54 @@ export async function commitImport(
   fileHash: string,
   fileName: string,
   signature: string,
-  commitOptions?: { allowOnboarding?: boolean },
+  commitOptions?: {
+    allowOnboarding?: boolean;
+    allowRecordsOnlySafetyBackup?: boolean;
+  },
 ) {
   if (importing) throw new ImportValidationError("busy");
   importing = true;
   // Snapshot the reviewed draft so user interactions cannot change it during backup.
   const draft = JSON.parse(JSON.stringify(options)) as ImportOptions;
   const allowOnboarding = Boolean(commitOptions?.allowOnboarding);
+  const allowRecordsOnlySafetyBackup = Boolean(
+    commitOptions?.allowRecordsOnlySafetyBackup,
+  );
   try {
     if (!canImportWorkspaceData(db, { allowOnboarding })) throw new ImportValidationError("workspace");
     const isPro = getCurrentProStatus().isPro;
     const previewConstraints = { isPro, maxActiveAccounts: PRO_LIMITS.FREE_MAX_ACCOUNTS };
     const preview = await prepareImportPreviewAsync(document, draft, getImportCatalog(), fileHash, previewConstraints);
     if (!preview.ready || preview.signature !== signature) throw new ImportValidationError("changed");
-    try { await createLocalBackup(null, "safety"); }
-    catch { throw new ImportValidationError("backup"); }
+    let safetyBackupCoverage: "included" | "legacy-records-only" =
+      allowRecordsOnlySafetyBackup ? "legacy-records-only" : "included";
+    try {
+      const savedBackup = await createLocalBackup(null, "safety", {
+        attachmentPolicy: allowRecordsOnlySafetyBackup ? "records-only" : "strict",
+      });
+      if (savedBackup?.attachmentCoverage === "legacy-records-only") {
+        safetyBackupCoverage = "legacy-records-only";
+      }
+    } catch (error) {
+      if (
+        typeof isRecoverableAttachmentBackupError === "function" &&
+        isRecoverableAttachmentBackupError(error)
+      ) {
+        throw new ImportValidationError(
+          error.code === "portable-size-limit"
+            ? "backupSizeLimit"
+            : "backupAttachments",
+        );
+      }
+      if (
+        typeof PortableBackupError === "function" &&
+        error instanceof PortableBackupError &&
+        error.code === "insufficient-storage"
+      ) {
+        throw new ImportValidationError("backupStorage");
+      }
+      throw new ImportValidationError("backup");
+    }
     const committed = await withStagedDatabaseTransaction(async (tx) => runImportWork((function* () {
       if (!canImportWorkspaceData(tx, { allowOnboarding })) throw new ImportValidationError("workspace");
       clearSampleWorkspaceIfNeeded(tx, { preserveAccountTypes: true });
@@ -128,7 +165,12 @@ export async function commitImport(
           insertImportRecord({ id: randomUUID(), batchId, sourceKey: other.sourceKey, rowNumber: other.number, recordIdsJson: JSON.stringify(ids) }, tx);
         }
       }
-      return { imported: fresh.accepted, skipped: fresh.skipped, batchId };
+      return {
+        imported: fresh.accepted,
+        skipped: fresh.skipped,
+        batchId,
+        safetyBackupCoverage,
+      };
     })()));
 
     const bracket =

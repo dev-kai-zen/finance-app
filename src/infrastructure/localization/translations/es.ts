@@ -461,6 +461,16 @@ export const es = {
     goToDashboard: "Ir a la Página Principal",
     recovery:
       "Se guardó una copia de seguridad antes de importar. Puedes restaurarla desde Copia local. Restaurar sustituye los datos, incluidos los cambios posteriores a la copia.",
+    recoveryRecordsOnly:
+      "Se guardó una copia de seguridad solo de registros antes de importar. Conserva tus registros financieros, pero los archivos adjuntos de recibos y notas no se incluyeron en esta copia. Puedes restaurarla desde Copia local si lo necesitas.",
+    backupRecovery: {
+      title: "¿Continuar con una copia de seguridad solo de registros?",
+      messageAttachments:
+        "Faltan o cambiaron uno o más archivos adjuntos de recibos o notas en este dispositivo. Puedes continuar guardando una copia solo de registros: tus registros financieros quedarán protegidos y los archivos intactos del dispositivo no se modificarán, pero los archivos adjuntos no se incluirán en esta copia.",
+      messageSizeLimit:
+        "Tu base de datos y los archivos adjuntos superan el límite de 32 MiB para copias portátiles. Puedes continuar guardando una copia solo de registros: tus registros financieros quedarán protegidos y los archivos del dispositivo no se modificarán, pero los archivos adjuntos no se incluirán en esta copia.",
+      proceedRecordsOnly: "Importar con copia solo de registros",
+    },
     another: "Iniciar otra importación",
     emptyHistory:
       "Aún no hay importaciones completadas. Aquí aparecen las 30 más recientes.",
@@ -546,6 +556,12 @@ export const es = {
         "Los datos cambiaron desde la vista previa. Recarga y revisa los saldos antes de importar.",
       backup:
         "No se pudo guardar la copia de seguridad. Revisa el almacenamiento. No se importaron registros.",
+      backupAttachments:
+        "No se pudo crear una copia de seguridad completa porque faltan o cambiaron uno o más archivos de recibos o notas. Descarga los archivos faltantes o continúa con una copia solo de registros. No se importaron registros.",
+      backupSizeLimit:
+        "La copia de seguridad completa supera el límite de 32 MiB debido a los archivos adjuntos. Reduce el tamaño de los adjuntos o continúa con una copia solo de registros. No se importaron registros.",
+      backupStorage:
+        "No hay suficiente almacenamiento en el dispositivo para guardar la copia de seguridad. Libera espacio o elimina copias antiguas en Copia local e inténtalo de nuevo. No se importaron registros.",
       load: "No se pudieron cargar los datos. Intenta recargarlos.",
       failed:
         "No se pudo completar la acción. Se conserva el borrador para revisarlo e intentarlo de nuevo.",

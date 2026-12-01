@@ -472,6 +472,38 @@ export function LocalBackupScreen() {
         visible={Boolean(deleteCandidate)}
       />
 
+      <ConfirmModal
+        confirmLabel={
+          backup.recordsOnlyPrompt?.action === "restore"
+            ? "Restore with records-only safety copy"
+            : "Save records-only backup"
+        }
+        message={
+          backup.recordsOnlyPrompt?.reason === "portable-size-limit"
+            ? "Your database and attachment files exceed the 32 MiB portable backup limit. You can continue with a records-only copy—your financial records will be saved, but receipt and note files will not be bundled in that backup."
+            : "One or more receipt or note attachment files are missing or changed on this device. You can continue with a records-only copy—your financial records will be saved, and existing healthy files on this device remain untouched, but attachment files will not be bundled in that backup."
+        }
+        onCancel={backup.clearRecordsOnlyPrompt}
+        onConfirm={() => {
+          const prompt = backup.recordsOnlyPrompt;
+          if (!prompt) return;
+          backup.clearRecordsOnlyPrompt();
+          if (prompt.action === "create") {
+            void backup.createBackup(prompt.passphrase, {
+              allowRecordsOnly: true,
+            });
+          } else if (prompt.candidate) {
+            void backup.restoreBackup(prompt.candidate, prompt.passphrase, {
+              allowRecordsOnlySafetyBackup: true,
+            });
+          }
+        }}
+        pending={busy}
+        title="Continue without attachment files?"
+        variant="primary"
+        visible={Boolean(backup.recordsOnlyPrompt)}
+      />
+
       <NotificationModal
         message={backup.notice?.message ?? ""}
         onClose={backup.clearNotice}
@@ -585,7 +617,7 @@ function BackupRow({
     file.kind === "automatic"
       ? "Automatic backup"
       : file.kind === "safety"
-        ? "Before restore"
+        ? "Safety backup"
         : "Manual backup";
 
   return (

@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const { DatabaseSync } = require("node:sqlite");
 const fs = require("node:fs"), path = require("node:path"), Module = require("node:module"), ts = require("typescript");
 const root = path.resolve(__dirname, "../../..");
-let sqlite, database, backupCalls, backupAction, proEnabled = false;
+let sqlite, database, backupCalls, backupAction, backupOptionsLog = [], proEnabled = false;
 let nativeMain, testDirectory, livePath, bridgeOptions, statements;
 const { nativeSqlite } = require("../../../infrastructure/database/__tests__/helpers/native-sqlite.cjs");
 const resolve = Module._resolveFilename, load = Module._load;
@@ -21,7 +21,18 @@ Module._load = function (request, ...args) {
       return nativeSqlite(filename);
     },
   };
-  if (request === "@/modules/local-backup") return { createLocalBackup: async () => { backupCalls++; await backupAction(); } };
+  if (request === "@/modules/local-backup") {
+    const portable = require("../../local-backup/utils/portable-backup.ts");
+    return {
+      PortableBackupError: portable.PortableBackupError,
+      isRecoverableAttachmentBackupError: portable.isRecoverableAttachmentBackupError,
+      createLocalBackup: async (passphrase, kind, options) => {
+        backupCalls++;
+        backupOptionsLog.push({ passphrase, kind, options });
+        return await backupAction(options);
+      },
+    };
+  }
   if (request === "@/modules/pro") return { PRO_LIMITS: { FREE_MAX_ACCOUNTS: 5 }, getCurrentProStatus: () => ({ isPro: proEnabled }) };
   if (request === "expo-crypto") return { randomUUID: require("node:crypto").randomUUID };
   if (request.includes("drizzle/migrations")) return {};
@@ -132,7 +143,7 @@ beforeEach(() => {
   database.dialect.migrate(migrations, database.session);
   sqlite.exec("INSERT OR IGNORE INTO currencies (code,name,symbol,minor_unit_exponent,is_active,created_at,updated_at) VALUES ('PHP','Peso','PHP',2,1,0,0)");
   sqlite.exec("INSERT OR REPLACE INTO settings (key,value,updated_at) VALUES ('onboarding.status','completed',0),('workspace.mode','personal',0)");
-  backupCalls = 0; backupAction = async () => {}; proEnabled = false;
+  backupCalls = 0; backupOptionsLog = []; backupAction = async () => ({ attachmentCoverage: "included" }); proEnabled = false;
   sqlite.prepare("INSERT INTO account_types (id,name,account_group,sort_order,is_system,created_at,updated_at) VALUES ('wallet','Wallet','asset',0,0,0,0)").run();
 });
 afterEach(() => { sqlite.close(); fs.rmSync(testDirectory, { recursive: true, force: true }); });
@@ -677,3 +688,62 @@ test("IMP-F04: listImportHistory uses import_batches_created_at_index and orders
   assert.equal(history[1].id, "batch-b");
   assert.equal(history[2].id, "batch-a");
 });
+
+test("IMP-F05: typed attachment, size-limit, and storage backup errors reject with zero writes and allow explicit records-only recovery", async () => {
+  const { PortableBackupError } = require("@/modules/local-backup");
+  const d = draft();
+
+  // 1. Missing or changed attachment rejects with backupAttachments and zero financial writes
+  backupAction = async () => {
+    throw new PortableBackupError("attachment-missing-or-changed", "Missing receipt");
+  };
+  await assert.rejects(
+    commitImport(d.document, d.options, d.hash, "history.csv", d.preview().signature),
+    (err) => err.code === "backupAttachments",
+  );
+  assert.equal(backupOptionsLog.at(-1).options.attachmentPolicy, "strict");
+  assert.equal(count("accounts"), 0);
+  assert.equal(count("transactions"), 0);
+  assert.equal(count("import_batches"), 0);
+
+  // 2. Portable >32 MiB size limit rejects with backupSizeLimit and zero writes
+  backupAction = async () => {
+    throw new PortableBackupError("portable-size-limit", "Exceeds 32 MiB");
+  };
+  await assert.rejects(
+    commitImport(d.document, d.options, d.hash, "history.csv", d.preview().signature),
+    (err) => err.code === "backupSizeLimit",
+  );
+  assert.equal(count("accounts"), 0);
+  assert.equal(count("transactions"), 0);
+
+  // 3. Insufficient storage rejects with backupStorage and zero writes
+  backupAction = async () => {
+    throw new PortableBackupError("insufficient-storage", "No disk space");
+  };
+  await assert.rejects(
+    commitImport(d.document, d.options, d.hash, "history.csv", d.preview().signature),
+    (err) => err.code === "backupStorage",
+  );
+  assert.equal(count("accounts"), 0);
+  assert.equal(count("transactions"), 0);
+
+  // 4. Explicit user consent retries with records-only policy and discloses legacy-records-only coverage
+  backupAction = async (options) => ({
+    attachmentCoverage: options?.attachmentPolicy === "records-only" ? "legacy-records-only" : "included",
+  });
+  const saved = await commitImport(
+    d.document,
+    d.options,
+    d.hash,
+    "history.csv",
+    d.preview().signature,
+    { allowRecordsOnlySafetyBackup: true },
+  );
+  assert.equal(backupOptionsLog.at(-1).options.attachmentPolicy, "records-only");
+  assert.equal(saved.imported, 1);
+  assert.equal(saved.safetyBackupCoverage, "legacy-records-only");
+  assert.equal(count("transactions"), 1);
+  assert.equal(count("import_batches"), 1);
+});
+
