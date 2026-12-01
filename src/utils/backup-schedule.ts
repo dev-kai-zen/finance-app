@@ -76,8 +76,22 @@ export function parseBackupScheduleTimeOfDay(timeOfDay: string): {
   };
 }
 
-export function formatBackupScheduleTimeDisplay(timeStr: string): string {
+export function formatBackupScheduleTimeDisplay(
+  timeStr: string,
+  locale?: string,
+): string {
   const { hour, minute } = parseBackupScheduleTimeOfDay(timeStr);
+  if (locale) {
+    try {
+      const date = new Date(2026, 0, 1, hour, minute, 0, 0);
+      return date.toLocaleTimeString(locale, {
+        hour: "numeric",
+        minute: "2-digit",
+      });
+    } catch {
+      // Fall back to deterministic 12-hour formatting if Intl rejects locale.
+    }
+  }
   const period = hour >= 12 ? "PM" : "AM";
   const displayH = hour % 12 === 0 ? 12 : hour % 12;
   const displayM = minute < 10 ? `0${minute}` : `${minute}`;

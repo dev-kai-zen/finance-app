@@ -432,6 +432,7 @@ test('LB-F04: BackupPassphraseModal guards simultaneous keyboard submit and butt
     'react/jsx-runtime': jsxRuntime,
     'react-native': {
       ActivityIndicator: 'ActivityIndicator',
+      Keyboard: { dismiss: () => {} },
       KeyboardAvoidingView: 'KeyboardAvoidingView',
       Modal: 'Modal',
       Pressable: 'Pressable',
@@ -447,6 +448,12 @@ test('LB-F04: BackupPassphraseModal guards simultaneous keyboard submit and butt
       X: 'X',
     },
     '@/components': { NotificationModal: 'NotificationModal' },
+    '@/infrastructure/localization': {
+      useLocalization: () => ({
+        locale: 'en',
+        t: (key) => (key === 'localBackup.passphrase.closeAccessibility' ? 'Close' : key),
+      }),
+    },
     '@/hooks/use-app-theme': {
       useAppTheme: () => ({
         colors: {
@@ -508,8 +515,13 @@ test('LB-F04: BackupPassphraseModal guards simultaneous keyboard submit and butt
     return out;
   }
 
-  mockReact.resetCursor();
-  const tree = modalModule.BackupPassphraseModal({
+  function renderPassphraseModal(props) {
+    mockReact.resetCursor();
+    const outer = modalModule.BackupPassphraseModal(props);
+    return outer && typeof outer.type === 'function' ? outer.type(outer.props) : outer;
+  }
+
+  const tree = renderPassphraseModal({
     visible: true,
     mode: 'restore',
     pending: false,
@@ -528,8 +540,7 @@ test('LB-F04: BackupPassphraseModal guards simultaneous keyboard submit and butt
   // Enter valid passphrase and re-render.
   textInputs[0].props.onChangeText('correct-horse-battery-staple');
 
-  mockReact.resetCursor();
-  const rendered = modalModule.BackupPassphraseModal({
+  const rendered = renderPassphraseModal({
     visible: true,
     mode: 'restore',
     pending: false,

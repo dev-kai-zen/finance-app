@@ -499,11 +499,11 @@ test('LB-F07: LocalBackupScreen gates closed list modal, memoizes BackupRow, hoi
   assert.match(source, /function LocalBackupListModal\([\s\S]*?if \(!props\.visible\) return null;/);
   assert.match(source, /const BackupRow = memo\(function BackupRow\(/);
   assert.match(source, /const backupKeyExtractor = \(file: LocalBackupFile\)/);
-  assert.match(source, /const formattedDate = formatDateTime\(file\.createdAt\);/);
+  assert.match(source, /const formattedDate = formatBackupDateTime\(file\.createdAt, locale, t\);/);
   const rowSection = source.slice(source.indexOf('const BackupRow = memo('));
   const rowEnd = rowSection.indexOf('function IconAction(');
   const rowBody = rowSection.slice(0, rowEnd);
-  const formatCalls = rowBody.match(/formatDateTime\(/g) ?? [];
+  const formatCalls = rowBody.match(/formatBackupDateTime\(/g) ?? [];
   assert.equal(
     formatCalls.length,
     1,

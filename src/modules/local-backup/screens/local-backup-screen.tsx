@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Animated,
   FlatList,
+  Keyboard,
   Modal,
   Pressable,
   StyleSheet,
@@ -48,12 +49,24 @@ import type {
   LocalBackupFile,
   LocalRestoreCandidate,
 } from "@/modules/local-backup/types/backup.types";
+import {
+  formatBackupDateTime,
+  localizeBackupError,
+  localizeBackupNotice,
+} from "@/modules/local-backup/utils/localize-backup-copy";
 import { useWorkspace } from "@/modules/onboarding";
 import { ProFeatureModal, useProStatus } from "@/modules/pro";
-import {
-  BACKUP_SCHEDULE_WEEKDAY_LABELS,
-  formatBackupScheduleTimeDisplay,
-} from "@/utils/backup-schedule";
+import { formatBackupScheduleTimeDisplay } from "@/utils/backup-schedule";
+
+const WEEKDAY_KEYS = [
+  "backupSchedule.weekdays.sun",
+  "backupSchedule.weekdays.mon",
+  "backupSchedule.weekdays.tue",
+  "backupSchedule.weekdays.wed",
+  "backupSchedule.weekdays.thu",
+  "backupSchedule.weekdays.fri",
+  "backupSchedule.weekdays.sat",
+] as const;
 
 const backupKeyExtractor = (file: LocalBackupFile): string => file.id;
 
@@ -63,7 +76,7 @@ export function LocalBackupScreen() {
   const isDesktop = isTabletOrDesktop(width);
   const theme = useAppTheme();
   const styles = useThemeStyles(createStyles);
-  const { t } = useLocalization();
+  const { t, locale } = useLocalization();
   const workspace = useWorkspace();
   const [restoreListVisible, setRestoreListVisible] = useState(false);
   const backup = useLocalBackup({ listVisible: restoreListVisible });
@@ -96,8 +109,8 @@ export function LocalBackupScreen() {
   const personalWorkspace = workspace.state.mode === "personal";
   const latestBackup = backup.latestBackup;
   const operationLabel = useMemo(
-    () => getOperationLabel(backup.operation),
-    [backup.operation],
+    () => getOperationLabel(backup.operation, t),
+    [backup.operation, t],
   );
 
   const beginRestore = useCallback((file: LocalBackupFile) => {
@@ -167,86 +180,100 @@ export function LocalBackupScreen() {
     }
     const result = backup.updateAutomaticConfig(patch);
     const savedConfig = result.config;
-    const frequencyLabel =
-      savedConfig.frequency === "daily"
-        ? "daily"
-        : savedConfig.frequency === "weekly"
-          ? "weekly"
-          : "monthly";
+    const frequencyLabel = t(`localBackup.frequencyWord.${savedConfig.frequency}`);
 
     if (result.ok) {
       if (patch.frequency !== undefined) {
         setToastState({
           visible: true,
-          message: "Backup frequency updated",
-          description: `Automatic ${frequencyLabel} backups scheduled.`,
+          message: t("localBackup.toast.frequencyUpdated"),
+          description: t("localBackup.toast.frequencyUpdatedDesc", {
+            frequency: frequencyLabel,
+          }),
           variant: "success",
         });
       } else if (patch.enabled !== undefined) {
         setToastState({
           visible: true,
           message: savedConfig.enabled
-            ? "Automatic backups enabled"
-            : "Automatic backups turned off",
+            ? t("localBackup.toast.automaticEnabled")
+            : t("localBackup.toast.automaticDisabled"),
           description: savedConfig.enabled
-            ? `Set to ${frequencyLabel} backups.`
+            ? t("localBackup.toast.automaticEnabledDesc", {
+                frequency: frequencyLabel,
+              })
             : undefined,
           variant: "success",
         });
       } else if (patch.weekday !== undefined) {
-        const weekdayLabel =
-          BACKUP_SCHEDULE_WEEKDAY_LABELS[savedConfig.weekday] ?? "Sunday";
+        const weekdayKey = WEEKDAY_KEYS[savedConfig.weekday] ?? WEEKDAY_KEYS[0];
         setToastState({
           visible: true,
-          message: "Backup schedule updated",
-          description: `Scheduled weekly on ${weekdayLabel}.`,
+          message: t("localBackup.toast.scheduleUpdated"),
+          description: t("localBackup.toast.scheduleWeeklyDesc", {
+            weekday: t(weekdayKey),
+          }),
           variant: "success",
         });
       } else if (patch.dayOfMonth !== undefined) {
         setToastState({
           visible: true,
-          message: "Backup schedule updated",
-          description: `Scheduled monthly on day ${savedConfig.dayOfMonth}.`,
+          message: t("localBackup.toast.scheduleUpdated"),
+          description: t("localBackup.toast.scheduleMonthlyDesc", {
+            day: savedConfig.dayOfMonth,
+          }),
           variant: "success",
         });
       } else {
         setToastState({
           visible: true,
-          message: "Backup schedule updated",
-          description: `Scheduled for ${formatBackupScheduleTimeDisplay(savedConfig.timeOfDay)}.`,
+          message: t("localBackup.toast.scheduleUpdated"),
+          description: t("localBackup.toast.scheduleTimeDesc", {
+            time: formatBackupScheduleTimeDisplay(savedConfig.timeOfDay, locale),
+          }),
           variant: "success",
         });
       }
     } else {
       setToastState({
         visible: true,
-        message: "Backup schedule update failed",
-        description: result.error,
+        message: t("localBackup.toast.scheduleUpdateFailed"),
+        description: result.error ? localizeBackupError(result.error, t) : undefined,
         variant: "error",
       });
     }
   };
 
+  const localizedSummaryError = backup.summaryError
+    ? localizeBackupError(backup.summaryError, t)
+    : null;
+  const localizedListError = backup.listError
+    ? localizeBackupError(backup.listError, t)
+    : null;
+  const localizedAutomaticMessage = backup.automaticStatus.message
+    ? localizeBackupError(backup.automaticStatus.message, t)
+    : null;
+
   return (
     <View style={styles.container}>
       <ModalScreenHeader
         backAccessibilityLabel={t("common.goBack")}
-        helpAccessibilityLabel="Storage Info"
+        helpAccessibilityLabel={t("localBackup.helpAccessibility")}
         onPressHelp={() => setStorageHelpVisible(true)}
         title={t("navigation.localBackup")}
       />
       <View style={styles.body}>
         <InfoModal
-          message="Local backups remain available across normal app updates, but uninstalling the app or clearing its data can remove them. Automatic backups keep the 7 most recent copies. Export a backup to save an independent copy in your device Files, Drive, or cloud storage."
+          message={t("localBackup.helpMessage")}
           onClose={() => setStorageHelpVisible(false)}
-          title="About Local Storage & Backups"
+          title={t("localBackup.helpTitle")}
           visible={storageHelpVisible}
         />
         <PageContainer contentContainerStyle={styles.page} maxWidth={760}>
           <Text style={styles.summaryDescription}>{t("googleDriveBackup.attachmentCoverage")}</Text>
       <View style={styles.summaryCard}>
         <View style={styles.summaryIcon}>
-          {backup.summaryError && !latestBackup ? (
+          {localizedSummaryError && !latestBackup ? (
             <AlertTriangle color={theme.colors.danger} size={24} />
           ) : (
             <Archive color={theme.colors.primary} size={26} />
@@ -255,27 +282,28 @@ export function LocalBackupScreen() {
         <View style={styles.summaryCopy}>
           <Text accessibilityRole="header" style={styles.summaryTitle}>
             {latestBackup
-              ? "Your latest backup is ready"
-              : backup.summaryError
-                ? "Could not load local backups"
+              ? t("localBackup.summaryReadyTitle")
+              : localizedSummaryError
+                ? t("localBackup.summaryErrorTitle")
                 : backup.isLoadingSummary
-                  ? "Checking local backups..."
-                  : "No local backup yet"}
+                  ? t("localBackup.summaryCheckingTitle")
+                  : t("localBackup.summaryEmptyTitle")}
           </Text>
           <Text selectable style={styles.summaryDescription}>
             {latestBackup
-              ? `${formatDateTime(latestBackup.createdAt)} · ${formatFileSize(latestBackup.size)}`
-              : backup.summaryError
-                ? backup.summaryError
+              ? `${formatBackupDateTime(latestBackup.createdAt, locale, t)} · ${formatFileSize(latestBackup.size)}`
+              : localizedSummaryError
+                ? localizedSummaryError
                 : backup.isLoadingSummary
-                  ? "Reading your latest local backup"
-                  : "No backup created yet"}
+                  ? t("localBackup.summaryCheckingDescription")
+                  : t("localBackup.summaryEmptyDescription")}
           </Text>
         </View>
-        {backup.summaryError ? (
+        {localizedSummaryError ? (
           <Pressable
-            accessibilityLabel="Retry loading local backups"
+            accessibilityLabel={t("localBackup.retryLoadingAccessibility")}
             accessibilityRole="button"
+            accessibilityState={{ disabled: busy || backup.isLoadingSummary }}
             disabled={busy || backup.isLoadingSummary}
             onPress={() => void backup.refresh()}
             style={({ pressed }) => [
@@ -284,7 +312,7 @@ export function LocalBackupScreen() {
             ]}
           >
             <RefreshCw color={theme.colors.primary} size={16} />
-            <Text style={styles.inlineRetryText}>Retry</Text>
+            <Text style={styles.inlineRetryText}>{t("localBackup.retry")}</Text>
           </Pressable>
         ) : latestBackup ? (
           <ShieldCheck color={theme.colors.success} size={22} />
@@ -293,26 +321,25 @@ export function LocalBackupScreen() {
 
       {!personalWorkspace ? (
         <View style={styles.infoCard}>
-          <Text style={styles.infoTitle}>Sample workspace</Text>
+          <Text style={styles.infoTitle}>{t("localBackup.sampleTitle")}</Text>
           <Text selectable style={styles.infoText}>
-            Creating and scheduling backups is paused for sample data. You can
-            still import or restore a personal backup.
+            {t("localBackup.sampleBody")}
           </Text>
         </View>
       ) : null}
 
-      <Section title="BACKUP ACTIONS">
+      <Section title={t("localBackup.sectionActions")}>
         <View style={styles.actionGrid}>
           <AppButton
             disabled={!personalWorkspace || busy}
-            label="Back up now"
+            label={t("localBackup.backUpNow")}
             leading={<FileArchive color={theme.colors.onPrimary} size={18} />}
             onPress={() => setPassphraseMode("create")}
             style={styles.actionButton}
           />
           <AppButton
             disabled={busy}
-            label="Import backup"
+            label={t("localBackup.importBackup")}
             leading={
               <Download color={theme.colors.onControlSecondary} size={18} />
             }
@@ -323,7 +350,7 @@ export function LocalBackupScreen() {
         </View>
         <AppButton
           disabled={busy}
-          label="Restore from local backup"
+          label={t("localBackup.restoreFromLocal")}
           leading={<RotateCcw color={theme.colors.onControlSecondary} size={18} />}
           onPress={() => setRestoreListVisible(true)}
           style={styles.restoreButton}
@@ -331,7 +358,7 @@ export function LocalBackupScreen() {
         />
       </Section>
 
-      <Section title="AUTOMATIC BACKUPS">
+      <Section title={t("localBackup.sectionAutomatic")}>
         <View style={styles.card}>
           <Pressable
             accessibilityRole="button"
@@ -346,17 +373,21 @@ export function LocalBackupScreen() {
             </View>
             <View style={styles.rowCopy}>
               <View style={styles.titleRow}>
-                <Text style={styles.rowTitle}>Back up automatically</Text>
+                <Text style={styles.rowTitle}>
+                  {t("localBackup.backUpAutomatically")}
+                </Text>
                 {!isPro && (
                   <View style={styles.proChip}>
                     <Crown color="#D97706" size={8} />
-                    <Text style={styles.proChipText}>PRO</Text>
+                    <Text style={styles.proChipText}>
+                      {t("localBackup.proChip")}
+                    </Text>
                   </View>
                 )}
               </View>
             </View>
             <ThemedSwitch
-              accessibilityLabel="Automatic backups"
+              accessibilityLabel={t("localBackup.automaticSwitchAccessibility")}
               disabled={!personalWorkspace || busy || !backup.isConfigLoaded}
               onValueChange={(enabled) => {
                 if (enabled && !isPro) {
@@ -379,7 +410,7 @@ export function LocalBackupScreen() {
 
           {(backup.automaticStatus.status === "failed" ||
             backup.automaticStatus.status === "warning") &&
-          backup.automaticStatus.message ? (
+          localizedAutomaticMessage ? (
             <View
               accessibilityLiveRegion="polite"
               style={[
@@ -400,18 +431,18 @@ export function LocalBackupScreen() {
               <View style={styles.statusBannerCopy}>
                 <Text style={styles.statusBannerTitle}>
                   {backup.automaticStatus.status === "failed"
-                    ? "Last automatic backup failed"
-                    : "Automatic backup needs attention"}
+                    ? t("localBackup.automaticFailedTitle")
+                    : t("localBackup.automaticWarningTitle")}
                 </Text>
                 <Text selectable style={styles.statusBannerText}>
-                  {backup.automaticStatus.message}
+                  {localizedAutomaticMessage}
                   {backup.automaticStatus.updatedAt
-                    ? ` (${formatDateTime(backup.automaticStatus.updatedAt)})`
+                    ? ` (${formatBackupDateTime(backup.automaticStatus.updatedAt, locale, t)})`
                     : ""}
                 </Text>
               </View>
               <Pressable
-                accessibilityLabel="Dismiss automatic backup status"
+                accessibilityLabel={t("localBackup.dismissStatusAccessibility")}
                 accessibilityRole="button"
                 onPress={backup.dismissAutomaticStatus}
                 style={({ pressed }) => [
@@ -419,7 +450,9 @@ export function LocalBackupScreen() {
                   pressed && styles.pressed,
                 ]}
               >
-                <Text style={styles.statusDismissText}>Dismiss</Text>
+                <Text style={styles.statusDismissText}>
+                  {t("localBackup.dismiss")}
+                </Text>
               </Pressable>
             </View>
           ) : null}
@@ -439,7 +472,7 @@ export function LocalBackupScreen() {
         insetBottom={insets.bottom}
         isDesktop={isDesktop}
         isLoading={backup.isLoadingList}
-        listError={backup.listError}
+        listError={localizedListError}
         onClose={handleCloseRestoreList}
         onDelete={handleDeleteFromList}
         onExport={handleExportFromList}
@@ -452,6 +485,7 @@ export function LocalBackupScreen() {
         mode={passphraseMode ?? "create"}
         onCancel={() => {
           if (!busy) {
+            Keyboard.dismiss();
             setPassphraseMode(null);
             if (passphraseMode === "restore") setRestoreCandidate(null);
           }
@@ -468,30 +502,36 @@ export function LocalBackupScreen() {
       />
 
       <ConfirmModal
-        confirmLabel="Restore"
+        confirmLabel={t("localBackup.confirmRestore.confirm")}
         message={
           restoreCandidate
-            ? `Restore ${formatDateTime(restoreCandidate.createdAt)}? This replaces all current local financial data. A pre-restore safety backup will be created first.`
+            ? t("localBackup.confirmRestore.message", {
+                date: formatBackupDateTime(restoreCandidate.createdAt, locale, t),
+              })
             : ""
         }
         onCancel={() => {
           if (!busy) {
+            Keyboard.dismiss();
             setConfirmRestore(false);
             setRestoreCandidate(null);
           }
         }}
         onConfirm={continueRestore}
         pending={busy}
-        title="Replace local data?"
+        title={t("localBackup.confirmRestore.title")}
         variant="restore"
         visible={confirmRestore}
       />
 
       <ConfirmModal
-        confirmLabel="Delete"
-        message="This removes the selected backup from this app. An exported copy is not affected."
+        confirmLabel={t("localBackup.confirmDelete.confirm")}
+        message={t("localBackup.confirmDelete.message")}
         onCancel={() => {
-          if (!busy) setDeleteCandidate(null);
+          if (!busy) {
+            Keyboard.dismiss();
+            setDeleteCandidate(null);
+          }
         }}
         onConfirm={async () => {
           if (!deleteCandidate || busy) return;
@@ -501,25 +541,28 @@ export function LocalBackupScreen() {
           }
         }}
         pending={backup.operation === "deleting"}
-        title="Delete backup?"
+        title={t("localBackup.confirmDelete.title")}
         visible={Boolean(deleteCandidate)}
       />
 
       <ConfirmModal
         confirmLabel={
           backup.recordsOnlyPrompt?.action === "restore"
-            ? "Restore with records-only safety copy"
-            : "Save records-only backup"
+            ? t("localBackup.recordsOnly.confirmRestore")
+            : t("localBackup.recordsOnly.confirmCreate")
         }
         message={
           backup.recordsOnlyPrompt?.reason === "portable-size-limit"
-            ? "Your database and attachment files exceed the 32 MiB portable backup limit. You can continue with a records-only copy—your financial records will be saved, but receipt and note files will not be bundled in that backup."
+            ? t("localBackup.recordsOnly.messageSizeLimit")
             : backup.recordsOnlyPrompt?.reason === "portable-attachment-limit"
-              ? "Your workspace has too many receipt or note attachments for one portable backup. You can continue with a records-only copy—your financial records will be saved, and existing files on this device remain untouched, but attachment files will not be bundled in that backup."
-              : "One or more receipt or note attachment files are missing or changed on this device. You can continue with a records-only copy—your financial records will be saved, and existing healthy files on this device remain untouched, but attachment files will not be bundled in that backup."
+              ? t("localBackup.recordsOnly.messageAttachmentLimit")
+              : t("localBackup.recordsOnly.messageMissingOrChanged")
         }
         onCancel={() => {
-          if (!busy) backup.clearRecordsOnlyPrompt();
+          if (!busy) {
+            Keyboard.dismiss();
+            backup.clearRecordsOnlyPrompt();
+          }
         }}
         onConfirm={() => {
           const prompt = backup.recordsOnlyPrompt;
@@ -535,20 +578,20 @@ export function LocalBackupScreen() {
           }
         }}
         pending={busy}
-        title="Continue without attachment files?"
+        title={t("localBackup.recordsOnly.title")}
         variant="primary"
         visible={Boolean(backup.recordsOnlyPrompt)}
       />
 
       <NotificationModal
-        message={backup.notice?.message ?? ""}
+        message={localizeBackupNotice(backup.notice, t, locale)}
         onClose={backup.clearNotice}
         title={
           backup.notice?.variant === "success"
-            ? "Local backup updated"
+            ? t("localBackup.noticeTitle.success")
             : backup.notice?.variant === "warning"
-              ? "Backup needs attention"
-              : "Backup failed"
+              ? t("localBackup.noticeTitle.warning")
+              : t("localBackup.noticeTitle.error")
         }
         variant={backup.notice?.variant ?? "error"}
         visible={Boolean(backup.notice)}
@@ -577,6 +620,7 @@ export function LocalBackupScreen() {
 
 function BackupListSkeleton() {
   const styles = useThemeStyles(createSkeletonStyles);
+  const { t } = useLocalization();
   const pulseAnim = useRef(new Animated.Value(0.45)).current;
 
   useEffect(() => {
@@ -600,7 +644,7 @@ function BackupListSkeleton() {
 
   return (
     <Animated.View
-      accessibilityLabel="Loading backups..."
+      accessibilityLabel={t("localBackup.listModal.loadingAccessibility")}
       accessibilityRole="progressbar"
       style={[styles.skeletonList, { opacity: pulseAnim }]}
     >
@@ -668,6 +712,7 @@ function LocalBackupListModalContent({
 }: LocalBackupListModalProps) {
   const theme = useAppTheme();
   const styles = useThemeStyles(createStyles);
+  const { t } = useLocalization();
 
   const renderItem = useCallback(
     ({ item }: { item: LocalBackupFile }) => (
@@ -691,8 +736,9 @@ function LocalBackupListModalContent({
     >
       <View style={styles.modalOverlay}>
         <Pressable
-          accessibilityLabel="Close local backup list"
+          accessibilityLabel={t("localBackup.listModal.closeBackdropAccessibility")}
           accessibilityRole="button"
+          accessibilityState={{ disabled: busy }}
           disabled={busy}
           onPress={onClose}
           style={styles.modalBackdrop}
@@ -707,15 +753,16 @@ function LocalBackupListModalContent({
           <View style={styles.modalHeader}>
             <View style={styles.modalTitleCopy}>
               <Text accessibilityRole="header" style={styles.modalTitle}>
-                Restore from local backup
+                {t("localBackup.listModal.title")}
               </Text>
               <Text selectable style={styles.modalDescription}>
-                Choose a backup saved inside this app.
+                {t("localBackup.listModal.description")}
               </Text>
             </View>
             <Pressable
-              accessibilityLabel="Close"
+              accessibilityLabel={t("localBackup.listModal.closeAccessibility")}
               accessibilityRole="button"
+              accessibilityState={{ disabled: busy }}
               disabled={busy}
               hitSlop={10}
               onPress={onClose}
@@ -730,8 +777,11 @@ function LocalBackupListModalContent({
 
           <View style={styles.modalToolbar}>
             <Text style={styles.backupCount}>
-              {backups.length} backup
-              {backups.length === 1 ? "" : "s"}
+              {backups.length === 1
+                ? t("localBackup.listModal.countSingular")
+                : t("localBackup.listModal.countPlural", {
+                    count: backups.length,
+                  })}
             </Text>
           </View>
 
@@ -741,14 +791,14 @@ function LocalBackupListModalContent({
             <View style={styles.emptyCard}>
               <AlertTriangle color={theme.colors.danger} size={28} />
               <Text style={styles.emptyTitle}>
-                Could not load saved backups
+                {t("localBackup.listModal.errorTitle")}
               </Text>
               <Text selectable style={styles.emptyDescription}>
                 {listError}
               </Text>
               <AppButton
                 disabled={busy || isLoading}
-                label="Retry"
+                label={t("localBackup.retry")}
                 leading={<RefreshCw color={theme.colors.onPrimary} size={16} />}
                 onPress={onRetry}
                 style={styles.retryActionButton}
@@ -757,10 +807,11 @@ function LocalBackupListModalContent({
           ) : backups.length === 0 ? (
             <View style={styles.emptyCard}>
               <FileArchive color={theme.colors.textMuted} size={28} />
-              <Text style={styles.emptyTitle}>No saved backups</Text>
+              <Text style={styles.emptyTitle}>
+                {t("localBackup.listModal.emptyTitle")}
+              </Text>
               <Text selectable style={styles.emptyDescription}>
-                Create a backup first, or use Import backup to choose an exported
-                file.
+                {t("localBackup.listModal.emptyDescription")}
               </Text>
             </View>
           ) : (
@@ -773,15 +824,16 @@ function LocalBackupListModalContent({
                   <AlertTriangle color={theme.colors.danger} size={18} />
                   <View style={styles.statusBannerCopy}>
                     <Text style={styles.statusBannerTitle}>
-                      Could not refresh backup list
+                      {t("localBackup.listModal.refreshErrorTitle")}
                     </Text>
                     <Text selectable style={styles.statusBannerText}>
                       {listError}
                     </Text>
                   </View>
                   <Pressable
-                    accessibilityLabel="Retry loading saved backups"
+                    accessibilityLabel={t("localBackup.retrySavedAccessibility")}
                     accessibilityRole="button"
+                    accessibilityState={{ disabled: busy || isLoading }}
                     disabled={busy || isLoading}
                     onPress={onRetry}
                     style={({ pressed }) => [
@@ -790,7 +842,9 @@ function LocalBackupListModalContent({
                     ]}
                   >
                     <RefreshCw color={theme.colors.primary} size={15} />
-                    <Text style={styles.inlineRetryText}>Retry</Text>
+                    <Text style={styles.inlineRetryText}>
+                      {t("localBackup.retry")}
+                    </Text>
                   </Pressable>
                 </View>
               ) : null}
@@ -829,14 +883,14 @@ const BackupRow = memo(function BackupRow({
 }) {
   const theme = useAppTheme();
   const styles = useThemeStyles(createStyles);
-  const { t } = useLocalization();
+  const { t, locale } = useLocalization();
   const kindLabel =
     file.kind === "automatic"
-      ? "Automatic backup"
+      ? t("localBackup.row.kindAutomatic")
       : file.kind === "safety"
-        ? "Safety backup"
-        : "Manual backup";
-  const formattedDate = formatDateTime(file.createdAt);
+        ? t("localBackup.row.kindSafety")
+        : t("localBackup.row.kindManual");
+  const formattedDate = formatBackupDateTime(file.createdAt, locale, t);
   const handleExport = useCallback(() => onExport(file), [file, onExport]);
   const handleRestore = useCallback(() => onRestore(file), [file, onRestore]);
   const handleDelete = useCallback(() => onDelete(file), [file, onDelete]);
@@ -863,26 +917,32 @@ const BackupRow = memo(function BackupRow({
           )}
           <Text selectable style={styles.rowDescription}>
             {file.valid
-              ? `${formattedDate} · ${formatFileSize(file.size)} · ${file.passwordProtected ? "Protected" : "Unprotected"}`
-              : `${file.name} · Invalid or damaged`}
+              ? `${formattedDate} · ${formatFileSize(file.size)} · ${file.passwordProtected ? t("localBackup.row.protected") : t("localBackup.row.unprotected")}`
+              : t("localBackup.row.invalidDamaged", { name: file.name })}
           </Text>
         </View>
       </View>
       <View style={styles.backupActions}>
         <IconAction
-          accessibilityLabel={`Export backup from ${formattedDate}`}
+          accessibilityLabel={t("localBackup.row.exportAccessibility", {
+            date: formattedDate,
+          })}
           disabled={disabled}
           icon={<Share2 color={theme.colors.primary} size={18} />}
           onPress={handleExport}
         />
         <IconAction
-          accessibilityLabel={`Restore backup from ${formattedDate}`}
+          accessibilityLabel={t("localBackup.row.restoreAccessibility", {
+            date: formattedDate,
+          })}
           disabled={disabled || !file.valid}
           icon={<RotateCcw color={theme.colors.success} size={18} />}
           onPress={handleRestore}
         />
         <IconAction
-          accessibilityLabel={`Delete backup from ${formattedDate}`}
+          accessibilityLabel={t("localBackup.row.deleteAccessibility", {
+            date: formattedDate,
+          })}
           disabled={disabled}
           icon={<Trash2 color={theme.colors.danger} size={18} />}
           onPress={handleDelete}
@@ -908,6 +968,7 @@ function IconAction({
     <Pressable
       accessibilityLabel={accessibilityLabel}
       accessibilityRole="button"
+      accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
@@ -921,31 +982,26 @@ function IconAction({
   );
 }
 
-function getOperationLabel(operation: string): string | null {
+function getOperationLabel(
+  operation: string,
+  t: ReturnType<typeof useLocalization>["t"],
+): string | null {
   switch (operation) {
     case "creating":
-      return "Creating backup…";
+      return t("localBackup.operations.creating");
     case "importing":
-      return "Checking selected file…";
+      return t("localBackup.operations.importing");
     case "exporting":
-      return "Preparing export…";
+      return t("localBackup.operations.exporting");
     case "restoring":
-      return "Verifying and restoring…";
+      return t("localBackup.operations.restoring");
     case "deleting":
-      return "Deleting backup…";
+      return t("localBackup.operations.deleting");
     case "configuring":
-      return "Updating automatic backups…";
+      return t("localBackup.operations.configuring");
     default:
       return null;
   }
-}
-
-function formatDateTime(value: Date): string {
-  if (value.getTime() === 0) return "Unknown date";
-  return value.toLocaleString(undefined, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
 }
 
 function formatFileSize(bytes: number): string {

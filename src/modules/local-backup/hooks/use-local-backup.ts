@@ -361,20 +361,35 @@ export function useLocalBackup(options?: UseLocalBackupOptions) {
         }
         const isRecordsOnly = created.attachmentCoverage === "legacy-records-only";
         const protectionLabel = passphrase ? "Password-protected" : "Unprotected";
+        const sizeLabel = formatFileSize(created.size);
         if (!refreshed) {
           setNotice({
             variant: "warning",
             message: isRecordsOnly
-              ? `${protectionLabel} records-only backup was saved in this app (${formatFileSize(created.size)}), but the backup list could not be refreshed. Use Retry to reload the list.`
-              : `${protectionLabel} backup was saved in this app (${formatFileSize(created.size)}), but the backup list could not be refreshed. Use Retry to reload the list.`,
+              ? `${protectionLabel} records-only backup was saved in this app (${sizeLabel}), but the backup list could not be refreshed. Use Retry to reload the list.`
+              : `${protectionLabel} backup was saved in this app (${sizeLabel}), but the backup list could not be refreshed. Use Retry to reload the list.`,
+            details: {
+              kind: "saved",
+              protected: Boolean(passphrase),
+              recordsOnly: isRecordsOnly,
+              sizeLabel,
+              refreshFailed: true,
+            },
           });
           return true;
         }
         setNotice({
           variant: isRecordsOnly ? "warning" : "success",
           message: isRecordsOnly
-            ? `${protectionLabel} records-only backup saved in this app (${formatFileSize(created.size)}). Receipt and note attachment files were not bundled in this copy.`
-            : `${protectionLabel} backup saved in this app (${formatFileSize(created.size)}). Export a copy if you want it to survive an uninstall.`,
+            ? `${protectionLabel} records-only backup saved in this app (${sizeLabel}). Receipt and note attachment files were not bundled in this copy.`
+            : `${protectionLabel} backup saved in this app (${sizeLabel}). Export a copy if you want it to survive an uninstall.`,
+          details: {
+            kind: "saved",
+            protected: Boolean(passphrase),
+            recordsOnly: isRecordsOnly,
+            sizeLabel,
+            refreshFailed: false,
+          },
         });
         return true;
       } catch (error) {
@@ -389,7 +404,12 @@ export function useLocalBackup(options?: UseLocalBackupOptions) {
           });
           return false;
         }
-        setNotice({ variant: "error", message: getErrorMessage(error) });
+        const errorMessage = getErrorMessage(error);
+        setNotice({
+          variant: "error",
+          message: errorMessage,
+          details: { kind: "error", errorMessage },
+        });
         return false;
       } finally {
         endMutation(token);
@@ -412,7 +432,12 @@ export function useLocalBackup(options?: UseLocalBackupOptions) {
       if (!mountedRef.current || activeMutationTokenRef.current !== token) {
         return null;
       }
-      setNotice({ variant: "error", message: getErrorMessage(error) });
+      const errorMessage = getErrorMessage(error);
+      setNotice({
+        variant: "error",
+        message: errorMessage,
+        details: { kind: "error", errorMessage },
+      });
       return null;
     } finally {
       endMutation(token);
@@ -450,7 +475,12 @@ export function useLocalBackup(options?: UseLocalBackupOptions) {
           });
           return false;
         }
-        setNotice({ variant: "error", message: getErrorMessage(error) });
+        const errorMessage = getErrorMessage(error);
+        setNotice({
+          variant: "error",
+          message: errorMessage,
+          details: { kind: "error", errorMessage },
+        });
         return false;
       } finally {
         endMutation(token);
@@ -469,7 +499,12 @@ export function useLocalBackup(options?: UseLocalBackupOptions) {
       if (!mountedRef.current || activeMutationTokenRef.current !== token) {
         return;
       }
-      setNotice({ variant: "error", message: getErrorMessage(error) });
+      const errorMessage = getErrorMessage(error);
+      setNotice({
+        variant: "error",
+        message: errorMessage,
+        details: { kind: "error", errorMessage },
+      });
     } finally {
       endMutation(token);
     }
@@ -494,6 +529,7 @@ export function useLocalBackup(options?: UseLocalBackupOptions) {
             variant: "warning",
             message:
               "Backup deleted, but the backup list could not be refreshed. Use Retry to reload the list.",
+            details: { kind: "deleted-refresh-failed" },
           });
         }
         return true;
@@ -501,7 +537,12 @@ export function useLocalBackup(options?: UseLocalBackupOptions) {
         if (!mountedRef.current || activeMutationTokenRef.current !== token) {
           return false;
         }
-        setNotice({ variant: "error", message: getErrorMessage(error) });
+        const errorMessage = getErrorMessage(error);
+        setNotice({
+          variant: "error",
+          message: errorMessage,
+          details: { kind: "error", errorMessage },
+        });
         return false;
       } finally {
         endMutation(token);
@@ -547,9 +588,11 @@ export function useLocalBackup(options?: UseLocalBackupOptions) {
               ) {
                 return;
               }
+              const errorMessage = getErrorMessage(error);
               setNotice({
                 variant: "warning",
-                message: `Your automatic backup schedule was saved, but the initial backup could not be completed. ${getErrorMessage(error)}`,
+                message: `Your automatic backup schedule was saved, but the initial backup could not be completed. ${errorMessage}`,
+                details: { kind: "schedule-initial-failed", errorMessage },
               });
             });
         }

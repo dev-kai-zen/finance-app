@@ -1,8 +1,29 @@
 import type { BackupAttachmentFallbackReason } from "@/modules/local-backup/utils/portable-backup";
 
+export type BackupNoticeDetails =
+  | {
+      kind: "saved";
+      protected: boolean;
+      recordsOnly: boolean;
+      sizeLabel: string;
+      refreshFailed?: boolean;
+    }
+  | { kind: "deleted-refresh-failed" }
+  | { kind: "schedule-initial-failed"; errorMessage: string }
+  | {
+      kind: "restored";
+      restoredAt: Date;
+      safetyRecordsOnly: boolean;
+      legacyAttachments: boolean;
+      hasCleanupWarnings: boolean;
+      syncPaused: boolean;
+    }
+  | { kind: "error"; errorMessage: string };
+
 export interface BackupNotice {
   variant: "success" | "warning" | "error";
   message: string;
+  details?: BackupNoticeDetails;
 }
 
 export type LocalBackupKind = "manual" | "automatic" | "safety";

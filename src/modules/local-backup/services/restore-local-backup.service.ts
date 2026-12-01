@@ -42,6 +42,9 @@ export async function restoreLocalBackup(
     let rollbackErrorMessage: string | null = null;
     let publishedSummary: {
       restoredAt: string;
+      restoredAtDate: Date;
+      safetyRecordsOnly: boolean;
+      legacyAttachments: boolean;
       safetyCoverageNote: string;
       attachmentNotice: string;
     } | null = null;
@@ -56,11 +59,13 @@ export async function restoreLocalBackup(
           ? "records-only"
           : "strict",
       });
-      const safetyCoverageNote =
+      const safetyRecordsOnly = Boolean(
         safetyBackup?.attachmentCoverage === "legacy-records-only" ||
-        options?.allowRecordsOnlySafetyBackup
-          ? " A records-only pre-restore safety copy was saved (without receipt or note files)."
-          : " A pre-restore safety copy was saved.";
+          options?.allowRecordsOnlySafetyBackup,
+      );
+      const safetyCoverageNote = safetyRecordsOnly
+        ? " A records-only pre-restore safety copy was saved (without receipt or note files)."
+        : " A pre-restore safety copy was saved.";
       const attachmentNotice = legacyAttachmentNotice(backup);
 
       const snapshot = await prepareBackupRestore(backup, assertCurrent);
@@ -87,6 +92,9 @@ export async function restoreLocalBackup(
 
         publishedSummary = {
           restoredAt: backup.createdAt.toLocaleString(),
+          restoredAtDate: backup.createdAt,
+          safetyRecordsOnly,
+          legacyAttachments: backup.attachments === undefined,
           safetyCoverageNote,
           attachmentNotice,
         };
@@ -132,6 +140,14 @@ export async function restoreLocalBackup(
                 publishedSummary.safetyCoverageNote +
                 publishedSummary.attachmentNotice +
                 ` Post-restore cleanup reported an issue (${postRestoreWarnings.join("; ")}). Restart the app if anything looks out of date.`,
+              details: {
+                kind: "restored",
+                restoredAt: publishedSummary.restoredAtDate,
+                safetyRecordsOnly: publishedSummary.safetyRecordsOnly,
+                legacyAttachments: publishedSummary.legacyAttachments,
+                hasCleanupWarnings: true,
+                syncPaused: false,
+              },
             }
           : {
               variant: "success",
@@ -139,6 +155,14 @@ export async function restoreLocalBackup(
                 `Backup from ${publishedSummary.restoredAt} restored successfully.` +
                 publishedSummary.safetyCoverageNote +
                 publishedSummary.attachmentNotice,
+              details: {
+                kind: "restored",
+                restoredAt: publishedSummary.restoredAtDate,
+                safetyRecordsOnly: publishedSummary.safetyRecordsOnly,
+                legacyAttachments: publishedSummary.legacyAttachments,
+                hasCleanupWarnings: false,
+                syncPaused: false,
+              },
             };
     } finally {
       if (databasePublished || rollbackFailed) {
@@ -168,6 +192,14 @@ export async function restoreLocalBackup(
                   publishedSummary.safetyCoverageNote +
                   publishedSummary.attachmentNotice +
                   " Quick Sync was paused because another change happened during restore.",
+                details: {
+                  kind: "restored",
+                  restoredAt: publishedSummary.restoredAtDate,
+                  safetyRecordsOnly: publishedSummary.safetyRecordsOnly,
+                  legacyAttachments: publishedSummary.legacyAttachments,
+                  hasCleanupWarnings: postRestoreWarnings.length > 0,
+                  syncPaused: true,
+                },
               };
             }
           }
@@ -175,6 +207,10 @@ export async function restoreLocalBackup(
           restoreNotice = {
             variant: "error",
             message: rollbackErrorMessage,
+            details: {
+              kind: "error",
+              errorMessage: rollbackErrorMessage,
+            },
           };
         }
         setTimeout(announceDatabaseReplacement, 0);

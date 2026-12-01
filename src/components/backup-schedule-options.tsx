@@ -4,13 +4,23 @@ import { ChevronRight, Clock } from "lucide-react-native";
 
 import type { AppTheme } from "@/constants/theme";
 import { useAppTheme, useThemeStyles } from "@/hooks/use-app-theme";
+import { useLocalization } from "@/infrastructure/localization";
 import { TransactionDateTimePickerModal } from "@/modules/transactions";
 import {
-  BACKUP_SCHEDULE_WEEKDAY_LABELS,
   formatBackupScheduleTimeDisplay,
   type BackupScheduleFields,
   type BackupScheduleFrequency,
 } from "@/utils/backup-schedule";
+
+const WEEKDAY_KEYS = [
+  "backupSchedule.weekdays.sun",
+  "backupSchedule.weekdays.mon",
+  "backupSchedule.weekdays.tue",
+  "backupSchedule.weekdays.wed",
+  "backupSchedule.weekdays.thu",
+  "backupSchedule.weekdays.fri",
+  "backupSchedule.weekdays.sat",
+] as const;
 
 interface BackupScheduleOptionsProps {
   disabled?: boolean;
@@ -25,7 +35,13 @@ export function BackupScheduleOptions({
 }: BackupScheduleOptionsProps) {
   const theme = useAppTheme();
   const styles = useThemeStyles(createStyles);
+  const { t, locale } = useLocalization();
   const [timePickerVisible, setTimePickerVisible] = useState(false);
+
+  const formattedTime = useMemo(
+    () => formatBackupScheduleTimeDisplay(schedule.timeOfDay, locale),
+    [locale, schedule.timeOfDay],
+  );
 
   const timePickerValue = useMemo(() => {
     const date = new Date();
@@ -52,7 +68,9 @@ export function BackupScheduleOptions({
   return (
     <>
       <View style={styles.frequencyRow}>
-        <Text style={styles.frequencyLabel}>Frequency</Text>
+        <Text style={styles.frequencyLabel}>
+          {t("backupSchedule.frequencyLabel")}
+        </Text>
         <View style={styles.frequencyOptions}>
           {(["daily", "weekly", "monthly"] as const).map((frequency) => {
             const selected = schedule.frequency === frequency;
@@ -60,7 +78,7 @@ export function BackupScheduleOptions({
               <Pressable
                 key={frequency}
                 accessibilityRole="button"
-                accessibilityState={{ selected }}
+                accessibilityState={{ selected, disabled }}
                 disabled={disabled}
                 onPress={() => setFrequency(frequency)}
                 style={({ pressed }) => [
@@ -75,11 +93,7 @@ export function BackupScheduleOptions({
                     selected && styles.frequencyOptionTextSelected,
                   ]}
                 >
-                  {frequency === "daily"
-                    ? "Daily"
-                    : frequency === "weekly"
-                      ? "Weekly"
-                      : "Monthly"}
+                  {t(`backupSchedule.${frequency}`)}
                 </Text>
               </Pressable>
             );
@@ -90,8 +104,11 @@ export function BackupScheduleOptions({
       <View style={styles.divider} />
 
       <Pressable
-        accessibilityLabel={`Backup time: ${formatBackupScheduleTimeDisplay(schedule.timeOfDay)}`}
+        accessibilityLabel={t("backupSchedule.timeAccessibility", {
+          time: formattedTime,
+        })}
         accessibilityRole="button"
+        accessibilityState={{ disabled }}
         disabled={disabled}
         onPress={() => setTimePickerVisible(true)}
         style={({ pressed }) => [
@@ -103,15 +120,13 @@ export function BackupScheduleOptions({
           <Clock color={theme.colors.textSecondary} size={18} />
         </View>
         <View style={styles.rowCopy}>
-          <Text style={styles.rowTitle}>Time</Text>
+          <Text style={styles.rowTitle}>{t("backupSchedule.timeLabel")}</Text>
           <Text style={styles.rowDescription}>
-            Runs after this time when you open the app
+            {t("backupSchedule.timeDescription")}
           </Text>
         </View>
         <View style={styles.timeBadge}>
-          <Text style={styles.timeBadgeText}>
-            {formatBackupScheduleTimeDisplay(schedule.timeOfDay)}
-          </Text>
+          <Text style={styles.timeBadgeText}>{formattedTime}</Text>
           <ChevronRight color={theme.colors.textMuted} size={18} />
         </View>
       </Pressable>
@@ -120,15 +135,17 @@ export function BackupScheduleOptions({
         <>
           <View style={styles.divider} />
           <View style={styles.weekdaySection}>
-            <Text style={styles.frequencyLabel}>Day of week</Text>
+            <Text style={styles.frequencyLabel}>
+              {t("backupSchedule.dayOfWeekLabel")}
+            </Text>
             <View style={styles.weekdayOptions}>
-              {BACKUP_SCHEDULE_WEEKDAY_LABELS.map((label, weekday) => {
+              {WEEKDAY_KEYS.map((key, weekday) => {
                 const selected = schedule.weekday === weekday;
                 return (
                   <Pressable
-                    key={label}
+                    key={key}
                     accessibilityRole="button"
-                    accessibilityState={{ selected }}
+                    accessibilityState={{ selected, disabled }}
                     disabled={disabled}
                     onPress={() => onChange({ ...schedule, weekday })}
                     style={({ pressed }) => [
@@ -143,7 +160,7 @@ export function BackupScheduleOptions({
                         selected && styles.weekdayOptionTextSelected,
                       ]}
                     >
-                      {label}
+                      {t(key)}
                     </Text>
                   </Pressable>
                 );
@@ -158,13 +175,20 @@ export function BackupScheduleOptions({
           <View style={styles.divider} />
           <View style={styles.dayOfMonthRow}>
             <View style={styles.rowCopy}>
-              <Text style={styles.rowTitle}>Day of month</Text>
-              <Text style={styles.rowDescription}>Uses day 1–28 each month</Text>
+              <Text style={styles.rowTitle}>
+                {t("backupSchedule.dayOfMonthLabel")}
+              </Text>
+              <Text style={styles.rowDescription}>
+                {t("backupSchedule.dayOfMonthDescription")}
+              </Text>
             </View>
             <View style={styles.stepper}>
               <Pressable
-                accessibilityLabel="Earlier day of month"
+                accessibilityLabel={t("backupSchedule.earlierDayAccessibility")}
                 accessibilityRole="button"
+                accessibilityState={{
+                  disabled: disabled || schedule.dayOfMonth <= 1,
+                }}
                 disabled={disabled || schedule.dayOfMonth <= 1}
                 onPress={() => adjustDayOfMonth(-1)}
                 style={({ pressed }) => [
@@ -176,8 +200,11 @@ export function BackupScheduleOptions({
               </Pressable>
               <Text style={styles.stepperValue}>{schedule.dayOfMonth}</Text>
               <Pressable
-                accessibilityLabel="Later day of month"
+                accessibilityLabel={t("backupSchedule.laterDayAccessibility")}
                 accessibilityRole="button"
+                accessibilityState={{
+                  disabled: disabled || schedule.dayOfMonth >= 28,
+                }}
                 disabled={disabled || schedule.dayOfMonth >= 28}
                 onPress={() => adjustDayOfMonth(1)}
                 style={({ pressed }) => [

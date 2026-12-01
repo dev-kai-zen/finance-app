@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Keyboard,
   KeyboardAvoidingView,
   Modal,
   Pressable,
@@ -14,6 +15,7 @@ import { Check, KeyRound, ShieldOff, X } from "lucide-react-native";
 import { NotificationModal } from "@/components";
 import type { AppTheme } from "@/constants/theme";
 import { useAppTheme, useThemeStyles } from "@/hooks/use-app-theme";
+import { useLocalization } from "@/infrastructure/localization";
 import { validateBackupPassphrase } from "@/modules/local-backup/utils/backup-format";
 
 interface BackupPassphraseModalProps {
@@ -24,8 +26,12 @@ interface BackupPassphraseModalProps {
   onSubmit: (passphrase: string | null) => Promise<boolean>;
 }
 
-export function BackupPassphraseModal({
-  visible,
+export function BackupPassphraseModal(props: BackupPassphraseModalProps) {
+  if (!props.visible) return null;
+  return <BackupPassphraseModalContent {...props} />;
+}
+
+function BackupPassphraseModalContent({
   mode,
   pending,
   onCancel,
@@ -33,6 +39,7 @@ export function BackupPassphraseModal({
 }: BackupPassphraseModalProps) {
   const theme = useAppTheme();
   const styles = useThemeStyles(createStyles);
+  const { t } = useLocalization();
   const [passphrase, setPassphrase] = useState("");
   const [confirmation, setConfirmation] = useState("");
   const [protection, setProtection] = useState<"password" | "none">("none");
@@ -44,21 +51,13 @@ export function BackupPassphraseModal({
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      submittingRef.current = false;
     };
   }, []);
 
-  useEffect(() => {
-    if (!visible) {
-      submittingRef.current = false;
-      setPassphrase("");
-      setConfirmation("");
-      setProtection("none");
-      setError(null);
-    }
-  }, [visible]);
-
   const handleCancel = () => {
     if (pending || submittingRef.current) return;
+    Keyboard.dismiss();
     onCancel();
   };
 
@@ -66,6 +65,7 @@ export function BackupPassphraseModal({
     if (pending || submittingRef.current) return;
 
     if (mode === "create" && protection === "none") {
+      Keyboard.dismiss();
       setError(null);
       submittingRef.current = true;
       try {
@@ -79,14 +79,21 @@ export function BackupPassphraseModal({
 
     const validationError = validateBackupPassphrase(passphrase);
     if (validationError) {
-      setError(validationError);
+      if (passphrase.length < 12) {
+        setError(t("localBackup.passphrase.errorTooShort"));
+      } else if (passphrase.length > 128) {
+        setError(t("localBackup.passphrase.errorTooLong"));
+      } else {
+        setError(validationError);
+      }
       return;
     }
     if (mode === "create" && passphrase !== confirmation) {
-      setError("The passphrases do not match.");
+      setError(t("localBackup.passphrase.errorMismatch"));
       return;
     }
 
+    Keyboard.dismiss();
     setError(null);
     submittingRef.current = true;
     try {
@@ -103,149 +110,163 @@ export function BackupPassphraseModal({
         animationType="fade"
         onRequestClose={handleCancel}
         transparent
-        visible={visible}
+        visible
       >
-      <KeyboardAvoidingView
-        behavior={process.env.EXPO_OS === "ios" ? "padding" : undefined}
-        style={styles.overlay}
-      >
-        <Pressable
-          accessibilityLabel="Dismiss passphrase form"
-          accessibilityRole="button"
-          disabled={pending}
-          onPress={handleCancel}
-          style={styles.backdrop}
-        />
+        <KeyboardAvoidingView
+          behavior={process.env.EXPO_OS === "ios" ? "padding" : undefined}
+          style={styles.overlay}
+        >
+          <Pressable
+            accessibilityLabel={t("localBackup.passphrase.dismissAccessibility")}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: pending }}
+            disabled={pending}
+            onPress={handleCancel}
+            style={styles.backdrop}
+          />
 
-        <View style={styles.card}>
-          <View style={styles.header}>
-            <View style={styles.titleRow}>
-              <View style={styles.iconCircle}>
-                <KeyRound color={theme.colors.primary} size={20} />
+          <View style={styles.card}>
+            <View style={styles.header}>
+              <View style={styles.titleRow}>
+                <View style={styles.iconCircle}>
+                  <KeyRound color={theme.colors.primary} size={20} />
+                </View>
+                <View style={styles.titleCopy}>
+                  <Text style={styles.title}>
+                    {mode === "create"
+                      ? t("localBackup.passphrase.createTitle")
+                      : t("localBackup.passphrase.restoreTitle")}
+                  </Text>
+                  <Text style={styles.subtitle}>
+                    {mode === "create"
+                      ? t("localBackup.passphrase.createSubtitle")
+                      : t("localBackup.passphrase.restoreSubtitle")}
+                  </Text>
+                </View>
               </View>
-              <View style={styles.titleCopy}>
-                <Text style={styles.title}>
-                  {mode === "create" ? "Backup protection" : "Unlock backup"}
-                </Text>
-                <Text style={styles.subtitle}>
-                  {mode === "create"
-                    ? "Choose whether this backup needs a password to restore."
-                    : "Enter the password used when this backup was created."}
-                </Text>
+              <Pressable
+                accessibilityLabel={t("localBackup.passphrase.closeAccessibility")}
+                accessibilityRole="button"
+                accessibilityState={{ disabled: pending }}
+                disabled={pending}
+                hitSlop={8}
+                onPress={handleCancel}
+                style={({ pressed }) => [
+                  styles.closeButton,
+                  pressed && styles.disabled,
+                ]}
+              >
+                <X color={theme.colors.textMuted} size={20} />
+              </Pressable>
+            </View>
+
+            {mode === "create" ? (
+              <View style={styles.protectionChoices}>
+                <ProtectionChoice
+                  description={t("localBackup.passphrase.noPasswordDescription")}
+                  disabled={pending}
+                  icon="none"
+                  label={t("localBackup.passphrase.noPasswordLabel")}
+                  onPress={() => {
+                    setProtection("none");
+                    setError(null);
+                  }}
+                  selected={protection === "none"}
+                />
+                <ProtectionChoice
+                  description={t("localBackup.passphrase.usePasswordDescription")}
+                  disabled={pending}
+                  icon="password"
+                  label={t("localBackup.passphrase.usePasswordLabel")}
+                  onPress={() => {
+                    setProtection("password");
+                    setError(null);
+                  }}
+                  selected={protection === "password"}
+                />
               </View>
-            </View>
-            <Pressable
-              accessibilityLabel="Close"
-              accessibilityRole="button"
-              disabled={pending}
-              hitSlop={10}
-              onPress={handleCancel}
-            >
-              <X color={theme.colors.textMuted} size={20} />
-            </Pressable>
-          </View>
+            ) : null}
 
-          {mode === "create" ? (
-            <View style={styles.protectionChoices}>
-              <ProtectionChoice
-                description="Restore without a password. Anyone with the file can read it."
-                disabled={pending}
-                icon="none"
-                label="No password"
-                onPress={() => {
-                  setProtection("none");
-                  setError(null);
-                }}
-                selected={protection === "none"}
+            {mode === "restore" || protection === "password" ? (
+              <TextInput
+                accessibilityLabel={t("localBackup.passphrase.passwordAccessibility")}
+                autoCapitalize="none"
+                autoCorrect={false}
+                editable={!pending}
+                onChangeText={setPassphrase}
+                onSubmitEditing={mode === "restore" ? handleSubmit : undefined}
+                placeholder={t("localBackup.passphrase.passwordPlaceholder")}
+                placeholderTextColor={theme.colors.textMuted}
+                returnKeyType={mode === "restore" ? "done" : "next"}
+                secureTextEntry
+                style={styles.input}
+                value={passphrase}
               />
-              <ProtectionChoice
-                description="Encrypt the backup. You will need this password to restore it."
-                disabled={pending}
-                icon="password"
-                label="Use a password"
-                onPress={() => {
-                  setProtection("password");
-                  setError(null);
-                }}
-                selected={protection === "password"}
+            ) : null}
+
+            {mode === "create" && protection === "password" ? (
+              <TextInput
+                accessibilityLabel={t("localBackup.passphrase.confirmAccessibility")}
+                autoCapitalize="none"
+                autoCorrect={false}
+                editable={!pending}
+                onChangeText={setConfirmation}
+                onSubmitEditing={handleSubmit}
+                placeholder={t("localBackup.passphrase.confirmPlaceholder")}
+                placeholderTextColor={theme.colors.textMuted}
+                returnKeyType="done"
+                secureTextEntry
+                style={styles.input}
+                value={confirmation}
               />
-            </View>
-          ) : null}
+            ) : null}
 
-          {mode === "restore" || protection === "password" ? (
-            <TextInput
-              accessibilityLabel="Backup password"
-              autoCapitalize="none"
-              autoCorrect={false}
-              editable={!pending}
-              onChangeText={setPassphrase}
-              onSubmitEditing={mode === "restore" ? handleSubmit : undefined}
-              placeholder="At least 12 characters"
-              placeholderTextColor={theme.colors.textMuted}
-              returnKeyType={mode === "restore" ? "done" : "next"}
-              secureTextEntry
-              style={styles.input}
-              value={passphrase}
-            />
-          ) : null}
+            <Text style={styles.warning}>
+              {mode === "create" && protection === "none"
+                ? t("localBackup.passphrase.warningUnencrypted")
+                : t("localBackup.passphrase.warningPassword")}
+            </Text>
 
-          {mode === "create" && protection === "password" ? (
-            <TextInput
-              accessibilityLabel="Confirm backup passphrase"
-              autoCapitalize="none"
-              autoCorrect={false}
-              editable={!pending}
-              onChangeText={setConfirmation}
-              onSubmitEditing={handleSubmit}
-              placeholder="Confirm passphrase"
-              placeholderTextColor={theme.colors.textMuted}
-              returnKeyType="done"
-              secureTextEntry
-              style={styles.input}
-              value={confirmation}
-            />
-          ) : null}
-
-          <Text style={styles.warning}>
-            {mode === "create" && protection === "none"
-              ? "This backup will not be encrypted. Keep the file and your device secure."
-              : "Kaizen Finance cannot recover a forgotten password."}
-          </Text>
-
-          <View style={styles.actions}>
-            <Pressable
-              accessibilityRole="button"
-              disabled={pending}
-              onPress={handleCancel}
-              style={[styles.button, styles.cancelButton]}
-            >
-              <Text style={styles.cancelText}>Cancel</Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              disabled={pending}
-              onPress={handleSubmit}
-              style={[styles.button, styles.submitButton, pending && styles.disabled]}
-            >
-              {pending ? (
-                <ActivityIndicator color={theme.colors.onPrimary} size="small" />
-              ) : (
-                <Text style={styles.submitText}>
-                  {mode === "create" ? "Create backup" : "Restore"}
+            <View style={styles.actions}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ disabled: pending }}
+                disabled={pending}
+                onPress={handleCancel}
+                style={[styles.button, styles.cancelButton]}
+              >
+                <Text style={styles.cancelText}>
+                  {t("localBackup.passphrase.cancel")}
                 </Text>
-              )}
-            </Pressable>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ disabled: pending }}
+                disabled={pending}
+                onPress={handleSubmit}
+                style={[styles.button, styles.submitButton, pending && styles.disabled]}
+              >
+                {pending ? (
+                  <ActivityIndicator color={theme.colors.onPrimary} size="small" />
+                ) : (
+                  <Text style={styles.submitText}>
+                    {mode === "create"
+                      ? t("localBackup.passphrase.createAction")
+                      : t("localBackup.passphrase.restoreAction")}
+                  </Text>
+                )}
+              </Pressable>
+            </View>
           </View>
-        </View>
-      </KeyboardAvoidingView>
+        </KeyboardAvoidingView>
       </Modal>
 
       <NotificationModal
         message={error ?? ""}
         onClose={() => setError(null)}
-        title="Check backup protection"
+        title={t("localBackup.passphrase.checkTitle")}
         variant="warning"
-        visible={visible && Boolean(error)}
+        visible={Boolean(error)}
       />
     </>
   );
@@ -273,7 +294,7 @@ function ProtectionChoice({
   return (
     <Pressable
       accessibilityRole="radio"
-      accessibilityState={{ checked: selected }}
+      accessibilityState={{ checked: selected, disabled }}
       disabled={disabled}
       onPress={onPress}
       style={[
@@ -329,6 +350,14 @@ function createStyles(theme: AppTheme) {
       flexDirection: "row",
       gap: theme.spacing.md,
       justifyContent: "space-between",
+    },
+    closeButton: {
+      alignItems: "center",
+      justifyContent: "center",
+      marginRight: -theme.spacing.xs,
+      marginTop: -theme.spacing.xs,
+      minHeight: 44,
+      minWidth: 44,
     },
     titleRow: {
       alignItems: "center",
