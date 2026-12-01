@@ -308,15 +308,24 @@ export function DataImportScreenContent({
   };
   const columnRow = (field: ImportField) => {
     const index = state.options.columns[field];
-    const sample =
+    const sampleRow =
       index === undefined
-        ? ""
-        : (state.file?.document.rows
-            .find((r) => r.cells[index]?.trim())
-            ?.cells[index]?.trim() ?? "");
+        ? undefined
+        : state.file?.document.rows.find((r) => r.cells[index]?.trim());
+    const sample = sampleRow ? (sampleRow.cells[index!]?.trim() ?? "") : "";
+    const sampleCurrency =
+      state.options.columns.currency !== undefined
+        ? sampleRow?.cells[state.options.columns.currency]?.trim() || undefined
+        : undefined;
     const validation =
       index !== undefined && sample
-        ? validateColumnSample(field, sample, state.options, state.catalog)
+        ? validateColumnSample(
+            field,
+            sample,
+            state.options,
+            state.catalog,
+            sampleCurrency,
+          )
         : null;
     const formatLabel =
       field === "date" || field === "balanceDate"
@@ -326,7 +335,8 @@ export function DataImportScreenContent({
         : field === "amount" ||
             field === "debit" ||
             field === "credit" ||
-            field === "creditLimit"
+            field === "creditLimit" ||
+            field === "openingBalance"
           ? t("dataImport.wizard.formatExpectedNumber")
           : field === "statementDay" || field === "paymentDueDay"
             ? t("dataImport.wizard.formatExpectedBillingDay")

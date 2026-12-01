@@ -1,5 +1,10 @@
 import type { ImportCatalog, ImportField, ImportOptions } from "../types/import.types";
-import { parseImportDate } from "./csv";
+import {
+  parseImportAmount,
+  parseImportBillingDay,
+  parseImportCreditLimit,
+  parseImportDate,
+} from "./csv";
 import type { TranslationKey } from "@/infrastructure/localization/translations/en";
 
 export interface ColumnSampleValidationResult {
@@ -9,19 +14,20 @@ export interface ColumnSampleValidationResult {
   suggestedDecimal?: "." | ",";
 }
 
-const TIME_REGEX = /^(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?(?:\s*[AaPp][Mm])?$|^(?:0?[1-9]|1[0-2]):[0-5]\d(?::[0-5]\d)?\s*[AaPp][Mm]$/;
 const DATE_LIKE_REGEX = /^\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4}/;
 const NUMBER_LIKE_REGEX = /^[+-]?[\$€£¥₱₹]?\s*\d+(?:[.,]\d+)*\s*[\$€£¥₱₹]?$/;
 
 /**
- * Validates the first row sample of a mapped CSV column against expected field rules.
- * Returns null if the sample appears valid, or a warning result describing the mismatch.
+ * Validates the first row sample of a mapped CSV column against the authoritative
+ * import parsers. Returns null if the sample is accepted by the parser, or a
+ * warning result describing the mismatch.
  */
 export function validateColumnSample(
   field: ImportField,
   sample: string,
   options: ImportOptions,
   catalog?: ImportCatalog | null,
+  sampleCurrency?: string,
 ): ColumnSampleValidationResult | null {
   const trimmed = sample.trim();
   if (!trimmed) return null;
@@ -51,64 +57,111 @@ export function validateColumnSample(
     }
   }
 
-  if (field === "amount" || field === "debit" || field === "credit" || field === "creditLimit") {
-    const cleaned = trimmed.replace(/^[\$€£¥₱₹A-Za-z\s]+|[\$€£¥₱₹A-Za-z\s]+$/g, "");
-    if ((field === "debit" || field === "credit") && (cleaned.startsWith("-") || trimmed.startsWith("-"))) {
+  if (
+    field === "amount" ||
+    field === "debit" ||
+    field === "credit" ||
+    field === "creditLimit" ||
+    field === "openingBalance"
+  ) {
+    if ((field === "debit" || field === "credit") && trimmed.startsWith("-")) {
       return {
         warningKey: "dataImport.wizard.formatMismatchDebitCredit",
         warningParams: { value: trimmed.slice(0, 50) },
       };
     }
-    if (field === "creditLimit" && (cleaned.startsWith("-") || trimmed.startsWith("-"))) {
+    if (field === "creditLimit" && trimmed.startsWith("-")) {
       return {
         warningKey: "dataImport.wizard.formatMismatchCreditLimit",
         warningParams: { value: trimmed.slice(0, 50) },
       };
     }
 
-    const dotPattern = /^[+-]?(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/;
-    const commaPattern = /^[+-]?(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d+)?$/;
+    const normalizedSampleCurrency = sampleCurrency?.trim().toUpperCase();
+    const currency =
+      (normalizedSampleCurrency && /^[A-Z]{3}$/.test(normalizedSampleCurrency)
+        ? normalizedSampleCurrency
+        : undefined) ?? (options.defaultCurrency || "PHP");
 
-    const currentMatches = options.decimal === "." ? dotPattern.test(cleaned) : commaPattern.test(cleaned);
-    if (currentMatches) return null;
+    const parseNumeric = (decimal: "." | ","): number =>
+      field === "creditLimit"
+        ? parseImportCreditLimit(trimmed, currency, decimal)
+        : parseImportAmount(trimmed, currency, decimal);
 
-    const oppositeMatches = options.decimal === "." ? commaPattern.test(cleaned) : dotPattern.test(cleaned);
-    if (oppositeMatches) {
-      return {
-        warningKey: "dataImport.wizard.formatMismatchDecimal",
-        warningParams: { char: options.decimal === "." ? "," : "." },
-        suggestedDecimal: options.decimal === "." ? "," : ".",
-      };
+    try {
+      const parsed = parseNumeric(options.decimal);
+      if (field === "amount" && parsed === 0) {
+        return {
+          warningKey: "dataImport.wizard.formatMismatchAmount",
+          warningParams: { value: trimmed.slice(0, 50) },
+        };
+      }
+      return null;
+    } catch {
+      const opposite: "." | "," = options.decimal === "." ? "," : ".";
+      try {
+        const oppositeParsed = parseNumeric(opposite);
+        if (field !== "amount" || oppositeParsed !== 0) {
+          return {
+            warningKey: "dataImport.wizard.formatMismatchDecimal",
+            warningParams: { char: opposite },
+            suggestedDecimal: opposite,
+          };
+        }
+      } catch {
+        // Neither decimal format parses cleanly under the strict parser.
+      }
     }
 
     return {
-      warningKey: field === "creditLimit" ? "dataImport.wizard.formatMismatchCreditLimit" : "dataImport.wizard.formatMismatchAmount",
+      warningKey:
+        field === "creditLimit"
+          ? "dataImport.wizard.formatMismatchCreditLimit"
+          : "dataImport.wizard.formatMismatchAmount",
       warningParams: { value: trimmed.slice(0, 50) },
     };
   }
 
   if (field === "statementDay" || field === "paymentDueDay") {
-    if (/^\d{1,2}$/.test(trimmed)) {
-      const day = Number(trimmed);
-      if (day >= 1 && day <= 31) return null;
+    try {
+      parseImportBillingDay(trimmed);
+      return null;
+    } catch {
+      return {
+        warningKey: "dataImport.wizard.formatMismatchBillingDay",
+        warningParams: { value: trimmed.slice(0, 50) },
+      };
     }
-    return {
-      warningKey: "dataImport.wizard.formatMismatchBillingDay",
-      warningParams: { value: trimmed.slice(0, 50) },
-    };
   }
 
   if (field === "time") {
-    if (TIME_REGEX.test(trimmed)) return null;
-    return {
-      warningKey: "dataImport.wizard.formatMismatchTime",
-      warningParams: { value: trimmed.slice(0, 50) },
-    };
+    try {
+      parseImportDate("2026-01-01", "ymd", trimmed);
+      return null;
+    } catch {
+      return {
+        warningKey: "dataImport.wizard.formatMismatchTime",
+        warningParams: { value: trimmed.slice(0, 50) },
+      };
+    }
   }
 
   if (field === "currency") {
     const code = trimmed.toUpperCase();
-    if (catalog?.currencies?.includes(code) || /^[A-Z]{3}$/.test(code)) return null;
+    if (catalog?.currencies && catalog.currencies.length > 0) {
+      if (catalog.currencies.includes(code)) return null;
+      if (/^[A-Z]{3}$/.test(code)) {
+        return {
+          warningKey: "dataImport.wizard.formatMismatchCurrencyInactive",
+          warningParams: { value: code },
+        };
+      }
+      return {
+        warningKey: "dataImport.wizard.formatMismatchCurrency",
+        warningParams: { value: trimmed.slice(0, 50) },
+      };
+    }
+    if (/^[A-Z]{3}$/.test(code)) return null;
     return {
       warningKey: "dataImport.wizard.formatMismatchCurrency",
       warningParams: { value: trimmed.slice(0, 50) },

@@ -204,26 +204,28 @@ export const en = {
       formatExpectedDate: "Format: Date (%{format})",
       formatExpectedNumber: "Format: Number",
       formatExpectedBillingDay: "Format: Day of month (1–31)",
-      formatExpectedTime: "Format: Time",
-      formatExpectedCurrency: "Format: Currency code",
+      formatExpectedTime: "Format: 24-hour time (HH:mm)",
+      formatExpectedCurrency: "Format: Active currency code",
       dateFormatMismatch:
         "The format does not match. We match it using the first data row. Check the dates before importing.",
       formatMismatchDate:
         'Format doesn\'t match: Expected date (%{format}). Row 1 value: "%{value}"',
       formatMismatchAmount:
-        'Format doesn\'t match: Expected numeric amount. Row 1 value: "%{value}"',
+        'Format doesn\'t match: Expected a plain numeric amount without currency symbols and matching currency decimals. Row 1 value: "%{value}"',
       formatMismatchCreditLimit:
-        'Format doesn\'t match: Expected a non-negative credit limit. Row 1 value: "%{value}"',
+        'Format doesn\'t match: Expected a non-negative numeric credit limit without currency symbols. Row 1 value: "%{value}"',
       formatMismatchBillingDay:
         'Format doesn\'t match: Expected a day from 1 to 31. Row 1 value: "%{value}"',
       formatMismatchDecimal:
         'Decimal format mismatch: Row 1 appears to use "%{char}" as decimal separator.',
       formatMismatchDebitCredit:
-        'Debit/Credit must be a positive number. Row 1 value: "%{value}"',
+        'Debit/Credit must be a non-negative number. Row 1 value: "%{value}"',
       formatMismatchTime:
-        'Format doesn\'t match: Expected time (e.g. 14:30 or 2:30 PM). Row 1 value: "%{value}"',
+        'Format doesn\'t match: Expected 24-hour time (HH:mm or HH:mm:ss, e.g. 14:30). Row 1 value: "%{value}"',
       formatMismatchCurrency:
         'Format doesn\'t match: Expected 3-letter currency code (e.g. USD, PHP). Row 1 value: "%{value}"',
+      formatMismatchCurrencyInactive:
+        'Currency "%{value}" is not active in your currency settings. Enable it in Settings or choose another column.',
       formatMismatchType:
         'Format doesn\'t match: Expected transaction type. Row 1 value: "%{value}"',
       formatMismatchAccount:

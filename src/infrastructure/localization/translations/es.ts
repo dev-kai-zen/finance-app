@@ -210,26 +210,28 @@ export const es = {
       formatExpectedDate: "Formato: Fecha (%{format})",
       formatExpectedNumber: "Formato: Número",
       formatExpectedBillingDay: "Formato: Día del mes (1–31)",
-      formatExpectedTime: "Formato: Hora",
-      formatExpectedCurrency: "Formato: Código de moneda",
+      formatExpectedTime: "Formato: Hora de 24 h (HH:mm)",
+      formatExpectedCurrency: "Formato: Código de moneda activo",
       dateFormatMismatch:
         "El formato no coincide. Lo identificamos usando la primera fila de datos. Revisa las fechas antes de importar.",
       formatMismatchDate:
         'El formato no coincide: Fecha esperada (%{format}). Valor de fila 1: "%{value}"',
       formatMismatchAmount:
-        'El formato no coincide: Cantidad numérica esperada. Valor de fila 1: "%{value}"',
+        'El formato no coincide: Se esperaba un número sin símbolos de moneda y con los decimales de la moneda. Valor de fila 1: "%{value}"',
       formatMismatchCreditLimit:
-        'El formato no coincide: Se esperaba un límite de crédito no negativo. Valor de fila 1: "%{value}"',
+        'El formato no coincide: Se esperaba un límite de crédito numérico no negativo sin símbolos de moneda. Valor de fila 1: "%{value}"',
       formatMismatchBillingDay:
         'El formato no coincide: Se esperaba un día del 1 al 31. Valor de fila 1: "%{value}"',
       formatMismatchDecimal:
         'Discrepancia en decimal: La fila 1 parece usar "%{char}" como separador decimal.',
       formatMismatchDebitCredit:
-        'El débito/crédito debe ser un número positivo. Valor de fila 1: "%{value}"',
+        'El débito/crédito debe ser un número no negativo. Valor de fila 1: "%{value}"',
       formatMismatchTime:
-        'El formato no coincide: Hora esperada (ej. 14:30 o 2:30 PM). Valor de fila 1: "%{value}"',
+        'El formato no coincide: Se esperaba hora de 24 h (HH:mm o HH:mm:ss, ej. 14:30). Valor de fila 1: "%{value}"',
       formatMismatchCurrency:
         'El formato no coincide: Código de divisa de 3 letras esperado (ej. USD, PHP). Valor de fila 1: "%{value}"',
+      formatMismatchCurrencyInactive:
+        'La moneda "%{value}" no está activa en tu configuración de monedas. Actívala en Ajustes o elige otra columna.',
       formatMismatchType:
         'El formato no coincide: Tipo de transacción esperado. Valor de fila 1: "%{value}"',
       formatMismatchAccount:

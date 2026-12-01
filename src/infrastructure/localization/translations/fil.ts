@@ -210,26 +210,28 @@ export const fil = {
       formatExpectedDate: "Format: Petsa (%{format})",
       formatExpectedNumber: "Format: Numero",
       formatExpectedBillingDay: "Format: Araw ng buwan (1–31)",
-      formatExpectedTime: "Format: Oras",
-      formatExpectedCurrency: "Format: Currency code",
+      formatExpectedTime: "Format: 24-oras na oras (HH:mm)",
+      formatExpectedCurrency: "Format: Aktibong currency code",
       dateFormatMismatch:
         "Hindi tugma ang format. Itinutugma namin ito gamit ang unang hanay ng datos. Suriin ang mga petsa bago mag-import.",
       formatMismatchDate:
         'Hindi tugma ang format: Inaasahang petsa (%{format}). Halaga sa Hilera 1: "%{value}"',
       formatMismatchAmount:
-        'Hindi tugma ang format: Inaasahang numerong halaga. Halaga sa Hilera 1: "%{value}"',
+        'Hindi tugma ang format: Inaasahang purong numerong halaga na walang simbolo ng currency at tugma sa decimal ng currency. Halaga sa Hilera 1: "%{value}"',
       formatMismatchCreditLimit:
-        'Hindi tugma ang format: Inaasahang hindi negatibong credit limit. Halaga sa Hilera 1: "%{value}"',
+        'Hindi tugma ang format: Inaasahang hindi negatibong numerong credit limit na walang simbolo ng currency. Halaga sa Hilera 1: "%{value}"',
       formatMismatchBillingDay:
         'Hindi tugma ang format: Inaasahang araw mula 1 hanggang 31. Halaga sa Hilera 1: "%{value}"',
       formatMismatchDecimal:
         'Hindi tugma ang decimal: Mukhang "%{char}" ang ginagamit sa Hilera 1.',
       formatMismatchDebitCredit:
-        'Dapat positibong numero ang Debit/Credit. Halaga sa Hilera 1: "%{value}"',
+        'Dapat hindi negatibong numero ang Debit/Credit. Halaga sa Hilera 1: "%{value}"',
       formatMismatchTime:
-        'Hindi tugma ang format: Inaasahang oras (hal. 14:30 o 2:30 PM). Halaga sa Hilera 1: "%{value}"',
+        'Hindi tugma ang format: Inaasahang 24-oras na oras (HH:mm o HH:mm:ss, hal. 14:30). Halaga sa Hilera 1: "%{value}"',
       formatMismatchCurrency:
         'Hindi tugma ang format: Inaasahang 3-titik na code ng currency (hal. USD, PHP). Halaga sa Hilera 1: "%{value}"',
+      formatMismatchCurrencyInactive:
+        'Hindi aktibo ang currency na "%{value}" sa iyong mga setting ng currency. I-enable ito sa Settings o pumili ng ibang column.',
       formatMismatchType:
         'Hindi tugma ang format: Inaasahang uri ng transaksyon. Halaga sa Hilera 1: "%{value}"',
       formatMismatchAccount:
