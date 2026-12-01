@@ -6,7 +6,7 @@
 
 **Working tree:** Clean before investigation. This pass adds only this report.
 
-**Stage:** Audit and targeted host validation complete; remediation and native acceptance remain open.
+**Stage:** Remediation in progress (`NW-F01` fixed and verified with host regressions; `NW-F02`–`NW-F11` and native acceptance remain open).
 
 **Result:** **NOT READY FOR FEATURE SIGN-OFF.** Five failure paths reproduced through production functions with controlled dependencies, and a migration-backed widget probe confirms unbounded history hydration. Existing financial calculations passed the independent fixture. Eleven findings below distinguish executed failures, source-confirmed implementation gaps, and native risks; no stored-ledger corruption or measured frame-rate failure was established.
 
@@ -128,11 +128,11 @@ Fixture inserts seed records directly to exercise reads; it does not establish c
 
 ## 5. Prioritized findings and mandatory four-question gates
 
-All findings are open. P2 means important reliability, access, performance or usability work before feature sign-off; P3 means a smaller interaction issue within a broader surface. No P0/P1 stored-financial-data defect is established. Each recommendation answers AGENTS.md Section 20 before any future production edit.
+`NW-F01` is fixed; `NW-F02`–`NW-F11` remain open. P2 means important reliability, access, performance or usability work before feature sign-off; P3 means a smaller interaction issue within a broader surface. No P0/P1 stored-financial-data defect is established. Each recommendation answers AGENTS.md Section 20 before any future production edit.
 
 | ID | Priority / evidence | Finding |
 | --- | --- | --- |
-| NW-F01 | P2 — executed A | Active reminder synchronization drops later settings changes. |
+| NW-F01 | P2 — **[FIXED]** (reproduced in A; host regressions added) | Active reminder synchronization drops later settings changes. |
 | NW-F02 | P2 — source-confirmed | Bill, schedule and subscription changes lack immediate general reminder invalidation. |
 | NW-F03 | P2 — executed B; same source path for goals | Failed budget/goal scheduling consumes the retry key. |
 | NW-F04 | P2 — executed C | Rebuild cancels existing reminders before a failing read, then hides failure. |
@@ -144,12 +144,17 @@ All findings are open. P2 means important reliability, access, performance or us
 | NW-F10 | P2 — source-confirmed | Core notification and launcher-widget copy bypasses selected language. |
 | NW-F11 | P2 layout risk; P3 target sizing — native validation needed | Competing text/amount/control rows lack demonstrated containment; gallery actions miss the 44px minimum. |
 
-### NW-F01 — Latest settings can be dropped while synchronization runs
+### NW-F01 — P2 [FIXED]: Latest settings can be dropped while synchronization runs
 
 1. **Problem / executed evidence:** Probe A pauses the first actual `syncAllReminders({ dailyReminderEnabled: true })`, submits `false`, then releases the first pass. Scheduler inputs remain **`[true]`**, with no follow-up for the final choice. In the UI the second change can already be stored as disabled.
 2. **Cause / path:** [Coordinator:27](../../src/modules/notifications/services/sync-all-reminders.service.ts#L27) returns immediately when its module-global flag is set. [Settings hook:49](../../src/modules/notifications/hooks/use-notification-settings.ts#L49) does not retain/retry the skipped request. Async child operations make this a real overlap window, not a thread race.
 3. **Smallest reasonable fix:** Keep the existing coordinator and coalesce a pending latest-settings request, draining it after the active pass. Re-read current local settings or preserve the latest snapshot; define generation invalidation for replacement/unmount. Do not add a second queue framework or block local saves on OS work.
 4. **Proof / performance:** Hold native scheduling, toggle on→off/change time/lead days repeatedly, then assert final queued identifiers/dates match the last persisted choice. Include failure/retry and replacement while in flight. One coalesced follow-up bounds fan-out; no per-keystroke work or root context is necessary.
+5. **Resolution (FIXED — December 1, 2026):**
+   - Replaced the drop-on-busy `isSyncInProgress` guard in [sync-all-reminders.service.ts](../../src/modules/notifications/services/sync-all-reminders.service.ts) with a single-flight, latest-wins coalescing drain loop (`activeSyncPromise`, `hasPendingSync`, `pendingRequest`) so overlapping sync requests never drop the final settings state and burst edits collapse into at most one follow-up pass.
+   - Added monotonic `syncGeneration` invalidation via `invalidateReminderSync()` subscribed to `subscribeToDatabaseReplacement` from [database-replacement.ts](../../src/infrastructure/database/database-replacement.ts), aborting stale pre-replacement passes before scheduling and discarding pre-replacement queued snapshots while draining post-replacement syncs cleanly against the new database.
+   - Isolated per-pass errors inside the drain loop so a failing active pass still drains queued updates and never wedges subsequent syncs; local SQLite persistence remains non-blocking and offline-first.
+   - Added durable host regression suite [sync-all-reminders.test.cjs](../../src/modules/notifications/__tests__/sync-all-reminders.test.cjs) (7/7 passing; 27/27 passing across `notifications` and `widgets` suites; `npx tsc --noEmit` exit 0). Release notes intentionally skipped per user instruction; on-device native scheduling verification remains part of final device sign-off.
 
 ### NW-F02 — Existing reminders can survive obligation changes
 
