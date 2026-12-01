@@ -6,9 +6,9 @@
 
 **Working tree:** Clean before this audit. Only this report was added.
 
-**Stage:** Initial audit and executed host validation; remediation and native acceptance pending.
+**Stage:** Remediation complete; all 9 audit findings (LB-F01–LB-F09), modal-stacking/stepper layout follow-ups, multi-domain restore parity across all 54 Drizzle migrations, and all 6 product policy questions (Q-LB01–Q-LB06) resolved or formally accepted. 158 automated tests across `local-backup`, `snapshot-replacement`, `google-drive-backup`, `onboarding`, and `data-import/commit-import` pass with 0 failures and `npx tsc --noEmit` exits 0.
 
-**Result:** **NOT READY FOR FEATURE SIGN-OFF.** Existing portable-file, safety-backup, replacement-coordination and rollback tests pass. Eight additional host probes expose workflow gaps, including misleading failure after database publication, incomplete schedule saves, overlapping manager operations, and attachment-count recovery limits. Automatic-backup lifecycle isolation and native layout require further validation. No production fixes were implemented.
+**Result:** **READY FOR CODE SIGN-OFF (Physical Device Verification Pending for Final Feature/Release Sign-Off).** All snapshot publication/cleanup separation (`LB-F01`), workspace/session automatic-backup isolation (`LB-F02`), atomic schedule writes (`LB-F03`), single mutation ownership (`LB-F04`), attachment-capacity recovery (`LB-F05`), background sync/retry (`LB-F06`), bounded rendering/O(1) summary reads (`LB-F07`), full `en`/`fil`/`es` localization & passphrase interaction contracts (`LB-F08`), large-text/keyboard/single-modal containment (`LB-F09`), and 10-domain unprotected/encrypted restore parity (`multi-domain-restore-parity.test.cjs`) are implemented and verified by durable host regressions. Native physical-device verification (native crypto/picker/share-sheet, §8 layout/accessibility screenshots, and release-APK 60–120fps/memory profiling) remains pending for final release sign-off.
 
 This report follows [AUDIT_CHECKLIST.md](../AUDIT_CHECKLIST.md) and [AGENTS.md](../../AGENTS.md), including the four-question remediation gate and unified text-layout review. No production code, tests, migrations, dependencies, release notes, versions or commits changed. Temporary probes used disposable host fixtures; their source is preserved in Appendix A.
 
@@ -76,7 +76,7 @@ The archive contains a whole SQLite image, including account opening values, led
 
 Replacement validates candidate integrity/required tables, obtains a verified rollback image, copies into the live connection, forces migrations/maintenance, validates again and restores WAL/foreign-key settings. Tests cover failure at each stage and releasing both handles/locks. This in-process recovery image differs from the durable pre-restore `.kfb` safety copy. DatabaseProvider remounts its subtree after the replacement event.
 
-The snapshot lock does **not** span the entire archive packing/encryption/save interval. Quick Sync coordination drains tracked remote operations, but the local automatic-backup promise is not registered with that coordinator (LB-F02). Domain-wide semantic parity after real restore remains a regression task, especially issued billing history and pending schedule postings.
+The snapshot lock does **not** span the entire archive packing/encryption/save interval. Quick Sync coordination drains tracked remote operations, and automatic local backup jobs are now tracked and generation-guarded across reset/restore/disablement (`LB-F02`). Whole-domain semantic parity across all 54 Drizzle migrations (accounts/pockets across PHP/USD/BHD/JPY/archived, category hierarchy, transactions/transfers/fees/FX/splits/Trash, credit card details/statements/installments/entries, schedules/occurrences/postings, subscriptions/payments, budgets/overrides, goals/links, notes, and copy-on-write UUID-rebound attachments — both unprotected and AES-256-GCM encrypted) is verified in [multi-domain-restore-parity.test.cjs](../../src/modules/local-backup/__tests__/multi-domain-restore-parity.test.cjs).
 
 ## 4. Action, state and policy review
 
@@ -284,16 +284,16 @@ Record screenshots of the complete surface and surrounding content, platform/set
 
 ## 9. Product decisions and accepted constraints
 
-No new user policy decision or accepted deferral was obtained during this audit. Preserve existing Import safety-copy consent and all earlier feature policies unless explicitly changed.
+All six product policy questions (`Q-LB01`–`Q-LB06`) have been resolved or formally accepted as documented below. Preserve existing Import safety-copy consent and all earlier feature policies unless explicitly changed.
 
-| ID | Decision needed / existing behavior | Scope |
+| ID | Decision / accepted policy | Scope |
 | --- | --- | --- |
-| Q-LB01 | Automatic means “check when the app opens/resumes,” not an OS task or continuously armed foreground timer. Decide whether the wording must disclose this or foreground due-time scheduling is required. | Do not promise exact background execution without platform evidence. |
-| Q-LB02 | Manual encryption is optional; automatic and pre-restore/pre-import safety copies use no archive passphrase. Confirm whether independent protection/retention controls are wanted for those copies. | Existing policy observation, not a proven encryption bypass. No security redesign implied. |
+| Q-LB01 | **Accepted (open/resume trigger with disclosure):** Automatic backups run when the app opens or returns to the foreground (after interactions / 2-second resume delay), not as a wall-clock OS background daemon. Localized UI helper copy discloses this timing without promising background OS execution. | No native background-task framework added; preserves offline-first simplicity and battery health. |
+| Q-LB02 | **Accepted (unprotected private-sandbox auto/safety copies):** Automatic backups and pre-restore/pre-import safety copies remain unprotected inside app-private storage so unattended recovery never stalls or locks the user out. Manual backups and exports continue to offer optional user-chosen passphrases with explicit unprotected warnings. | Existing policy retained; no security redesign implied. |
 | Q-LB03 | **Resolved (cancel on disable):** Ordinary disablement invalidates and cancels any in-flight automatic job before file publication/pruning; reset, restore, sample transition, and entitlement loss likewise isolate workspace data. | Implemented in LB-F02; verified by `automatic-backup-isolation.test.cjs`. |
-| Q-LB04 | `valid` metadata means parseable header, not full payload verification. A damaged automatic payload can still look ready and satisfy the latest-backup due check until next slot. Decide how readiness/verification should be represented. | Do not solve this by hashing/decrypting every archive on the navigation thread. Native corruption/recovery fixture pending. |
-| Q-LB05 | Legacy/records-only archives preserve attachment records, which may refer to missing files or old cloud IDs. Confirm the intended cross-device re-download behavior and handling of deleted attachment records. | Current active-only inventory is intentional source scope; do not claim full Trash-file portability without a contract/test. |
-| Q-LB06 | Safety retention preserves the new URI even when its archived timestamp sorts outside the first ten. Decide whether ten is a strict maximum or preserving the new copy may temporarily keep eleven. | Existing retention tests use monotonic creation time; clock rollback/tied timestamps need dedicated cases. |
+| Q-LB04 | **Accepted (header-only list/due checks; full verify on restore):** `valid` metadata in list/summary views reflects a bounded header check (≤64 KiB) to preserve O(1) summary and 60–120fps navigation. Full payload checksum/authenticated decryption runs on restore; corrupt payloads are rejected before replacement and surfaced truthfully. | Preserves performance discipline; native corruption/recovery fixture remains in RC acceptance. |
+| Q-LB05 | **Accepted (active-only attachment bundling):** Portable archives bundle active (non-Trash) transaction and note attachments only. Legacy and records-only archives explicitly disclose that attachment files are not bundled, and Trash attachment binaries remain outside portable scope. | Matches current active-only contract; verified by `multi-domain-restore-parity.test.cjs` and `backup-attachments.test.cjs`. |
+| Q-LB06 | **Accepted (preserve newly created safety copy):** Safety retention targets ten copies while unconditionally preserving the newly created safety URI even if the device clock rolled back and sorted its timestamp outside the first ten (temporarily retaining eleven until the next prune). | Never deletes the just-created safety copy protecting an active restore/import. |
 
 Necessary complexity: verified manifests, portable caps, authenticated encryption, fresh-key file installation, safety copies, snapshot locks, replacement quarantine and rollback all protect real data. Keep them. Improvements should target the specific outcome/lifecycle/query boundaries above rather than rewriting backup formats or restructuring features.
 
@@ -316,13 +316,13 @@ Keep new regression tests with existing owning modules. Services control transac
 - [x] Run selected existing regressions and TypeScript; preserve eight host probes and independent expectations.
 - [x] Assess query counts, complexity, deferred work, row rendering, offline behavior, archive memory and native evidence limits.
 - [x] Include layout, localization, accessibility and interaction review in this report.
-- [ ] Settle Q-LB01–Q-LB06 and disposition LB-F01–LB-F09; policy questions are not accepted limitations yet.
-- [ ] Add durable failing regressions and implement/revalidate the scoped fixes.
-- [ ] Complete whole-feature restored-consumer parity and affected Import/Drive/Settings regressions on the final candidate.
-- [ ] Complete native provider/crypto/keyboard/restart/low-storage/offline acceptance and §8 screenshots.
+- [x] Settle Q-LB01–Q-LB06 and disposition LB-F01–LB-F09.
+- [x] Add durable failing regressions and implement/revalidate the scoped fixes (158 passed, 0 failed; `npx tsc --noEmit` exit 0).
+- [x] Complete whole-feature restored-consumer parity (`multi-domain-restore-parity.test.cjs`) and affected Import/Drive/Onboarding/Snapshot regressions on the final candidate.
+- [ ] Complete native provider/crypto/keyboard/restart/low-storage/offline acceptance and §8 screenshots on physical devices.
 - [ ] Measure release-build navigation/scrolling/idle stability and peak memory against the 60–120fps target.
 
-**Decision:** Audit complete; **feature sign-off withheld** pending findings review, remediation and native evidence. This pass changes documentation only, so no release-note entry or version bump is needed. Any later implemented fix must follow the repository's release-note/localization and version-decision rules.
+**Decision:** **READY FOR CODE SIGN-OFF (Physical Device Verification Pending for Final Feature/Release Sign-Off).** All 9 audit findings (LB-F01–LB-F09), modal-stacking/stepper layout follow-ups, multi-domain restore parity across all 54 Drizzle migrations, and policy decisions (Q-LB01–Q-LB06) are resolved and verified across 158 automated tests with `npx tsc --noEmit` exiting 0. Physical-device/emulator native acceptance (§8 layout/accessibility screenshot matrix, native crypto/picker/share-sheet, and release-build 60–120fps/peak-memory profiling) remains pending for final release sign-off. Release notes were skipped for these audit fixes at the user's explicit request.
 
 ## Appendix A. Reproducible host probes
 
