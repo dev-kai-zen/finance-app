@@ -430,6 +430,8 @@ test("GSQE-F02: GeneralSearchModal renders full error state, partial error banne
     memo: (fn) => fn,
     useState: (init) => [typeof init === "function" ? init() : init, () => {}],
     useCallback: (fn) => fn,
+    useRef: (init) => ({ current: init }),
+    useEffect: () => {},
     createElement(type, props, ...children) {
       return { type, props: { ...(props || {}), children } };
     },

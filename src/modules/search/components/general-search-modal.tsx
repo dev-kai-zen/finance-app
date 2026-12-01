@@ -1,4 +1,4 @@
-import React, { memo, useCallback, useState } from "react";
+import React, { memo, useCallback, useEffect, useRef, useState } from "react";
 import {
   Keyboard,
   Modal,
@@ -149,18 +149,59 @@ function renderSearchIcon(name: string, color: string, size = 18) {
 
 export const GeneralSearchModal = memo(function GeneralSearchModal() {
   const { isSearchOpen, closeSearch } = useSearch();
+  const pendingNavTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const cancelPendingNavigation = useCallback(() => {
+    if (pendingNavTimerRef.current !== null) {
+      clearTimeout(pendingNavTimerRef.current);
+      pendingNavTimerRef.current = null;
+    }
+  }, []);
+
+  const scheduleNavigation = useCallback(
+    (navigateFn: () => void) => {
+      cancelPendingNavigation();
+      pendingNavTimerRef.current = setTimeout(() => {
+        pendingNavTimerRef.current = null;
+        navigateFn();
+      }, 50);
+    },
+    [cancelPendingNavigation],
+  );
+
+  useEffect(() => {
+    if (isSearchOpen) {
+      cancelPendingNavigation();
+    }
+  }, [isSearchOpen, cancelPendingNavigation]);
+
+  useEffect(() => {
+    return () => {
+      cancelPendingNavigation();
+    };
+  }, [cancelPendingNavigation]);
 
   if (!isSearchOpen) {
     return null;
   }
 
-  return <GeneralSearchModalContent closeSearch={closeSearch} />;
+  return (
+    <GeneralSearchModalContent
+      cancelPendingNavigation={cancelPendingNavigation}
+      closeSearch={closeSearch}
+      scheduleNavigation={scheduleNavigation}
+    />
+  );
 });
 
 function GeneralSearchModalContent({
+  cancelPendingNavigation,
   closeSearch,
+  scheduleNavigation,
 }: {
+  cancelPendingNavigation: () => void;
   closeSearch: () => void;
+  scheduleNavigation: (navigateFn: () => void) => void;
 }) {
   const router = useRouter();
   const theme = useAppTheme();
@@ -171,26 +212,30 @@ function GeneralSearchModalContent({
   const { t } = useLocalization();
 
   const [searchQuery, setSearchQuery] = useState("");
+  const hasSelectedRef = useRef(false);
   const { sections, hasQuery, loading, error, failedSections, retry } =
     useGeneralSearch(searchQuery, true);
 
   const handleClose = useCallback(() => {
+    cancelPendingNavigation();
     Keyboard.dismiss();
     setSearchQuery("");
     closeSearch();
-  }, [closeSearch]);
+  }, [cancelPendingNavigation, closeSearch]);
 
   const handleSelectItem = useCallback(
     (item: SearchResultItem) => {
+      if (hasSelectedRef.current) return;
+      hasSelectedRef.current = true;
       Keyboard.dismiss();
       setSearchQuery("");
       closeSearch();
       // Allow modal dismiss animation before navigating
-      setTimeout(() => {
+      scheduleNavigation(() => {
         router.navigate(item.route as any);
-      }, 50);
+      });
     },
-    [closeSearch, router],
+    [closeSearch, router, scheduleNavigation],
   );
 
   const renderSectionHeader = useCallback(

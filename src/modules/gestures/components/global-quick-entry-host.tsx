@@ -1,5 +1,6 @@
 import React, {
   useCallback,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -47,32 +48,83 @@ export function QuickEntryProvider({ children }: PropsWithChildren) {
   const [onChatEditSaved, setOnChatEditSaved] =
     useState<((saved: ChatSavedTransactionResult) => void) | null>(null);
   const returnToChatOnFormCloseRef = useRef(false);
+  const transitionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const sessionTokenRef = useRef(0);
 
   const isQuickEntryOpen = isChatOpen || isFormOpen || isTransitioning;
 
-  const openChatWithKai = useCallback(() => {
-    setIsFormOpen(false);
-    setIsTransitioning(false);
-    setIsChatOpen(true);
+  const cancelPendingTransition = useCallback(() => {
+    sessionTokenRef.current += 1;
+    if (transitionTimerRef.current !== null) {
+      clearTimeout(transitionTimerRef.current);
+      transitionTimerRef.current = null;
+    }
   }, []);
 
-  const openManualEntry = useCallback((mode: TransactionType = "expense") => {
-    setIsChatOpen(false);
+  const scheduleTransition = useCallback(
+    (action: () => void) => {
+      cancelPendingTransition();
+      const token = sessionTokenRef.current;
+      transitionTimerRef.current = setTimeout(
+        () => {
+          transitionTimerRef.current = null;
+          if (sessionTokenRef.current !== token) return;
+          action();
+        },
+        Platform.OS === "ios" ? 250 : 80,
+      );
+    },
+    [cancelPendingTransition],
+  );
+
+  const openChatWithKai = useCallback(() => {
+    cancelPendingTransition();
+    returnToChatOnFormCloseRef.current = false;
+    setIsFormOpen(false);
     setIsTransitioning(false);
     setPrefilledTransaction(null);
     setIsEditingTransaction(false);
-    setModalMode(mode);
-    setIsFormOpen(true);
-  }, []);
+    setOnChatEditSaved(null);
+    setIsChatOpen(true);
+  }, [cancelPendingTransition]);
+
+  const openManualEntry = useCallback(
+    (mode: TransactionType = "expense") => {
+      cancelPendingTransition();
+      returnToChatOnFormCloseRef.current = false;
+      setIsChatOpen(false);
+      setIsTransitioning(false);
+      setPrefilledTransaction(null);
+      setIsEditingTransaction(false);
+      setOnChatEditSaved(null);
+      setModalMode(mode);
+      setIsFormOpen(true);
+    },
+    [cancelPendingTransition],
+  );
 
   const closeQuickEntry = useCallback(() => {
+    cancelPendingTransition();
+    returnToChatOnFormCloseRef.current = false;
     setIsChatOpen(false);
     setIsFormOpen(false);
     setIsTransitioning(false);
     setPrefilledTransaction(null);
     setIsEditingTransaction(false);
-    returnToChatOnFormCloseRef.current = false;
-  }, []);
+    setOnChatEditSaved(null);
+  }, [cancelPendingTransition]);
+
+  useEffect(() => {
+    if (isLocked) {
+      closeQuickEntry();
+    }
+  }, [isLocked, closeQuickEntry]);
+
+  useEffect(() => {
+    return () => {
+      cancelPendingTransition();
+    };
+  }, [cancelPendingTransition]);
 
   const triggerShakeAction = useCallback(() => {
     if (shakeAction === "chat_with_kai") {
@@ -114,6 +166,7 @@ export function QuickEntryProvider({ children }: PropsWithChildren) {
       {children}
       {isQuickEntryOpen ? (
         <QuickEntryActiveModals
+          cancelPendingTransition={cancelPendingTransition}
           isChatOpen={isChatOpen}
           isEditingTransaction={isEditingTransaction}
           isFormOpen={isFormOpen}
@@ -121,6 +174,8 @@ export function QuickEntryProvider({ children }: PropsWithChildren) {
           onChatEditSaved={onChatEditSaved}
           prefilledTransaction={prefilledTransaction}
           returnToChatOnFormCloseRef={returnToChatOnFormCloseRef}
+          scheduleTransition={scheduleTransition}
+          sessionTokenRef={sessionTokenRef}
           setIsChatOpen={setIsChatOpen}
           setIsEditingTransaction={setIsEditingTransaction}
           setIsFormOpen={setIsFormOpen}
@@ -135,6 +190,7 @@ export function QuickEntryProvider({ children }: PropsWithChildren) {
 }
 
 interface QuickEntryActiveModalsProps {
+  cancelPendingTransition: () => void;
   isChatOpen: boolean;
   isEditingTransaction: boolean;
   isFormOpen: boolean;
@@ -142,6 +198,8 @@ interface QuickEntryActiveModalsProps {
   onChatEditSaved: ((saved: ChatSavedTransactionResult) => void) | null;
   prefilledTransaction: TransactionListItem | null;
   returnToChatOnFormCloseRef: React.MutableRefObject<boolean>;
+  scheduleTransition: (action: () => void) => void;
+  sessionTokenRef: React.MutableRefObject<number>;
   setIsChatOpen: React.Dispatch<React.SetStateAction<boolean>>;
   setIsEditingTransaction: React.Dispatch<React.SetStateAction<boolean>>;
   setIsFormOpen: React.Dispatch<React.SetStateAction<boolean>>;
@@ -156,6 +214,7 @@ interface QuickEntryActiveModalsProps {
 }
 
 function QuickEntryActiveModals({
+  cancelPendingTransition,
   isChatOpen,
   isEditingTransaction,
   isFormOpen,
@@ -163,6 +222,8 @@ function QuickEntryActiveModals({
   onChatEditSaved,
   prefilledTransaction,
   returnToChatOnFormCloseRef,
+  scheduleTransition,
+  sessionTokenRef,
   setIsChatOpen,
   setIsEditingTransaction,
   setIsFormOpen,
@@ -254,19 +315,22 @@ function QuickEntryActiveModals({
       preset?: TransactionPresetSubmission,
       attachmentChanges?: TransactionAttachmentChanges,
     ): Promise<boolean> => {
+      const sessionToken = sessionTokenRef.current;
       const id = await handleSaveTx(input, preset, attachmentChanges);
       if (id) {
         notifyChange();
-        onChatEditSaved?.(
-          buildChatSavedTransactionResult({
-            id: typeof id === "string" ? id : undefined,
-            input,
-            accounts,
-            pockets,
-            categories,
-          }),
-        );
-        setOnChatEditSaved(null);
+        if (sessionTokenRef.current === sessionToken) {
+          onChatEditSaved?.(
+            buildChatSavedTransactionResult({
+              id: typeof id === "string" ? id : undefined,
+              input,
+              accounts,
+              pockets,
+              categories,
+            }),
+          );
+          setOnChatEditSaved(null);
+        }
         return true;
       }
       return false;
@@ -279,6 +343,7 @@ function QuickEntryActiveModals({
       pockets,
       onChatEditSaved,
       setOnChatEditSaved,
+      sessionTokenRef,
     ],
   );
 
@@ -288,19 +353,22 @@ function QuickEntryActiveModals({
       preset?: TransactionPresetSubmission,
       attachmentChanges?: TransactionAttachmentChanges,
     ): Promise<boolean> => {
+      const sessionToken = sessionTokenRef.current;
       const id = await handleSaveTransfer(input, preset, attachmentChanges);
       if (id) {
         notifyChange();
-        onChatEditSaved?.(
-          buildChatSavedTransferResult({
-            id: typeof id === "string" ? id : undefined,
-            input,
-            accounts,
-            pockets,
-            defaultCurrency: currencyPrefs.defaultCurrency,
-          }),
-        );
-        setOnChatEditSaved(null);
+        if (sessionTokenRef.current === sessionToken) {
+          onChatEditSaved?.(
+            buildChatSavedTransferResult({
+              id: typeof id === "string" ? id : undefined,
+              input,
+              accounts,
+              pockets,
+              defaultCurrency: currencyPrefs.defaultCurrency,
+            }),
+          );
+          setOnChatEditSaved(null);
+        }
         return true;
       }
       return false;
@@ -313,6 +381,7 @@ function QuickEntryActiveModals({
       currencyPrefs.defaultCurrency,
       onChatEditSaved,
       setOnChatEditSaved,
+      sessionTokenRef,
     ],
   );
 
@@ -335,23 +404,24 @@ function QuickEntryActiveModals({
           accounts={accounts}
           categories={categories}
           defaultCurrency={currencyPrefs.defaultCurrency}
-          onClose={() => setIsChatOpen(false)}
+          onClose={() => {
+            cancelPendingTransition();
+            setIsTransitioning(false);
+            setIsChatOpen(false);
+          }}
           onDeleteTransaction={handleDeleteTransaction}
           onEditInForm={(prefilled, onSaved, isEditing = false) => {
             returnToChatOnFormCloseRef.current = true;
             setPrefilledTransaction(prefilled);
             setIsEditingTransaction(isEditing);
             setModalMode((prefilled?.type as TransactionType) ?? "expense");
-            setOnChatEditSaved(() => onSaved);
+            setOnChatEditSaved(() => onSaved ?? null);
             setIsTransitioning(true);
             setIsChatOpen(false);
-            setTimeout(
-              () => {
-                setIsFormOpen(true);
-                setIsTransitioning(false);
-              },
-              Platform.OS === "ios" ? 250 : 80,
-            );
+            scheduleTransition(() => {
+              setIsFormOpen(true);
+              setIsTransitioning(false);
+            });
           }}
           onSaveTransaction={handleSaveTransaction}
           onSaveTransfer={handleSaveTransferAction}
@@ -376,22 +446,20 @@ function QuickEntryActiveModals({
         onClose={() => {
           const shouldReturnToChat = returnToChatOnFormCloseRef.current;
           returnToChatOnFormCloseRef.current = false;
-          if (shouldReturnToChat) {
-            setIsTransitioning(true);
-          }
           setIsFormOpen(false);
           setPrefilledTransaction(null);
           setIsEditingTransaction(false);
           setModalMode("expense");
           setOnChatEditSaved(null);
           if (shouldReturnToChat) {
-            setTimeout(
-              () => {
-                setIsChatOpen(true);
-                setIsTransitioning(false);
-              },
-              Platform.OS === "ios" ? 250 : 80,
-            );
+            setIsTransitioning(true);
+            scheduleTransition(() => {
+              setIsChatOpen(true);
+              setIsTransitioning(false);
+            });
+          } else {
+            cancelPendingTransition();
+            setIsTransitioning(false);
           }
         }}
         onDeletePreset={deletePreset}
@@ -403,36 +471,42 @@ function QuickEntryActiveModals({
         onSaveTransaction={handleFormSaveTransaction}
         onSaveTransfer={handleFormSaveTransfer}
         onUpdateTransaction={async (id, input, attachmentChanges) => {
+          const sessionToken = sessionTokenRef.current;
           const success = await editTransaction(id, input, attachmentChanges);
           if (success) {
             notifyChange();
-            onChatEditSaved?.(
-              buildChatSavedTransactionResult({
-                id,
-                input,
-                accounts,
-                pockets,
-                categories,
-              }),
-            );
-            setOnChatEditSaved(null);
+            if (sessionTokenRef.current === sessionToken) {
+              onChatEditSaved?.(
+                buildChatSavedTransactionResult({
+                  id,
+                  input,
+                  accounts,
+                  pockets,
+                  categories,
+                }),
+              );
+              setOnChatEditSaved(null);
+            }
           }
           return success;
         }}
         onUpdateTransfer={async (input, attachmentChanges) => {
+          const sessionToken = sessionTokenRef.current;
           const success = await editTransfer(input, attachmentChanges);
           if (success) {
             notifyChange();
-            onChatEditSaved?.(
-              buildChatSavedTransferResult({
-                id: input.transactionGroupId,
-                input,
-                accounts,
-                pockets,
-                defaultCurrency: currencyPrefs.defaultCurrency,
-              }),
-            );
-            setOnChatEditSaved(null);
+            if (sessionTokenRef.current === sessionToken) {
+              onChatEditSaved?.(
+                buildChatSavedTransferResult({
+                  id: input.transactionGroupId,
+                  input,
+                  accounts,
+                  pockets,
+                  defaultCurrency: currencyPrefs.defaultCurrency,
+                }),
+              );
+              setOnChatEditSaved(null);
+            }
           }
           return success;
         }}

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Modal,
   Pressable,
@@ -43,22 +43,50 @@ export function GesturesSettingsModal({
   const styles = useThemeStyles(createStyles);
   const { t } = useLocalization();
   const [disabledNoticeVisible, setDisabledNoticeVisible] = useState(false);
+  const testTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const cancelPendingTest = useCallback(() => {
+    if (testTimerRef.current !== null) {
+      clearTimeout(testTimerRef.current);
+      testTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (visible) {
+      cancelPendingTest();
+    }
+  }, [visible, cancelPendingTest]);
+
+  useEffect(() => {
+    return () => {
+      cancelPendingTest();
+    };
+  }, [cancelPendingTest]);
+
+  const handleClose = useCallback(() => {
+    cancelPendingTest();
+    onClose();
+  }, [cancelPendingTest, onClose]);
 
   const handleTest = () => {
     if (shakeAction === "disabled") {
       setDisabledNoticeVisible(true);
       return;
     }
+    cancelPendingTest();
+    const actionToTest = shakeAction;
     onClose();
-    setTimeout(() => {
-      onTestShake?.(shakeAction);
+    testTimerRef.current = setTimeout(() => {
+      testTimerRef.current = null;
+      onTestShake?.(actionToTest);
     }, 200);
   };
 
   return (
     <Modal
       animationType="fade"
-      onRequestClose={onClose}
+      onRequestClose={handleClose}
       transparent
       visible={visible}
     >
@@ -66,7 +94,7 @@ export function GesturesSettingsModal({
         <Pressable
           accessibilityLabel={t("common.close", { defaultValue: "Close" })}
           accessibilityRole="button"
-          onPress={onClose}
+          onPress={handleClose}
           style={styles.backdropPressable}
         />
         <View
@@ -86,7 +114,7 @@ export function GesturesSettingsModal({
             <Pressable
               accessibilityLabel={t("common.close", { defaultValue: "Close" })}
               accessibilityRole="button"
-              onPress={onClose}
+              onPress={handleClose}
               style={({ pressed }) => [
                 styles.closeButton,
                 pressed && styles.buttonPressed,
