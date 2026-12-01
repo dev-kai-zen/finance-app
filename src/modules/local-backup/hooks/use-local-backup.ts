@@ -39,10 +39,9 @@ export function useLocalBackup() {
   );
   const [operation, setOperation] =
     useState<LocalBackupOperation>("loading");
-  const [notice, setNotice] = useState<BackupNotice | null>(() => {
-    const message = consumeLocalRestoreNotice();
-    return message ? { variant: "success", message } : null;
-  });
+  const [notice, setNotice] = useState<BackupNotice | null>(() =>
+    consumeLocalRestoreNotice(),
+  );
   const [recordsOnlyPrompt, setRecordsOnlyPrompt] =
     useState<LocalBackupRecordsOnlyPrompt | null>(null);
 

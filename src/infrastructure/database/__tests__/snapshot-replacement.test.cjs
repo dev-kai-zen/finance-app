@@ -137,9 +137,10 @@ test('V2-06: cleanup attempts both handles and cannot mask the primary migration
 });
 
 for (const point of ['candidate.close','recovery.close']) {
-  test('V2-06: successful publication with '+point+' failure still releases state and closes both handles',async t=>{
+  test('V2-06: successful publication with '+point+' failure reports cleanup warning, releases state, and closes both handles',async t=>{
     const env=setup(t), primary=new Error(point);env.faults.set(point,primary);
-    await assert.rejects(env.api.replaceDatabaseFromSnapshot(env.snapshot),error=>error===primary);
+    const result=await env.api.replaceDatabaseFromSnapshot(env.snapshot);
+    assert.deepEqual(Array.from(result.cleanupErrors),[primary]);
     assert.equal(env.balance(),2000); assert.equal(env.api.isDatabaseReplacing(),false);
     assert.deepEqual(env.events.filter(e=>e.endsWith('.close')),['candidate.close','recovery.close']);
     await env.retry();
@@ -152,6 +153,8 @@ test('V2-06: rollback failure reports the primary and recovery errors while clea
   env.faults.set('candidate.close',new Error('cleanup'));
   await assert.rejects(env.api.replaceDatabaseFromSnapshot(env.snapshot),error=>{
     assert.equal(error.cause,primary);assert.deepEqual(Array.from(error.errors),[primary,recovery]);
+    assert.equal(error.rollbackFailed,true);
+    assert.equal(env.api.isDatabaseRollbackError(error),true);
     assert.match(error.message,/safety backup/);return true;
   });
   assert.equal(env.api.isDatabaseReplacing(),false);

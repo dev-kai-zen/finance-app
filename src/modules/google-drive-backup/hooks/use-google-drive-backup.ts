@@ -32,10 +32,9 @@ export function useGoogleDriveBackup() {
   const [backups, setBackups] = useState<BackupFile[]>([]);
   const [folderUrl, setFolderUrl] = useState<string | null>(null);
   const [operation, setOperation] = useState<BackupOperation>("loading");
-  const [notice, setNotice] = useState<BackupNotice | null>(() => {
-    const message = consumeRestoreNotice();
-    return message ? { variant: "success", message } : null;
-  });
+  const [notice, setNotice] = useState<BackupNotice | null>(() =>
+    consumeRestoreNotice(),
+  );
   const configurationError = getGoogleDriveConfigurationError();
   const [isBootstrapping, setIsBootstrapping] = useState(
     () => configurationError === null,
@@ -221,9 +220,9 @@ export function useGoogleDriveBackup() {
 function publishRestoreSuccessNotice(
   setNotice: (notice: BackupNotice | null) => void,
 ): void {
-  const message = consumeRestoreNotice();
-  if (message) {
-    setNotice({ variant: "success", message });
+  const nextNotice = consumeRestoreNotice();
+  if (nextNotice) {
+    setNotice(nextNotice);
   }
 }
 

@@ -97,15 +97,28 @@ export async function createDatabaseSnapshot(): Promise<Uint8Array> {
   });
 }
 
+export interface ReplaceDatabaseResult {
+  cleanupErrors: unknown[];
+}
+
+export function isDatabaseRollbackError(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "rollbackFailed" in error &&
+    (error as { rollbackFailed?: unknown }).rollbackFailed === true
+  );
+}
+
 export async function replaceDatabaseFromSnapshot(
   snapshot: Uint8Array,
-): Promise<void> {
+): Promise<ReplaceDatabaseResult> {
   return withDatabaseSnapshotLock(async () => {
     setDatabaseReplacing(true);
     let replacement: SQLite.SQLiteDatabase | null = null;
     let rollback: SQLite.SQLiteDatabase | null = null;
     let replacementStarted = false;
-    let failed = false;
+    const cleanupErrors: unknown[] = [];
 
     try {
       replacement = await SQLite.deserializeDatabaseAsync(
@@ -134,7 +147,6 @@ export async function replaceDatabaseFromSnapshot(
       await sqliteDatabase.execAsync("PRAGMA foreign_keys = ON;");
       await executeWalCheckpoint("TRUNCATE");
     } catch (error) {
-      failed = true;
       if (replacementStarted && rollback) {
         try {
           await SQLite.backupDatabaseAsync({
@@ -149,30 +161,27 @@ export async function replaceDatabaseFromSnapshot(
         } catch (rollbackError) {
           throw Object.assign(
             new Error("Restore failed and the original database could not be restored. Recover from the pre-restore safety backup."),
-            { cause: error, errors: [error, rollbackError] },
+            { cause: error, errors: [error, rollbackError], rollbackFailed: true },
           );
         }
       }
       throw error;
     } finally {
-      let closeFailed = false;
-      let closeError: unknown;
       try {
         for (const handle of [replacement, rollback]) {
           if (!handle) continue;
           try {
             await handle.closeAsync();
           } catch (error) {
-            if (!closeFailed) closeError = error;
-            closeFailed = true;
+            cleanupErrors.push(error);
           }
         }
       } finally {
         setDatabaseReplacing(false);
       }
-      // Cleanup failures never replace the primary restore/rollback error.
-      if (!failed && closeFailed) throw closeError;
     }
+
+    return { cleanupErrors };
   });
 }
 

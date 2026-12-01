@@ -11,10 +11,12 @@ export {
   createDatabaseSnapshot,
   withSnapshotDatabase,
   isDatabaseReplacing,
+  isDatabaseRollbackError,
   replaceDatabaseFromSnapshot,
   setDatabaseReplacing,
   withDatabaseSnapshotLock,
 } from './snapshot';
+export type { ReplaceDatabaseResult } from './snapshot';
 export {
   APP_RESET_USER_DATA_TABLE_NAMES,
   QUICK_SYNC_WATCHED_TABLE_NAME_SET,
