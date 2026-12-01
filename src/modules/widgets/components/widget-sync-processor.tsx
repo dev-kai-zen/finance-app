@@ -5,6 +5,7 @@ import { addDatabaseChangeListener } from "expo-sqlite";
 import { subscribeToLanguagePreference } from "@/infrastructure/localization";
 import { initializeProStatus, subscribeToProStatus } from "@/modules/pro";
 import { subscribeToCurrencyPreferences } from "@/modules/currencies";
+import { subscribeToPrivacyModeSetting } from "@/modules/settings";
 import {
   updateAllWidgets,
   updateDataWidgets,
@@ -57,6 +58,11 @@ export function WidgetSyncProcessor(): null {
       void updateAllWidgets();
     });
 
+    // React immediately whenever Stealth Mode privacy masking changes
+    const unsubscribePrivacy = subscribeToPrivacyModeSetting(() => {
+      void updateDataWidgets();
+    });
+
     const subscription = addDatabaseChangeListener((event) => {
       if (!SYNCED_TABLES.has(event.tableName)) {
         return;
@@ -76,6 +82,7 @@ export function WidgetSyncProcessor(): null {
       unsubscribePro();
       unsubscribeCurrency();
       unsubscribeLanguage();
+      unsubscribePrivacy();
       subscription.remove();
       if (debounceTimerRef.current) {
         clearTimeout(debounceTimerRef.current);

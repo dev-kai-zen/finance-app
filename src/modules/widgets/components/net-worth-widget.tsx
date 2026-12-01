@@ -41,16 +41,19 @@ export function NetWorthWidget({ snapshot }: NetWorthWidgetProps) {
   }
 
   const isCached = snapshot.source === "cached";
-  const netWorth = snapshot?.netWorthFormatted ?? "₱0.00";
-  const assets = snapshot?.totalAssetsFormatted ?? "₱0.00";
-  const liabilities = snapshot?.totalLiabilitiesFormatted ?? "₱0.00";
+  const isMasked = Boolean(snapshot.isPrivacyMasked);
+  const maskValue = (value: string) => (isMasked ? "••••••" : value);
+  const netWorth = maskValue(snapshot?.netWorthFormatted ?? "₱0.00");
+  const assets = maskValue(snapshot?.totalAssetsFormatted ?? "₱0.00");
+  const liabilities = maskValue(snapshot?.totalLiabilitiesFormatted ?? "₱0.00");
   const changePct = snapshot?.netWorthChangePercentage;
 
-  const isPositiveChange = changePct !== null && changePct !== undefined && changePct > 0;
-  const isNegativeChange = changePct !== null && changePct !== undefined && changePct < 0;
+  const isPositiveChange = !isMasked && changePct !== null && changePct !== undefined && changePct > 0;
+  const isNegativeChange = !isMasked && changePct !== null && changePct !== undefined && changePct < 0;
 
-  const trendText =
-    changePct === null || changePct === undefined
+  const trendText = isMasked
+    ? "•••"
+    : changePct === null || changePct === undefined
       ? translateForLocale(locale, "widgets.netWorthOverall")
       : isPositiveChange
         ? `▲ +${changePct}%`
@@ -71,6 +74,17 @@ export function NetWorthWidget({ snapshot }: NetWorthWidgetProps) {
     : "";
   const assetsLabel = translateForLocale(locale, "widgets.assets");
   const liabilitiesLabel = translateForLocale(locale, "widgets.liabilities");
+  const a11yLabel = isMasked
+    ? translateForLocale(locale, "widgets.privacyMaskedA11y", {
+        title,
+        cachedSuffix,
+      })
+    : translateForLocale(locale, "widgets.netWorthA11y", {
+        netWorth,
+        assets,
+        liabilities,
+        cachedSuffix,
+      });
 
   return (
     <FlexWidget
@@ -87,12 +101,7 @@ export function NetWorthWidget({ snapshot }: NetWorthWidgetProps) {
       }}
       clickAction="OPEN_URI"
       clickActionData={{ uri: DASHBOARD_DEEP_LINK }}
-      accessibilityLabel={translateForLocale(locale, "widgets.netWorthA11y", {
-        netWorth,
-        assets,
-        liabilities,
-        cachedSuffix,
-      })}
+      accessibilityLabel={a11yLabel}
     >
       {/* Header: Clean title matching collapsed dashboard card */}
       <FlexWidget

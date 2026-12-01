@@ -59,6 +59,7 @@ export type {
 export const sendTestNotification = deferFunction(
   () => require("./services/send-test-notification.service").sendTestNotification,
 ) as typeof import("./services/send-test-notification.service").sendTestNotification;
+export type { TestNotificationResult } from "./services/send-test-notification.service";
 
 export const checkAndNotifyBudgetThreshold = deferFunction(
   () =>

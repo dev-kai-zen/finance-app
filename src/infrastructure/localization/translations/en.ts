@@ -4360,6 +4360,9 @@ export const en = {
       permissionRequiredTitle: "Permission Required",
       permissionRequiredMessage:
         "Notifications are disabled. Please enable notifications in your device settings to receive reminders.",
+      testFailedTitle: "Could Not Send Test",
+      testFailedMessage:
+        "Unable to schedule the test notification right now. Please try again.",
     },
     leadDays: {
       notifyMe: "Notify me",
@@ -4480,6 +4483,8 @@ export const en = {
     unavailableCta: "Tap to refresh",
     unavailableA11y:
       "%{title}: Data temporarily unavailable. Tap to open app and refresh.",
+    privacyMaskedA11y:
+      "%{title}: Amounts hidden while Stealth Mode is enabled.%{cachedSuffix}",
   },
 } as const;
 

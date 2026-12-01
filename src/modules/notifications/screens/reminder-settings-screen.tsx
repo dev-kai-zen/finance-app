@@ -165,20 +165,27 @@ export function ReminderSettingsScreen() {
 
     setIsSendingTest(true);
     try {
-      const sent = await sendTestNotification(locale);
-      if (sent) {
+      const result = await sendTestNotification(locale);
+      if (result === "sent") {
         setNoticeModal({
           visible: true,
           title: t("reminders.settings.testSentTitle"),
           message: t("reminders.settings.testSentMessage"),
           variant: "success",
         });
-      } else {
+      } else if (result === "permission_denied") {
         setNoticeModal({
           visible: true,
           title: t("reminders.settings.permissionRequiredTitle"),
           message: t("reminders.settings.permissionRequiredMessage"),
           variant: "warning",
+        });
+      } else {
+        setNoticeModal({
+          visible: true,
+          title: t("reminders.settings.testFailedTitle"),
+          message: t("reminders.settings.testFailedMessage"),
+          variant: "error",
         });
       }
     } finally {

@@ -115,6 +115,15 @@ function readEffectiveLocaleSafely(context: DbContext): SupportedLocale {
   }
 }
 
+function readPrivacyModeSafely(context: DbContext): boolean {
+  try {
+    const settingsModule = require("@/modules/settings") as typeof import("@/modules/settings");
+    return Boolean(settingsModule.getPrivacyModeSetting(context));
+  } catch {
+    return false;
+  }
+}
+
 function buildLockedSnapshot(
   nowMs: number,
   locale: SupportedLocale,
@@ -151,6 +160,7 @@ export interface ValidateCachedWidgetSnapshotOptions {
   expectedCurrency: string | null;
   expectedWorkspaceScope?: WidgetWorkspaceScope | null;
   expectedLocale?: SupportedLocale;
+  currentIsPrivacyMasked?: boolean;
   nowMs?: number;
   maxAgeMs?: number;
 }
@@ -291,6 +301,11 @@ export function validateCachedWidgetSnapshot(
         : 0,
     currencyCode: cachedCurrency,
     locale: resolvedLocale,
+    isPrivacyMasked:
+      options.currentIsPrivacyMasked ??
+      (typeof candidate.isPrivacyMasked === "boolean"
+        ? candidate.isPrivacyMasked
+        : false),
     isPro: true,
     updatedAt,
     snapshotVersion: WIDGET_SNAPSHOT_VERSION,
@@ -333,6 +348,7 @@ export function computeAndSaveFinancialSnapshot(
 
   const expectedCurrency = readExpectedCurrencySafely(context);
   const workspaceScope = readWorkspaceScopeSafely(context);
+  const isPrivacyMasked = readPrivacyModeSafely(context);
 
   try {
     const homeCurrency = expectedCurrency ?? DEFAULT_BASE_CURRENCY;
@@ -390,6 +406,7 @@ export function computeAndSaveFinancialSnapshot(
       exceededCategoryCount,
       currencyCode: homeCurrency,
       locale: effectiveLocale,
+      isPrivacyMasked,
       isPro: true,
       updatedAt: nowMs,
       snapshotVersion: WIDGET_SNAPSHOT_VERSION,
@@ -414,6 +431,7 @@ export function computeAndSaveFinancialSnapshot(
           expectedCurrency,
           expectedWorkspaceScope: workspaceScope,
           expectedLocale: effectiveLocale,
+          currentIsPrivacyMasked: isPrivacyMasked,
           nowMs,
         });
         if (validated) {

@@ -46,6 +46,7 @@ export interface FinancialWidgetSnapshot {
   exceededCategoryCount?: number;
   currencyCode: string;
   locale?: SupportedLocale;
+  isPrivacyMasked?: boolean;
   isPro?: boolean;
   updatedAt: number;
   snapshotVersion?: number;

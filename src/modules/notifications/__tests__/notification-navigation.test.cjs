@@ -260,6 +260,9 @@ test("NW-F09: NotificationsReminderProcessor wires both warm listener and cold-s
     "@/infrastructure/localization": {
       subscribeToLanguagePreference: () => () => {},
     },
+    "@/modules/pro": {
+      subscribeToProStatus: () => () => {},
+    },
     "@/utils/schedule-after-interactions": {
       scheduleAfterInteractions: (cb) => {
         const entry = { cb, cancelled: false };

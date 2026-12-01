@@ -4407,6 +4407,9 @@ export const es = {
       permissionRequiredTitle: "Permiso Requerido",
       permissionRequiredMessage:
         "Las notificaciones están desactivadas. Actívalas en los ajustes de tu dispositivo para recibir recordatorios.",
+      testFailedTitle: "No se Pudo Enviar la Prueba",
+      testFailedMessage:
+        "No se pudo programar la notificación de prueba en este momento. Inténtalo de nuevo.",
     },
     leadDays: {
       notifyMe: "Avisarme",
@@ -4533,5 +4536,7 @@ export const es = {
     unavailableCta: "Toca para actualizar",
     unavailableA11y:
       "%{title}: Datos temporalmente no disponibles. Toca para abrir la app y actualizar.",
+    privacyMaskedA11y:
+      "%{title}: Importes ocultos mientras el Modo Sigilo está activado.%{cachedSuffix}",
   },
 } satisfies TranslationCatalogShape<TranslationCatalog>;

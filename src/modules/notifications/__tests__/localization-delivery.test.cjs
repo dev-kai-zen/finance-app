@@ -280,6 +280,7 @@ test("NW-F10: notification channels, scheduled reminders, monthly summary month 
     "./notification-channels.service": channelsSvc,
     "./notification-permissions.service": {
       checkNotificationPermissions: async () => true,
+      configureNotificationHandler: () => {},
       requestNotificationPermissions: async () => true,
     },
   });
@@ -525,6 +526,9 @@ test("NW-F10: language preference changes trigger reminder re-sync and pinned wi
     "expo-router": { useRouter: () => ({ push: () => {} }) },
     "expo-sqlite": { addDatabaseChangeListener: () => ({ remove: () => {} }) },
     "@/infrastructure/localization": loc.api,
+    "@/modules/pro": {
+      subscribeToProStatus: () => () => {},
+    },
     "@/utils/schedule-after-interactions": {
       scheduleAfterInteractions: () => () => {},
     },
@@ -560,6 +564,9 @@ test("NW-F10: language preference changes trigger reminder re-sync and pinned wi
     },
     "@/modules/currencies": {
       subscribeToCurrencyPreferences: () => () => {},
+    },
+    "@/modules/settings": {
+      subscribeToPrivacyModeSetting: () => () => {},
     },
     "../services/widget-snapshot.service": {
       updateDataWidgets: async () => {},

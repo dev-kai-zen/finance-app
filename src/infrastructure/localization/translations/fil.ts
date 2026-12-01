@@ -4434,6 +4434,9 @@ export const fil = {
       permissionRequiredTitle: "Kailangan ng Pahintulot",
       permissionRequiredMessage:
         "Naka-disable ang mga abiso. Mangyaring i-on ang mga abiso sa mga setting ng iyong device para makatanggap ng mga paalala.",
+      testFailedTitle: "Hindi Naipadala ang Test",
+      testFailedMessage:
+        "Hindi maiskedyul ang test na abiso sa ngayon. Pakisubukan muli.",
     },
     leadDays: {
       notifyMe: "Abisuhan ako",
@@ -4556,5 +4559,7 @@ export const fil = {
     unavailableCta: "Pindutin para i-refresh",
     unavailableA11y:
       "%{title}: Pansamantalang hindi magamit ang data. Pindutin para buksan ang app at i-refresh.",
+    privacyMaskedA11y:
+      "%{title}: Nakatago ang mga halaga habang naka-on ang Stealth Mode.%{cachedSuffix}",
   },
 } satisfies TranslationCatalogShape<TranslationCatalog>;

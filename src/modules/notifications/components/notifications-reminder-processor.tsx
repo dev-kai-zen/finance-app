@@ -3,6 +3,7 @@ import { AppState, Platform } from "react-native";
 import { useRouter } from "expo-router";
 import { addDatabaseChangeListener } from "expo-sqlite";
 import { subscribeToLanguagePreference } from "@/infrastructure/localization";
+import { subscribeToProStatus } from "@/modules/pro";
 import { scheduleAfterInteractions } from "@/utils/schedule-after-interactions";
 import {
   getReminderDomainsForTable,
@@ -68,6 +69,11 @@ export function NotificationsReminderProcessor() {
       void syncAllReminders();
     });
 
+    // Re-sync reminders immediately when Pro entitlement changes (cancel Pro alarms on downgrade)
+    const unsubscribePro = subscribeToProStatus(() => {
+      void syncAllReminders();
+    });
+
     // 3. Handle warm notification response taps and consume any pending cold-start tap once
     // routing, database, onboarding, and app-lock gates have mounted this processor.
     const unsubscribeResponses = subscribeToNotificationResponses(handleNavigate);
@@ -86,6 +92,7 @@ export function NotificationsReminderProcessor() {
       appStateSub.remove();
       dbChangeSub?.remove();
       unsubscribeLanguage();
+      unsubscribePro();
       unsubscribeResponses();
     };
   }, [router]);

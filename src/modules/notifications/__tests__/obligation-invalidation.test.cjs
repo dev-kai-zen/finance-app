@@ -297,6 +297,9 @@ test("NW-F02: NotificationsReminderProcessor wires addDatabaseChangeListener to 
     "@/infrastructure/localization": {
       subscribeToLanguagePreference: () => () => {},
     },
+    "@/modules/pro": {
+      subscribeToProStatus: () => () => {},
+    },
     "@/utils/schedule-after-interactions": {
       scheduleAfterInteractions: () => () => {},
     },

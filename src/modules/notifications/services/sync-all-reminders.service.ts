@@ -212,6 +212,22 @@ function resolveEffectiveLocaleSafely(): SupportedLocale | undefined {
   }
 }
 
+function resolveCurrentProEntitlementForReminders(): boolean {
+  let proModule: typeof import("@/modules/pro");
+  try {
+    proModule = require("@/modules/pro") as typeof import("@/modules/pro");
+  } catch {
+    // Allow isolated unit test harnesses that do not mock @/modules/pro to exercise schedulers.
+    return true;
+  }
+  try {
+    return Boolean(proModule.getCurrentProStatus()?.isPro);
+  } catch {
+    // Fail closed if entitlement lookup throws at runtime.
+    return false;
+  }
+}
+
 async function runSingleReminderSyncPass(
   domains: ReadonlySet<ReminderSyncDomain>,
   providedSettings: ReminderSettings | undefined,
@@ -223,6 +239,7 @@ async function runSingleReminderSyncPass(
   }
 
   const effectiveLocale = resolveEffectiveLocaleSafely();
+  const isPro = resolveCurrentProEntitlementForReminders();
 
   configureNotificationHandler();
   await ensureNotificationChannels(effectiveLocale);
@@ -296,7 +313,7 @@ async function runSingleReminderSyncPass(
     taskEntries.push({
       domain: "monthly",
       promise: scheduleMonthlySummary(
-        currentSettings.monthlySummaryReminderEnabled,
+        isPro && currentSettings.monthlySummaryReminderEnabled,
         currentSettings.monthlySummaryReminderTime,
         effectiveNow,
         effectiveLocale,
@@ -307,7 +324,7 @@ async function runSingleReminderSyncPass(
     taskEntries.push({
       domain: "creditCards",
       promise: scheduleBillReminders(
-        currentSettings.creditCardsReminderEnabled,
+        isPro && currentSettings.creditCardsReminderEnabled,
         currentSettings.creditCardsReminderTime,
         currentSettings.creditCardsLeadDays,
         effectiveNow,
@@ -320,7 +337,7 @@ async function runSingleReminderSyncPass(
     taskEntries.push({
       domain: "scheduledTransactions",
       promise: scheduleTxReminders(
-        currentSettings.scheduledTransactionsReminderEnabled,
+        isPro && currentSettings.scheduledTransactionsReminderEnabled,
         currentSettings.scheduledTransactionsReminderTime,
         currentSettings.scheduledTransactionsLeadDays,
         effectiveNow,
@@ -333,7 +350,7 @@ async function runSingleReminderSyncPass(
     taskEntries.push({
       domain: "goals",
       promise: scheduleGoalReminders(
-        currentSettings.savingsGoalAlertsEnabled,
+        isPro && currentSettings.savingsGoalAlertsEnabled,
         effectiveNow,
         sharedExistingScheduled,
         effectiveLocale,
@@ -351,7 +368,7 @@ async function runSingleReminderSyncPass(
       ),
     });
   }
-  if (domains.has("instantAlerts")) {
+  if (domains.has("instantAlerts") && isPro) {
     taskEntries.push(
       {
         domain: "instantAlerts",

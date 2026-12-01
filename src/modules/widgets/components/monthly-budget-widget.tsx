@@ -44,58 +44,82 @@ export function MonthlyBudgetWidget({ snapshot }: MonthlyBudgetWidgetProps) {
   }
 
   const isCached = snapshot.source === "cached";
+  const isMasked = Boolean(snapshot.isPrivacyMasked);
+  const maskValue = (value: string) => (isMasked ? "••••••" : value);
   const month =
     snapshot?.monthLabel ?? translateForLocale(locale, "widgets.thisMonth");
   const hasActiveBudgets = snapshot?.hasActiveBudgets ?? false;
   const isBudgetExceeded = snapshot?.isBudgetExceeded ?? false;
   const hasExceededCategory = snapshot?.hasExceededCategory ?? false;
   const percentage = snapshot?.budgetPercentage ?? 0;
-  const totalBudget = snapshot?.budgetTotalFormatted ?? "₱0.00";
-  const totalSpent = snapshot?.budgetSpentFormatted ?? "₱0.00";
-  const remaining = snapshot?.budgetRemainingFormatted ?? "₱0.00";
+  const totalBudget = maskValue(snapshot?.budgetTotalFormatted ?? "₱0.00");
+  const totalSpent = maskValue(snapshot?.budgetSpentFormatted ?? "₱0.00");
+  const remaining = maskValue(snapshot?.budgetRemainingFormatted ?? "₱0.00");
 
   const isNearLimit = percentage >= 80 && !isBudgetExceeded;
 
-  const statusColor = isBudgetExceeded
-    ? WIDGET_THEME.expenseAccent
-    : hasExceededCategory || isNearLimit
-      ? "#F59E0B"
-      : WIDGET_THEME.incomeAccent;
-
-  const statusBg = isBudgetExceeded
-    ? "#EF444420"
-    : hasExceededCategory || isNearLimit
-      ? "#F59E0B20"
-      : "#10B98120";
-
-  const statusText = !hasActiveBudgets
-    ? translateForLocale(locale, "widgets.budgetSet")
+  const statusColor = isMasked
+    ? WIDGET_THEME.textSecondary
     : isBudgetExceeded
-      ? translateForLocale(locale, "widgets.budgetOverPercent", {
-          percent: percentage,
-        })
-      : translateForLocale(locale, "widgets.budgetUsedPercent", {
-          percent: percentage,
-        });
+      ? WIDGET_THEME.expenseAccent
+      : hasExceededCategory || isNearLimit
+        ? "#F59E0B"
+        : WIDGET_THEME.incomeAccent;
 
-  const primaryValue = !hasActiveBudgets
-    ? translateForLocale(locale, "widgets.budgetNoSet")
+  const statusBg = isMasked
+    ? "#FFFFFF15"
     : isBudgetExceeded
-      ? translateForLocale(locale, "widgets.budgetOverAmount", {
-          amount: remaining,
-        })
-      : translateForLocale(locale, "widgets.budgetLeftAmount", {
-          amount: remaining,
-        });
+      ? "#EF444420"
+      : hasExceededCategory || isNearLimit
+        ? "#F59E0B20"
+        : "#10B98120";
 
-  const primaryColor = isBudgetExceeded ? WIDGET_THEME.expenseAccent : "#FFFFFF";
-  const clampedPercent = Math.min(100, Math.max(hasActiveBudgets ? 4 : 0, percentage));
+  const statusText = isMasked
+    ? "•••"
+    : !hasActiveBudgets
+      ? translateForLocale(locale, "widgets.budgetSet")
+      : isBudgetExceeded
+        ? translateForLocale(locale, "widgets.budgetOverPercent", {
+            percent: percentage,
+          })
+        : translateForLocale(locale, "widgets.budgetUsedPercent", {
+            percent: percentage,
+          });
+
+  const primaryValue = isMasked
+    ? "••••••"
+    : !hasActiveBudgets
+      ? translateForLocale(locale, "widgets.budgetNoSet")
+      : isBudgetExceeded
+        ? translateForLocale(locale, "widgets.budgetOverAmount", {
+            amount: remaining,
+          })
+        : translateForLocale(locale, "widgets.budgetLeftAmount", {
+            amount: remaining,
+          });
+
+  const primaryColor =
+    !isMasked && isBudgetExceeded ? WIDGET_THEME.expenseAccent : "#FFFFFF";
+  const clampedPercent = isMasked
+    ? 0
+    : Math.min(100, Math.max(hasActiveBudgets ? 4 : 0, percentage));
   const cachedBadge = translateForLocale(locale, "widgets.cachedBadge");
   const cachedSuffix = isCached
     ? translateForLocale(locale, "widgets.cachedA11ySuffix")
     : "";
   const budgetLabel = translateForLocale(locale, "widgets.budget");
   const spentLabel = translateForLocale(locale, "widgets.spent");
+  const a11yLabel = isMasked
+    ? translateForLocale(locale, "widgets.privacyMaskedA11y", {
+        title,
+        cachedSuffix,
+      })
+    : translateForLocale(locale, "widgets.monthlyBudgetA11y", {
+        primaryValue,
+        totalBudget,
+        totalSpent,
+        cachedSuffix,
+      });
 
   return (
     <FlexWidget
@@ -112,16 +136,7 @@ export function MonthlyBudgetWidget({ snapshot }: MonthlyBudgetWidgetProps) {
       }}
       clickAction="OPEN_URI"
       clickActionData={{ uri: BUDGETS_DEEP_LINK }}
-      accessibilityLabel={translateForLocale(
-        locale,
-        "widgets.monthlyBudgetA11y",
-        {
-          primaryValue,
-          totalBudget,
-          totalSpent,
-          cachedSuffix,
-        },
-      )}
+      accessibilityLabel={a11yLabel}
     >
       {/* Header: Title and Month label */}
       <FlexWidget

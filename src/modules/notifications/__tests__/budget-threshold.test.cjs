@@ -45,7 +45,7 @@ test("BUD-F04: zero-limit alert uses monetary excess and keeps existing deduplic
   assert.match(alert.content.body, /Food/); assert.match(alert.content.body, /PHP 100.00/);
   assert.match(alert.content.body, /November 2026/);
   assert.doesNotMatch(alert.content.body, /%|NaN|Infinity/);
-  assert.equal(alert.content.data.url, "/budgets"); assert.equal(alert.trigger, null);
+  assert.equal(alert.content.data.url, "/budgets"); assert.equal(alert.trigger?.channelId, "due-dates-channel");
   assert.equal(h.checks[0].amountMinorUnits, 0, "Post-commit check adds no second expense");
 });
 

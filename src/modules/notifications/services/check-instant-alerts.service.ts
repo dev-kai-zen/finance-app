@@ -22,6 +22,52 @@ import type { NotificationPayloadData } from "../types/notification.types";
 const deliveredAlertKeys = new Set<string>();
 const inFlightAlertKeys = new Set<string>();
 
+export function resetDeliveredInstantAlertKeys(): void {
+  deliveredAlertKeys.clear();
+}
+
+try {
+  const dbReplacement = require("@/infrastructure/database/database-replacement") as typeof import("@/infrastructure/database/database-replacement");
+  dbReplacement.subscribeToDatabaseReplacement(resetDeliveredInstantAlertKeys);
+} catch {
+  // Safe fallback for isolated unit tests without database-replacement mock
+}
+
+function resolveProEntitlementForInstantAlerts(): boolean {
+  let proModule: typeof import("@/modules/pro");
+  try {
+    proModule = require("@/modules/pro") as typeof import("@/modules/pro");
+  } catch {
+    return true;
+  }
+  try {
+    return Boolean(proModule.getCurrentProStatus()?.isPro);
+  } catch {
+    return false;
+  }
+}
+
+function getInstantAlertTrigger(): Notifications.NotificationTriggerInput {
+  if (Platform.OS === "android") {
+    return {
+      channelId: NOTIFICATION_CHANNELS?.DUE_DATES?.id ?? "due-dates-channel",
+    };
+  }
+  return null;
+}
+
+async function ensureInstantAlertChannelSafely(
+  locale?: SupportedLocale,
+): Promise<void> {
+  if (Platform.OS !== "android") return;
+  try {
+    const channelsModule = require("./notification-channels.service") as typeof import("./notification-channels.service");
+    await channelsModule.ensureNotificationChannels(locale);
+  } catch {
+    // Safe fallback for isolated unit tests without channel service mock
+  }
+}
+
 function resolveInstantAlertTranslator(locale?: SupportedLocale) {
   try {
     const localization = require("@/infrastructure/localization") as typeof import("@/infrastructure/localization");
@@ -46,6 +92,7 @@ async function scheduleInstantAlertOnce(
   alertKey: string,
   request: Notifications.NotificationRequestInput,
   failureLabel: string,
+  locale?: SupportedLocale,
 ): Promise<boolean> {
   if (deliveredAlertKeys.has(alertKey) || inFlightAlertKeys.has(alertKey)) {
     return false;
@@ -53,6 +100,7 @@ async function scheduleInstantAlertOnce(
 
   inFlightAlertKeys.add(alertKey);
   try {
+    await ensureInstantAlertChannelSafely(locale);
     await Notifications.scheduleNotificationAsync(request);
     deliveredAlertKeys.add(alertKey);
     return true;
@@ -71,6 +119,7 @@ export async function checkAndNotifyBudgetThreshold(options: {
   locale?: SupportedLocale;
 }): Promise<void> {
   if (Platform.OS === "web") return;
+  if (!resolveProEntitlementForInstantAlerts()) return;
 
   try {
     const settings = getReminderSettings();
@@ -161,9 +210,10 @@ export async function checkAndNotifyBudgetThreshold(options: {
             data: data as unknown as Record<string, unknown>,
             categoryIdentifier: "budget",
           },
-          trigger: null, // deliver immediately
+          trigger: getInstantAlertTrigger(),
         },
         "budget exceeded alert",
+        locale,
       );
     } else if (percent >= 80) {
       const alertKey = `${NOTIFICATION_IDENTIFIERS.BUDGET_ALERT_PREFIX}80-${periodScope}`;
@@ -195,9 +245,10 @@ export async function checkAndNotifyBudgetThreshold(options: {
             data: data as unknown as Record<string, unknown>,
             categoryIdentifier: "budget",
           },
-          trigger: null, // deliver immediately
+          trigger: getInstantAlertTrigger(),
         },
         "budget warning alert",
+        locale,
       );
     }
   } catch (error) {
@@ -210,6 +261,7 @@ export async function checkAndNotifyCreditLimit(
   locale?: SupportedLocale,
 ): Promise<void> {
   if (Platform.OS === "web") return;
+  if (!resolveProEntitlementForInstantAlerts()) return;
 
   try {
     const settings = getReminderSettings();
@@ -253,9 +305,10 @@ export async function checkAndNotifyCreditLimit(
               data: data as unknown as Record<string, unknown>,
               categoryIdentifier: "credit-limit",
             },
-            trigger: null,
+            trigger: getInstantAlertTrigger(),
           },
           "credit limit alert",
+          locale,
         );
       } else if (util >= 80) {
         const alertKey = `${NOTIFICATION_IDENTIFIERS.CC_LIMIT_PREFIX}80-${card.accountId}`;
@@ -280,9 +333,10 @@ export async function checkAndNotifyCreditLimit(
               data: data as unknown as Record<string, unknown>,
               categoryIdentifier: "credit-limit",
             },
-            trigger: null,
+            trigger: getInstantAlertTrigger(),
           },
           "credit utilization alert",
+          locale,
         );
       }
     }
@@ -295,6 +349,7 @@ export async function checkAndNotifyGoalMilestones(
   locale?: SupportedLocale,
 ): Promise<void> {
   if (Platform.OS === "web") return;
+  if (!resolveProEntitlementForInstantAlerts()) return;
 
   try {
     const settings = getReminderSettings();
@@ -335,9 +390,10 @@ export async function checkAndNotifyGoalMilestones(
               data: data as unknown as Record<string, unknown>,
               categoryIdentifier: "goal",
             },
-            trigger: null,
+            trigger: getInstantAlertTrigger(),
           },
           "goal achieved alert",
+          locale,
         );
       } else if (goal.progressPercentage >= 75) {
         const alertKey = `${NOTIFICATION_IDENTIFIERS.GOAL_MILESTONE_PREFIX}75-${goal.id}`;
@@ -359,9 +415,10 @@ export async function checkAndNotifyGoalMilestones(
               data: data as unknown as Record<string, unknown>,
               categoryIdentifier: "goal",
             },
-            trigger: null,
+            trigger: getInstantAlertTrigger(),
           },
           "goal 75% milestone alert",
+          locale,
         );
       } else if (goal.progressPercentage >= 50) {
         const alertKey = `${NOTIFICATION_IDENTIFIERS.GOAL_MILESTONE_PREFIX}50-${goal.id}`;
@@ -383,9 +440,10 @@ export async function checkAndNotifyGoalMilestones(
               data: data as unknown as Record<string, unknown>,
               categoryIdentifier: "goal",
             },
-            trigger: null,
+            trigger: getInstantAlertTrigger(),
           },
           "goal 50% milestone alert",
+          locale,
         );
       }
     }

@@ -41,24 +41,43 @@ export function MonthlyCashflowWidget({ snapshot }: MonthlyCashflowWidgetProps) 
   }
 
   const isCached = snapshot.source === "cached";
+  const isMasked = Boolean(snapshot.isPrivacyMasked);
+  const maskValue = (value: string) => (isMasked ? "••••••" : value);
   const month =
     snapshot?.monthLabel ?? translateForLocale(locale, "widgets.thisMonth");
-  const inflow = snapshot?.inflowFormatted ?? "₱0.00";
-  const outflow = snapshot?.outflowFormatted ?? "₱0.00";
-  const net = snapshot?.netSavingsFormatted ?? "₱0.00";
+  const inflow = maskValue(snapshot?.inflowFormatted ?? "₱0.00");
+  const outflow = maskValue(snapshot?.outflowFormatted ?? "₱0.00");
+  const net = maskValue(snapshot?.netSavingsFormatted ?? "₱0.00");
   const savingsRate = snapshot?.savingsRatePercentage ?? 0;
-  const isNetPositive = (snapshot?.netSavingsMinorUnits ?? 0) >= 0;
-  const netColor = isNetPositive ? WIDGET_THEME.incomeAccent : WIDGET_THEME.expenseAccent;
+  const isNetPositive = isMasked || (snapshot?.netSavingsMinorUnits ?? 0) >= 0;
+  const netColor = isMasked
+    ? WIDGET_THEME.textSecondary
+    : isNetPositive
+      ? WIDGET_THEME.incomeAccent
+      : WIDGET_THEME.expenseAccent;
   const netBg = isNetPositive ? "#10B98120" : "#EF444420";
   const cachedBadge = translateForLocale(locale, "widgets.cachedBadge");
   const cachedSuffix = isCached
     ? translateForLocale(locale, "widgets.cachedA11ySuffix")
     : "";
-  const savedLabel = translateForLocale(locale, "widgets.cashflowSaved", {
-    rate: savingsRate,
-  });
+  const savedLabel = isMasked
+    ? "•••"
+    : translateForLocale(locale, "widgets.cashflowSaved", {
+        rate: savingsRate,
+      });
   const incomeLabel = translateForLocale(locale, "widgets.income");
   const expenseLabel = translateForLocale(locale, "widgets.expense");
+  const a11yLabel = isMasked
+    ? translateForLocale(locale, "widgets.privacyMaskedA11y", {
+        title,
+        cachedSuffix,
+      })
+    : translateForLocale(locale, "widgets.cashflowA11y", {
+        net,
+        inflow,
+        outflow,
+        cachedSuffix,
+      });
 
   return (
     <FlexWidget
@@ -75,12 +94,7 @@ export function MonthlyCashflowWidget({ snapshot }: MonthlyCashflowWidgetProps) 
       }}
       clickAction="OPEN_URI"
       clickActionData={{ uri: DASHBOARD_DEEP_LINK }}
-      accessibilityLabel={translateForLocale(locale, "widgets.cashflowA11y", {
-        net,
-        inflow,
-        outflow,
-        cachedSuffix,
-      })}
+      accessibilityLabel={a11yLabel}
     >
       {/* Header: Title and Month label */}
       <FlexWidget

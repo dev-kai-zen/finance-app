@@ -5,9 +5,12 @@ import { NOTIFICATION_CHANNELS } from "../constants/reminder-settings.constants"
 import { ensureNotificationChannels } from "./notification-channels.service";
 import {
   checkNotificationPermissions,
+  configureNotificationHandler,
   requestNotificationPermissions,
 } from "./notification-permissions.service";
 import type { NotificationPayloadData } from "../types/notification.types";
+
+export type TestNotificationResult = "sent" | "permission_denied" | "failed";
 
 function getTestNotificationCopy(locale?: SupportedLocale) {
   try {
@@ -35,14 +38,16 @@ function getTestNotificationCopy(locale?: SupportedLocale) {
 
 export async function sendTestNotification(
   locale?: SupportedLocale,
-): Promise<boolean> {
-  if (Platform.OS === "web") return false;
+): Promise<TestNotificationResult> {
+  if (Platform.OS === "web") return "failed";
 
   try {
+    configureNotificationHandler();
+
     let hasPermission = await checkNotificationPermissions();
     if (!hasPermission) {
       hasPermission = await requestNotificationPermissions();
-      if (!hasPermission) return false;
+      if (!hasPermission) return "permission_denied";
     }
 
     const copy = getTestNotificationCopy(locale);
@@ -67,9 +72,9 @@ export async function sendTestNotification(
       },
     });
 
-    return true;
+    return "sent";
   } catch (error) {
     console.warn("[Notifications] Failed to send test notification:", error);
-    return false;
+    return "failed";
   }
 }

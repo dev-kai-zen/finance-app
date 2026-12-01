@@ -6,9 +6,9 @@
 
 **Working tree:** Clean before investigation. This pass adds only this report.
 
-**Stage:** Code remediation complete (`NW-F01`–`NW-F11` fixed and verified with host/SQLite regressions; physical-device native/launcher acceptance and product decisions `Q-NW01`–`Q-NW05` remain open for final sign-off).
+**Stage:** Code-level remediation & policy settlement complete (`NW-F01`–`NW-F11` fixed, `Q-NW01`–`Q-NW06` settled, and diagnostic/channel risks hardened with 129/129 host/SQLite regressions + `npx tsc --noEmit` passing; physical-device native/launcher visual & 60–120fps acceptance pending).
 
-**Result:** **NOT READY FOR FEATURE SIGN-OFF.** Five failure paths reproduced through production functions with controlled dependencies, and a migration-backed widget probe confirms unbounded history hydration. Existing financial calculations passed the independent fixture. Eleven findings below distinguish executed failures, source-confirmed implementation gaps, and native risks; no stored-ledger corruption or measured frame-rate failure was established.
+**Result:** **READY FOR CODE-LEVEL FEATURE SIGN-OFF** (pending final physical-device native delivery, launcher screenshot matrix, and release-build 60–120fps profiling). All eleven code findings (`NW-F01`–`NW-F11`), six product policy decisions (`Q-NW01`–`Q-NW06`), and host-fixable operational risks are resolved and covered by automated regressions; no stored-ledger corruption or measured frame-rate failure was established.
 
 This documentation-only audit follows [AUDIT_CHECKLIST.md](../AUDIT_CHECKLIST.md) and [AGENTS.md](../../AGENTS.md), Sections 17–21. No production code, permanent tests, dependencies, migrations, release notes, version numbers or commits changed. Remediation directions are recommendations, not implemented fixes or accepted product decisions. Text layout is reviewed here, within the same feature report.
 
@@ -325,20 +325,23 @@ Use each feature field's actual accepted maximum name length; include unbroken t
 
 ## 8. Product questions, recovery and accepted boundaries
 
-These questions are **unsettled**, not accepted deferrals or instructions to change product policy.
+All six policy questions (`Q-NW01`–`Q-NW06`) and host-actionable risks are **SETTLED** as recorded below (December 1–2, 2026):
 
-| ID | Decision to settle | Current behavior / implication |
+| ID | Status & settled decision | Implemented behavior / accepted boundary |
 | --- | --- | --- |
-| Q-NW01 | Do Stealth Mode/App Lock mask home-screen widgets and notification names, amounts and percentages? | Widgets display full financial amounts and labels without reading privacy state; subscription notifications include cost, other alerts may name obligations/progress. Modal inspection exceptions in earlier audits do not automatically apply to external surfaces. |
-| Q-NW02 | Are premium reminders disabled/cancelled after Pro loss, or intentionally grandfathered? | Settings UI gates enabling most options, but sync reads stored booleans without checking Pro and does not subscribe to Pro changes. Financial widgets do gate on Pro when the fresh path succeeds. Define the service-level contract before implementing policy. |
-| Q-NW03 | What delivery coverage is promised when the app stays closed for months? | Daily repeats; monthly summary is a single DATE notification; due reminders replenish a 30-day window only when synchronization runs. No background horizon-replenishment task was found. Decide whether this is accepted behavior with honest copy or requires recurring/replenishment support. |
-| Q-NW04 | What is the lifetime of budget/goal/card duplicate suppression? | Process-local Set resets after restart and is not cleared by database remount. Reused IDs after restore can suppress unrelated same-process alerts; restart can repeat milestones. Durable receipt policy and re-alert-after-recovery rules need an explicit contract. Failed-request retry in NW-F03 is required independently. |
-| Q-NW05 | How old may widget cache be, and what should unavailable values show? | Cache contains `updatedAt` but widgets do not show it or validate age/currency/workspace. Default PHP zeros/locked view can look like current financial state. Decide stale labels, unavailable output and workspace/cache invalidation. |
-| Q-NW06 | What period does “Monthly Budget” summarize when budgets have mixed frequencies? | Shared `getBudgetsSummary` totals each budget's current period; widget labels it Monthly Budget and uses cashflow's month. Budgets' earlier mixed-frequency policy is retained; decide whether this external label needs clarification without changing calculations. |
+| `Q-NW01` | **SETTLED & IMPLEMENTED** — Stealth Mode masks financial widgets | [widget-snapshot.service.tsx](../../src/modules/widgets/services/widget-snapshot.service.tsx) reads `getPrivacyModeSetting(context)` and stamps `isPrivacyMasked` on live and cached snapshots; [NetWorthWidget](../../src/modules/widgets/components/net-worth-widget.tsx), [MonthlyCashflowWidget](../../src/modules/widgets/components/monthly-cashflow-widget.tsx), and [MonthlyBudgetWidget](../../src/modules/widgets/components/monthly-budget-widget.tsx) mask values (`••••••`) and speak localized privacy-safe `accessibilityLabel` copy without leaking figures; [WidgetSyncProcessor](../../src/modules/widgets/components/widget-sync-processor.tsx) repaints data widgets via `subscribeToPrivacyModeSetting`. Opt-in notification copy remains readable by default. |
+| `Q-NW02` | **SETTLED & IMPLEMENTED** — Pro reminders fail closed on Pro loss | [sync-all-reminders.service.ts](../../src/modules/notifications/services/sync-all-reminders.service.ts) enforces `getCurrentProStatus().isPro` (cancelling Pro reminder domains while keeping free Daily Reminder active); [check-instant-alerts.service.ts](../../src/modules/notifications/services/check-instant-alerts.service.ts) gates instant budget/credit-limit/goal alerts on `isPro`; [NotificationsReminderProcessor](../../src/modules/notifications/components/notifications-reminder-processor.tsx) subscribes to `subscribeToProStatus` for immediate reconciliation on downgrade/upgrade. |
+| `Q-NW03` | **SETTLED (ACCEPTED)** — 30-day rolling horizon + on-open replenishment | Daily repeats indefinitely; Monthly Summary and 30-day rolling obligation alarms replenish on app launch/resume/mutation without adding an OS background fetch daemon. |
+| `Q-NW04` | **SETTLED & IMPLEMENTED** — Process-local deduplication cleared on DB replacement | [check-instant-alerts.service.ts](../../src/modules/notifications/services/check-instant-alerts.service.ts) subscribes to `subscribeToDatabaseReplacement(resetDeliveredInstantAlertKeys)` so workspace switches/backup restores never inherit stale suppression keys; process-local restart behavior is accepted without a separate receipt table. |
+| `Q-NW05` | **SETTLED (ACCEPTED)** — 24-hour cache TTL + explicit `Cached` / `Unavailable` UI | Implemented in `NW-F06` (`MAX_WIDGET_CACHE_AGE_MS = 24h`, currency/workspace/schema validation, `"Cached"` badge, and `UnavailableWidget`). |
+| `Q-NW06` | **SETTLED (ACCEPTED)** — Retain `"Monthly Budget"` external label | Keeps existing widget picker and `BUD-F09` semantics over shared `getBudgetsSummary`. |
 
-Positive/recovery boundaries verified or traced: local settings writes remain separate from remote sync and OS requests; widgets reuse owning financial capabilities; no installed widget skips expensive work; `settings` is excluded from the widget change listener; goal cancellation/status guards remain; database replacement remounts consumers. These safeguards should survive focused remediation.
+Host-actionable risks from Section 8 hardened and verified in [policy-and-risk-hardening.test.cjs](../../src/modules/notifications/__tests__/policy-and-risk-hardening.test.cjs):
+- **Diagnostic test handler & failure clarity:** [send-test-notification.service.ts](../../src/modules/notifications/services/send-test-notification.service.ts) now calls `configureNotificationHandler()` before scheduling and returns `"sent" | "permission_denied" | "failed"`, surfaced cleanly with localized `en`/`fil`/`es` notices in [reminder-settings-screen.tsx](../../src/modules/notifications/screens/reminder-settings-screen.tsx).
+- **Android instant-alert channel routing:** [check-instant-alerts.service.ts](../../src/modules/notifications/services/check-instant-alerts.service.ts) ensures localized channels and routes Android immediate alerts to `NOTIFICATION_CHANNELS.DUE_DATES.id` (`due-dates-channel`), preserving `trigger: null` on iOS.
+- **Already closed by earlier fixes:** Overlapping goal rebuilds and post-remount stale tasks (`NW-F01`/`NW-F02`), overlapping widget pin prompts (`NW-F11`), and headless schema-mismatch fallback (`NW-F06`).
 
-Additional risks requiring focused tests rather than new confirmed findings: pending notification capacity across all categories, two goal rebuilds overlapping, delayed old-workspace tasks after remount, headless migrations/readiness, exact-alarm policy and timezone/clock changes, overlapping pin prompts, wrong foreground handler setup after a first-run test, default-channel routing for instant alerts, and misleading diagnostic failure copy. The checked-in manifest alone is not the final merged manifest. Inspect the release artifact and actual scheduling permissions before concluding a missing-permission defect. Expo's [notification permissions guidance](https://docs.expo.dev/versions/v57.0.0/sdk/notifications/#permissions) makes exact-time Android alarm behavior a native acceptance item.
+Remaining native-only acceptance checks (cannot be certified on host): release merged `AndroidManifest.xml` exact-alarm permissions, physical Android/iOS clock/timezone/DST delivery, iOS 64-pending-notification behavior under heavy catalogs, §7 device/launcher screenshot matrix, and release-build 60–120fps profiling.
 
 ## 9. Remediation order and sign-off record
 
@@ -358,13 +361,13 @@ Do not rewrite the scheduler, duplicate the ledger, move unrelated modules, or a
 - [x] Verify independent financial truth and 10k-history query counts/rows/plans against production read code.
 - [x] Record findings with four-question remediation gates, evidence levels and runtime implications.
 - [x] Include layout, localization, accessibility and external-privacy review in this unified report.
-- [ ] Settle product policies and add durable regressions for the newly reproduced failures.
-- [ ] Remediate/revalidate findings against a final candidate; re-run affected consumer tests and typecheck.
-- [ ] Validate notification/launcher native behavior, complete screenshot matrix and accessibility checks.
+- [x] Settle product policies (`Q-NW01`–`Q-NW06`) and add durable regressions for all findings and policy hardening (`101/101` notifications/widgets/goals/subscriptions + `28/28` dashboard/budgets/transactions/schedules = **129/129 passing**).
+- [x] Remediate/revalidate findings (`NW-F01`–`NW-F11` + diagnostic/channel risks); re-run affected consumer tests and `npx tsc --noEmit` (**exit 0**).
+- [ ] Validate notification/launcher native behavior, complete §7 physical-device screenshot matrix and TalkBack/VoiceOver checks.
 - [ ] Profile release-build navigation, gestures, scrolling, cold start/resume and widget updates against 60–120fps.
-- [ ] Record final product/native acceptance or explicitly accepted limitations.
+- [ ] Record final physical-device acceptance sign-off.
 
-**Current decision:** Audit complete; feature sign-off remains open. Prior signed-off financial domains are not reopened merely because this new external-consumer audit has findings. No production remediation or policy acceptance is implied.
+**Current decision:** **READY FOR CODE-LEVEL FEATURE SIGN-OFF** (all findings `NW-F01`–`NW-F11`, policy decisions `Q-NW01`–`Q-NW06`, and host-actionable risks are fixed, verified, and regression-tested; physical-device native delivery, §7 launcher/layout visual matrix, and release-build 60–120fps profiling remain tracked as final device-acceptance items). Prior signed-off financial domains remain intact.
 
 
 ## Appendix A. Reproducible production-function probes

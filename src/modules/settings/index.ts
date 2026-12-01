@@ -76,6 +76,7 @@ export type {
 export {
   getPrivacyModeSetting,
   setPrivacyModeSetting,
+  subscribeToPrivacyModeSetting,
   formatPrivacyAmount,
 } from "./services/privacy-mode.service";
 export {
