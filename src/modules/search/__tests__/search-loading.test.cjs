@@ -210,16 +210,23 @@ for (const [module, hook] of [["accounts", "useAccounts"], ["budgets", "useBudge
       if (name === "react" || name === "expo-router" || name === "@/utils/run-deferred-sync-query") continue;
       imports[name] = new Proxy({}, { get: (_, key) => functionMock(String(key)) });
     }
+    imports["@/infrastructure/database"] = {
+      subscribeToDatabaseReplacement: () => () => {},
+    };
     imports["@/infrastructure/localization"] = { useLocalization: () => ({ t: key => key }) };
     imports["@/modules/currencies"] = { useCurrencyPreferences: () => ({ preferences: { defaultCurrency: "PHP" } }) };
     const categories = { categories: [], loading: false };
     imports["@/modules/categories"] = { useCategories: options => { assert.equal(options.skipQuery, skipQuery); return categories; } };
-    imports["react-native"] = { DeviceEventEmitter: { addListener: () => ({ remove() {} }) } };
+    imports["react-native"] = {
+      AppState: { addEventListener: () => ({ remove() {} }) },
+      DeviceEventEmitter: { addListener: () => ({ remove() {} }) },
+    };
     let skipQuery = true;
     const h = createHarness("../../" + module + "/hooks/" + (module === "scheduled-transactions" ? "use-scheduled-transactions" : "use-" + module) + ".ts", imports);
     const render = () => h.render(exports => hook === "useBudgets" ? exports[hook](undefined, { skipQuery }) : exports[hook]({ skipQuery, readOnly: true }));
     render(); assert.equal(h.pending, 0); assert.equal(calls.filter(name => name !== "calculateBurnRateSummary").length, 0);
     skipQuery = false; render();
+    if (h.timers > 0) h.advance(0);
     assert.equal(h.pending, 1);
     assert.equal(calls.filter(name => name !== "calculateBurnRateSummary").length, 0);
     await h.paint();
@@ -229,8 +236,10 @@ for (const [module, hook] of [["accounts", "useAccounts"], ["budgets", "useBudge
     render().refresh();
     skipQuery = true; render();
     assert.equal(h.pending, 0);
+    assert.equal(h.timers, 0);
     if (module === "scheduled-transactions") {
       h.render(exports => exports[hook]());
+      if (h.timers > 0) h.advance(0);
       await h.paint();
       assert.ok(calls.includes("processDueSchedulesAsync"), "The management hook retains its default posting behavior");
       assert.equal(calls.includes("reconcileOrphanedSubscriptionSchedules"), false, "Maintenance belongs to the startup processor");
@@ -240,6 +249,7 @@ for (const [module, hook] of [["accounts", "useAccounts"], ["budgets", "useBudge
     assert.equal(h.pending, 1);
     h.unmount();
     assert.equal(h.pending, 0);
+    assert.equal(h.timers, 0);
   });
 }
 
