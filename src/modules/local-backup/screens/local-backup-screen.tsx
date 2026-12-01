@@ -115,6 +115,7 @@ export function LocalBackupScreen() {
   };
 
   const continueRestore = () => {
+    if (busy) return;
     setConfirmRestore(false);
     if (!restoreCandidate) return;
     if (restoreCandidate.passwordProtected) {
@@ -447,10 +448,13 @@ export function LocalBackupScreen() {
             : ""
         }
         onCancel={() => {
-          setConfirmRestore(false);
-          setRestoreCandidate(null);
+          if (!busy) {
+            setConfirmRestore(false);
+            setRestoreCandidate(null);
+          }
         }}
         onConfirm={continueRestore}
+        pending={busy}
         title="Replace local data?"
         variant="restore"
         visible={confirmRestore}
@@ -459,13 +463,17 @@ export function LocalBackupScreen() {
       <ConfirmModal
         confirmLabel="Delete"
         message="This removes the selected backup from this app. An exported copy is not affected."
-        onCancel={() => setDeleteCandidate(null)}
-        onConfirm={() => {
-          if (!deleteCandidate) return;
-          const candidate = deleteCandidate;
-          setDeleteCandidate(null);
-          void backup.removeBackup(candidate);
+        onCancel={() => {
+          if (!busy) setDeleteCandidate(null);
         }}
+        onConfirm={async () => {
+          if (!deleteCandidate || busy) return;
+          const ok = await backup.removeBackup(deleteCandidate);
+          if (ok) {
+            setDeleteCandidate(null);
+          }
+        }}
+        pending={backup.operation === "deleting"}
         title="Delete backup?"
         visible={Boolean(deleteCandidate)}
       />
@@ -481,11 +489,12 @@ export function LocalBackupScreen() {
             ? "Your database and attachment files exceed the 32 MiB portable backup limit. You can continue with a records-only copy—your financial records will be saved, but receipt and note files will not be bundled in that backup."
             : "One or more receipt or note attachment files are missing or changed on this device. You can continue with a records-only copy—your financial records will be saved, and existing healthy files on this device remain untouched, but attachment files will not be bundled in that backup."
         }
-        onCancel={backup.clearRecordsOnlyPrompt}
+        onCancel={() => {
+          if (!busy) backup.clearRecordsOnlyPrompt();
+        }}
         onConfirm={() => {
           const prompt = backup.recordsOnlyPrompt;
-          if (!prompt) return;
-          backup.clearRecordsOnlyPrompt();
+          if (!prompt || busy) return;
           if (prompt.action === "create") {
             void backup.createBackup(prompt.passphrase, {
               allowRecordsOnly: true,

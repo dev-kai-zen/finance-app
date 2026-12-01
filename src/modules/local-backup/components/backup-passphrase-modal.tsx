@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -37,9 +37,19 @@ export function BackupPassphraseModal({
   const [confirmation, setConfirmation] = useState("");
   const [protection, setProtection] = useState<"password" | "none">("none");
   const [error, setError] = useState<string | null>(null);
+  const submittingRef = useRef(false);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!visible) {
+      submittingRef.current = false;
       setPassphrase("");
       setConfirmation("");
       setProtection("none");
@@ -47,11 +57,23 @@ export function BackupPassphraseModal({
     }
   }, [visible]);
 
+  const handleCancel = () => {
+    if (pending || submittingRef.current) return;
+    onCancel();
+  };
+
   const handleSubmit = async () => {
+    if (pending || submittingRef.current) return;
+
     if (mode === "create" && protection === "none") {
       setError(null);
-      const succeeded = await onSubmit(null);
-      if (succeeded) onCancel();
+      submittingRef.current = true;
+      try {
+        const succeeded = await onSubmit(null);
+        if (succeeded && mountedRef.current) onCancel();
+      } finally {
+        submittingRef.current = false;
+      }
       return;
     }
 
@@ -66,17 +88,20 @@ export function BackupPassphraseModal({
     }
 
     setError(null);
-    const succeeded = await onSubmit(passphrase);
-    if (succeeded) onCancel();
+    submittingRef.current = true;
+    try {
+      const succeeded = await onSubmit(passphrase);
+      if (succeeded && mountedRef.current) onCancel();
+    } finally {
+      submittingRef.current = false;
+    }
   };
 
   return (
     <>
       <Modal
         animationType="fade"
-        onRequestClose={() => {
-          if (!pending) onCancel();
-        }}
+        onRequestClose={handleCancel}
         transparent
         visible={visible}
       >
@@ -88,7 +113,7 @@ export function BackupPassphraseModal({
           accessibilityLabel="Dismiss passphrase form"
           accessibilityRole="button"
           disabled={pending}
-          onPress={onCancel}
+          onPress={handleCancel}
           style={styles.backdrop}
         />
 
@@ -114,7 +139,7 @@ export function BackupPassphraseModal({
               accessibilityRole="button"
               disabled={pending}
               hitSlop={10}
-              onPress={onCancel}
+              onPress={handleCancel}
             >
               <X color={theme.colors.textMuted} size={20} />
             </Pressable>
@@ -191,7 +216,7 @@ export function BackupPassphraseModal({
             <Pressable
               accessibilityRole="button"
               disabled={pending}
-              onPress={onCancel}
+              onPress={handleCancel}
               style={[styles.button, styles.cancelButton]}
             >
               <Text style={styles.cancelText}>Cancel</Text>

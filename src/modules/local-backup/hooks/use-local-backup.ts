@@ -38,6 +38,11 @@ export interface AutomaticConfigUpdateResult {
   error?: string;
 }
 
+type LocalBackupMutationOperation = Exclude<
+  LocalBackupOperation,
+  "idle" | "loading"
+>;
+
 export function useLocalBackup() {
   const [backups, setBackups] = useState<LocalBackupFile[]>([]);
   const [config, setConfig] = useState<AutomaticBackupConfig>(() =>
@@ -46,8 +51,14 @@ export function useLocalBackup() {
   const configRef = useRef<AutomaticBackupConfig>(config);
   const mountedRef = useRef(true);
   const scheduleBackupRunIdRef = useRef(0);
-  const [operation, setOperation] =
-    useState<LocalBackupOperation>("loading");
+  const activeMutationTokenRef = useRef<number | null>(null);
+  const nextMutationTokenRef = useRef(0);
+  const refreshRequestIdRef = useRef(0);
+  const [isLoadingList, setIsLoadingList] = useState(true);
+  const [mutationOperation, setMutationOperation] =
+    useState<LocalBackupMutationOperation | null>(null);
+  const operation: LocalBackupOperation =
+    mutationOperation ?? (isLoadingList ? "loading" : "idle");
   const [notice, setNotice] = useState<BackupNotice | null>(() =>
     consumeLocalRestoreNotice(),
   );
@@ -58,19 +69,51 @@ export function useLocalBackup() {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      refreshRequestIdRef.current += 1;
+      activeMutationTokenRef.current = null;
     };
   }, []);
 
+  const beginMutation = useCallback(
+    (nextOperation: LocalBackupMutationOperation): number | null => {
+      if (activeMutationTokenRef.current !== null) return null;
+      const token = ++nextMutationTokenRef.current;
+      activeMutationTokenRef.current = token;
+      setMutationOperation(nextOperation);
+      return token;
+    },
+    [],
+  );
+
+  const endMutation = useCallback((token: number): void => {
+    if (activeMutationTokenRef.current !== token) return;
+    activeMutationTokenRef.current = null;
+    if (mountedRef.current) {
+      setMutationOperation(null);
+    }
+  }, []);
+
   const refresh = useCallback(async (): Promise<void> => {
+    const requestId = ++refreshRequestIdRef.current;
+    setIsLoadingList(true);
     try {
-      setBackups(await listLocalBackupFiles());
+      const listed = await listLocalBackupFiles();
+      if (!mountedRef.current || requestId !== refreshRequestIdRef.current) {
+        return;
+      }
+      setBackups(listed);
       const nextConfig = getAutomaticBackupConfig();
       configRef.current = nextConfig;
       setConfig(nextConfig);
     } catch (error) {
+      if (!mountedRef.current || requestId !== refreshRequestIdRef.current) {
+        return;
+      }
       setNotice({ variant: "error", message: getErrorMessage(error) });
     } finally {
-      setOperation("idle");
+      if (mountedRef.current && requestId === refreshRequestIdRef.current) {
+        setIsLoadingList(false);
+      }
     }
   }, []);
 
@@ -83,14 +126,21 @@ export function useLocalBackup() {
       passphrase: string | null,
       options?: { allowRecordsOnly?: boolean },
     ): Promise<boolean> => {
-      setOperation("creating");
+      const token = beginMutation("creating");
+      if (token === null) return false;
       setNotice(null);
       setRecordsOnlyPrompt(null);
       try {
         const created = await createLocalBackup(passphrase, "manual", {
           attachmentPolicy: options?.allowRecordsOnly ? "records-only" : "strict",
         });
+        if (!mountedRef.current || activeMutationTokenRef.current !== token) {
+          return false;
+        }
         await refresh();
+        if (!mountedRef.current || activeMutationTokenRef.current !== token) {
+          return false;
+        }
         const isRecordsOnly = created.attachmentCoverage === "legacy-records-only";
         setNotice({
           variant: isRecordsOnly ? "warning" : "success",
@@ -100,6 +150,9 @@ export function useLocalBackup() {
         });
         return true;
       } catch (error) {
+        if (!mountedRef.current || activeMutationTokenRef.current !== token) {
+          return false;
+        }
         if (!options?.allowRecordsOnly && isRecoverableAttachmentBackupError(error)) {
           setRecordsOnlyPrompt({
             action: "create",
@@ -111,24 +164,32 @@ export function useLocalBackup() {
         setNotice({ variant: "error", message: getErrorMessage(error) });
         return false;
       } finally {
-        setOperation("idle");
+        endMutation(token);
       }
     },
-    [refresh],
+    [beginMutation, endMutation, refresh],
   );
 
   const pickBackup = useCallback(async (): Promise<LocalRestoreCandidate | null> => {
-    setOperation("importing");
+    const token = beginMutation("importing");
+    if (token === null) return null;
     setNotice(null);
     try {
-      return await pickLocalBackupForRestore();
+      const candidate = await pickLocalBackupForRestore();
+      if (!mountedRef.current || activeMutationTokenRef.current !== token) {
+        return null;
+      }
+      return candidate;
     } catch (error) {
+      if (!mountedRef.current || activeMutationTokenRef.current !== token) {
+        return null;
+      }
       setNotice({ variant: "error", message: getErrorMessage(error) });
       return null;
     } finally {
-      setOperation("idle");
+      endMutation(token);
     }
-  }, []);
+  }, [beginMutation, endMutation]);
 
   const restoreBackup = useCallback(
     async (
@@ -136,15 +197,19 @@ export function useLocalBackup() {
       passphrase: string | null,
       options?: { allowRecordsOnlySafetyBackup?: boolean },
     ): Promise<boolean> => {
-      setOperation("restoring");
+      const token = beginMutation("restoring");
+      if (token === null) return false;
       setNotice(null);
       setRecordsOnlyPrompt(null);
       try {
         await restoreLocalBackup(candidate.uri, passphrase, {
           allowRecordsOnlySafetyBackup: options?.allowRecordsOnlySafetyBackup,
         });
-        return true;
+        return mountedRef.current && activeMutationTokenRef.current === token;
       } catch (error) {
+        if (!mountedRef.current || activeMutationTokenRef.current !== token) {
+          return false;
+        }
         if (
           !options?.allowRecordsOnlySafetyBackup &&
           isRecoverableAttachmentBackupError(error)
@@ -160,40 +225,48 @@ export function useLocalBackup() {
         setNotice({ variant: "error", message: getErrorMessage(error) });
         return false;
       } finally {
-        setOperation("idle");
+        endMutation(token);
       }
     },
-    [],
+    [beginMutation, endMutation],
   );
 
   const exportBackup = useCallback(async (file: LocalBackupFile): Promise<void> => {
-    setOperation("exporting");
+    const token = beginMutation("exporting");
+    if (token === null) return;
     setNotice(null);
     try {
       await shareLocalBackup(file.uri, file.name);
     } catch (error) {
+      if (!mountedRef.current || activeMutationTokenRef.current !== token) {
+        return;
+      }
       setNotice({ variant: "error", message: getErrorMessage(error) });
     } finally {
-      setOperation("idle");
+      endMutation(token);
     }
-  }, []);
+  }, [beginMutation, endMutation]);
 
   const removeBackup = useCallback(
     async (file: LocalBackupFile): Promise<boolean> => {
-      setOperation("deleting");
+      const token = beginMutation("deleting");
+      if (token === null) return false;
       setNotice(null);
       try {
         deleteLocalBackup(file.uri);
         await refresh();
-        return true;
+        return mountedRef.current && activeMutationTokenRef.current === token;
       } catch (error) {
+        if (!mountedRef.current || activeMutationTokenRef.current !== token) {
+          return false;
+        }
         setNotice({ variant: "error", message: getErrorMessage(error) });
         return false;
       } finally {
-        setOperation("idle");
+        endMutation(token);
       }
     },
-    [refresh],
+    [beginMutation, endMutation, refresh],
   );
 
   const updateAutomaticConfig = useCallback(
