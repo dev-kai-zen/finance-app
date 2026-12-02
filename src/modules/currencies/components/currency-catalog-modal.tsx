@@ -1,7 +1,8 @@
 import { ChevronRight, Plus } from "lucide-react-native";
-import { useEffect, useMemo, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import {
-  ActivityIndicator,
+  FlatList,
+  type ListRenderItemInfo,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -16,7 +17,8 @@ import {
   NotificationModal,
   ScreenTitleWithHelp,
 } from "@/components";
-import { AccountSearchBox } from "@/modules/accounts/components/account-search-box";
+import { PageLoadingState } from "@/components/page-container";
+import { AccountSearchBox } from "@/modules/accounts";
 import type { AppTheme } from "@/constants/theme";
 import { useAppTheme, useThemeStyles } from "@/hooks/use-app-theme";
 import { useLocalization } from "@/infrastructure/localization";
@@ -47,18 +49,32 @@ const emptyEditor = (): EditorValue => ({
   minorUnitExponent: "2",
 });
 
-export function CurrencyCatalogModal({
-  visible,
-  onClose,
-}: {
+export interface CurrencyCatalogModalProps {
   visible: boolean;
   onClose: () => void;
-}) {
+  onCatalogChanged?: () => void;
+}
+
+export function CurrencyCatalogModal(props: CurrencyCatalogModalProps) {
+  if (!props.visible) return null;
+  return <CurrencyCatalogModalContent {...props} />;
+}
+
+function CurrencyCatalogModalContent({
+  visible,
+  onClose,
+  onCatalogChanged,
+}: CurrencyCatalogModalProps) {
   const theme = useAppTheme();
   const styles = useThemeStyles(createStyles);
   const { t } = useLocalization();
   const { currencies, loading, refresh } = useCurrencies();
-  const mutations = useCurrencyMutations(refresh);
+  const handleMutationSuccess = useCallback(() => {
+    refresh();
+    onCatalogChanged?.();
+  }, [refresh, onCatalogChanged]);
+  const mutations = useCurrencyMutations(handleMutationSuccess);
+  const { clearError: clearMutationError } = mutations;
   const [searchQuery, setSearchQuery] = useState("");
   const [editor, setEditor] = useState<EditorState | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -73,18 +89,6 @@ export function CurrencyCatalogModal({
       t(key as Parameters<typeof t>[0], params),
     );
   }, [usageModalCode, t]);
-
-  useEffect(() => {
-    if (!visible) {
-      setSearchQuery("");
-      setEditor(null);
-      setConfirmDelete(false);
-      setUsageModalCode(null);
-      setHelpVisible(false);
-      setIsCodeAlreadyUsed(false);
-      mutations.clearError();
-    }
-  }, [visible]);
 
   const openUsageDetails = (code: string) => {
     setUsageModalCode(code);
@@ -102,26 +106,43 @@ export function CurrencyCatalogModal({
     );
   }, [currencies, normalizedSearch]);
 
-  const openCreate = () => {
-    mutations.clearError();
+  const openCreate = useCallback(() => {
+    clearMutationError();
     setIsCodeAlreadyUsed(false);
     setEditor({ mode: "create", source: null, value: emptyEditor() });
-  };
+  }, [clearMutationError]);
 
-  const openEdit = (currency: CurrencyListItem) => {
-    mutations.clearError();
-    setIsCodeAlreadyUsed(false);
-    setEditor({
-      mode: "edit",
-      source: currency,
-      value: {
-        code: currency.code,
-        name: currency.name,
-        symbol: currency.symbol,
-        minorUnitExponent: String(currency.minorUnitExponent),
-      },
-    });
-  };
+  const openEdit = useCallback(
+    (currency: CurrencyListItem) => {
+      clearMutationError();
+      setIsCodeAlreadyUsed(false);
+      setEditor({
+        mode: "edit",
+        source: currency,
+        value: {
+          code: currency.code,
+          name: currency.name,
+          symbol: currency.symbol,
+          minorUnitExponent: String(currency.minorUnitExponent),
+        },
+      });
+    },
+    [clearMutationError],
+  );
+
+  const renderCurrencyItem = useCallback(
+    ({ item }: ListRenderItemInfo<CurrencyListItem>) => (
+      <CurrencyCatalogRow
+        currency={item}
+        decimalPlacesLabel={t("currency.decimalPlacesLabel", {
+          count: item.minorUnitExponent,
+        })}
+        iconColor={theme.colors.textMuted}
+        onPress={openEdit}
+      />
+    ),
+    [openEdit, t, theme.colors.textMuted],
+  );
 
   const requestBack = () => {
     setIsCodeAlreadyUsed(false);
@@ -385,11 +406,7 @@ export function CurrencyCatalogModal({
             ) : null}
           </ScrollView>
         ) : (
-          <ScrollView
-            contentContainerStyle={styles.content}
-            keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator={false}
-          >
+          <View style={styles.listContainer}>
             <AccountSearchBox
               accessibilityLabel={t("currency.searchCurrencies")}
               clearAccessibilityLabel={t("common.cancel")}
@@ -399,38 +416,27 @@ export function CurrencyCatalogModal({
             />
 
             {loading ? (
-              <ActivityIndicator color={theme.colors.primary} style={styles.loader} />
-            ) : filtered.length === 0 ? (
-              <Text style={styles.empty}>{t("currency.noCurrenciesFound")}</Text>
+              <PageLoadingState variant="list" />
             ) : (
-              <View style={styles.list}>
-                {filtered.map((currency) => (
-                  <Pressable
-                    key={currency.code}
-                    accessibilityLabel={`${currency.code}, ${currency.name}`}
-                    accessibilityRole="button"
-                    onPress={() => openEdit(currency)}
-                    style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-                  >
-                    <View style={styles.symbolBadge}>
-                      <Text style={styles.symbolText}>{currency.symbol.trim()}</Text>
-                    </View>
-                    <View style={styles.copy}>
-                      <Text style={styles.codeName}>
-                        {currency.code} · {currency.name}
-                      </Text>
-                      <Text style={styles.meta}>
-                        {t("currency.decimalPlacesLabel", {
-                          count: currency.minorUnitExponent,
-                        })}
-                      </Text>
-                    </View>
-                    <ChevronRight color={theme.colors.textMuted} size={18} />
-                  </Pressable>
-                ))}
-              </View>
+              <FlatList
+                data={filtered}
+                renderItem={renderCurrencyItem}
+                keyExtractor={currencyKeyExtractor}
+                initialNumToRender={15}
+                maxToRenderPerBatch={15}
+                windowSize={5}
+                keyboardShouldPersistTaps="handled"
+                showsVerticalScrollIndicator={false}
+                contentContainerStyle={
+                  filtered.length === 0 ? styles.emptyListContent : styles.listContent
+                }
+                ListEmptyComponent={
+                  <Text style={styles.empty}>{t("currency.noCurrenciesFound")}</Text>
+                }
+                style={styles.listScroll}
+              />
             )}
-          </ScrollView>
+          </View>
         )}
       </FullScreenFormModal>
 
@@ -468,13 +474,69 @@ export function CurrencyCatalogModal({
   );
 }
 
+function currencyKeyExtractor(currency: CurrencyListItem): string {
+  return currency.code;
+}
+
+const CurrencyCatalogRow = memo(function CurrencyCatalogRow({
+  currency,
+  decimalPlacesLabel,
+  iconColor,
+  onPress,
+}: {
+  currency: CurrencyListItem;
+  decimalPlacesLabel: string;
+  iconColor: string;
+  onPress: (currency: CurrencyListItem) => void;
+}) {
+  const styles = useThemeStyles(createStyles);
+  const handlePress = useCallback(() => onPress(currency), [onPress, currency]);
+
+  return (
+    <Pressable
+      accessibilityLabel={`${currency.code}, ${currency.name}`}
+      accessibilityRole="button"
+      onPress={handlePress}
+      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+    >
+      <View style={styles.symbolBadge}>
+        <Text style={styles.symbolText}>{currency.symbol.trim()}</Text>
+      </View>
+      <View style={styles.copy}>
+        <Text style={styles.codeName}>
+          {currency.code} · {currency.name}
+        </Text>
+        <Text style={styles.meta}>{decimalPlacesLabel}</Text>
+      </View>
+      <ChevronRight color={iconColor} size={18} />
+    </Pressable>
+  );
+});
+
 function createStyles(theme: AppTheme) {
   return StyleSheet.create({
-    content: {
+    listContainer: {
+      flex: 1,
       gap: theme.spacing.md,
-      paddingBottom: theme.spacing.xxl,
       paddingHorizontal: theme.spacing.lg,
       paddingTop: theme.spacing.md,
+    },
+    listScroll: {
+      flex: 1,
+    },
+    listContent: {
+      backgroundColor: theme.colors.surface,
+      borderColor: theme.colors.border,
+      borderCurve: "continuous",
+      borderRadius: theme.borderRadius.large,
+      borderWidth: 1,
+      overflow: "hidden",
+      paddingBottom: theme.spacing.sm,
+      ...theme.shadows.card,
+    },
+    emptyListContent: {
+      flexGrow: 1,
+      paddingBottom: theme.spacing.xxl,
     },
     editorContent: {
       gap: theme.spacing.lg,

@@ -6,9 +6,9 @@
 
 **Working tree:** Clean before investigation. This audit adds only this report.
 
-**Stage:** Remediation in progress (`CUR-F01` fixed and verified on host SQLite; `CUR-F02`–`CUR-F10`, `CUR-V01`, `Q-CUR01`–`Q-CUR05`, and native acceptance remain open).
+**Stage:** Remediation in progress (`CUR-F01`–`CUR-F02` fixed and verified on host SQLite/harness; `CUR-F03`–`CUR-F10`, `CUR-V01`, `Q-CUR01`–`Q-CUR05`, and native acceptance remain open).
 
-**Result:** **NOT READY FOR FEATURE SIGN-OFF.** `CUR-F01` (denomination protection across budgets, subscriptions, presets, and schedules) is now fixed at the code level. `CUR-F02`–`CUR-F10`, policy questions, `CUR-V01`, and native acceptance gaps remain open below.
+**Result:** **NOT READY FOR FEATURE SIGN-OFF.** `CUR-F01` (denomination protection) and `CUR-F02` (closed-catalog gating, Setup count-only query, deferred/cancellable management reads, seed gating, and catalog `FlatList` virtualization) are now fixed at the code level. `CUR-F03`–`CUR-F10`, policy questions, `CUR-V01`, and native acceptance gaps remain open below.
 
 This documentation-only audit follows [AUDIT_CHECKLIST.md](../AUDIT_CHECKLIST.md) and [AGENTS.md](../../AGENTS.md), Sections 17–21. No production code, permanent tests, migrations, dependencies, release notes or application versions changed. No commit was created. Each proposed production correction includes the four required pre-change answers; none is represented as implemented.
 
@@ -122,12 +122,12 @@ adb devices -l
 
 ## 5. Prioritized findings and four-question gates
 
-P1 = financial meaning/data safety; P2 = performance, recovery or materially incomplete behavior; P3 = interaction/engineering follow-up. **`CUR-F01` is fixed; `CUR-F02`–`CUR-F10` remain open.** Source risks are not native-reproduced failures.
+P1 = financial meaning/data safety; P2 = performance, recovery or materially incomplete behavior; P3 = interaction/engineering follow-up. **`CUR-F01`–`CUR-F02` are fixed; `CUR-F03`–`CUR-F10` remain open.** Source risks are not native-reproduced failures.
 
 | ID | Priority / evidence | Finding |
 | --- | --- | --- |
 | CUR-F01 | **P1 [FIXED] — executed services + migrated SQLite** | Usage protection misses stored budget/subscription/preset denominations. |
-| CUR-F02 | **P2 — executed query counts + source path** | Closed catalog and Setup duplicate 1,533-query refreshes. |
+| CUR-F02 | **P2 [FIXED] — executed query counts + source path** | Closed catalog and Setup duplicate 1,533-query refreshes. |
 | CUR-F03 | **P2 — executed services + source callback** | Deleting a built-in currency immediately reseeds it. |
 | CUR-F04 | **P2 — executed services/formatter** | Custom symbols are stored but not used for money formatting. |
 | CUR-F05 | **P2 — executed callback + source paths** | Read/refresh failures lack truthful recovery and can misreport committed writes. |
@@ -150,12 +150,18 @@ P1 = financial meaning/data safety; P2 = performance, recovery or materially inc
    - Extended `CurrencyUsageReasonKind` in [currency.types.ts](../../src/modules/currencies/types/currency.types.ts), updated [formatCurrencyUsageMessage](../../src/modules/currencies/utils/format-currency-usage-message.ts), switched [currency-catalog-modal.tsx](../../src/modules/currencies/components/currency-catalog-modal.tsx) to import `getCurrencyUsageReasons` from `currency-usage.service.ts`, and added matching translations in `en.ts`, `fil.ts`, and `es.ts`.
    - Added durable migrated-SQLite regression suite [currency-denomination-protection.test.cjs](../../src/modules/currencies/__tests__/currency-denomination-protection.test.cjs) (7/7 passing; 71/71 passing across currency, utility, localization, subscription, and transaction form-integrity suites; `npx tsc --noEmit` exit 0) covering budgets + monthly targets after default switch (including disabled budgets), unlinked + archived subscriptions, active + soft-deleted presets, archived schedules, trashed transactions, archived accounts, goals, default currency, unused custom currency edit/delete + rate cleanup, tri-locale usage messages, and batched SQL statement bounds/parity. Release notes intentionally skipped per user instruction.
 
-### CUR-F02 — duplicate synchronous management reads
+### CUR-F02 — P2 [FIXED] — duplicate synchronous management reads
 
 1. **Actual problem:** Probe H counts 3,066 warm SELECTs for Setup's two hooks. The hidden catalog does management work before opening; expensive synchronous work has no after-paint cancellation/skeleton boundary.
 2. **Cause/path:** [Setup](../../src/modules/currencies/screens/currency-setup-screen.tsx#L43) calls `useCurrencies` for a count and always renders the catalog. [Catalog line 60](../../src/modules/currencies/components/currency-catalog-modal.tsx#L60) calls it even when invisible. [List service](../../src/modules/currencies/services/list-currencies-with-usage.service.ts#L9) independently computes `isUsed` and `isLocked`; each invokes the same five queries. Each hook additionally performs two seeding/catalog SELECTs.
 3. **Smallest reasonable fix:** Add a visibility wrapper before mounting manager hooks; use a lightweight snapshot/count for Setup; calculate identical flags once and batch currency usage by owning domains. Defer/cancel expensive manager reads and show the existing native-driven loading shell. Gate seed/repair work at initialization/maintenance rather than ordinary list refresh. Retain the already lightweight general picker path.
 4. **Regression proof:** Closed manager invokes zero management reads; Setup avoids usage hydration; SQL count remains bounded as catalog grows; grouped/existence results equal existing counts for all protected references. Test blur/unmount/replacement cancellation and refresh loading state. Profile release-device navigation and input with 1k–10k ledger fixtures after the fix.
+5. **Resolution (FIXED — December 2, 2026):**
+   - Added an early-return visibility guard (`if (!props.visible) return null`) in [currency-catalog-modal.tsx](../../src/modules/currencies/components/currency-catalog-modal.tsx), switching its `AccountSearchBox` import to the public `@/modules/accounts` boundary, displaying `<PageLoadingState variant="list" />` while loading, and replacing the eager `ScrollView` `.map(...)` with a virtualized `FlatList` + `React.memo` `CurrencyCatalogRow` + stable `useCallback` handlers.
+   - Added `countActiveCurrencies` in [currencies.repository.ts](../../src/modules/currencies/repositories/currencies.repository.ts) (`SEARCH currencies USING COVERING INDEX currencies_active_sort_index`) and deferred/cancellable [use-active-currency-count.ts](../../src/modules/currencies/hooks/use-active-currency-count.ts); updated [currency-setup-screen.tsx](../../src/modules/currencies/screens/currency-setup-screen.tsx) to consume `useActiveCurrencyCount()` instead of `useCurrencies()` and pass `onCatalogChanged={refreshCurrencyCount}` to `CurrencyCatalogModal`.
+   - Refactored [use-currencies.ts](../../src/modules/currencies/hooks/use-currencies.ts) to defer `listCurrenciesWithUsage()` after paint via `runDeferredSyncQuery` with unmount/replacement cancellation and coalescing, and removed `seedCurrenciesIfEmpty()` from ordinary list refreshes.
+   - Added workspace-generation-gated `ensureCurrenciesSeededForCurrentWorkspace()` in [seed-currencies.service.ts](../../src/modules/currencies/services/seed-currencies.service.ts) and wired [currency-preferences-provider.tsx](../../src/modules/currencies/providers/currency-preferences-provider.tsx) to invoke it on boot and database replacement only. Retained the batched O(1)-statement `listCurrenciesWithUsage` from CUR-F01 and the already lightweight general picker (`CurrencyPickerModal` / `useCurrencyOptions`).
+   - Added durable regression suite [currency-catalog-lifecycle.test.cjs](../../src/modules/currencies/__tests__/currency-catalog-lifecycle.test.cjs) (4/4 passing; 53/53 passing across currency, utility, localization, and seed-defaults suites; `npx tsc --noEmit` exit 0) verifying zero hidden-catalog hooks/reads, `PageLoadingState` + `FlatList` virtualization/callback stability, deferred/cancellable/coalesced `useCurrencies` & `useActiveCurrencyCount`, 1 covering-index `COUNT(*)` query on Setup, and once-per-workspace-generation seed gating. Release-device 60–120fps profiling at 1k–10k ledger rows remains part of native release acceptance. Release notes intentionally skipped per user instruction.
 
 ### CUR-F03 — built-in deletion is undone
 
@@ -283,7 +289,7 @@ Positive boundaries retained: preference upserts roll back together; rate/catalo
 
 1. ~~Protect all stored money denominations (CUR-F01) before allowing further exponent/deletion changes.~~ **[FIXED — December 2, 2026]**
 2. Settle built-in/custom support policies; correct delete/symbol behavior (CUR-F03/F04).
-3. Remove closed/duplicate management work and render-time SQL; use owning public capabilities (CUR-F02/F06).
+3. Remove closed/duplicate management work (`CUR-F02` **[FIXED — December 2, 2026]**) and render-time SQL; use owning public capabilities (`CUR-F06`).
 4. Make refresh/error/invalidation truthful and cancellable (CUR-F05/F07); repair CUR-V01 without weakening assertions.
 5. Complete localized UI/accessibility, source target gaps and provider discipline (CUR-F08–F10); validate §7 and release-device performance.
 

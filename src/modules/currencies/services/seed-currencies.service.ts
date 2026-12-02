@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 import { db, type DbContext } from "@/infrastructure/database/client";
+import { getDatabaseReplacementGeneration } from "@/infrastructure/database/database-replacement";
 import { currencies } from "@/infrastructure/database/schema";
 import {
   CURRENCY_DECIMALS,
@@ -66,4 +67,21 @@ export function seedCurrenciesIfEmpty(context: DbContext = db): void {
   }
 
   refreshActiveCurrencyCatalog(context);
+}
+
+let seededWorkspaceDb: DbContext | null = null;
+let seededWorkspaceGeneration = -1;
+
+/**
+ * Ensures built-in currencies are seeded at most once per active workspace generation
+ * (app boot or database replacement), avoiding repeated catalog scans on UI refreshes.
+ */
+export function ensureCurrenciesSeededForCurrentWorkspace(): void {
+  const generation = getDatabaseReplacementGeneration();
+  if (seededWorkspaceDb === db && seededWorkspaceGeneration === generation) {
+    return;
+  }
+  seedCurrenciesIfEmpty(db);
+  seededWorkspaceDb = db;
+  seededWorkspaceGeneration = generation;
 }

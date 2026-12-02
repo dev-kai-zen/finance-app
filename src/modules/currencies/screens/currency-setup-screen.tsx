@@ -24,7 +24,7 @@ import {
 } from "../constants/currency-preferences.constants";
 import { CurrencyCatalogModal } from "../components/currency-catalog-modal";
 import { CurrencyOptionSheet } from "../components/currency-option-sheet";
-import { useCurrencies } from "../hooks/use-currencies";
+import { useActiveCurrencyCount } from "../hooks/use-active-currency-count";
 import { useCurrencyPreferences } from "../hooks/use-currency-preferences";
 
 type SheetKind = "currency" | "negative" | "format" | null;
@@ -40,7 +40,11 @@ export function CurrencySetupScreen({
   const styles = useThemeStyles(createStyles);
   const { t } = useLocalization();
   const { preferences, updatePreferences } = useCurrencyPreferences();
-  const { currencies } = useCurrencies();
+  const {
+    count: currencyCount,
+    loading: currencyCountLoading,
+    refresh: refreshCurrencyCount,
+  } = useActiveCurrencyCount();
   const [internalHelpVisible, setInternalHelpVisible] = useState(false);
   const [sheet, setSheet] = useState<SheetKind>(null);
   const [catalogVisible, setCatalogVisible] = useState(false);
@@ -141,7 +145,11 @@ export function CurrencySetupScreen({
           icon={<Hash color={theme.colors.primary} size={24} />}
           label={t("currency.catalogRowLabel")}
           onPress={() => setCatalogVisible(true)}
-          value={t("currency.catalogRowValue", { count: currencies.length })}
+          value={
+            currencyCountLoading
+              ? undefined
+              : t("currency.catalogRowValue", { count: currencyCount })
+          }
         />
         <Divider />
         <SettingRow
@@ -186,6 +194,7 @@ export function CurrencySetupScreen({
       />
       <CurrencyCatalogModal
         visible={catalogVisible}
+        onCatalogChanged={refreshCurrencyCount}
         onClose={() => setCatalogVisible(false)}
       />
       <CurrencyOptionSheet

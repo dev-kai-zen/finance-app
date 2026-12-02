@@ -18,7 +18,7 @@ import {
   saveCurrencyPreferences,
   subscribeToCurrencyPreferences,
 } from "../services/currency-preferences.service";
-import { seedCurrenciesIfEmpty } from "../services/seed-currencies.service";
+import { ensureCurrenciesSeededForCurrentWorkspace } from "../services/seed-currencies.service";
 
 interface CurrencyPreferencesContextValue {
   preferences: CurrencyPreferences;
@@ -52,7 +52,7 @@ export function CurrencyPreferencesProvider({ children }: PropsWithChildren) {
 
   useEffect(() => {
     try {
-      seedCurrenciesIfEmpty();
+      ensureCurrenciesSeededForCurrentWorkspace();
     } catch {
       // Database may not be ready during early boot.
     }
@@ -62,7 +62,7 @@ export function CurrencyPreferencesProvider({ children }: PropsWithChildren) {
     () =>
       subscribeToDatabaseReplacement(() => {
         try {
-          seedCurrenciesIfEmpty();
+          ensureCurrenciesSeededForCurrentWorkspace();
         } catch {
           // Database may not be ready during replacement.
         }

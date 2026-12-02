@@ -1,4 +1,4 @@
-import { asc, eq } from "drizzle-orm";
+import { asc, count, eq } from "drizzle-orm";
 import { db, type DbContext } from "@/infrastructure/database/client";
 import { currencies } from "@/infrastructure/database/schema";
 import type { Currency } from "../types/currency.types";
@@ -12,6 +12,16 @@ export function listCurrencies(context: DbContext = db): Currency[] {
     .all();
 
   return rows.map(mapCurrencyRow);
+}
+
+export function countActiveCurrencies(context: DbContext = db): number {
+  const row = context
+    .select({ total: count() })
+    .from(currencies)
+    .where(eq(currencies.isActive, true))
+    .get();
+
+  return Number(row?.total ?? 0);
 }
 
 export function getCurrencyByCode(
