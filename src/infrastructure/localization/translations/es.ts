@@ -1108,6 +1108,9 @@ export const es = {
     usageModalTitle: "Dónde se usa %{code}",
     usageModalIntro: "%{code} aparece en los siguientes lugares:",
     usageModalEmpty: "No se encontraron referencias activas para %{code}.",
+    usageModalLoading: "Comprobando dónde se usa %{code}...",
+    usageModalError:
+      "No se pudieron cargar los detalles de uso de %{code}. Inténtalo de nuevo.",
     usageReasonAccounts: "%{count} cuenta(s)",
     usageReasonGoals: "%{count} meta(s)",
     usageReasonTransactions: "%{count} transacción(es)",

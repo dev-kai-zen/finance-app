@@ -21,11 +21,15 @@ import { PageLoadingState } from "@/components/page-container";
 import { AccountSearchBox } from "@/modules/accounts";
 import type { AppTheme } from "@/constants/theme";
 import { useAppTheme, useThemeStyles } from "@/hooks/use-app-theme";
+import { subscribeToDatabaseReplacement } from "@/infrastructure/database/database-replacement";
 import { useLocalization } from "@/infrastructure/localization";
 import { useCurrencies } from "../hooks/use-currencies";
 import { useCurrencyMutations } from "../hooks/use-currency-mutations";
-import { getCurrencyUsageReasons } from "../services/currency-usage.service";
-import { isCurrencyCodeInUse } from "../services/currency-catalog.service";
+import { useCurrencyUsage } from "../hooks/use-currency-usage";
+import {
+  isCurrencyCodeInUse,
+  isKnownCurrencyCode,
+} from "../services/currency-catalog.service";
 import type { CurrencyListItem } from "../types/currency.types";
 import { formatCurrencyUsageMessage } from "../utils/format-currency-usage-message";
 
@@ -94,14 +98,27 @@ function CurrencyCatalogModalContent({
   const [usageModalCode, setUsageModalCode] = useState<string | null>(null);
   const [helpVisible, setHelpVisible] = useState(false);
   const [isCodeAlreadyUsed, setIsCodeAlreadyUsed] = useState(false);
+  const usage = useCurrencyUsage(usageModalCode);
+
+  const loadedCodeSet = useMemo(
+    () => new Set(currencies.map((c) => c.code.trim().toUpperCase())),
+    [currencies],
+  );
 
   const usageModalMessage = useMemo(() => {
     if (!usageModalCode) return "";
-    const reasons = getCurrencyUsageReasons(usageModalCode);
-    return formatCurrencyUsageMessage(usageModalCode, reasons, (key, params) =>
-      t(key as Parameters<typeof t>[0], params),
+    if (usage.loading) {
+      return t("currency.usageModalLoading", { code: usageModalCode });
+    }
+    if (usage.error) {
+      return t("currency.usageModalError", { code: usageModalCode });
+    }
+    return formatCurrencyUsageMessage(
+      usageModalCode,
+      usage.reasons,
+      (key, params) => t(key as Parameters<typeof t>[0], params),
     );
-  }, [usageModalCode, t]);
+  }, [usageModalCode, usage.loading, usage.error, usage.reasons, t]);
 
   const openUsageDetails = (code: string) => {
     setUsageModalCode(code);
@@ -176,17 +193,37 @@ function CurrencyCatalogModalContent({
     }
 
     const code = editorCode.trim().toUpperCase();
-    if (!code) {
+    if (
+      !code ||
+      !/^[A-Z0-9]{3,8}$/.test(code) ||
+      isKnownCurrencyCode(code, loadedCodeSet)
+    ) {
       setIsCodeAlreadyUsed(false);
       return;
     }
 
-    const timer = setTimeout(() => {
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | null = setTimeout(() => {
+      timer = null;
+      if (cancelled) return;
       setIsCodeAlreadyUsed(isCurrencyCodeInUse(code, currencies));
     }, 300);
 
-    return () => clearTimeout(timer);
-  }, [editorCode, editorMode, currencies]);
+    const cancelLookup = () => {
+      cancelled = true;
+      if (timer !== null) {
+        clearTimeout(timer);
+        timer = null;
+      }
+    };
+
+    const unsubscribe = subscribeToDatabaseReplacement(cancelLookup);
+
+    return () => {
+      unsubscribe();
+      cancelLookup();
+    };
+  }, [editorCode, editorMode, currencies, loadedCodeSet]);
 
   const parseExponent = (raw: string): number | null => {
     const trimmed = raw.trim();
@@ -239,16 +276,18 @@ function CurrencyCatalogModalContent({
   const canEditExponent = !editorLocked;
 
   const trimmedEditorCode = editor?.value.code.trim().toUpperCase() ?? "";
+  const isKnownCodeDuplicate =
+    editor?.mode === "create" &&
+    isKnownCurrencyCode(trimmedEditorCode, loadedCodeSet);
+  const showCodeAlreadyUsedError = isKnownCodeDuplicate || isCodeAlreadyUsed;
 
   const canSave =
     !editorLocked &&
-    !isCodeAlreadyUsed &&
+    !showCodeAlreadyUsedError &&
     Boolean(editor?.value.name.trim()) &&
     Boolean(editor?.value.symbol.trim()) &&
     parseExponent(editor?.value.minorUnitExponent ?? "") !== null &&
-    (editor?.mode === "edit" ||
-      (/^[A-Z0-9]{3,8}$/.test(trimmedEditorCode) &&
-        !isCurrencyCodeInUse(trimmedEditorCode, currencies)));
+    (editor?.mode === "edit" || /^[A-Z0-9]{3,8}$/.test(trimmedEditorCode));
   const canDeleteCurrency =
     editor?.mode === "edit" &&
     Boolean(editor.source?.isCustom) &&
@@ -334,7 +373,7 @@ function CurrencyCatalogModalContent({
                 style={[
                   styles.textInput,
                   !canEditCode && styles.textInputDisabled,
-                  isCodeAlreadyUsed && styles.textInputError,
+                  showCodeAlreadyUsedError && styles.textInputError,
                 ]}
                 value={editor.value.code}
                 onChangeText={(code) =>
@@ -348,7 +387,7 @@ function CurrencyCatalogModalContent({
                   )
                 }
               />
-              {isCodeAlreadyUsed ? (
+              {showCodeAlreadyUsedError ? (
                 <Text style={styles.fieldError}>{t("currency.codeAlreadyInUse")}</Text>
               ) : null}
             </View>
@@ -519,6 +558,7 @@ function CurrencyCatalogModalContent({
       <InfoModal
         message={usageModalMessage}
         title={t("currency.usageModalTitle", { code: usageModalCode ?? "" })}
+        variant={usage.error ? "error" : "info"}
         visible={usageModalCode !== null}
         onClose={() => setUsageModalCode(null)}
       />

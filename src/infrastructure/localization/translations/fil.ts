@@ -1120,6 +1120,9 @@ export const fil = {
     usageModalTitle: "Saan ginagamit ang %{code}",
     usageModalIntro: "Ang %{code} ay nakaugnay sa mga sumusunod:",
     usageModalEmpty: "Walang nakitang aktibong reference para sa %{code}.",
+    usageModalLoading: "Sinusuri kung saan ginagamit ang %{code}...",
+    usageModalError:
+      "Hindi ma-load ang mga detalye ng paggamit para sa %{code}. Pakisubukan muli.",
     usageReasonAccounts: "%{count} account",
     usageReasonGoals: "%{count} goal",
     usageReasonTransactions: "%{count} transaction",

@@ -13,7 +13,7 @@ import {
   getCurrencyPreferences,
   saveCurrencyPreferences,
   saveDefaultCurrencyCode,
-} from "@/modules/currencies/services/currency-preferences.service";
+} from "@/modules/currencies";
 import {
   applyGuidedWorkspaceSimpleDefaults,
   invalidateExperiencePreferencesCache,

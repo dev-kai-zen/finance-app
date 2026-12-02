@@ -64,6 +64,7 @@ function harness(file, dependencies) {
     }).outputText,
     {
       exports,
+      Error,
       setTimeout,
       clearTimeout,
       require(name) {
@@ -143,6 +144,9 @@ test("CUR-F02: closed CurrencyCatalogModal mounts no hooks; open modal shows loa
       useAppTheme: () => stableTheme,
       useThemeStyles: () => styles,
     },
+    "@/infrastructure/database/database-replacement": {
+      subscribeToDatabaseReplacement: () => () => {},
+    },
     "@/infrastructure/localization": {
       useLocalization: () => ({ t: stableT }),
     },
@@ -164,11 +168,17 @@ test("CUR-F02: closed CurrencyCatalogModal mounts no hooks; open modal shows loa
         remove: () => true,
       }),
     },
-    "../services/currency-usage.service": {
-      getCurrencyUsageReasons: () => [],
+    "../hooks/use-currency-usage": {
+      useCurrencyUsage: () => ({
+        reasons: [],
+        loading: false,
+        error: null,
+        refresh: () => {},
+      }),
     },
     "../services/currency-catalog.service": {
       isCurrencyCodeInUse: () => false,
+      isKnownCurrencyCode: () => false,
     },
     "../utils/format-currency-usage-message": {
       formatCurrencyUsageMessage: () => "",
@@ -275,6 +285,9 @@ test("CUR-F03: CurrencyCatalogModal hides Delete for unlocked built-ins and lock
       useAppTheme: () => stableTheme,
       useThemeStyles: () => styles,
     },
+    "@/infrastructure/database/database-replacement": {
+      subscribeToDatabaseReplacement: () => () => {},
+    },
     "@/infrastructure/localization": {
       useLocalization: () => ({ t: stableT }),
     },
@@ -297,11 +310,17 @@ test("CUR-F03: CurrencyCatalogModal hides Delete for unlocked built-ins and lock
         remove: () => true,
       }),
     },
-    "../services/currency-usage.service": {
-      getCurrencyUsageReasons: () => [],
+    "../hooks/use-currency-usage": {
+      useCurrencyUsage: () => ({
+        reasons: [],
+        loading: false,
+        error: null,
+        refresh: () => {},
+      }),
     },
     "../services/currency-catalog.service": {
       isCurrencyCodeInUse: () => false,
+      isKnownCurrencyCode: () => false,
     },
     "../utils/format-currency-usage-message": {
       formatCurrencyUsageMessage: () => "",
@@ -344,6 +363,258 @@ test("CUR-F03: CurrencyCatalogModal hides Delete for unlocked built-ins and lock
   assert.equal(xlkModal.props.onDelete, undefined, "Locked custom currency must not expose Delete");
 
   h.unmount();
+});
+
+test("CUR-F06: typing XTS12345 triggers zero render-time SQL before debounce, cancels on replacement, and keeps authoritative duplicate save check", () => {
+  const timers = new Map();
+  let nextTimerId = 1;
+  const replacementListeners = new Set();
+  const dbLookups = [];
+  let dbDuplicateCode = null;
+  let createCalls = 0;
+
+  const loadedCurrencies = [
+    { code: "PHP", name: "Philippine Peso", symbol: "₱", minorUnitExponent: 2, isUsed: true, isLocked: true, isCustom: false },
+  ];
+  const stableT = (key) => key;
+  const stableClearError = () => {};
+  const stableTheme = { colors: { primary: "#000", textMuted: "#666" } };
+  const styles = new Proxy({}, { get: (_, key) => key });
+  const native = Object.fromEntries(
+    ["FlatList", "Pressable", "ScrollView", "Text", "TextInput", "View"].map((k) => [k, k]),
+  );
+  native.StyleSheet = { create: (v) => v, hairlineWidth: 1 };
+
+  const slots = [];
+  let cursor = 0;
+  let effects = [];
+  const cleanups = [];
+  const same = (a, b) => a && a.length === b.length && a.every((v, i) => Object.is(v, b[i]));
+  const react = {
+    memo: (c) => c,
+    useState(initial) {
+      const i = cursor++;
+      if (!(i in slots)) slots[i] = typeof initial === "function" ? initial() : initial;
+      return [slots[i], (v) => { slots[i] = typeof v === "function" ? v(slots[i]) : v; }];
+    },
+    useRef(initial) { const i = cursor++; return slots[i] ?? (slots[i] = { current: initial }); },
+    useMemo(create, deps) { const i = cursor++; if (!same(slots[i]?.deps, deps)) slots[i] = { deps, value: create() }; return slots[i].value; },
+    useCallback(cb, deps) { return react.useMemo(() => cb, deps); },
+    useEffect(effect, deps) {
+      const i = cursor++;
+      if (!same(slots[i], deps)) {
+        slots[i] = deps;
+        effects.push(() => { cleanups[i]?.(); cleanups[i] = effect(); });
+      }
+    },
+  };
+  const dependencies = {
+    "lucide-react-native": { ChevronRight: "ChevronRight", Plus: "Plus" },
+    "react-native": native,
+    "@/components": {
+      ConfirmModal: "ConfirmModal",
+      FullScreenFormModal: "FullScreenFormModal",
+      InfoModal: "InfoModal",
+      NotificationModal: "NotificationModal",
+      ScreenTitleWithHelp: "ScreenTitleWithHelp",
+    },
+    "@/components/page-container": { PageLoadingState: "PageLoadingState" },
+    "@/modules/accounts": { AccountSearchBox: "AccountSearchBox" },
+    "@/hooks/use-app-theme": { useAppTheme: () => stableTheme, useThemeStyles: () => styles },
+    "@/infrastructure/database/database-replacement": {
+      subscribeToDatabaseReplacement: (fn) => {
+        replacementListeners.add(fn);
+        return () => replacementListeners.delete(fn);
+      },
+    },
+    "@/infrastructure/localization": { useLocalization: () => ({ t: stableT }) },
+    "../hooks/use-currencies": {
+      useCurrencies: () => ({ currencies: loadedCurrencies, loading: false, error: null, refresh: () => {} }),
+    },
+    "../hooks/use-currency-mutations": {
+      useCurrencyMutations: () => ({
+        pending: false,
+        error: null,
+        refreshError: null,
+        clearError: stableClearError,
+        clearRefreshError: stableClearError,
+        create: () => { createCalls += 1; return true; },
+        update: () => true,
+        remove: () => true,
+      }),
+    },
+    "../hooks/use-currency-usage": {
+      useCurrencyUsage: () => ({ reasons: [], loading: false, error: null, refresh: () => {} }),
+    },
+    "../services/currency-catalog.service": {
+      isKnownCurrencyCode: (raw, set) => {
+        const norm = raw.trim().toUpperCase();
+        return Boolean(norm && set?.has(norm));
+      },
+      isCurrencyCodeInUse: (raw) => {
+        const norm = raw.trim().toUpperCase();
+        dbLookups.push(norm);
+        return norm === "PHP" || norm === dbDuplicateCode;
+      },
+    },
+    "../utils/format-currency-usage-message": { formatCurrencyUsageMessage: () => "" },
+  };
+  const modalExports = {};
+  vm.runInNewContext(
+    ts.transpileModule(
+      fs.readFileSync(path.join(__dirname, "../components/currency-catalog-modal.tsx"), "utf8"),
+      { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX } },
+    ).outputText,
+    {
+      exports: modalExports,
+      setTimeout: (fn) => { const id = nextTimerId++; timers.set(id, fn); return id; },
+      clearTimeout: (id) => { timers.delete(id); },
+      require(name) {
+        if (name === "react") return react;
+        if (name === "react/jsx-runtime") return { jsx: (type, props) => ({ type, props }), jsxs: (type, props) => ({ type, props }), Fragment: "Fragment" };
+        if (!(name in dependencies)) throw Error("Unexpected dependency: " + name);
+        return dependencies[name];
+      },
+    },
+  );
+
+  const renderOpen = () => {
+    cursor = 0;
+    const outer = modalExports.CurrencyCatalogModal({ visible: true, onClose: () => {} });
+    const tree = outer.type(outer.props);
+    const pending = effects;
+    effects = [];
+    pending.forEach((run) => run());
+    return tree;
+  };
+
+  const findAllInputs = (node, out = []) => {
+    if (!node || typeof node !== "object") return out;
+    if (node.type === "TextInput") out.push(node);
+    const ch = node.props?.children;
+    for (const c of Array.isArray(ch) ? ch : [ch]) findAllInputs(c, out);
+    return out;
+  };
+
+  // Open Create mode via headerRight Add button
+  let tree = renderOpen();
+  const addBtn = find(tree, "FullScreenFormModal").props.headerRight;
+  addBtn.props.onPress();
+  tree = renderOpen();
+
+  // Type Name, Symbol, and every prefix of XTS12345 — zero SQLite lookups before debounce!
+  const getInputs = (t) => findAllInputs(t);
+  getInputs(tree)[1].props.onChangeText("Test Token");
+  tree = renderOpen();
+  getInputs(tree)[2].props.onChangeText("T$");
+  tree = renderOpen();
+
+  for (const prefix of ["X", "XT", "XTS", "XTS1", "XTS12", "XTS123", "XTS1234", "XTS12345"]) {
+    getInputs(tree)[0].props.onChangeText(prefix);
+    tree = renderOpen();
+  }
+  // Additional edits to Name/Symbol must also trigger zero render-time DB lookups
+  getInputs(tree)[1].props.onChangeText("Test Token v2");
+  tree = renderOpen();
+  assert.equal(dbLookups.length, 0, "Zero SQL lookups may execute during render/typing before debounce");
+  assert.equal(timers.size, 1, "Only one surviving debounce timer should be scheduled");
+
+  // Database replacement cancels pending debounce timer
+  for (const fn of [...replacementListeners]) fn();
+  assert.equal(timers.size, 0, "Database replacement must cancel obsolete code lookup timer");
+  assert.equal(dbLookups.length, 0);
+
+  // Typing a known loaded duplicate ("PHP") disables Save purely in memory with 0 DB lookups/timers
+  getInputs(tree)[0].props.onChangeText("PHP");
+  tree = renderOpen();
+  assert.equal(find(tree, "FullScreenFormModal").props.saveDisabled, true);
+  assert.equal(dbLookups.length, 0);
+  assert.equal(timers.size, 0);
+
+  // Authoritative save still rejects an unlisted DB duplicate even before debounce fires
+  dbDuplicateCode = "XHIDDEN";
+  getInputs(tree)[0].props.onChangeText("XHIDDEN");
+  tree = renderOpen();
+  assert.equal(dbLookups.length, 0, "Still zero lookups before debounce or save");
+  find(tree, "FullScreenFormModal").props.onSave();
+  assert.deepEqual(dbLookups, ["XHIDDEN"], "Save must perform authoritative DB duplicate check");
+  assert.equal(createCalls, 0, "Authoritative duplicate must block createCurrency");
+
+  cleanups.forEach((c) => c?.());
+});
+
+test("CUR-F06: useCurrencyUsage defers queries after paint, cancels on close/unmount, handles errors, and refreshes on replacement", () => {
+  const scheduled = [];
+  let listener = null;
+  let unsubscribed = 0;
+  let calls = [];
+  let shouldThrow = false;
+
+  const runDeferredSyncQuery = (options, query) => {
+    if (!options.hasCachedResult) options.setLoading(true);
+    let cancelled = false;
+    scheduled.push(() => {
+      if (cancelled) return;
+      try {
+        query();
+      } finally {
+        if (!cancelled) options.setLoading(false);
+      }
+    });
+    return () => { cancelled = true; };
+  };
+
+  const h = harness("../hooks/use-currency-usage.ts", {
+    "@/infrastructure/database/database-replacement": {
+      subscribeToDatabaseReplacement: (fn) => {
+        listener = fn;
+        return () => { unsubscribed += 1; listener = null; };
+      },
+    },
+    "@/utils/run-deferred-sync-query": { runDeferredSyncQuery },
+    "../services/currency-usage.service": {
+      getCurrencyUsageReasons: (code) => {
+        calls.push(code);
+        if (shouldThrow) throw new Error("usage read failed");
+        return [{ kind: "budgets", count: 2 }];
+      },
+    },
+  });
+
+  // Closed (null code) runs zero queries
+  let state = h.render((exports) => exports.useCurrencyUsage(null));
+  assert.equal(state.loading, false);
+  assert.equal(calls.length, 0);
+  assert.equal(scheduled.length, 0);
+
+  // Opening for USD defers after paint (zero render-time SQL)
+  state = h.render((exports) => exports.useCurrencyUsage("USD"));
+  assert.equal(calls.length, 0, "Usage query must not run synchronously during render");
+  assert.equal(scheduled.length, 1);
+
+  // Closing before paint cancels pending query
+  state = h.render((exports) => exports.useCurrencyUsage(null));
+  while (scheduled.length) scheduled.shift()();
+  assert.equal(calls.length, 0, "Closing before paint must cancel pending usage query");
+
+  // Reopen for USD and flush -> loads reasons cleanly
+  h.render((exports) => exports.useCurrencyUsage("USD"));
+  while (scheduled.length) scheduled.shift()();
+  state = h.render((exports) => exports.useCurrencyUsage("USD"));
+  assert.equal(state.loading, false);
+  assert.equal(state.error, null);
+  assert.deepEqual(calls, ["USD"]);
+  assert.equal(state.reasons.length, 1);
+
+  // Database replacement with injected failure sets error cleanly without crashing
+  shouldThrow = true;
+  listener();
+  while (scheduled.length) scheduled.shift()();
+  state = h.render((exports) => exports.useCurrencyUsage("USD"));
+  assert.match(state.error ?? "", /usage read failed/);
+
+  h.unmount();
+  assert.equal(unsubscribed >= 1, true);
 });
 
 test("CUR-F02: useCurrencies defers management reads after paint, skips seeding, coalesces replacements, and cancels on unmount", () => {

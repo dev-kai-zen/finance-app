@@ -50,6 +50,28 @@ export function refreshActiveCurrencyCatalog(context: DbContext): void {
   setActiveCurrencySymbols(symbolsMap);
 }
 
+/**
+ * Pure in-memory duplicate check against loaded catalog codes and static built-ins.
+ * Safe to call during render (never queries SQLite).
+ */
+export function isKnownCurrencyCode(
+  rawCode: string,
+  loadedCodeSet?: ReadonlySet<string>,
+): boolean {
+  const normalized = rawCode.trim().toUpperCase();
+  if (!normalized) return false;
+
+  if (loadedCodeSet?.has(normalized)) {
+    return true;
+  }
+
+  return (
+    Object.prototype.hasOwnProperty.call(CURRENCY_NAMES, normalized) ||
+    SUPPORTED_CURRENCY_CODES.includes(normalized) ||
+    Boolean(CURRENCY_NAMES[normalized])
+  );
+}
+
 export function isCurrencyCodeInUse(
   rawCode: string,
   loadedCurrencies: CurrencyListItem[] = [],
@@ -58,21 +80,15 @@ export function isCurrencyCodeInUse(
   const normalized = rawCode.trim().toUpperCase();
   if (!normalized) return false;
 
-  // 1. Check in-memory loaded list (fastest, covers custom currencies)
-  if (loadedCurrencies.some((c) => c.code.trim().toUpperCase() === normalized)) {
-    return true;
-  }
-
-  // 2. Check standard built-in ISO currency definitions
+  // 1. Check in-memory loaded list and standard built-in ISO definitions
   if (
-    Object.prototype.hasOwnProperty.call(CURRENCY_NAMES, normalized) ||
-    SUPPORTED_CURRENCY_CODES.includes(normalized) ||
-    Boolean(CURRENCY_NAMES[normalized])
+    loadedCurrencies.some((c) => c.code.trim().toUpperCase() === normalized) ||
+    isKnownCurrencyCode(normalized)
   ) {
     return true;
   }
 
-  // 3. Check SQLite database (covers inactive, unlisted or custom currencies)
+  // 2. Check SQLite database (covers inactive, unlisted or custom currencies)
   try {
     const existing = getCurrencyByCode(normalized, context);
     if (existing) return true;

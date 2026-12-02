@@ -1,4 +1,4 @@
-import { CurrencyPickerModal } from "@/modules/currencies/components/currency-picker-modal";
+import { CurrencyPickerModal } from "@/modules/currencies";
 
 export function TransactionCurrencyPickerModal({
   visible,

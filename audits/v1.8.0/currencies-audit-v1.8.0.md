@@ -6,9 +6,9 @@
 
 **Working tree:** Clean before investigation. This audit adds only this report.
 
-**Stage:** Remediation in progress (`CUR-F01`–`CUR-F05` fixed and `Q-CUR01`/`Q-CUR05` settled on host SQLite/harness; `CUR-F06`–`CUR-F10`, `CUR-V01`, `Q-CUR02`–`Q-CUR04`, and native acceptance remain open).
+**Stage:** Remediation in progress (`CUR-F01`–`CUR-F06` fixed and `Q-CUR01`/`Q-CUR05` settled on host SQLite/harness; `CUR-F07`–`CUR-F10`, `CUR-V01`, `Q-CUR02`–`Q-CUR04`, and native acceptance remain open).
 
-**Result:** **NOT READY FOR FEATURE SIGN-OFF.** `CUR-F01` (denomination protection), `CUR-F02` (closed-catalog gating, Setup count-only query, deferred/cancellable management reads, seed gating, and catalog `FlatList` virtualization), `CUR-F03` / `Q-CUR01` (permanent built-in currencies), `CUR-F04` / `Q-CUR05` (active custom symbol snapshot), and `CUR-F05` (truthful commit-vs-refresh separation, read error/retry recovery, and preference write rollback + draft preservation) are now fixed at the code level. `CUR-F06`–`CUR-F10`, `Q-CUR02`–`Q-CUR04`, `CUR-V01`, and native acceptance gaps remain open below.
+**Result:** **NOT READY FOR FEATURE SIGN-OFF.** `CUR-F01`–`CUR-F06` (denomination protection, closed-catalog/Setup query bounds & `FlatList`, permanent built-ins, custom symbol display, error/retry recovery & commit-vs-refresh separation, and pure render validation + deferred usage + public module boundaries) are now fixed at the code level. `CUR-F07`–`CUR-F10`, `Q-CUR02`–`Q-CUR04`, `CUR-V01`, and native acceptance gaps remain open below.
 
 This documentation-only audit follows [AUDIT_CHECKLIST.md](../AUDIT_CHECKLIST.md) and [AGENTS.md](../../AGENTS.md), Sections 17–21. No production code, permanent tests, migrations, dependencies, release notes or application versions changed. No commit was created. Each proposed production correction includes the four required pre-change answers; none is represented as implemented.
 
@@ -122,7 +122,7 @@ adb devices -l
 
 ## 5. Prioritized findings and four-question gates
 
-P1 = financial meaning/data safety; P2 = performance, recovery or materially incomplete behavior; P3 = interaction/engineering follow-up. **`CUR-F01`–`CUR-F05` are fixed; `CUR-F06`–`CUR-F10` remain open.** Source risks are not native-reproduced failures.
+P1 = financial meaning/data safety; P2 = performance, recovery or materially incomplete behavior; P3 = interaction/engineering follow-up. **`CUR-F01`–`CUR-F06` are fixed; `CUR-F07`–`CUR-F10` remain open.** Source risks are not native-reproduced failures.
 
 | ID | Priority / evidence | Finding |
 | --- | --- | --- |
@@ -131,7 +131,7 @@ P1 = financial meaning/data safety; P2 = performance, recovery or materially inc
 | CUR-F03 | **P2 [FIXED] — executed services + source callback** | Deleting a built-in currency immediately reseeds it. |
 | CUR-F04 | **P2 [FIXED] — executed services/formatter** | Custom symbols are stored but not used for money formatting. |
 | CUR-F05 | **P2 [FIXED] — executed callback + source paths** | Read/refresh failures lack truthful recovery and can misreport committed writes. |
-| CUR-F06 | **P2 — source-confirmed** | Render-time SQL bypasses code debounce and UI boundaries. |
+| CUR-F06 | **P2 [FIXED] — source-confirmed** | Render-time SQL bypasses code debounce and UI boundaries. |
 | CUR-F07 | **P2 — source-confirmed** | Independent catalog snapshots do not invalidate after ordinary catalog writes. |
 | CUR-F08 | **P2 — source-confirmed** | Shared picker, validation errors and help accessibility retain English copy. |
 | CUR-F09 | **P2/P3 — layout source risk; target size source-confirmed** | Long symbols/header text and large text lack native acceptance; Add target is 40×40. |
@@ -199,12 +199,17 @@ P1 = financial meaning/data safety; P2 = performance, recovery or materially inc
    - Caught preference persistence errors inside [currency-preferences-provider.tsx](../../src/modules/currencies/providers/currency-preferences-provider.tsx) returning `{ ok: true, preferences } | { ok: false, error }` without mutating global context state on rollback or adding error state to the shared context, and updated [currency-setup-screen.tsx](../../src/modules/currencies/screens/currency-setup-screen.tsx) to keep open option sheets/drafts intact on failure and display a recoverable error `NotificationModal` for both sheet confirms and switch toggles.
    - Added durable failure-injection regression suite [currency-error-recovery.test.cjs](../../src/modules/currencies/__tests__/currency-error-recovery.test.cjs) (4/4 passing; 60/60 passing across currency, utility, localization, and seed-defaults suites; `npx tsc --noEmit` exit 0). Native toast/modal/keyboard acceptance remains part of physical-device validation. Release notes intentionally skipped per user instruction.
 
-### CUR-F06 — SQL during render and boundary violations
+### CUR-F06 — P2 [FIXED] — SQL during render and boundary violations
 
 1. **Actual problem:** New-code rendering can synchronously query SQLite on every valid unknown-code change despite the 300ms effect; opening Usage executes five queries during render.
 2. **Cause/path:** [Catalog `canSave`](../../src/modules/currencies/components/currency-catalog-modal.tsx#L209) calls `isCurrencyCodeInUse`, whose fallback queries the repository. [Usage `useMemo`](../../src/modules/currencies/components/currency-catalog-modal.tsx#L69) directly imports/calls a repository. The same component deep-imports Accounts' search box; [Transaction adapter](../../src/modules/transactions/components/transaction-currency-picker-modal.tsx#L1) deep-imports the Currency picker. The usage repository also queries other domains directly, contrary to the required cross-module service ownership.
 3. **Smallest reasonable fix:** Keep render validation pure using a loaded set plus debounced lookup state; retain authoritative duplicate validation on save. Fetch usage through a feature hook after paint. Use existing public Accounts/Currencies exports and owning-domain services for reference capabilities. Avoid relocating shared components or rewriting unrelated repositories.
 4. **Regression proof:** Instrument SQLite and type `XTS12345`: zero render-time/keystroke queries before debounce; cancel obsolete lookups on close/replacement; save still rejects an actual duplicate. Usage loads with an interactive shell/error path. Verify touched imports and typecheck public consumers.
+5. **Resolution (FIXED — December 2, 2026):**
+   - Added pure in-memory `isKnownCurrencyCode(rawCode, loadedCodeSet)` in [currency-catalog.service.ts](../../src/modules/currencies/services/currency-catalog.service.ts), removed `isCurrencyCodeInUse` from render-time `canSave` in [currency-catalog-modal.tsx](../../src/modules/currencies/components/currency-catalog-modal.tsx), wired `loadedCodeSet` + 300ms debounced lookup with `subscribeToDatabaseReplacement` + unmount cancellation, and retained authoritative duplicate validation on save.
+   - Created deferred, cancellable [use-currency-usage.ts](../../src/modules/currencies/hooks/use-currency-usage.ts) (via `runDeferredSyncQuery` + `subscribeToDatabaseReplacement` + `try/catch`) and replaced render-time `useMemo(() => getCurrencyUsageReasons(...))` in [currency-catalog-modal.tsx](../../src/modules/currencies/components/currency-catalog-modal.tsx) with loading and error states (tri-locale `usageModalLoading`/`usageModalError` in `en.ts`, `fil.ts`, `es.ts`).
+   - Eliminated all remaining cross-module deep imports into `@/modules/currencies/` by updating [transaction-currency-picker-modal.tsx](../../src/modules/transactions/components/transaction-currency-picker-modal.tsx) and [workspace.service.ts](../../src/modules/onboarding/services/workspace.service.ts) to import from public `@/modules/currencies` (complementing the public `@/modules/accounts` and owning-domain usage service fixes from `CUR-F01`/`CUR-F02`).
+   - Added durable regressions in [currency-catalog-lifecycle.test.cjs](../../src/modules/currencies/__tests__/currency-catalog-lifecycle.test.cjs) (62/62 passing across currency, utility, localization, and seed-defaults suites; `npx tsc --noEmit` exit 0; zero deep `@/modules/currencies/` imports found across `src/`) verifying zero render-time SQL while typing `XTS12345`, replacement cancellation, authoritative duplicate save rejection, and deferred/cancellable/error-safe `useCurrencyUsage`. Release notes intentionally skipped per user instruction.
 
 ### CUR-F07 — snapshots stay stale after catalog writes
 
@@ -304,7 +309,7 @@ Positive boundaries retained: preference upserts roll back together; rate/catalo
 
 1. ~~Protect all stored money denominations (CUR-F01) before allowing further exponent/deletion changes.~~ **[FIXED — December 2, 2026]**
 2. ~~Settle built-in/custom support policies; correct delete (`CUR-F03` / `Q-CUR01`) and symbol behavior (`CUR-F04` / `Q-CUR05`).~~ **[FIXED — December 2, 2026]**
-3. Remove closed/duplicate management work (`CUR-F02` **[FIXED — December 2, 2026]**) and render-time SQL; use owning public capabilities (`CUR-F06`).
+3. ~~Remove closed/duplicate management work (`CUR-F02`) and render-time SQL; use owning public capabilities (`CUR-F06`).~~ **[FIXED — December 2, 2026]**
 4. Make refresh/error (`CUR-F05` **[FIXED — December 2, 2026]**) and invalidation (`CUR-F07`) truthful and cancellable; repair `CUR-V01` without weakening assertions.
 5. Complete localized UI/accessibility, source target gaps and provider discipline (CUR-F08–F10); validate §7 and release-device performance.
 

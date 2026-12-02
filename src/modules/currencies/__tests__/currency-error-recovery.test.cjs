@@ -520,11 +520,19 @@ test("CUR-F05: CurrencyCatalogModal and CurrencyPickerModal show Retry on initia
     "@/components/page-container": { PageLoadingState: "PageLoadingState" },
     "@/modules/accounts": { AccountSearchBox: "AccountSearchBox" },
     "@/hooks/use-app-theme": { useAppTheme: () => ({ colors: { primary: "#000", textMuted: "#666" } }), useThemeStyles: () => styles },
+    "@/infrastructure/database/database-replacement": {
+      subscribeToDatabaseReplacement: () => () => {},
+    },
     "@/infrastructure/localization": { useLocalization: () => ({ t: (k) => k }) },
     "../hooks/use-currencies": { useCurrencies: () => catalogState },
     "../hooks/use-currency-mutations": { useCurrencyMutations: () => catalogMutations },
-    "../services/currency-usage.service": { getCurrencyUsageReasons: () => [] },
-    "../services/currency-catalog.service": { isCurrencyCodeInUse: () => false },
+    "../hooks/use-currency-usage": {
+      useCurrencyUsage: () => ({ reasons: [], loading: false, error: null, refresh: () => {} }),
+    },
+    "../services/currency-catalog.service": {
+      isCurrencyCodeInUse: () => false,
+      isKnownCurrencyCode: () => false,
+    },
     "../utils/format-currency-usage-message": { formatCurrencyUsageMessage: () => "" },
   });
 

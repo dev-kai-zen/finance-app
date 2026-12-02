@@ -1092,6 +1092,8 @@ export const en = {
     usageModalTitle: "Where %{code} is used",
     usageModalIntro: "%{code} is referenced in the following places:",
     usageModalEmpty: "No active references were found for %{code}.",
+    usageModalLoading: "Checking where %{code} is used...",
+    usageModalError: "Could not load usage details for %{code}. Please try again.",
     usageReasonAccounts: "%{count} account(s)",
     usageReasonGoals: "%{count} goal(s)",
     usageReasonTransactions: "%{count} transaction(s)",
