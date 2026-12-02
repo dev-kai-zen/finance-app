@@ -36,7 +36,8 @@ export {
   getCurrencyUsageReasons,
   isCurrencyInUse,
   isCurrencyReferencedInLedger,
-} from "./repositories/currency-usage.repository";
+  listReferencedCurrencyCodes,
+} from "./services/currency-usage.service";
 export { deleteExchangeRatesForCurrency } from "./repositories/exchange-rates.repository";
 export { useCurrencies } from "./hooks/use-currencies";
 export { CurrencyCatalogModal } from "./components/currency-catalog-modal";

@@ -76,3 +76,11 @@ export const searchGoals = deferFunction(
 ) as typeof import("./services/search-goals.service").searchGoals;
 
 export type { GoalSearchResult } from "./services/search-goals.service";
+
+export const countGoalsByCurrencyCode = deferFunction(
+  () => require("./services/currency-usage.service").countGoalsByCurrencyCode,
+) as typeof import("./services/currency-usage.service").countGoalsByCurrencyCode;
+
+export const getGoalCurrencyCodes = deferFunction(
+  () => require("./services/currency-usage.service").getGoalCurrencyCodes,
+) as typeof import("./services/currency-usage.service").getGoalCurrencyCodes;

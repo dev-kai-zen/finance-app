@@ -1,5 +1,6 @@
 import {
   asc,
+  count,
   desc,
   eq,
   isNull,
@@ -315,4 +316,32 @@ export function findSearchSubscriptionRows(
     status: row.status as SubscriptionStatus,
     billingCycle: row.billingCycle as SubscriptionItem["billingCycle"],
   }));
+}
+
+export function countSubscriptionsByCurrencyCode(
+  currencyCode: string,
+  context: DbContext = db,
+): number {
+  const normalized = currencyCode.trim().toUpperCase();
+  const row = context
+    .select({ total: count() })
+    .from(subscriptions)
+    .where(eq(subscriptions.currencyCode, normalized))
+    .get();
+  return Number(row?.total ?? 0);
+}
+
+export function listSubscriptionCurrencyCodes(
+  context: DbContext = db,
+): Set<string> {
+  const rows = context
+    .selectDistinct({ code: subscriptions.currencyCode })
+    .from(subscriptions)
+    .all();
+  const codes = new Set<string>();
+  for (const row of rows) {
+    const normalized = row.code.trim().toUpperCase();
+    if (normalized) codes.add(normalized);
+  }
+  return codes;
 }

@@ -1,6 +1,7 @@
 import {
   and,
   asc,
+  count,
   desc,
   eq,
   gte,
@@ -583,5 +584,33 @@ export function findSearchScheduledTransactionRows(
     )
     .limit(limit)
     .all();
+}
+
+export function countScheduledTransactionsByCurrencyCode(
+  currencyCode: string,
+  context: DbContext = db,
+): number {
+  const normalized = currencyCode.trim().toUpperCase();
+  const row = context
+    .select({ total: count() })
+    .from(transactionSchedules)
+    .where(eq(transactionSchedules.currencyCode, normalized))
+    .get();
+  return Number(row?.total ?? 0);
+}
+
+export function listScheduledTransactionCurrencyCodes(
+  context: DbContext = db,
+): Set<string> {
+  const rows = context
+    .selectDistinct({ code: transactionSchedules.currencyCode })
+    .from(transactionSchedules)
+    .all();
+  const codes = new Set<string>();
+  for (const row of rows) {
+    const normalized = row.code.trim().toUpperCase();
+    if (normalized) codes.add(normalized);
+  }
+  return codes;
 }
 

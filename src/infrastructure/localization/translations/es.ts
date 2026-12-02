@@ -1111,6 +1111,10 @@ export const es = {
     usageReasonAccounts: "%{count} cuenta(s)",
     usageReasonGoals: "%{count} meta(s)",
     usageReasonTransactions: "%{count} transacción(es)",
+    usageReasonBudgets: "%{count} presupuesto(s)",
+    usageReasonSubscriptions: "%{count} suscripción(es)",
+    usageReasonTransactionPresets: "%{count} ajuste(s) rápido(s)",
+    usageReasonScheduledTransactions: "%{count} transacción(es) programada(s)",
     usageReasonExchangeRates: "Ajustes de tipos de cambio (%{count})",
     usageReasonDefault:
       "Tu moneda predeterminada para totales y cuentas nuevas",

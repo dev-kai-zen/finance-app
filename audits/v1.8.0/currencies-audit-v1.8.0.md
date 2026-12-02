@@ -6,9 +6,9 @@
 
 **Working tree:** Clean before investigation. This audit adds only this report.
 
-**Stage:** Investigation and host validation complete; findings await review and remediation.
+**Stage:** Remediation in progress (`CUR-F01` fixed and verified on host SQLite; `CUR-F02`–`CUR-F10`, `CUR-V01`, `Q-CUR01`–`Q-CUR05`, and native acceptance remain open).
 
-**Result:** **NOT READY FOR FEATURE SIGN-OFF.** A reproduced denomination-protection defect can change the meaning of existing budget/subscription amounts. Catalog loading also performs thousands of synchronous reads. Other confirmed behavior, source risks, policy questions, test-harness failures and native acceptance gaps are distinguished below.
+**Result:** **NOT READY FOR FEATURE SIGN-OFF.** `CUR-F01` (denomination protection across budgets, subscriptions, presets, and schedules) is now fixed at the code level. `CUR-F02`–`CUR-F10`, policy questions, `CUR-V01`, and native acceptance gaps remain open below.
 
 This documentation-only audit follows [AUDIT_CHECKLIST.md](../AUDIT_CHECKLIST.md) and [AGENTS.md](../../AGENTS.md), Sections 17–21. No production code, permanent tests, migrations, dependencies, release notes or application versions changed. No commit was created. Each proposed production correction includes the four required pre-change answers; none is represented as implemented.
 
@@ -122,11 +122,11 @@ adb devices -l
 
 ## 5. Prioritized findings and four-question gates
 
-P1 = financial meaning/data safety; P2 = performance, recovery or materially incomplete behavior; P3 = interaction/engineering follow-up. **All findings below remain open.** Source risks are not native-reproduced failures.
+P1 = financial meaning/data safety; P2 = performance, recovery or materially incomplete behavior; P3 = interaction/engineering follow-up. **`CUR-F01` is fixed; `CUR-F02`–`CUR-F10` remain open.** Source risks are not native-reproduced failures.
 
 | ID | Priority / evidence | Finding |
 | --- | --- | --- |
-| CUR-F01 | **P1 — executed services + migrated SQLite** | Usage protection misses stored budget/subscription/preset denominations. |
+| CUR-F01 | **P1 [FIXED] — executed services + migrated SQLite** | Usage protection misses stored budget/subscription/preset denominations. |
 | CUR-F02 | **P2 — executed query counts + source path** | Closed catalog and Setup duplicate 1,533-query refreshes. |
 | CUR-F03 | **P2 — executed services + source callback** | Deleting a built-in currency immediately reseeds it. |
 | CUR-F04 | **P2 — executed services/formatter** | Custom symbols are stored but not used for money formatting. |
@@ -137,12 +137,18 @@ P1 = financial meaning/data safety; P2 = performance, recovery or materially inc
 | CUR-F09 | **P2/P3 — layout source risk; target size source-confirmed** | Long symbols/header text and large text lack native acceptance; Add target is 40×40. |
 | CUR-F10 | **P3 — source-confirmed engineering risk** | Global formatting provider combines state/dispatch and mutates global formatting during render. |
 
-### CUR-F01 — incomplete denomination protection
+### CUR-F01 — P1 [FIXED] — incomplete denomination protection
 
 1. **Actual problem:** Probes A/B change decimal interpretation of existing money without changing the stored amount; deletion can leave a custom currency reference without its metadata. A budget is a normal reachable case even with no accounts in that currency.
 2. **Cause/path:** [updateCurrency](../../src/modules/currencies/services/update-currency.service.ts#L20) and [deleteCurrency](../../src/modules/currencies/services/delete-currency.service.ts#L16) depend on [isCurrencyReferencedInLedger](../../src/modules/currencies/repositories/currency-usage.repository.ts#L65). Its reasons query checks accounts, goals, transactions, rate rows and default settings only. Category budgets, subscriptions and transaction presets are absent. Schedule amounts currently inherit their account currency, so omission of schedules is not separately asserted as a reachable corruption path.
 3. **Smallest reasonable fix:** Add missing durable-money reference checks through owning features' public services, and use the same complete result for edit/delete and usage explanations. Preserve archived/trashed references needed for recovery. Do not rescale saved amounts, broaden catalog identity changes, or build a second ledger. A new focused public service is justified only where an owning feature lacks the necessary capability.
 4. **Regression proof:** Actual create/edit/delete service tests against migrated SQLite for each reference independently: budget and monthly targets after a default change, unlinked/archived subscription, preset typed in another currency, original transaction currency, account/goal/default, archived account and trashed transaction. Assert unchanged exponent and amounts on rejection; genuinely unused custom currency deletion must still succeed atomically with rate cleanup.
+5. **Resolution (FIXED — December 2, 2026):**
+   - Added focused public single-code (`count*ByCurrencyCode`) and batched (`get*CurrencyCodes` via `SELECT DISTINCT`) reference services in each owning module (`@/modules/accounts`, `@/modules/goals`, `@/modules/transactions` for transactions + presets, `@/modules/budgets`, `@/modules/subscriptions`, and `@/modules/scheduled-transactions`), exported via `deferFunction` through each module's `index.ts`.
+   - Scoped [currency-usage.repository.ts](../../src/modules/currencies/repositories/currency-usage.repository.ts) strictly to currencies-owned tables (`exchange_rates` and `settings.default_currency`) and centralized all cross-domain protection, usage explanations, and batched lookups in [currency-usage.service.ts](../../src/modules/currencies/services/currency-usage.service.ts).
+   - Updated [updateCurrency](../../src/modules/currencies/services/update-currency.service.ts) and [deleteCurrency](../../src/modules/currencies/services/delete-currency.service.ts) to run the existence + complete durable-money reference check atomically inside `context.transaction(...)`, and updated [listCurrenciesWithUsage](../../src/modules/currencies/services/list-currencies-with-usage.service.ts) to use `listReferencedCurrencyCodes(context)` once (reducing catalog listing from `1 + 10C` / 1,531 SELECTs to `<= 12` batched O(1)-statement SELECTs while keeping exact parity).
+   - Extended `CurrencyUsageReasonKind` in [currency.types.ts](../../src/modules/currencies/types/currency.types.ts), updated [formatCurrencyUsageMessage](../../src/modules/currencies/utils/format-currency-usage-message.ts), switched [currency-catalog-modal.tsx](../../src/modules/currencies/components/currency-catalog-modal.tsx) to import `getCurrencyUsageReasons` from `currency-usage.service.ts`, and added matching translations in `en.ts`, `fil.ts`, and `es.ts`.
+   - Added durable migrated-SQLite regression suite [currency-denomination-protection.test.cjs](../../src/modules/currencies/__tests__/currency-denomination-protection.test.cjs) (7/7 passing; 71/71 passing across currency, utility, localization, subscription, and transaction form-integrity suites; `npx tsc --noEmit` exit 0) covering budgets + monthly targets after default switch (including disabled budgets), unlinked + archived subscriptions, active + soft-deleted presets, archived schedules, trashed transactions, archived accounts, goals, default currency, unused custom currency edit/delete + rate cleanup, tri-locale usage messages, and batched SQL statement bounds/parity. Release notes intentionally skipped per user instruction.
 
 ### CUR-F02 — duplicate synchronous management reads
 
@@ -275,7 +281,7 @@ Positive boundaries retained: preference upserts roll back together; rate/catalo
 
 ## 9. Remediation order and sign-off
 
-1. Protect all stored money denominations (CUR-F01) before allowing further exponent/deletion changes.
+1. ~~Protect all stored money denominations (CUR-F01) before allowing further exponent/deletion changes.~~ **[FIXED — December 2, 2026]**
 2. Settle built-in/custom support policies; correct delete/symbol behavior (CUR-F03/F04).
 3. Remove closed/duplicate management work and render-time SQL; use owning public capabilities (CUR-F02/F06).
 4. Make refresh/error/invalidation truthful and cancellable (CUR-F05/F07); repair CUR-V01 without weakening assertions.

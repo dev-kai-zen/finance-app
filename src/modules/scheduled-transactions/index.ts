@@ -174,3 +174,15 @@ export const searchScheduledTransactions = deferFunction(
 
 export type { ScheduledTransactionSearchResult } from "./services/search-scheduled-transactions.service";
 
+export const countScheduledTransactionsByCurrencyCode = deferFunction(
+  () =>
+    require("./services/currency-usage.service")
+      .countScheduledTransactionsByCurrencyCode,
+) as typeof import("./services/currency-usage.service").countScheduledTransactionsByCurrencyCode;
+
+export const getScheduledTransactionCurrencyCodes = deferFunction(
+  () =>
+    require("./services/currency-usage.service")
+      .getScheduledTransactionCurrencyCodes,
+) as typeof import("./services/currency-usage.service").getScheduledTransactionCurrencyCodes;
+

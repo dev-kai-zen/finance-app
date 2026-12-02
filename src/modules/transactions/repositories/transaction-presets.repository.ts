@@ -1,4 +1,4 @@
-import { asc, desc, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { asc, count, desc, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { db, type DbContext } from "@/infrastructure/database/client";
 import { transactionPresets } from "@/infrastructure/database/schema";
 import type {
@@ -260,4 +260,32 @@ export function getPocketIdsWithPresets(
     if (row.toPocketId) set.add(row.toPocketId);
   }
   return set;
+}
+
+export function countTransactionPresetsByCurrencyCode(
+  currencyCode: string,
+  context: DbContext = db,
+): number {
+  const normalized = currencyCode.trim().toUpperCase();
+  const row = context
+    .select({ total: count() })
+    .from(transactionPresets)
+    .where(eq(transactionPresets.currencyCode, normalized))
+    .get();
+  return Number(row?.total ?? 0);
+}
+
+export function listTransactionPresetCurrencyCodes(
+  context: DbContext = db,
+): Set<string> {
+  const rows = context
+    .selectDistinct({ code: transactionPresets.currencyCode })
+    .from(transactionPresets)
+    .all();
+  const codes = new Set<string>();
+  for (const row of rows) {
+    const normalized = row.code.trim().toUpperCase();
+    if (normalized) codes.add(normalized);
+  }
+  return codes;
 }

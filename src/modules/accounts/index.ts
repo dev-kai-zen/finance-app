@@ -222,3 +222,12 @@ export type {
   AccountSearchResult,
   PocketSearchResult,
 } from "./services/search-accounts.service";
+
+export const countAccountsByCurrencyCode = deferFunction(
+  () =>
+    require("./services/currency-usage.service").countAccountsByCurrencyCode,
+) as typeof import("./services/currency-usage.service").countAccountsByCurrencyCode;
+
+export const getAccountCurrencyCodes = deferFunction(
+  () => require("./services/currency-usage.service").getAccountCurrencyCodes,
+) as typeof import("./services/currency-usage.service").getAccountCurrencyCodes;

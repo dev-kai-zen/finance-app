@@ -69,3 +69,14 @@ export const searchSubscriptions = deferFunction(
 ) as typeof import("./services/search-subscriptions.service").searchSubscriptions;
 
 export type { SubscriptionSearchResult } from "./services/search-subscriptions.service";
+
+export const countSubscriptionsByCurrencyCode = deferFunction(
+  () =>
+    require("./services/currency-usage.service")
+      .countSubscriptionsByCurrencyCode,
+) as typeof import("./services/currency-usage.service").countSubscriptionsByCurrencyCode;
+
+export const getSubscriptionCurrencyCodes = deferFunction(
+  () =>
+    require("./services/currency-usage.service").getSubscriptionCurrencyCodes,
+) as typeof import("./services/currency-usage.service").getSubscriptionCurrencyCodes;

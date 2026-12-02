@@ -1,4 +1,4 @@
-import { asc, desc, eq, sql } from "drizzle-orm";
+import { asc, count, desc, eq, sql } from "drizzle-orm";
 import { db, type DbContext } from "@/infrastructure/database/client";
 import {
   goalAccounts,
@@ -245,4 +245,30 @@ export function findSearchGoalRows(
     .orderBy(asc(goals.sortOrder), desc(goals.createdAt), asc(goals.id))
     .limit(limit)
     .all();
+}
+
+export function countGoalsByCurrencyCode(
+  currencyCode: string,
+  context: DbContext = db,
+): number {
+  const normalized = currencyCode.trim().toUpperCase();
+  const row = context
+    .select({ total: count() })
+    .from(goals)
+    .where(eq(goals.currencyCode, normalized))
+    .get();
+  return Number(row?.total ?? 0);
+}
+
+export function listGoalCurrencyCodes(context: DbContext = db): Set<string> {
+  const rows = context
+    .selectDistinct({ code: goals.currencyCode })
+    .from(goals)
+    .all();
+  const codes = new Set<string>();
+  for (const row of rows) {
+    const normalized = row.code.trim().toUpperCase();
+    if (normalized) codes.add(normalized);
+  }
+  return codes;
 }

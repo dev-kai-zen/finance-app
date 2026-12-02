@@ -403,3 +403,26 @@ export const rebindTransactionBackupAttachments = deferFunction(
 export const getTransactionBackupAttachmentUri = deferFunction(
   () => require("./services/backup-attachments.service").getTransactionBackupAttachmentUri,
 ) as typeof import("./services/backup-attachments.service").getTransactionBackupAttachmentUri;
+
+export const countTransactionsByCurrencyCode = deferFunction(
+  () =>
+    require("./services/currency-usage.service")
+      .countTransactionsByCurrencyCode,
+) as typeof import("./services/currency-usage.service").countTransactionsByCurrencyCode;
+
+export const getTransactionCurrencyCodes = deferFunction(
+  () =>
+    require("./services/currency-usage.service").getTransactionCurrencyCodes,
+) as typeof import("./services/currency-usage.service").getTransactionCurrencyCodes;
+
+export const countTransactionPresetsByCurrencyCode = deferFunction(
+  () =>
+    require("./services/currency-usage.service")
+      .countTransactionPresetsByCurrencyCode,
+) as typeof import("./services/currency-usage.service").countTransactionPresetsByCurrencyCode;
+
+export const getTransactionPresetCurrencyCodes = deferFunction(
+  () =>
+    require("./services/currency-usage.service")
+      .getTransactionPresetCurrencyCodes,
+) as typeof import("./services/currency-usage.service").getTransactionPresetCurrencyCodes;

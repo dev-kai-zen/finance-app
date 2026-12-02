@@ -1,4 +1,4 @@
-import { asc, eq, sql } from "drizzle-orm";
+import { asc, count, eq, sql } from "drizzle-orm";
 import { db, type DbContext } from "@/infrastructure/database/client";
 import {
   accounts,
@@ -83,4 +83,30 @@ export function reassignAccountsType(fromAccountTypeId: string, toAccountTypeId:
 /** SQLite supplies random IDs without an additional platform dependency. */
 export function newAccountRecordId(context: DbContext = db): string {
   return context.get<{ id: string }>(sql`SELECT lower(hex(randomblob(16))) AS id`)!.id;
+}
+
+export function countAccountsByCurrencyCode(
+  currencyCode: string,
+  context: DbContext = db,
+): number {
+  const normalized = currencyCode.trim().toUpperCase();
+  const row = context
+    .select({ total: count() })
+    .from(accounts)
+    .where(eq(accounts.currencyCode, normalized))
+    .get();
+  return Number(row?.total ?? 0);
+}
+
+export function listAccountCurrencyCodes(context: DbContext = db): Set<string> {
+  const rows = context
+    .selectDistinct({ code: accounts.currencyCode })
+    .from(accounts)
+    .all();
+  const codes = new Set<string>();
+  for (const row of rows) {
+    const normalized = row.code.trim().toUpperCase();
+    if (normalized) codes.add(normalized);
+  }
+  return codes;
 }

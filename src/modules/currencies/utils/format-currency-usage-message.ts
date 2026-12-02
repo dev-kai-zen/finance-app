@@ -24,6 +24,18 @@ export function formatCurrencyUsageMessage(
         return t("currency.usageReasonGoals", { count: reason.count });
       case "transactions":
         return t("currency.usageReasonTransactions", { count: reason.count });
+      case "budgets":
+        return t("currency.usageReasonBudgets", { count: reason.count });
+      case "subscriptions":
+        return t("currency.usageReasonSubscriptions", { count: reason.count });
+      case "transaction_presets":
+        return t("currency.usageReasonTransactionPresets", {
+          count: reason.count,
+        });
+      case "scheduled_transactions":
+        return t("currency.usageReasonScheduledTransactions", {
+          count: reason.count,
+        });
       case "default_currency":
         return t("currency.usageReasonDefault");
       default:

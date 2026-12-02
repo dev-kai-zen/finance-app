@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, count, eq, inArray, sql } from "drizzle-orm";
 import { db, type DbContext } from "@/infrastructure/database/client";
 import { getCurrencyPreferences } from "@/modules/currencies";
 import {
@@ -307,4 +307,30 @@ export function findSearchBudgetRows(
     .orderBy(asc(categories.name), asc(categoryBudgets.id))
     .limit(limit)
     .all();
+}
+
+export function countBudgetsByCurrencyCode(
+  currencyCode: string,
+  context: DbContext = db,
+): number {
+  const normalized = currencyCode.trim().toUpperCase();
+  const row = context
+    .select({ total: count() })
+    .from(categoryBudgets)
+    .where(eq(categoryBudgets.currencyCode, normalized))
+    .get();
+  return Number(row?.total ?? 0);
+}
+
+export function listBudgetCurrencyCodes(context: DbContext = db): Set<string> {
+  const rows = context
+    .selectDistinct({ code: categoryBudgets.currencyCode })
+    .from(categoryBudgets)
+    .all();
+  const codes = new Set<string>();
+  for (const row of rows) {
+    const normalized = row.code.trim().toUpperCase();
+    if (normalized) codes.add(normalized);
+  }
+  return codes;
 }

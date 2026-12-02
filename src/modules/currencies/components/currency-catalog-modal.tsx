@@ -22,7 +22,7 @@ import { useAppTheme, useThemeStyles } from "@/hooks/use-app-theme";
 import { useLocalization } from "@/infrastructure/localization";
 import { useCurrencies } from "../hooks/use-currencies";
 import { useCurrencyMutations } from "../hooks/use-currency-mutations";
-import { getCurrencyUsageReasons } from "../repositories/currency-usage.repository";
+import { getCurrencyUsageReasons } from "../services/currency-usage.service";
 import { isCurrencyCodeInUse } from "../services/currency-catalog.service";
 import type { CurrencyListItem } from "../types/currency.types";
 import { formatCurrencyUsageMessage } from "../utils/format-currency-usage-message";

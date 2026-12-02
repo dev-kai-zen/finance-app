@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, lte, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, lte, ne, or, sql, type SQL } from "drizzle-orm";
 import { db, type DbContext } from "@/infrastructure/database/client";
 
 export type { DbContext };
@@ -2252,4 +2252,32 @@ export function findSearchTransactionsRows(
     .orderBy(desc(transactions.occurredAt))
     .limit(limit)
     .all();
+}
+
+export function countTransactionsByCurrencyCode(
+  currencyCode: string,
+  context: DbContext = db,
+): number {
+  const normalized = currencyCode.trim().toUpperCase();
+  const row = context
+    .select({ total: count() })
+    .from(transactions)
+    .where(eq(transactions.currencyCode, normalized))
+    .get();
+  return Number(row?.total ?? 0);
+}
+
+export function listTransactionCurrencyCodes(
+  context: DbContext = db,
+): Set<string> {
+  const rows = context
+    .selectDistinct({ code: transactions.currencyCode })
+    .from(transactions)
+    .all();
+  const codes = new Set<string>();
+  for (const row of rows) {
+    const normalized = row.code.trim().toUpperCase();
+    if (normalized) codes.add(normalized);
+  }
+  return codes;
 }

@@ -111,3 +111,11 @@ export type {
   BudgetLiveSnapshotInput,
   CheckBudgetExceededInput,
 } from "./services/check-budget-exceeded.service";
+
+export const countBudgetsByCurrencyCode = deferFunction(
+  () => require("./services/currency-usage.service").countBudgetsByCurrencyCode,
+) as typeof import("./services/currency-usage.service").countBudgetsByCurrencyCode;
+
+export const getBudgetCurrencyCodes = deferFunction(
+  () => require("./services/currency-usage.service").getBudgetCurrencyCodes,
+) as typeof import("./services/currency-usage.service").getBudgetCurrencyCodes;

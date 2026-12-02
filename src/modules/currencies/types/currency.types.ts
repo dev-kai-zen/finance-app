@@ -11,9 +11,9 @@ export interface Currency {
 }
 
 export interface CurrencyListItem extends Currency {
-  /** Shown when referenced by accounts, goals, or default currency (not conversion rates alone). */
+  /** Shown when referenced by durable financial records or default currency (not conversion rates alone). */
   isUsed: boolean;
-  /** Locks edit/delete when referenced by accounts, goals, or default currency. */
+  /** Locks edit/delete when referenced by durable financial records or default currency. */
   isLocked: boolean;
 }
 
@@ -21,6 +21,10 @@ export type CurrencyUsageReasonKind =
   | "accounts"
   | "goals"
   | "transactions"
+  | "budgets"
+  | "subscriptions"
+  | "transaction_presets"
+  | "scheduled_transactions"
   | "exchange_rates"
   | "default_currency";
 
