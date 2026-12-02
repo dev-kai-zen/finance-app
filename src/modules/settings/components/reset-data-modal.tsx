@@ -257,11 +257,14 @@ function createStyles(theme: AppTheme) {
     },
     actions: {
       flexDirection: "row",
+      flexWrap: "wrap",
       gap: theme.spacing.sm,
       marginTop: theme.spacing.xl,
     },
     action: {
-      flex: 1,
+      flexBasis: 132,
+      flexGrow: 1,
+      minHeight: 44,
     },
   });
 }

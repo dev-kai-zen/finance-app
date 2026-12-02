@@ -1,7 +1,9 @@
 import React from "react";
 import {
+  Keyboard,
   Modal,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -29,7 +31,12 @@ interface KaiChatSettingsModalProps {
   onOpenKnowledge?: () => void;
 }
 
-export function KaiChatSettingsModal({
+export function KaiChatSettingsModal(props: KaiChatSettingsModalProps) {
+  if (!props.visible) return null;
+  return <KaiChatSettingsModalContent {...props} />;
+}
+
+function KaiChatSettingsModalContent({
   visible,
   onClose,
   mode,
@@ -41,10 +48,15 @@ export function KaiChatSettingsModal({
   const styles = useThemeStyles(createStyles);
   const { t } = useLocalization();
 
+  const handleClose = () => {
+    Keyboard.dismiss();
+    onClose();
+  };
+
   return (
     <Modal
       animationType="fade"
-      onRequestClose={onClose}
+      onRequestClose={handleClose}
       transparent
       visible={visible}
     >
@@ -52,7 +64,7 @@ export function KaiChatSettingsModal({
         <Pressable
           accessibilityLabel={t("chatWithKai.cancel")}
           accessibilityRole="button"
-          onPress={onClose}
+          onPress={handleClose}
           style={styles.backdropPressable}
         />
         <View
@@ -67,7 +79,7 @@ export function KaiChatSettingsModal({
               <View style={styles.headerIcon}>
                 <SlidersHorizontal color={theme.colors.onPrimary} size={16} />
               </View>
-              <View>
+              <View style={styles.headerTextContainer}>
                 <Text style={styles.title}>
                   {t("chatWithKai.settingsTitle")}
                 </Text>
@@ -79,7 +91,8 @@ export function KaiChatSettingsModal({
             <Pressable
               accessibilityLabel={t("chatWithKai.cancel")}
               accessibilityRole="button"
-              onPress={onClose}
+              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+              onPress={handleClose}
               style={({ pressed }) => [
                 styles.closeButton,
                 pressed && styles.buttonPressed,
@@ -89,139 +102,146 @@ export function KaiChatSettingsModal({
             </Pressable>
           </View>
 
-          {/* Section: Mode Selection */}
-          <Text style={styles.sectionHeader}>
-            {t("chatWithKai.modeSectionTitle")}
-          </Text>
+          <ScrollView
+            bounces={false}
+            contentContainerStyle={styles.scrollContent}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+          >
+            {/* Section: Mode Selection */}
+            <Text style={styles.sectionHeader}>
+              {t("chatWithKai.modeSectionTitle")}
+            </Text>
 
-          <View style={styles.optionsList}>
-            {/* Option 1: Review First */}
-            <Pressable
-              accessibilityRole="radio"
-              accessibilityState={{ checked: mode === "review" }}
-              onPress={() => onSelectMode("review")}
-              style={({ pressed }) => [
-                styles.optionCard,
-                mode === "review" && styles.optionCardActive,
-                pressed && styles.cardPressed,
-              ]}
-            >
-              <View style={styles.optionHeader}>
-                <View style={styles.optionTitleRow}>
-                  <View
-                    style={[
-                      styles.iconCircle,
-                      mode === "review"
-                        ? styles.iconCircleActive
-                        : styles.iconCircleInactive,
-                    ]}
-                  >
-                    <Eye
-                      color={
+            <View style={styles.optionsList}>
+              {/* Option 1: Review First */}
+              <Pressable
+                accessibilityRole="radio"
+                accessibilityState={{ checked: mode === "review" }}
+                onPress={() => onSelectMode("review")}
+                style={({ pressed }) => [
+                  styles.optionCard,
+                  mode === "review" && styles.optionCardActive,
+                  pressed && styles.cardPressed,
+                ]}
+              >
+                <View style={styles.optionHeader}>
+                  <View style={styles.optionTitleRow}>
+                    <View
+                      style={[
+                        styles.iconCircle,
                         mode === "review"
-                          ? theme.colors.primary
-                          : theme.colors.textMuted
-                      }
-                      size={18}
-                    />
+                          ? styles.iconCircleActive
+                          : styles.iconCircleInactive,
+                      ]}
+                    >
+                      <Eye
+                        color={
+                          mode === "review"
+                            ? theme.colors.primary
+                            : theme.colors.textMuted
+                        }
+                        size={18}
+                      />
+                    </View>
+                    <View style={styles.optionTextContainer}>
+                      <Text style={styles.optionTitle}>
+                        {t("chatWithKai.modeReviewTitle")}
+                      </Text>
+                      <Text style={styles.optionDescription}>
+                        {t("chatWithKai.modeReviewDesc")}
+                      </Text>
+                    </View>
                   </View>
-                  <View style={styles.optionTextContainer}>
-                    <Text style={styles.optionTitle}>
-                      {t("chatWithKai.modeReviewTitle")}
-                    </Text>
-                    <Text style={styles.optionDescription}>
-                      {t("chatWithKai.modeReviewDesc")}
-                    </Text>
-                  </View>
-                </View>
-                <View
-                  style={[
-                    styles.radioIndicator,
-                    mode === "review" && styles.radioIndicatorActive,
-                  ]}
-                >
-                  {mode === "review" && (
-                    <Check color={theme.colors.onPrimary} size={13} />
-                  )}
-                </View>
-              </View>
-            </Pressable>
-
-            {/* Option 2: Auto-Save */}
-            <Pressable
-              accessibilityRole="radio"
-              accessibilityState={{ checked: mode === "auto" }}
-              onPress={() => onSelectMode("auto")}
-              style={({ pressed }) => [
-                styles.optionCard,
-                mode === "auto" && styles.optionCardActive,
-                pressed && styles.cardPressed,
-              ]}
-            >
-              <View style={styles.optionHeader}>
-                <View style={styles.optionTitleRow}>
                   <View
                     style={[
-                      styles.iconCircle,
-                      mode === "auto"
-                        ? styles.iconCircleActive
-                        : styles.iconCircleInactive,
+                      styles.radioIndicator,
+                      mode === "review" && styles.radioIndicatorActive,
                     ]}
                   >
-                    <Zap
-                      color={
-                        mode === "auto"
-                          ? theme.colors.primary
-                          : theme.colors.textMuted
-                      }
-                      size={18}
-                    />
-                  </View>
-                  <View style={styles.optionTextContainer}>
-                    <Text style={styles.optionTitle}>
-                      {t("chatWithKai.modeAutoTitle")}
-                    </Text>
-                    <Text style={styles.optionDescription}>
-                      {t("chatWithKai.modeAutoDesc")}
-                    </Text>
+                    {mode === "review" && (
+                      <Check color={theme.colors.onPrimary} size={13} />
+                    )}
                   </View>
                 </View>
-                <View
-                  style={[
-                    styles.radioIndicator,
-                    mode === "auto" && styles.radioIndicatorActive,
-                  ]}
-                >
-                  {mode === "auto" && (
-                    <Check color={theme.colors.onPrimary} size={13} />
-                  )}
-                </View>
-              </View>
-            </Pressable>
-          </View>
+              </Pressable>
 
-          {/* Quick link to Knowledge if available */}
-          {onOpenKnowledge && (
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => {
-                onClose();
-                onOpenKnowledge();
-              }}
-              style={({ pressed }) => [
-                styles.knowledgeLink,
-                pressed && styles.cardPressed,
-              ]}
-            >
-              <View style={styles.knowledgeLinkLeft}>
-                <Sparkles color="#8B5CF6" size={16} />
-                <Text style={styles.knowledgeLinkText}>
-                  {t("chatWithKai.manageKnowledgeLink")}
-                </Text>
-              </View>
-              <ChevronRight color={theme.colors.textMuted} size={16} />
-            </Pressable>
-          )}
+              {/* Option 2: Auto-Save */}
+              <Pressable
+                accessibilityRole="radio"
+                accessibilityState={{ checked: mode === "auto" }}
+                onPress={() => onSelectMode("auto")}
+                style={({ pressed }) => [
+                  styles.optionCard,
+                  mode === "auto" && styles.optionCardActive,
+                  pressed && styles.cardPressed,
+                ]}
+              >
+                <View style={styles.optionHeader}>
+                  <View style={styles.optionTitleRow}>
+                    <View
+                      style={[
+                        styles.iconCircle,
+                        mode === "auto"
+                          ? styles.iconCircleActive
+                          : styles.iconCircleInactive,
+                      ]}
+                    >
+                      <Zap
+                        color={
+                          mode === "auto"
+                            ? theme.colors.primary
+                            : theme.colors.textMuted
+                        }
+                        size={18}
+                      />
+                    </View>
+                    <View style={styles.optionTextContainer}>
+                      <Text style={styles.optionTitle}>
+                        {t("chatWithKai.modeAutoTitle")}
+                      </Text>
+                      <Text style={styles.optionDescription}>
+                        {t("chatWithKai.modeAutoDesc")}
+                      </Text>
+                    </View>
+                  </View>
+                  <View
+                    style={[
+                      styles.radioIndicator,
+                      mode === "auto" && styles.radioIndicatorActive,
+                    ]}
+                  >
+                    {mode === "auto" && (
+                      <Check color={theme.colors.onPrimary} size={13} />
+                    )}
+                  </View>
+                </View>
+              </Pressable>
+            </View>
+
+            {/* Quick link to Knowledge if available */}
+            {onOpenKnowledge && (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  handleClose();
+                  onOpenKnowledge();
+                }}
+                style={({ pressed }) => [
+                  styles.knowledgeLink,
+                  pressed && styles.cardPressed,
+                ]}
+              >
+                <View style={styles.knowledgeLinkLeft}>
+                  <Sparkles color="#8B5CF6" size={16} />
+                  <Text style={styles.knowledgeLinkText}>
+                    {t("chatWithKai.manageKnowledgeLink")}
+                  </Text>
+                </View>
+                <ChevronRight color={theme.colors.textMuted} size={16} />
+              </Pressable>
+            )}
+          </ScrollView>
         </View>
       </View>
     </Modal>
@@ -244,6 +264,7 @@ function createStyles(theme: AppTheme) {
       borderTopRightRadius: 24,
       borderWidth: 1,
       borderColor: theme.colors.border,
+      maxHeight: "85%",
       paddingHorizontal: theme.spacing.lg,
       paddingTop: theme.spacing.lg,
       paddingBottom: theme.spacing.xl + 8,
@@ -254,9 +275,14 @@ function createStyles(theme: AppTheme) {
       shadowRadius: 12,
       elevation: 10,
     },
+    scrollContent: {
+      gap: theme.spacing.md,
+      paddingBottom: theme.spacing.xs,
+    },
     header: {
       flexDirection: "row",
       alignItems: "center",
+      gap: theme.spacing.sm,
       justifyContent: "space-between",
     },
     headerLeft: {
@@ -264,11 +290,17 @@ function createStyles(theme: AppTheme) {
       alignItems: "center",
       gap: theme.spacing.sm,
       flex: 1,
+      minWidth: 0,
+    },
+    headerTextContainer: {
+      flex: 1,
+      minWidth: 0,
     },
     headerIcon: {
       alignItems: "center",
       backgroundColor: theme.colors.primary,
       borderRadius: theme.borderRadius.round,
+      flexShrink: 0,
       height: 32,
       justifyContent: "center",
       width: 32,
@@ -288,9 +320,10 @@ function createStyles(theme: AppTheme) {
       borderColor: theme.colors.border,
       borderRadius: theme.borderRadius.round,
       borderWidth: 1,
-      height: 32,
+      flexShrink: 0,
+      height: 44,
       justifyContent: "center",
-      width: 32,
+      width: 44,
     },
     buttonPressed: {
       opacity: 0.7,
@@ -394,18 +427,23 @@ function createStyles(theme: AppTheme) {
       borderRadius: theme.borderRadius.medium,
       borderWidth: 1,
       flexDirection: "row",
+      gap: theme.spacing.sm,
       justifyContent: "space-between",
+      minHeight: 44,
       paddingHorizontal: theme.spacing.md,
       paddingVertical: theme.spacing.sm + 2,
       marginTop: 4,
     },
     knowledgeLinkLeft: {
       alignItems: "center",
+      flex: 1,
       flexDirection: "row",
       gap: theme.spacing.sm,
+      minWidth: 0,
     },
     knowledgeLinkText: {
       color: theme.colors.textPrimary,
+      flexShrink: 1,
       fontSize: 13,
       fontWeight: "600",
     },

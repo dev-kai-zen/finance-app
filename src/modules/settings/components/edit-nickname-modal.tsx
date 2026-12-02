@@ -3,6 +3,7 @@ import {
   Keyboard,
   Modal,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -78,56 +79,64 @@ export function EditNicknameModal({
           onPress={handleCancel}
           style={StyleSheet.absoluteFill}
         />
-        <View
-          style={[
-            styles.dialog,
-            isTabletOrDesktop(width) && styles.dialogTablet,
-          ]}
+        <ScrollView
+          bounces={false}
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+          style={styles.scrollView}
         >
-          <View style={styles.iconCircle}>
-            <Smile color={theme.colors.primary} size={24} />
-          </View>
-          <Text style={styles.title}>{t("settings.editNicknameTitle")}</Text>
-          <Text style={styles.prompt}>{t("settings.editNicknamePrompt")}</Text>
-
-          <TextInput
-            ref={inputRef}
-            autoCapitalize="words"
-            autoCorrect={false}
-            maxLength={40}
-            onChangeText={(text) => {
-              setValue(text);
-              if (saveError) setSaveError(null);
-            }}
-            placeholder={t("onboarding.nicknamePlaceholder")}
-            placeholderTextColor={theme.colors.textMuted}
-            style={styles.input}
-            value={value}
-          />
-
-          {saveError ? (
-            <Text accessibilityRole="alert" style={styles.errorText}>
-              {saveError}
-            </Text>
-          ) : null}
-
-          <View style={styles.actions}>
-            <View style={styles.buttonWrapper}>
-              <AppButton
-                label={t("settings.nicknameCancel")}
-                onPress={handleCancel}
-                variant="secondary"
-              />
+          <View
+            style={[
+              styles.dialog,
+              isTabletOrDesktop(width) && styles.dialogTablet,
+            ]}
+          >
+            <View style={styles.iconCircle}>
+              <Smile color={theme.colors.primary} size={24} />
             </View>
-            <View style={styles.buttonWrapper}>
-              <AppButton
-                label={t("settings.nicknameSave")}
-                onPress={handleSave}
-                variant="primary"
-              />
+            <Text style={styles.title}>{t("settings.editNicknameTitle")}</Text>
+            <Text style={styles.prompt}>{t("settings.editNicknamePrompt")}</Text>
+
+            <TextInput
+              ref={inputRef}
+              autoCapitalize="words"
+              autoCorrect={false}
+              maxLength={40}
+              onChangeText={(text) => {
+                setValue(text);
+                if (saveError) setSaveError(null);
+              }}
+              placeholder={t("onboarding.nicknamePlaceholder")}
+              placeholderTextColor={theme.colors.textMuted}
+              style={styles.input}
+              value={value}
+            />
+
+            {saveError ? (
+              <Text accessibilityRole="alert" style={styles.errorText}>
+                {saveError}
+              </Text>
+            ) : null}
+
+            <View style={styles.actions}>
+              <View style={styles.buttonWrapper}>
+                <AppButton
+                  label={t("settings.nicknameCancel")}
+                  onPress={handleCancel}
+                  variant="secondary"
+                />
+              </View>
+              <View style={styles.buttonWrapper}>
+                <AppButton
+                  label={t("settings.nicknameSave")}
+                  onPress={handleSave}
+                  variant="primary"
+                />
+              </View>
             </View>
           </View>
-        </View>
+        </ScrollView>
       </KeyboardAvoidingView>
     </Modal>
   );
@@ -139,6 +148,16 @@ function createStyles(theme: AppTheme) {
       alignItems: "center",
       backgroundColor: "rgba(0, 0, 0, 0.55)",
       flex: 1,
+      justifyContent: "center",
+    },
+    scrollView: {
+      flexGrow: 0,
+      maxHeight: "100%",
+      width: "100%",
+    },
+    scrollContent: {
+      alignItems: "center",
+      flexGrow: 1,
       justifyContent: "center",
       padding: theme.spacing.lg,
     },
@@ -195,11 +214,14 @@ function createStyles(theme: AppTheme) {
     },
     actions: {
       flexDirection: "row",
+      flexWrap: "wrap",
       gap: theme.spacing.sm,
       marginTop: theme.spacing.xs,
     },
     buttonWrapper: {
-      flex: 1,
+      flexGrow: 1,
+      flexBasis: 120,
+      minHeight: 44,
     },
   });
 }

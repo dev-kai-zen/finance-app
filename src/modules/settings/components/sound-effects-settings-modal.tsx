@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import {
+  Keyboard,
   Modal,
   Pressable,
   ScrollView,
@@ -44,10 +45,15 @@ function SoundEffectsSettingsModalContent({
     setTimeout(() => setTestPlaying(false), 1500);
   };
 
+  const handleClose = () => {
+    Keyboard.dismiss();
+    onClose();
+  };
+
   return (
     <Modal
       animationType="fade"
-      onRequestClose={onClose}
+      onRequestClose={handleClose}
       transparent
       visible={visible}
     >
@@ -55,7 +61,7 @@ function SoundEffectsSettingsModalContent({
         <Pressable
           accessibilityLabel={t("common.close")}
           accessibilityRole="button"
-          onPress={onClose}
+          onPress={handleClose}
           style={styles.backdropPressable}
         />
         <View
@@ -80,7 +86,8 @@ function SoundEffectsSettingsModalContent({
             <Pressable
               accessibilityLabel={t("common.close")}
               accessibilityRole="button"
-              onPress={onClose}
+              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+              onPress={handleClose}
               style={({ pressed }) => [
                 styles.closeButton,
                 pressed && styles.buttonPressed,
@@ -93,6 +100,7 @@ function SoundEffectsSettingsModalContent({
           <ScrollView
             bounces={false}
             contentContainerStyle={styles.scrollContent}
+            keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
             {/* Master Toggle Card */}
@@ -235,6 +243,7 @@ function createStyles(theme: AppTheme) {
     header: {
       alignItems: "center",
       flexDirection: "row",
+      gap: theme.spacing.sm,
       justifyContent: "space-between",
       marginBottom: theme.spacing.md,
     },
@@ -243,17 +252,20 @@ function createStyles(theme: AppTheme) {
       flex: 1,
       flexDirection: "row",
       gap: theme.spacing.sm,
+      minWidth: 0,
     },
     headerIcon: {
       alignItems: "center",
       backgroundColor: theme.colors.primary,
       borderRadius: 12,
+      flexShrink: 0,
       height: 36,
       justifyContent: "center",
       width: 36,
     },
     headerTextContainer: {
       flex: 1,
+      minWidth: 0,
     },
     title: {
       color: theme.colors.textPrimary,
@@ -268,10 +280,11 @@ function createStyles(theme: AppTheme) {
     closeButton: {
       alignItems: "center",
       backgroundColor: theme.colors.surfaceMuted,
-      borderRadius: 16,
-      height: 32,
+      borderRadius: 22,
+      flexShrink: 0,
+      height: 44,
       justifyContent: "center",
-      width: 32,
+      width: 44,
     },
     buttonPressed: {
       opacity: 0.7,
@@ -301,6 +314,7 @@ function createStyles(theme: AppTheme) {
     },
     toggleCopy: {
       flex: 1,
+      minWidth: 0,
       paddingRight: theme.spacing.md,
     },
     toggleLabel: {
@@ -351,14 +365,18 @@ function createStyles(theme: AppTheme) {
       borderWidth: 1,
       flexDirection: "row",
       gap: theme.spacing.xs,
-      height: 46,
       justifyContent: "center",
       marginTop: theme.spacing.lg,
+      minHeight: 46,
+      paddingHorizontal: theme.spacing.md,
+      paddingVertical: theme.spacing.sm,
     },
     testButtonText: {
       color: theme.colors.primary,
+      flexShrink: 1,
       fontSize: 14,
       fontWeight: "700",
+      textAlign: "center",
     },
   });
 }

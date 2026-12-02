@@ -14,6 +14,7 @@ import {
 } from "lucide-react-native";
 import {
   ActivityIndicator,
+  Keyboard,
   Modal,
   Pressable,
   ScrollView,
@@ -388,10 +389,15 @@ function ThemePickerModalContent({
   const isCustomActive =
     !isFollowingSystem && selectedThemeId === CUSTOM_THEME_ID;
 
+  const handleClose = () => {
+    Keyboard.dismiss();
+    onClose();
+  };
+
   return (
     <Modal
       animationType="slide"
-      onRequestClose={onClose}
+      onRequestClose={handleClose}
       transparent
       visible={visible}
     >
@@ -399,7 +405,7 @@ function ThemePickerModalContent({
         <Pressable
           accessibilityLabel={t("themePicker.closeAccessibility")}
           accessibilityRole="button"
-          onPress={onClose}
+          onPress={handleClose}
           style={styles.backdrop}
         />
 
@@ -418,7 +424,7 @@ function ThemePickerModalContent({
             <Pressable
               accessibilityLabel={t("themePicker.closeAccessibility")}
               accessibilityRole="button"
-              onPress={onClose}
+              onPress={handleClose}
               style={({ pressed }) => [
                 styles.closeButton,
                 pressed && styles.pressed,
@@ -1237,6 +1243,7 @@ function createStyles(theme: AppTheme) {
     headerCopy: {
       flex: 1,
       gap: theme.spacing.xs,
+      minWidth: 0,
     },
     title: {
       color: theme.colors.textPrimary,
@@ -1252,6 +1259,7 @@ function createStyles(theme: AppTheme) {
       alignItems: "center",
       backgroundColor: theme.colors.controlSecondary,
       borderRadius: theme.borderRadius.round,
+      flexShrink: 0,
       height: 44,
       justifyContent: "center",
       width: 44,

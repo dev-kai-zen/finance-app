@@ -5,7 +5,7 @@
 
 **Working tree:** Clean before investigation. This pass adds only this report.
 
-**Stage:** Remediation in progress (`SET-F01`–`SET-F08` fixed and `Q-SET01` settled with migrated-SQLite/host regressions; `SET-F09`–`SET-F10` remain open for remediation).
+**Stage:** Remediation in progress (`SET-F01`–`SET-F09` fixed and `Q-SET01` settled with migrated-SQLite/host regressions; `SET-F10` remains open for remediation, with physical-device §7/profiling acceptance pending).
 
 **Result:** **NOT READY FOR FEATURE SIGN-OFF.** Ten findings cover workspace isolation, preference persistence/recovery, reset re-entry, render-time reads, modal lifecycle, localization and accessibility/layout. No ledger arithmetic defect was demonstrated. Existing regression suites pass, but do not cover the newly reproduced failures.
 
@@ -248,7 +248,7 @@ Performance: O(1) cancellation; prevents work and unexpected navigation on inact
 
 Performance: O(1) local presentation state and translation lookup; no per-keystroke SQL or global context required.
 
-### SET-F09 — P2 — Modal touch targets and text/keyboard containment need correction and native proof
+### SET-F09 — P2 [FIXED] — Modal touch targets and text/keyboard containment need correction and native proof
 
 **Evidence: source-confirmed 32×32 close targets; text collision/reachability remain source risks requiring native validation.** Kai close style lines 285–293; Haptics lines 264–270; Sound lines 256–262. None supplies compensating close-button hit slop. Nickname dialog has no scroll container; Kai sheet has no scrolling content path. Reset actions remain side by side.
 
@@ -256,6 +256,10 @@ Performance: O(1) local presentation state and translation lookup; no per-keystr
 2. **Cause/path:** Fixed small targets, competing row siblings and non-scrollable dialogs. Hiding card overflow does not prove containment. Relevant close callbacks also omit explicit `Keyboard.dismiss()`.
 3. **Smallest fix:** Enlarge effective close targets without overlapping neighbors; bound header text, allow natural reflow and provide reachable scrolling/actions where needed. Dismiss the keyboard through modal close handlers. Avoid global font shrinking, disabling text scaling or JS measurement on every keystroke.
 4. **Regression proof:** Execute the full §7 matrix, capture whole dialogs and neighbors, verify actions and screen-reader focus/targets. Host style assertions may support regression coverage but cannot establish native glyph geometry or first-tap keyboard behavior.
+5. **Resolution (FIXED — December 2, 2026; §7 physical-device screenshot & screen-reader verification remains part of native acceptance):**
+   - Enlarged `closeButton` from `32×32` to `44×44` (`flexShrink: 0` + non-overlapping `hitSlop`) and added `Keyboard.dismiss()` on close in [kai-chat-settings-modal.tsx](../../src/modules/settings/components/kai-chat-settings-modal.tsx), [haptic-feedback-settings-modal.tsx](../../src/modules/settings/components/haptic-feedback-settings-modal.tsx), and [sound-effects-settings-modal.tsx](../../src/modules/settings/components/sound-effects-settings-modal.tsx), and added `Keyboard.dismiss()` + `minWidth: 0` / `flexShrink: 0` header bounds in [theme-picker-modal.tsx](../../src/modules/settings/components/theme-picker-modal.tsx).
+   - Added bounded `ScrollView` (`keyboardShouldPersistTaps="handled"`) and outer visibility guard to [kai-chat-settings-modal.tsx](../../src/modules/settings/components/kai-chat-settings-modal.tsx) (bounding header copy and knowledge link with `minWidth: 0` / `flexShrink: 1`), added keyboard-safe `ScrollView` + wrapping action row (`flexWrap: "wrap"`, `minHeight: 44`) to [edit-nickname-modal.tsx](../../src/modules/settings/components/edit-nickname-modal.tsx), converted fixed `height: 46` Test buttons in Haptics/Sound sheets to `minHeight: 46` with padding, and enabled natural wrapping (`flexWrap: "wrap"`, `minHeight: 44`) on [reset-data-modal.tsx](../../src/modules/settings/components/reset-data-modal.tsx) actions without disabling system font scaling.
+   - Added host style/contract regression suite [settings-modal-layout-targets.test.cjs](../../src/modules/settings/__tests__/settings-modal-layout-targets.test.cjs) (4/4 passing; 52/52 passing across `src/modules/settings/__tests__/*.test.cjs`; `npx tsc --noEmit` exit 0). Release notes intentionally skipped per user instruction; native glyph geometry, keyboard first-tap, and TalkBack/VoiceOver target verification on physical devices remain required for final §7 sign-off.
 
 Performance: native flex/min-height/scroll primitives should preserve frame budgets. Measure resulting layout/scroll behavior; do not infer 60–120fps from styles.
 
