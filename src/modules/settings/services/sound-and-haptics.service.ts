@@ -1,4 +1,5 @@
-import type { DbContext } from "@/infrastructure/database/client";
+import { db, type DbContext } from "@/infrastructure/database/client";
+import { subscribeToDatabaseReplacement } from "@/infrastructure/database/database-replacement";
 import { SOUND_AND_HAPTICS_SETTING_KEY } from "../constants/settings.constants";
 import { getSettingByKey } from "../repositories/settings.repository";
 import { persistSettingsEntries } from "./persist-settings.service";
@@ -44,7 +45,15 @@ export const DEFAULT_SOUND_AND_HAPTICS_PREFERENCES: SoundAndHapticsPreferences =
 type SoundAndHapticsListener = (prefs: SoundAndHapticsPreferences) => void;
 const listeners = new Set<SoundAndHapticsListener>();
 
+let cachedPreferencesDb: unknown = null;
 let cachedPreferences: SoundAndHapticsPreferences | null = null;
+
+export function invalidateSoundAndHapticsCache(): void {
+  cachedPreferences = null;
+  cachedPreferencesDb = null;
+}
+
+subscribeToDatabaseReplacement(invalidateSoundAndHapticsCache);
 
 export function subscribeToSoundAndHapticsPreferences(
   listener: SoundAndHapticsListener,
@@ -68,12 +77,15 @@ function notifyListeners(prefs: SoundAndHapticsPreferences): void {
 export function getSoundAndHapticsPreferences(
   context?: DbContext,
 ): SoundAndHapticsPreferences {
-  if (cachedPreferences !== null && !context) {
+  if (!context && cachedPreferences !== null && cachedPreferencesDb === db) {
     return cachedPreferences;
   }
   const raw = getSettingByKey(SOUND_AND_HAPTICS_SETTING_KEY, context);
   if (!raw) {
-    if (!context) cachedPreferences = { ...DEFAULT_SOUND_AND_HAPTICS_PREFERENCES };
+    if (!context) {
+      cachedPreferencesDb = db;
+      cachedPreferences = { ...DEFAULT_SOUND_AND_HAPTICS_PREFERENCES };
+    }
     return DEFAULT_SOUND_AND_HAPTICS_PREFERENCES;
   }
   try {
@@ -96,7 +108,10 @@ export function getSoundAndHapticsPreferences(
         destructive: parsed.soundSubToggles?.destructive ?? true,
       },
     };
-    if (!context) cachedPreferences = result;
+    if (!context) {
+      cachedPreferencesDb = db;
+      cachedPreferences = result;
+    }
     return result;
   } catch {
     return DEFAULT_SOUND_AND_HAPTICS_PREFERENCES;
@@ -120,7 +135,12 @@ export function setSoundAndHapticsPreferences(
       destructive: preferences.soundSubToggles?.destructive ?? true,
     },
   };
-  cachedPreferences = { ...normalized };
+  if (!context) {
+    cachedPreferencesDb = db;
+    cachedPreferences = { ...normalized };
+  } else {
+    invalidateSoundAndHapticsCache();
+  }
   persistSettingsEntries(
     { [SOUND_AND_HAPTICS_SETTING_KEY]: JSON.stringify(normalized) },
     context,

@@ -5,7 +5,7 @@
 
 **Working tree:** Clean before investigation. This pass adds only this report.
 
-**Stage:** Audit and targeted host validation complete; findings await review and remediation.
+**Stage:** Remediation in progress (`SET-F01` fixed with migrated-SQLite regressions; `SET-F02`–`SET-F10` remain open for remediation).
 
 **Result:** **NOT READY FOR FEATURE SIGN-OFF.** Ten findings cover workspace isolation, preference persistence/recovery, reset re-entry, render-time reads, modal lifecycle, localization and accessibility/layout. No ledger arithmetic defect was demonstrated. Existing regression suites pass, but do not cover the newly reproduced failures.
 
@@ -124,7 +124,7 @@ npx tsc --noEmit
 
 Priority: **P1** = address before release because privacy/workspace isolation can be violated; **P2** = correctness, recovery, performance or accessibility correction before feature sign-off. Evidence labels separate database execution, controlled host callbacks and source-only/native-pending risks. No production fixes are implemented here.
 
-### SET-F01 — P1 — Privacy and feedback caches survive database replacement
+### SET-F01 — P1 [FIXED] — Privacy and feedback caches survive database replacement
 
 **Evidence: executed migrated-SQLite reproduction, probe A.** [Privacy service](../../src/modules/settings/services/privacy-mode.service.ts), lines 9–39; [sound/haptics service](../../src/modules/settings/services/sound-and-haptics.service.ts), lines 47–100.
 
@@ -132,6 +132,10 @@ Priority: **P1** = address before release because privacy/workspace isolation ca
 2. **Cause/path:** Hooks and feedback services use module caches. Neither service subscribes to replacement. DatabaseProvider remounts React descendants, leaving the module caches alive. Experience/defaults/telemetry already have replacement invalidation, so this is a specific omission rather than a missing app-wide mechanism.
 3. **Smallest fix:** Reuse the existing database-replacement subscription in these two services to invalidate cached state. Ensure mounted consumers see the correct new snapshot through the established remount/public notification contract; do not add a global preference provider.
 4. **Regression proof:** Warm both directions, replace/reset/switch workspace, remount consumers and verify mask/accessibility output and master/category feedback preferences. Include cache reads without a transaction context. Keep Dashboard's intentional inspection exception intact.
+5. **Resolution (FIXED — December 2, 2026):**
+   - Added `invalidatePrivacyModeCache()` and `cachedPrivacyModeDb` identity tracking in [privacy-mode.service.ts](../../src/modules/settings/services/privacy-mode.service.ts), subscribed to `subscribeToDatabaseReplacement` from [database-replacement.ts](../../src/infrastructure/database/database-replacement.ts), and cleared the cache when writes execute against an explicit `DbContext`.
+   - Added `invalidateSoundAndHapticsCache()` and `cachedPreferencesDb` identity tracking in [sound-and-haptics.service.ts](../../src/modules/settings/services/sound-and-haptics.service.ts), subscribed to `subscribeToDatabaseReplacement`, and cleared the cache on explicit-context writes while preserving the reusable `audioPlayerInstance` handle.
+   - Added durable migrated-SQLite regression suite [replacement-cache-invalidation.test.cjs](../../src/modules/settings/__tests__/replacement-cache-invalidation.test.cjs) (5/5 passing; 54/54 passing across Settings, Security, Currencies, Localization, Replacement Workflows, and Telemetry suites; `npx tsc --noEmit` exit 0) verifying both directions (`false ↔ true`), full reset (`deleteAllUserData`), `triggerHaptic` gating, remounted hook state + partial sub-toggle updates, and $O(1)$ invalidation with 1 indexed primary-key SELECT (`sqlite_autoindex_settings_1`) per cache after replacement. Release notes intentionally skipped per user instruction.
 
 Performance: invalidation is O(1); first subsequent reads add one bounded settings lookup per cache, then reuse it. No ledger query or per-frame listener is needed.
 
