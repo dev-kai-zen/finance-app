@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { scheduleAfterPaint } from "@/utils/schedule-after-paint";
 import {
   getTelemetryPrivacySettings,
@@ -12,21 +12,46 @@ export function useTelemetryPrivacy() {
   const [preferences, setPreferences] = useState<TelemetryPrivacyPreferences>(() =>
     getTelemetryPrivacySettings(),
   );
+  const [error, setError] = useState<Error | null>(null);
+  const preferencesRef = useRef(preferences);
+  preferencesRef.current = preferences;
 
   useEffect(() => {
     return subscribeToTelemetrySettings((nextPrefs) => {
+      preferencesRef.current = nextPrefs;
       setPreferences(nextPrefs);
+      setError(null);
     });
   }, []);
 
   const setUsageAnalytics = useCallback(
     (enabled: boolean, onComplete?: () => void) => {
-      setPreferences((prev) => ({ ...prev, usageAnalyticsEnabled: enabled }));
+      const previous = preferencesRef.current;
+      const optimistic: TelemetryPrivacyPreferences = {
+        ...previous,
+        usageAnalyticsEnabled: enabled,
+      };
+      preferencesRef.current = optimistic;
+      setPreferences(optimistic);
+      setError(null);
       scheduleAfterPaint(() => {
-        setUsageAnalyticsSetting(enabled);
-        requestAnimationFrame(() => {
-          onComplete?.();
-        });
+        try {
+          setUsageAnalyticsSetting(enabled);
+        } catch (cause) {
+          let fallback = previous;
+          try {
+            fallback = getTelemetryPrivacySettings();
+          } catch {
+            // Keep previous local state if storage cannot be read
+          }
+          preferencesRef.current = fallback;
+          setPreferences(fallback);
+          setError(cause instanceof Error ? cause : new Error(String(cause)));
+        } finally {
+          requestAnimationFrame(() => {
+            onComplete?.();
+          });
+        }
       });
     },
     [],
@@ -34,20 +59,46 @@ export function useTelemetryPrivacy() {
 
   const setCrashReports = useCallback(
     (enabled: boolean, onComplete?: () => void) => {
-      setPreferences((prev) => ({ ...prev, crashReportsEnabled: enabled }));
+      const previous = preferencesRef.current;
+      const optimistic: TelemetryPrivacyPreferences = {
+        ...previous,
+        crashReportsEnabled: enabled,
+      };
+      preferencesRef.current = optimistic;
+      setPreferences(optimistic);
+      setError(null);
       scheduleAfterPaint(() => {
-        setCrashReportsSetting(enabled);
-        requestAnimationFrame(() => {
-          onComplete?.();
-        });
+        try {
+          setCrashReportsSetting(enabled);
+        } catch (cause) {
+          let fallback = previous;
+          try {
+            fallback = getTelemetryPrivacySettings();
+          } catch {
+            // Keep previous local state if storage cannot be read
+          }
+          preferencesRef.current = fallback;
+          setPreferences(fallback);
+          setError(cause instanceof Error ? cause : new Error(String(cause)));
+        } finally {
+          requestAnimationFrame(() => {
+            onComplete?.();
+          });
+        }
       });
     },
     [],
   );
 
+  const clearError = useCallback(() => {
+    setError(null);
+  }, []);
+
   return {
     usageAnalyticsEnabled: preferences.usageAnalyticsEnabled,
     crashReportsEnabled: preferences.crashReportsEnabled,
+    error,
+    clearError,
     setUsageAnalytics,
     setCrashReports,
   };

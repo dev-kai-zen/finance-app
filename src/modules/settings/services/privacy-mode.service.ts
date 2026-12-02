@@ -54,17 +54,17 @@ export function setPrivacyModeSetting(
   context?: DbContext,
   now = new Date(),
 ): void {
+  persistSettingsEntries(
+    { [PRIVACY_MODE_SETTING_KEY]: enabled ? "true" : "false" },
+    context,
+    now,
+  );
   if (!context) {
     cachedPrivacyModeDb = db;
     cachedPrivacyMode = enabled;
   } else {
     invalidatePrivacyModeCache();
   }
-  persistSettingsEntries(
-    { [PRIVACY_MODE_SETTING_KEY]: enabled ? "true" : "false" },
-    context,
-    now,
-  );
   notifyListeners(enabled);
 }
 

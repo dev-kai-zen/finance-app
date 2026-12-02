@@ -135,17 +135,17 @@ export function setSoundAndHapticsPreferences(
       destructive: preferences.soundSubToggles?.destructive ?? true,
     },
   };
+  persistSettingsEntries(
+    { [SOUND_AND_HAPTICS_SETTING_KEY]: JSON.stringify(normalized) },
+    context,
+    now,
+  );
   if (!context) {
     cachedPreferencesDb = db;
     cachedPreferences = { ...normalized };
   } else {
     invalidateSoundAndHapticsCache();
   }
-  persistSettingsEntries(
-    { [SOUND_AND_HAPTICS_SETTING_KEY]: JSON.stringify(normalized) },
-    context,
-    now,
-  );
   notifyListeners(normalized);
 }
 

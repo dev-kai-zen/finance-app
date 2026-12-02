@@ -38,6 +38,9 @@ const hookRuntime = {
       },
     ];
   },
+  useRef(initial) {
+    return { current: initial };
+  },
   useCallback(fn) {
     return fn;
   },

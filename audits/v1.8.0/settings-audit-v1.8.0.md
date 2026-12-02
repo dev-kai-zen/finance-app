@@ -5,7 +5,7 @@
 
 **Working tree:** Clean before investigation. This pass adds only this report.
 
-**Stage:** Remediation in progress (`SET-F01`, `SET-F02` fixed with migrated-SQLite regressions; `SET-F03`–`SET-F10` remain open for remediation).
+**Stage:** Remediation in progress (`SET-F01`–`SET-F03` fixed with migrated-SQLite regressions; `SET-F04`–`SET-F10` remain open for remediation).
 
 **Result:** **NOT READY FOR FEATURE SIGN-OFF.** Ten findings cover workspace isolation, preference persistence/recovery, reset re-entry, render-time reads, modal lifecycle, localization and accessibility/layout. No ledger arithmetic defect was demonstrated. Existing regression suites pass, but do not cover the newly reproduced failures.
 
@@ -154,7 +154,7 @@ Performance: invalidation is O(1); first subsequent reads add one bounded settin
 
 Performance: two bounded writes remain two bounded writes, with one transaction boundary. No new account balance calculation is required.
 
-### SET-F03 — P2 — Rejected writes leave global caches advertising unsaved values
+### SET-F03 — P2 [FIXED] — Rejected writes leave global caches advertising unsaved values
 
 **Evidence: executed migrated-SQLite reproductions, probes C/D; same ordering source-confirmed for sound.** Privacy setter line 47, telemetry setters lines 96/117, sound setter line 123.
 
@@ -162,6 +162,11 @@ Performance: two bounded writes remain two bounded writes, with one transaction 
 2. **Cause/path:** Setters mutate module caches before `persistSettingsEntries`. An SQL exception exits before normal notification/native-consent updates. Optimistic hooks add another state layer without rollback/error handling.
 3. **Smallest fix:** Publish shared cache/subscriber state only after a successful local write/commit. Give affected hook actions a recoverable error and either restore their optimistic state or keep the previous state until success. Keep unrelated service signatures stable where possible.
 4. **Regression proof:** Fail writes in both directions for privacy, usage/crash consent and feedback JSON. Compare database, service cache, mounted UI, listener counts and consent calls; retry once successfully and confirm consistency after restart.
+5. **Resolution (FIXED — December 2, 2026):**
+   - Reordered cache updates to execute strictly *after* `persistSettingsEntries(...)` succeeds in [privacy-mode.service.ts](../../src/modules/settings/services/privacy-mode.service.ts), [telemetry-settings.service.ts](../../src/modules/settings/services/telemetry-settings.service.ts) (also adding `cachedPreferencesDb` tracking and `invalidateTelemetrySettingsCache()`), and [sound-and-haptics.service.ts](../../src/modules/settings/services/sound-and-haptics.service.ts), so rejected writes never poison module caches, notify subscribers, or trigger `syncTelemetryConsent`.
+   - Updated [use-privacy-mode.ts](../../src/modules/settings/hooks/use-privacy-mode.ts) and [use-telemetry-privacy.ts](../../src/modules/settings/hooks/use-telemetry-privacy.ts) to avoid scheduling side effects inside React state updaters, roll back optimistic state to the persisted value on failure, expose recoverable `error` / `clearError`, and always settle `onComplete` in `finally` (preventing a stuck header spinner in `AppShell`).
+   - Updated [use-sound-and-haptics.ts](../../src/modules/settings/hooks/use-sound-and-haptics.ts) to catch persistence failures safely, keep `preferences` aligned with storage, and expose `error` / `clearError` without throwing uncaught exceptions out of switch handlers.
+   - Added durable migrated-SQLite regression suite [write-failure-cache-consistency.test.cjs](../../src/modules/settings/__tests__/write-failure-cache-consistency.test.cjs) (6/6 passing; 66/66 passing across Settings, Security, Currencies, Localization, Replacement Workflows, and Telemetry suites; `npx tsc --noEmit` exit 0). Release notes intentionally skipped per user instruction.
 
 Performance: ordering/error changes are O(1) and add no routine reads. Native consent must remain separate from the local financial write path.
 

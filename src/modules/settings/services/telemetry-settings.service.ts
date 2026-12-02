@@ -1,4 +1,4 @@
-import type { DbContext } from "@/infrastructure/database/client";
+import { db, type DbContext } from "@/infrastructure/database/client";
 import { subscribeToDatabaseReplacement } from "@/infrastructure/database/database-replacement";
 import {
   syncTelemetryConsent,
@@ -16,11 +16,15 @@ import { persistSettingsEntries } from "./persist-settings.service";
 type TelemetrySettingsListener = (prefs: TelemetryPrivacyPreferences) => void;
 const listeners = new Set<TelemetrySettingsListener>();
 
+let cachedPreferencesDb: unknown = null;
 let cachedPreferences: TelemetryPrivacyPreferences | null = null;
 
-subscribeToDatabaseReplacement(() => {
+export function invalidateTelemetrySettingsCache(): void {
   cachedPreferences = null;
-});
+  cachedPreferencesDb = null;
+}
+
+subscribeToDatabaseReplacement(invalidateTelemetrySettingsCache);
 
 export function subscribeToTelemetrySettings(
   listener: TelemetrySettingsListener,
@@ -44,7 +48,7 @@ function notifyListeners(prefs: TelemetryPrivacyPreferences): void {
 export function getTelemetryPrivacySettings(
   context?: DbContext,
 ): TelemetryPrivacyPreferences {
-  if (cachedPreferences !== null && !context) {
+  if (!context && cachedPreferences !== null && cachedPreferencesDb === db) {
     return cachedPreferences;
   }
 
@@ -64,6 +68,7 @@ export function getTelemetryPrivacySettings(
     };
 
     if (!context) {
+      cachedPreferencesDb = db;
       cachedPreferences = preferences;
     }
 
@@ -93,12 +98,17 @@ export function setUsageAnalyticsSetting(
     usageAnalyticsEnabled: enabled,
   };
 
-  cachedPreferences = updated;
   persistSettingsEntries(
     { [USAGE_ANALYTICS_SETTING_KEY]: enabled ? "true" : "false" },
     context,
     now,
   );
+  if (!context) {
+    cachedPreferencesDb = db;
+    cachedPreferences = updated;
+  } else {
+    invalidateTelemetrySettingsCache();
+  }
   void syncTelemetryConsent(updated);
   notifyListeners(updated);
 }
@@ -114,12 +124,17 @@ export function setCrashReportsSetting(
     crashReportsEnabled: enabled,
   };
 
-  cachedPreferences = updated;
   persistSettingsEntries(
     { [CRASH_REPORTS_SETTING_KEY]: enabled ? "true" : "false" },
     context,
     now,
   );
+  if (!context) {
+    cachedPreferencesDb = db;
+    cachedPreferences = updated;
+  } else {
+    invalidateTelemetrySettingsCache();
+  }
   void syncTelemetryConsent(updated);
   notifyListeners(updated);
 }
