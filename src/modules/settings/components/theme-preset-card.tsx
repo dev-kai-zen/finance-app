@@ -37,7 +37,13 @@ export const ThemePresetCard = memo(function ThemePresetCard({
 
   return (
     <Pressable
-      accessibilityLabel={`${preset.name}, ${preset.mode} theme. ${preset.description}`}
+      accessibilityLabel={t("themePicker.presetCardAccessibility", {
+        name: preset.name,
+        mode:
+          preset.mode === "light"
+            ? t("themePicker.modeLight")
+            : t("themePicker.modeDark"),
+      })}
       accessibilityRole="button"
       accessibilityState={{ selected: selected || isApplying }}
       disabled={isApplying}

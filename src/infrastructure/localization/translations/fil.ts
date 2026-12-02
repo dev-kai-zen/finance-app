@@ -921,6 +921,9 @@ export const fil = {
       "Ilagay ang pangalang nais mong itawag sa iyo sa dashboard.",
     nicknameSave: "I-save",
     nicknameCancel: "Kanselahin",
+    nicknameDismissAccessibility: "Isara ang dialog ng palayaw",
+    nicknameSaveError: "Hindi mai-save ang iyong palayaw. Pakisubukang muli.",
+    preferenceSaveError: "Hindi mai-save ang setting na iyon. Pakisubukang muli.",
     localizationSection: "LOKALISASYON",
     themeTitle: "Tema",
     defaultAccountExpenseLabel: "Default na Account (Gastos)",
@@ -1529,6 +1532,7 @@ export const fil = {
     modeLight: "Maliwanag",
     modeDark: "Madilim",
     modeOled: "OLED Itim",
+    presetCardAccessibility: "%{name}, %{mode} na tema",
     surfaceTintLabel: "Tint ng Surface at Card",
     surfaceTintHint:
       "Ihalo ang iyong pangunahing kulay sa background at mga card.",
@@ -3762,6 +3766,7 @@ export const fil = {
     confirmationAccessibility:
       "I-type ang RESET para kumpirmahin ang pag-reset ng lahat ng data",
     deleteAll: "Burahin ang lahat ng data",
+    resetFailed: "Hindi ma-reset ang data ng app. Pakisubukang muli.",
   },
   security: {
     menuTitle: "Password at Fingerprint",

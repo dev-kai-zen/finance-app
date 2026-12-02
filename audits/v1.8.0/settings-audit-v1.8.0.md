@@ -5,7 +5,7 @@
 
 **Working tree:** Clean before investigation. This pass adds only this report.
 
-**Stage:** Remediation in progress (`SET-F01`–`SET-F07` fixed and `Q-SET01` settled with migrated-SQLite/host regressions; `SET-F08`–`SET-F10` remain open for remediation).
+**Stage:** Remediation in progress (`SET-F01`–`SET-F08` fixed and `Q-SET01` settled with migrated-SQLite/host regressions; `SET-F09`–`SET-F10` remain open for remediation).
 
 **Result:** **NOT READY FOR FEATURE SIGN-OFF.** Ten findings cover workspace isolation, preference persistence/recovery, reset re-entry, render-time reads, modal lifecycle, localization and accessibility/layout. No ledger arithmetic defect was demonstrated. Existing regression suites pass, but do not cover the newly reproduced failures.
 
@@ -230,7 +230,7 @@ Performance: location work is a fixed four primary-key lookups, each indexed, **
 
 Performance: O(1) cancellation; prevents work and unexpected navigation on inactive screens. No queries or layout-measurement loop added.
 
-### SET-F08 — P2 — Save failures and some accessibility/error text lack localized recovery
+### SET-F08 — P2 [FIXED] — Save failures and some accessibility/error text lack localized recovery
 
 **Evidence: source-confirmed; native interaction not executed.** [Nickname modal](../../src/modules/settings/components/edit-nickname-modal.tsx), lines 46–63; reset hook fallback line 19; [theme card](../../src/modules/settings/components/theme-preset-card.tsx), line 42; preference hooks in SET-F03/F04.
 
@@ -238,6 +238,13 @@ Performance: O(1) cancellation; prevents work and unexpected navigation on inact
 2. **Cause/path:** Success-only callbacks and raw `Error.message` strings bypass the localization/error presentation contract. Optimistic deferred switches similarly expose no persistence failure state.
 3. **Smallest fix:** Keep nickname draft/modal available on failure, use localized safe error/retry copy and localized accessibility labels in all three dictionaries. Keep raw diagnostic details out of ordinary translated user copy. Do not rewrite the entire error system or rename proper theme names without a product decision.
 4. **Regression proof:** Inject nickname/reset/preference failures and retry in all languages; assert draft retention and no false completion. Verify screen-reader labels, error announcements and keyboard dismissal on a device. Preserve normal save/cancel behavior and key parity.
+5. **Resolution (FIXED — December 2, 2026; native screen-reader acceptance remains part of release-device verification):**
+   - Added localized recovery and accessibility keys (`settings.nicknameDismissAccessibility`, `settings.nicknameSaveError`, `settings.preferenceSaveError`, `resetData.resetFailed`, `themePicker.presetCardAccessibility`) across [en.ts](../../src/infrastructure/localization/translations/en.ts), [fil.ts](../../src/infrastructure/localization/translations/fil.ts), and [es.ts](../../src/infrastructure/localization/translations/es.ts).
+   - Updated [edit-nickname-modal.tsx](../../src/modules/settings/components/edit-nickname-modal.tsx) to keep the modal open and preserve the user's draft with an inline `<Text accessibilityRole="alert">` retry message on save failure, use localized dismiss accessibility copy, and call `Keyboard.dismiss()` on cancel and successful save.
+   - Updated [use-reset-data.ts](../../src/modules/settings/hooks/use-reset-data.ts) (`RESET_DATA_ERROR_KEY`) and [reset-data-modal.tsx](../../src/modules/settings/components/reset-data-modal.tsx) to render safe localized `t("resetData.resetFailed")` instead of raw diagnostic `Error.message` or hardcoded English text.
+   - Localized [theme-preset-card.tsx](../../src/modules/settings/components/theme-preset-card.tsx) `accessibilityLabel` using `themePicker.presetCardAccessibility` + localized Light/Dark mode labels while keeping proper theme names intact.
+   - Surfaced localized `settings.preferenceSaveError` alerts for preference write failures in [settings-screen.tsx](../../src/modules/settings/screens/settings-screen.tsx) (via `AppToast` for deferred switches and default account pickers), [haptic-feedback-settings-modal.tsx](../../src/modules/settings/components/haptic-feedback-settings-modal.tsx), and [sound-effects-settings-modal.tsx](../../src/modules/settings/components/sound-effects-settings-modal.tsx).
+   - Added durable regression suite [settings-error-and-localization.test.cjs](../../src/modules/settings/__tests__/settings-error-and-localization.test.cjs) (4/4 passing; 53/53 passing across Settings and Localization suites; `npx tsc --noEmit` exit 0). Release notes intentionally skipped per user instruction.
 
 Performance: O(1) local presentation state and translation lookup; no per-keystroke SQL or global context required.
 

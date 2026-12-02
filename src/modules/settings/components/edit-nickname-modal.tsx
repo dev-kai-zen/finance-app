@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
+  Keyboard,
   Modal,
   Pressable,
   StyleSheet,
@@ -31,6 +32,7 @@ export function EditNicknameModal({
   onSave,
 }: EditNicknameModalProps) {
   const [value, setValue] = useState(currentNickname ?? "");
+  const [saveError, setSaveError] = useState<string | null>(null);
   const inputRef = useRef<TextInput>(null);
   const { width } = useWindowDimensions();
   const theme = useAppTheme();
@@ -40,27 +42,40 @@ export function EditNicknameModal({
   useEffect(() => {
     if (visible) {
       setValue(currentNickname ?? "");
+      setSaveError(null);
     }
   }, [currentNickname, visible]);
 
-  const handleSave = () => {
-    onSave(value.trim());
+  const handleCancel = () => {
+    Keyboard.dismiss();
+    setSaveError(null);
     onCancel();
+  };
+
+  const handleSave = () => {
+    try {
+      setSaveError(null);
+      onSave(value.trim());
+      Keyboard.dismiss();
+      onCancel();
+    } catch {
+      setSaveError(t("settings.nicknameSaveError"));
+    }
   };
 
   return (
     <Modal
       animationType="fade"
-      onRequestClose={onCancel}
+      onRequestClose={handleCancel}
       onShow={() => inputRef.current?.focus()}
       transparent
       visible={visible}
     >
       <KeyboardAvoidingView behavior="padding" style={styles.backdrop}>
         <Pressable
-          accessibilityLabel="Dismiss nickname modal"
+          accessibilityLabel={t("settings.nicknameDismissAccessibility")}
           accessibilityRole="button"
-          onPress={onCancel}
+          onPress={handleCancel}
           style={StyleSheet.absoluteFill}
         />
         <View
@@ -80,18 +95,27 @@ export function EditNicknameModal({
             autoCapitalize="words"
             autoCorrect={false}
             maxLength={40}
-            onChangeText={setValue}
+            onChangeText={(text) => {
+              setValue(text);
+              if (saveError) setSaveError(null);
+            }}
             placeholder={t("onboarding.nicknamePlaceholder")}
             placeholderTextColor={theme.colors.textMuted}
             style={styles.input}
             value={value}
           />
 
+          {saveError ? (
+            <Text accessibilityRole="alert" style={styles.errorText}>
+              {saveError}
+            </Text>
+          ) : null}
+
           <View style={styles.actions}>
             <View style={styles.buttonWrapper}>
               <AppButton
                 label={t("settings.nicknameCancel")}
-                onPress={onCancel}
+                onPress={handleCancel}
                 variant="secondary"
               />
             </View>
@@ -162,6 +186,12 @@ function createStyles(theme: AppTheme) {
       fontSize: theme.typography.fontSize.md,
       minHeight: 48,
       paddingHorizontal: theme.spacing.md,
+    },
+    errorText: {
+      color: theme.colors.danger,
+      fontSize: theme.typography.fontSize.xs,
+      lineHeight: theme.typography.lineHeight.xs,
+      textAlign: "center",
     },
     actions: {
       flexDirection: "row",

@@ -914,6 +914,9 @@ export const es = {
       "Introduce el nombre con el que te gustaría que te llamemos en el panel.",
     nicknameSave: "Guardar",
     nicknameCancel: "Cancelar",
+    nicknameDismissAccessibility: "Cerrar diálogo de apodo",
+    nicknameSaveError: "No se pudo guardar tu apodo. Inténtalo de nuevo.",
+    preferenceSaveError: "No se pudo guardar ese ajuste. Inténtalo de nuevo.",
     localizationSection: "LOCALIZACIÓN",
     themeTitle: "Tema",
     defaultAccountExpenseLabel: "Cuenta predeterminada (Gastos)",
@@ -1516,6 +1519,7 @@ export const es = {
     modeLight: "Claro",
     modeDark: "Oscuro",
     modeOled: "Negro OLED",
+    presetCardAccessibility: "%{name}, tema %{mode}",
     surfaceTintLabel: "Tinte de Superficie y Tarjetas",
     surfaceTintHint: "Integra tu color principal en los fondos y tarjetas.",
     tintNeutral: "Neutro",
@@ -3744,6 +3748,7 @@ export const es = {
     confirmationAccessibility:
       "Escribe RESET para confirmar el restablecimiento de todos los datos",
     deleteAll: "Eliminar todos los datos",
+    resetFailed: "No se pudieron restablecer los datos de la app. Inténtalo de nuevo.",
   },
   security: {
     menuTitle: "Contraseña y huella digital",

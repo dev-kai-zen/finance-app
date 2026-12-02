@@ -3,6 +3,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { scheduleAfterPaint } from "@/utils/schedule-after-paint";
 import { resetAppData } from "../services/reset-app-data.service";
 
+export const RESET_DATA_ERROR_KEY = "resetData.resetFailed";
+
 function waitForNextPaint(): Promise<void> {
   return new Promise<void>((resolve) => {
     try {
@@ -41,13 +43,9 @@ export function useResetData() {
         await waitForNextPaint();
         await resetAppData();
         return true;
-      } catch (cause) {
+      } catch {
         if (isMountedRef.current) {
-          setError(
-            cause instanceof Error
-              ? cause.message
-              : "The app data could not be reset.",
-          );
+          setError(RESET_DATA_ERROR_KEY);
         }
         return false;
       } finally {

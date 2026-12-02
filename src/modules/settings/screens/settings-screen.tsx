@@ -303,6 +303,25 @@ function SettingsScreenContent() {
   const experience = useExperiencePreferences();
   const telemetry = useTelemetryPrivacy();
 
+  useEffect(() => {
+    if (!experience.error && !telemetry.error && !soundAndHaptics.error) {
+      return;
+    }
+    setToastType("error");
+    setToastMessage(t("settings.preferenceSaveError"));
+    if (experience.error) experience.clearError();
+    if (telemetry.error) telemetry.clearError();
+    if (soundAndHaptics.error) soundAndHaptics.clearError();
+  }, [
+    experience.clearError,
+    experience.error,
+    soundAndHaptics.clearError,
+    soundAndHaptics.error,
+    t,
+    telemetry.clearError,
+    telemetry.error,
+  ]);
+
   // Walkthrough targets & coordination
   const languageRef = useWalkthroughTarget("settingsLanguage");
   const currencyRef = useWalkthroughTarget("settingsCurrency");
@@ -1760,8 +1779,13 @@ function SettingsScreenContent() {
           allowNoneLabel={t("settings.defaultAccountPickerNone")}
           onClose={() => setIsExpensePickerOpen(false)}
           onSelect={(accountId, pocketId) => {
-            setExpenseAccount(accountId, pocketId);
-            setIsExpensePickerOpen(false);
+            try {
+              setExpenseAccount(accountId, pocketId);
+              setIsExpensePickerOpen(false);
+            } catch {
+              setToastType("error");
+              setToastMessage(t("settings.preferenceSaveError"));
+            }
           }}
           selectedAccountId={defaultExpenseAccountId}
           selectedPocketId={defaultExpensePocketId}
@@ -1774,8 +1798,13 @@ function SettingsScreenContent() {
           allowNoneLabel={t("settings.defaultAccountPickerNone")}
           onClose={() => setIsIncomePickerOpen(false)}
           onSelect={(accountId, pocketId) => {
-            setIncomeAccount(accountId, pocketId);
-            setIsIncomePickerOpen(false);
+            try {
+              setIncomeAccount(accountId, pocketId);
+              setIsIncomePickerOpen(false);
+            } catch {
+              setToastType("error");
+              setToastMessage(t("settings.preferenceSaveError"));
+            }
           }}
           selectedAccountId={defaultIncomeAccountId}
           selectedPocketId={defaultIncomePocketId}

@@ -96,6 +96,11 @@ function HapticFeedbackSettingsModalContent({
             showsVerticalScrollIndicator={false}
           >
             {/* Master Toggle Card */}
+            {soundAndHaptics.error ? (
+              <Text accessibilityRole="alert" style={styles.errorBanner}>
+                {t("settings.preferenceSaveError")}
+              </Text>
+            ) : null}
             <View style={styles.card}>
               <View style={styles.toggleRow}>
                 <View style={styles.toggleCopy}>
@@ -281,6 +286,13 @@ function createStyles(theme: AppTheme) {
     },
     scrollContent: {
       paddingBottom: theme.spacing.md,
+    },
+    errorBanner: {
+      color: theme.colors.danger,
+      fontSize: theme.typography.fontSize.xs,
+      lineHeight: theme.typography.lineHeight.xs,
+      marginBottom: theme.spacing.sm,
+      textAlign: "center",
     },
     card: {
       backgroundColor: theme.colors.surfaceMuted,

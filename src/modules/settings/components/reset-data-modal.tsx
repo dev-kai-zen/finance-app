@@ -128,7 +128,7 @@ export function ResetDataModal({
 
             {error ? (
               <Text accessibilityRole="alert" selectable style={styles.error}>
-                {error}
+                {t("resetData.resetFailed")}
               </Text>
             ) : null}
 

@@ -242,7 +242,7 @@ test("SET-F05: releases in-flight ownership on failure and supports clean retry"
   assert.equal(resetServiceCalls, 1);
   assert.equal(replacementAnnouncements, 0);
   assert.equal(hook.current.pending, false);
-  assert.equal(hook.current.error, "storage busy");
+  assert.equal(hook.current.error, "resetData.resetFailed");
 
   // Retry succeeds and blocks concurrent submissions while pending
   const retryRun = hook.current.resetData();
