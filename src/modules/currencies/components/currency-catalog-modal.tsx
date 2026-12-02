@@ -161,6 +161,26 @@ function CurrencyCatalogModalContent({
     [clearMutationError],
   );
 
+  const isEditorDirty = useMemo(() => {
+    if (!editor) return false;
+    const { mode, source, value } = editor;
+    if (mode === "create") {
+      const baseline = emptyEditor();
+      return (
+        value.code.trim() !== baseline.code ||
+        value.name.trim() !== baseline.name ||
+        value.symbol.trim() !== baseline.symbol ||
+        value.minorUnitExponent.trim() !== baseline.minorUnitExponent
+      );
+    }
+    if (!source) return false;
+    return (
+      value.name.trim() !== source.name.trim() ||
+      value.symbol.trim() !== source.symbol.trim() ||
+      value.minorUnitExponent.trim() !== String(source.minorUnitExponent)
+    );
+  }, [editor]);
+
   const renderCurrencyItem = useCallback(
     ({ item }: ListRenderItemInfo<CurrencyListItem>) => (
       <CurrencyCatalogRow
@@ -324,6 +344,7 @@ function CurrencyCatalogModalContent({
   return (
     <>
       <FullScreenFormModal
+        isDirty={isEditorDirty}
         pending={mutations.pending}
         saveDisabled={!canSave || mutations.pending}
         title={title}

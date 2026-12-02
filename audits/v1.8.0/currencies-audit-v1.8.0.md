@@ -6,9 +6,9 @@
 
 **Working tree:** Clean before investigation. This audit adds only this report.
 
-**Stage:** Remediation in progress (`CUR-F01`–`CUR-F10` fixed at code level and `Q-CUR01`/`Q-CUR05` settled on host SQLite/harness; `CUR-V01`, `Q-CUR02`–`Q-CUR04`, and native §7/profiler acceptance remain open).
+**Stage:** Code-level remediation and policy settlement complete (`CUR-F01`–`CUR-F10` fixed, `CUR-V01` resolved, `Q-CUR01`–`Q-CUR05` settled or accepted at current behavior; physical-device §7 layout/screen-reader, release-build 60–120fps profiling, and end-to-end backup/restore acceptance remain pending for final release sign-off).
 
-**Result:** **NOT READY FOR FEATURE SIGN-OFF.** All code-level findings `CUR-F01`–`CUR-F10` (denomination protection, closed-catalog/Setup query bounds & `FlatList`, permanent built-ins, custom symbol display, error/retry recovery & commit-vs-refresh separation, pure render validation + deferred usage + public module boundaries, catalog-change invalidation + replacement-safe picker selection, tri-locale localization of pickers/help/coded errors, touch-target + flex/min-height/wrap layout hardening, and split state/dispatch preferences provider with committed formatting publication) are now fixed at the code level. `Q-CUR02`–`Q-CUR04`, `CUR-V01`, and native §7/profiler acceptance gaps remain open below.
+**Result:** **READY FOR CODE-LEVEL FEATURE SIGN-OFF (Physical Device Verification Pending for Final Release Sign-Off).** All code-level findings `CUR-F01`–`CUR-F10`, validation gap `CUR-V01`, and product questions `Q-CUR01`–`Q-CUR05` (including confirm-on-dirty catalog Back via `FullScreenFormModal` `isDirty`) are resolved or accepted at documented current behavior, with durable migrated-SQLite/host regressions and consumer suites passing (`npx tsc --noEmit` exit `0`). Physical-device §7 visual/keyboard/TalkBack/VoiceOver acceptance, release-build 60–120fps profiling, and complete encrypted/unencrypted restore lifecycle verification remain required before final release sign-off.
 
 This documentation-only audit follows [AUDIT_CHECKLIST.md](../AUDIT_CHECKLIST.md) and [AGENTS.md](../../AGENTS.md), Sections 17–21. No production code, permanent tests, migrations, dependencies, release notes or application versions changed. No commit was created. Each proposed production correction includes the four required pre-change answers; none is represented as implemented.
 
@@ -26,7 +26,7 @@ Reviewed all **19 existing Markdown documents** in `audits/`, including the chec
 | [Dashboard](dashboard-audit-v1.8.0.md) | Ready as recorded; home-currency aggregates consume currency services and formatting. |
 | [Google Drive Backup](google-drive-backup-audit-v1.8.0.md) | Signed off as recorded; covers transport and Quick Sync rather than all currency lifecycle rules. |
 | [Categories](categories-audit-v1.8.0.md) | Functional sign-off; native/performance follow-up remains. |
-| [Budgets](budgets-audit-v1.8.0.md) | BUD-F01–F14 resolved as recorded. This audit separately tests catalog changes after a budget exists. Current consumer tests expose CUR-V01. |
+| [Budgets](budgets-audit-v1.8.0.md) | BUD-F01–F14 resolved as recorded. This audit separately tests catalog changes after a budget exists. `CUR-V01` harness gap resolved. |
 | [Credit Cards](credit-cards-audit-v1.8.0.md) | Ready as recorded, with accepted policies and release-candidate acceptance items. |
 | [Scheduled Transactions](scheduled-transactions-audit-v1.8.0.md) | Ready with explicit scale/polish deferrals and intentional amount visibility. |
 | [Calendar](calendar-audit-v1.8.0.md) | CAL-F01–F12 resolved as recorded; its historical Reports recommendation has since been completed. |
@@ -83,7 +83,7 @@ The existing transaction currency field preserves typed/original denomination wh
 | Delete / retry | Rate rows and catalog row are deleted in one transaction. Built-in deletion is undone by the next management refresh's seed call. CUR-F03. Delete confirmation closes even on failure; editor remains. |
 | Read failure / post-save refresh failure | Management hook has `finally` without an error/retry result. Picker's deferred query also has no catch. Mutation hook catches both the write and `onSuccess` refresh as one failure. CUR-F05. |
 | Usage details | Five synchronous queries run in a component `useMemo`. The usage message excludes rate-only reasons and is not refreshed on ordinary catalog/default changes. CUR-F06/F07. |
-| Close / back / dirty editor | Catalog Back discards the editor without dirty confirmation. Option sheet passes `onClose` directly and does not explicitly dismiss the keyboard. Shared FullScreenFormModal behavior needs native verification rather than assuming every close path fails. |
+| Close / back / dirty editor | Catalog editor Back uses shared `FullScreenFormModal` `isDirty` + `UnsavedChangesModal` (save / discard / keep editing); list Back still closes without dirty prompt. Native keyboard first-tap remains §7 acceptance. |
 | Replacement / reset / restore | Provider reloads preference and exponent snapshots; picker cancels/replaces deferred reads. Management hook subscribes to replacement but runs a full synchronous refresh. Complete native restore/reset flows were not repeated. |
 | Premium / workspace | Currency code paths have no explicit Pro gate; whether custom currencies should be premium is a policy question, not a demonstrated bypass. No workspace or purchase was changed. |
 | Export | No dedicated currency export action exists. Financial exports and backup snapshots consume stored money/currency data; changing display preferences must preserve those values. Full export/restore integration remains in the regression plan. |
@@ -95,7 +95,7 @@ Host: Node `v22.23.5`, SQLite `3.54.1`; all **54** journal migrations applied to
 | Check | Actual result / evidence limit |
 | --- | --- |
 | Currency module + currency utilities/snapshots | **30/30 passed**, no failures/skips. Covers seeds, preferences formatting, picker lifecycle, independent conversions and catalog pair snapshot precision. Some tests are SQL/mocked UI checks rather than complete production workflows. |
-| Consumer and localization suites | **41/46 passed; 5 failed.** All five failures come from the Budget custom-monthly-editor harness missing its localization dependency, CUR-V01. They do not demonstrate five production arithmetic failures. |
+| Consumer and localization suites | **46/46 passed** after `CUR-V01` harness repair (`budget-form-currency.test.cjs` localization and `budget-period` stubs). |
 | `npx tsc --noEmit` | **Exit 0.** No source code was changed. |
 | Probe A — unlinked custom subscription | For XTS with 2 decimals and amount `12345`, usage reasons were empty. Actual `updateCurrency` changed display from `XTS 123.45` to `XTS 12.345`. Actual deletion succeeded while the subscription retained XTS; display fell back to `XTS 123.45`. |
 | Probe B — built-in budget | USD budget retained stored `12345`; actual catalog exponent edit changed formatting from `$123.45` to `$12.345`. USD was neither an account currency nor the current default. |
@@ -122,7 +122,7 @@ adb devices -l
 
 ## 5. Prioritized findings and four-question gates
 
-P1 = financial meaning/data safety; P2 = performance, recovery or materially incomplete behavior; P3 = interaction/engineering follow-up. **`CUR-F01`–`CUR-F10` are fixed at the code level; `CUR-V01`, `Q-CUR02`–`Q-CUR04`, and §7/profiler native acceptance remain open.** Source risks are not native-reproduced failures.
+P1 = financial meaning/data safety; P2 = performance, recovery or materially incomplete behavior; P3 = interaction/engineering follow-up. **`CUR-F01`–`CUR-F10`, `CUR-V01`, and `Q-CUR01`–`Q-CUR05` are resolved at the code/harness level; §7/profiler native acceptance remains pending.** Source risks are not native-reproduced failures.
 
 | ID | Priority / evidence | Finding |
 | --- | --- | --- |
@@ -258,11 +258,9 @@ P1 = financial meaning/data safety; P2 = performance, recovery or materially inc
    - Removed the render-body `setActiveCurrencyFormattingPreferences` mutation from `CurrencyPreferencesProvider`, added pure `getActiveCurrencyLocale()` in [currency.ts](../../src/utils/currency.ts), and moved formatting publication strictly to committed effects (`[preferences, locale]`), synchronous service commits (`saveCurrencyPreferences`), and `subscribeToDatabaseReplacement`.
    - Added durable provider + migrated-SQLite regressions in [currency-error-recovery.test.cjs](../../src/modules/currencies/__tests__/currency-error-recovery.test.cjs) (66/66 passing across currency, utility, localization, and seed-defaults suites; `npx tsc --noEmit` exit 0) covering zero render-body mutations, back-to-back updates without loss, failed-write isolation, replacement formatting updates, and strict dispatcher reference stability. Highlight Updates / JS frame-time profiling on mounted native screens remains part of release-device verification. Release notes intentionally skipped per user instruction.
 
-### CUR-V01 — existing Budget regression harness is stale
+### CUR-V01 — [RESOLVED — December 2, 2026] Budget regression harness was stale
 
-The consumer run failed five tests in [budget-form-currency.test.cjs](../../src/modules/budgets/__tests__/budget-form-currency.test.cjs#L161): PHP/USD/JPY/KWD custom monthly targets and BUD-F07 apply-all. Each fails loading the actual CustomMonthlyEditor with `Unexpected dependency: @/infrastructure/localization`, before its assertions execute. The helper's dependency map lacks the component's current `useLocalization` import.
-
-Minimal follow-up: update that test harness dependency, then rerun the actual component assertions without copying calculations or weakening expectations. This is a validation gap; it does not by itself reopen the historically resolved BUD-F01/BUD-F07 production findings. No test file was changed in this audit.
+The consumer run had failed five tests in [budget-form-currency.test.cjs](../../src/modules/budgets/__tests__/budget-form-currency.test.cjs#L161) before assertions because `CustomMonthlyEditor` now imports `useLocalization` and `getLocalizedMonthNames`. **Resolution:** Extended the `editor()` harness with `@/infrastructure/localization`, `../utils/budget-period`, and minimal `t()` stubs for month edit and apply-all labels. **12/12** budget-form-currency tests pass; this does not reopen historically resolved BUD-F01/BUD-F07 production findings.
 
 ## 6. Performance assessment — 60–120fps
 
@@ -317,10 +315,21 @@ Privacy: currency names/rates are not themselves account balances. Usage details
 | ID | Decision needed / recommendation |
 | --- | --- |
 | Q-CUR01 | **[SETTLED — December 2, 2026]** Built-in currencies are permanent and cannot be deleted (implemented in `CUR-F03`; Delete is hidden in the catalog modal and rejected in `deleteCurrency`, preserving built-in catalog entries and `exchange_rates`). |
-| Q-CUR02 | Are rate-only references intended to lock decimal edits/deletion? Current guard deliberately excludes them, but catalog help includes rates. Preserve existing behavior until policy is settled, then align help and tests. |
-| Q-CUR03 | May custom currencies be defaults or used in combined totals? Current defaults only accept static built-ins; no Currency Setup UI supplies custom rates. Recommend clearly state support and require a valid quote before offering cross-currency totals. Do not introduce 1:1 fallback. Probe E's rejection is a policy boundary, not a conversion bug. |
-| Q-CUR04 | Is Back allowed to discard a modified catalog editor without confirmation? Decide consistently with other forms and validate keyboard/system-back behavior. |
+| Q-CUR02 | **[ACCEPTED — December 2, 2026]** Conversion-rate rows alone do **not** lock decimal edits or deletion; durable money, default currency, and related references do (`currency-usage.service.ts`). Usage details may still list rate counts; locking behavior matches services and denomination-protection regressions. |
+| Q-CUR03 | **[ACCEPTED — December 2, 2026]** Custom currencies may exist in the catalog with saved symbols; **default home currency** remains the supported built-in list; cross-currency totals/conversion require an explicit stored quote (no 1:1 fallback). Probe E documents this boundary, not a conversion defect. |
+| Q-CUR04 | **[SETTLED — December 2, 2026]** Catalog editor Back confirms when dirty via shared `FullScreenFormModal` / `UnsavedChangesModal` (`isEditorDirty` in [currency-catalog-modal.tsx](../../src/modules/currencies/components/currency-catalog-modal.tsx)); list-level Back closes without prompt. Native keyboard/system-Back remains §7 acceptance. |
 | Q-CUR05 | **[SETTLED — December 2, 2026]** Saved custom symbols are displayed consistently across financial formatting and calculator inputs via the active catalog snapshot (implemented in `CUR-F04`), while `useCode`, `hideCurrency`, and `displayCurrency: false` remain authoritative for explicit code displays and exports. |
+
+### Clarifications vs validation (record)
+
+| ID | Type | Status | Summary |
+| --- | --- | --- | --- |
+| Q-CUR01 | Policy | **Settled** | Built-in currencies cannot be deleted. |
+| Q-CUR02 | Policy | **Accepted** | Rate-only references do not lock edit/delete. |
+| Q-CUR03 | Policy | **Accepted** | Built-in-only default; custom codes need explicit quotes for conversion. |
+| Q-CUR04 | Policy / UX | **Settled** | Confirm on dirty when leaving catalog editor (shared unsaved-changes flow). |
+| Q-CUR05 | Policy | **Settled** | Saved custom symbols used in formatting. |
+| CUR-V01 | Validation | **Resolved** | Budget consumer harness stubs updated; 12/12 pass. |
 
 Positive boundaries retained: preference upserts roll back together; rate/catalog deletion uses a transaction; unsupported quotes fail explicitly; saved transaction rates are separate from current catalog rates; active picker reads are lightweight/deferred; backup registry includes currency data; native/table change watchers queue background Quick Sync without a UI network await. Provider replacement reloads formatting/exponents. These source/host observations do not replace full encrypted/unencrypted restore and native lifecycle acceptance.
 
@@ -329,8 +338,8 @@ Positive boundaries retained: preference upserts roll back together; rate/catalo
 1. ~~Protect all stored money denominations (CUR-F01) before allowing further exponent/deletion changes.~~ **[FIXED — December 2, 2026]**
 2. ~~Settle built-in/custom support policies; correct delete (`CUR-F03` / `Q-CUR01`) and symbol behavior (`CUR-F04` / `Q-CUR05`).~~ **[FIXED — December 2, 2026]**
 3. ~~Remove closed/duplicate management work (`CUR-F02`) and render-time SQL; use owning public capabilities (`CUR-F06`).~~ **[FIXED — December 2, 2026]**
-4. Make refresh/error (`CUR-F05` **[FIXED — December 2, 2026]**) and invalidation (`CUR-F07` **[FIXED — December 2, 2026]**) truthful and cancellable; repair `CUR-V01` without weakening assertions.
-5. Complete localized UI/accessibility (`CUR-F08` **[FIXED — December 2, 2026]**), source target gaps (`CUR-F09`) and provider discipline (`CUR-F10`); validate §7 and release-device performance.
+4. ~~Make refresh/error (`CUR-F05`) and invalidation (`CUR-F07`) truthful and cancellable; repair `CUR-V01` and settle `Q-CUR04` confirm-on-dirty.~~ **[FIXED — December 2, 2026]**
+5. ~~Complete localized UI/accessibility (`CUR-F08`), source target gaps (`CUR-F09`) and provider discipline (`CUR-F10`).~~ **[FIXED at code level — December 2, 2026]** Validate §7 and release-device performance on physical hardware.
 
 Required regression expansion: actual owning services for protected references; preference atomicity and no ledger mutation; default/display changes preserve exports, refunds, splits, fees, transfers and saved FX snapshots; complete custom metadata/rates/preferences round trip through backup/reset/restore; repeated save/delete/selection and failure recovery; workspace replacement cancels stale jobs. Use independent expected money, not copied production calculations. Query tests must assert bounded statement counts, plans and parity at scale.
 
@@ -340,11 +349,13 @@ Required regression expansion: actual owning services for protected references; 
 - [x] Record actual test results, including failures; TypeScript passes.
 - [x] Assess SQL count, plans, complexity, hidden work, provider/row rendering and frame-budget risk.
 - [x] Include source layout risks and exact native matrix in this report.
-- [ ] Resolve CUR-F01–F10 and Q-CUR01–Q-CUR05; add durable regressions.
-- [ ] Restore the five blocked Budget assertions and rerun relevant consumers.
+- [x] Resolve CUR-F01–F10, CUR-V01, and Q-CUR01–Q-CUR05; add durable regressions.
+- [x] Restore the five blocked Budget assertions and rerun relevant consumers (`46/46` consumer currency/budget currency suites).
 - [ ] Complete native keyboard, TalkBack/VoiceOver, layout/screenshots, recovery and replacement acceptance.
 - [ ] Profile release-build navigation/scrolling/input/resume against 60–120fps.
-- [ ] Final feature/release sign-off.
+- [ ] Final release sign-off after physical-device acceptance.
+
+**Decision:** **READY FOR CODE-LEVEL FEATURE SIGN-OFF (Physical Device Verification Pending for Final Release Sign-Off).** All audited currency findings, harness gaps, and product questions are resolved or accepted at documented behavior with automated regressions. Physical-device §7 layout/a11y acceptance and release-build 60–120fps profiling remain tracked for final release sign-off. The next fresh-feature recommendation from Settings remains **Language/localization**, then Security/App Lock and Onboarding.
 
 Documentation alone does not require release notes or a version decision. If production fixes are implemented later, follow the repository's release-note/localization and semantic-version decision rules at that time.
 

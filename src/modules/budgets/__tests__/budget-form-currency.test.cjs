@@ -163,6 +163,32 @@ function editor(props) {
     "lucide-react-native": {},
     "@/components": components,
     "@/hooks/use-app-theme": theme,
+    "@/infrastructure/localization": {
+      useLocalization: () => ({
+        t: (key, params) => {
+          if (key === "budgets.customMonthly.accessibilityEditMonth" && params?.month) {
+            return `Edit budget for ${params.month}`;
+          }
+          if (key === "budgets.customMonthly.applyAll") {
+            return "Apply default to all";
+          }
+          return key;
+        },
+        locale: "en",
+      }),
+    },
+    "../utils/budget-period": {
+      getLocalizedMonthNames: () => ({
+        full: [
+          "January", "February", "March", "April", "May", "June",
+          "July", "August", "September", "October", "November", "December",
+        ],
+        short: [
+          "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+          "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+        ],
+      }),
+    },
     "@/utils/currency": currency,
   });
   return { ...h, render: () => h.render(exports => exports.CustomMonthlyEditor(props)) };

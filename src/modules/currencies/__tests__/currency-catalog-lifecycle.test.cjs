@@ -351,6 +351,11 @@ test("CUR-F03: CurrencyCatalogModal hides Delete for unlocked built-ins and lock
   const eurModal = find(eurTree, "FullScreenFormModal");
   assert.equal(eurModal.props.onDelete, undefined, "Built-in currencies must not expose Delete");
   assert.equal(typeof eurModal.props.onSave, "function");
+  assert.equal(
+    eurModal.props.isDirty,
+    false,
+    "Unchanged edit editor must not be dirty (Q-CUR04)",
+  );
 
   // Back to list, then open unlocked custom currency: Delete must be available
   eurModal.props.onClose();
@@ -504,11 +509,21 @@ test("CUR-F06: typing XTS12345 triggers zero render-time SQL before debounce, ca
   const addBtn = find(tree, "FullScreenFormModal").props.headerRight;
   addBtn.props.onPress();
   tree = renderOpen();
+  assert.equal(
+    find(tree, "FullScreenFormModal").props.isDirty,
+    false,
+    "Pristine create editor must not be dirty",
+  );
 
   // Type Name, Symbol, and every prefix of XTS12345 — zero SQLite lookups before debounce!
   const getInputs = (t) => findAllInputs(t);
   getInputs(tree)[1].props.onChangeText("Test Token");
   tree = renderOpen();
+  assert.equal(
+    find(tree, "FullScreenFormModal").props.isDirty,
+    true,
+    "Create editor with unsaved fields must be dirty",
+  );
   getInputs(tree)[2].props.onChangeText("T$");
   tree = renderOpen();
 
