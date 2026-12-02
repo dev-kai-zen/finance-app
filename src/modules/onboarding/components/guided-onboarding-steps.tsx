@@ -23,6 +23,7 @@ import {
 } from "@/modules/currencies";
 import {
   SUPPORTED_LANGUAGES,
+  useLanguageSelection,
   useLocalization,
   type LanguagePreference,
 } from "@/infrastructure/localization";
@@ -154,7 +155,9 @@ export function GuidedLanguageStep({
 }) {
   const theme = useAppTheme();
   const styles = useThemeStyles(createStyles);
-  const { preference, setLanguagePreference, t } = useLocalization();
+  const { preference, t } = useLocalization();
+  const { pendingLanguage, saveError, selectLanguage, retrySave } =
+    useLanguageSelection();
 
   const title = nickname?.trim()
     ? t("onboarding.languageTitleAssisted", { name: nickname.trim() })
@@ -163,12 +166,17 @@ export function GuidedLanguageStep({
     ? t("onboarding.languageDescriptionAssisted")
     : t("onboarding.languageDescription");
 
+  const isSystemPending = pendingLanguage === "system";
+  const isSystemSaved = preference === "system";
+  const isSystemHighlighted =
+    pendingLanguage !== null ? isSystemPending : isSystemSaved;
+
   return (
     <OnboardingStepShell
       description={description}
       footer={
         <PrimaryButton
-          disabled={false}
+          disabled={pendingLanguage !== null}
           label={t("onboarding.continue")}
           loading={false}
           onPress={onContinue}
@@ -178,38 +186,88 @@ export function GuidedLanguageStep({
       progressTotal={guidedTotal}
       title={title}
     >
+      {saveError ? (
+        <View
+          accessibilityLiveRegion="assertive"
+          accessibilityRole="alert"
+          style={styles.languageErrorBanner}
+        >
+          <View style={styles.languageErrorContent}>
+            <AlertCircle color={theme.colors.danger} size={18} />
+            <Text style={styles.languageErrorText}>
+              {t("language.saveErrorMessage")}
+            </Text>
+          </View>
+          <Pressable
+            accessibilityLabel={t("common.retry")}
+            accessibilityRole="button"
+            onPress={retrySave}
+            style={({ pressed }) => [
+              styles.languageRetryButton,
+              pressed && styles.languageRetryButtonPressed,
+            ]}
+          >
+            <Text style={styles.languageRetryButtonText}>
+              {t("common.retry")}
+            </Text>
+          </Pressable>
+        </View>
+      ) : null}
       <View style={styles.optionList}>
         <Pressable
           accessibilityRole="button"
-          onPress={() => setLanguagePreference("system")}
+          accessibilityState={{
+            selected: isSystemSaved,
+            busy: isSystemPending,
+            disabled: pendingLanguage !== null,
+          }}
+          disabled={pendingLanguage !== null}
+          onPress={() => selectLanguage("system")}
           style={({ pressed }) => [
             styles.choiceRow,
-            preference === "system" && styles.choiceRowActive,
+            isSystemHighlighted && styles.choiceRowActive,
             pressed && styles.choiceRowPressed,
           ]}
         >
           <Text style={styles.choiceLabel}>{t("language.systemDefault")}</Text>
-          {preference === "system" ? (
+          {isSystemPending ? (
+            <ActivityIndicator color={theme.colors.primary} size="small" />
+          ) : isSystemHighlighted ? (
             <Check color={theme.colors.primary} size={18} />
           ) : null}
         </Pressable>
-        {SUPPORTED_LANGUAGES.map((language) => (
-          <Pressable
-            key={language.code}
-            accessibilityRole="button"
-            onPress={() => setLanguagePreference(language.code)}
-            style={({ pressed }) => [
-              styles.choiceRow,
-              preference === language.code && styles.choiceRowActive,
-              pressed && styles.choiceRowPressed,
-            ]}
-          >
-            <Text style={styles.choiceLabel}>{language.nativeName}</Text>
-            {preference === language.code ? (
-              <Check color={theme.colors.primary} size={18} />
-            ) : null}
-          </Pressable>
-        ))}
+        {SUPPORTED_LANGUAGES.map((language) => {
+          const isPending = pendingLanguage === language.code;
+          const isSaved = preference === language.code;
+          const isHighlighted =
+            pendingLanguage !== null ? isPending : isSaved;
+
+          return (
+            <Pressable
+              key={language.code}
+              accessibilityRole="button"
+              accessibilityState={{
+                selected: isSaved,
+                busy: isPending,
+                disabled: pendingLanguage !== null,
+              }}
+              disabled={pendingLanguage !== null}
+              onPress={() => selectLanguage(language.code)}
+              style={({ pressed }) => [
+                styles.choiceRow,
+                isHighlighted && styles.choiceRowActive,
+                pressed && styles.choiceRowPressed,
+              ]}
+            >
+              <Text style={styles.choiceLabel}>{language.nativeName}</Text>
+              {isPending ? (
+                <ActivityIndicator color={theme.colors.primary} size="small" />
+              ) : isHighlighted ? (
+                <Check color={theme.colors.primary} size={18} />
+              ) : null}
+            </Pressable>
+          );
+        })}
       </View>
     </OnboardingStepShell>
   );
@@ -843,6 +901,51 @@ function createStyles(theme: AppTheme) {
       flex: 1,
       fontSize: theme.typography.fontSize.sm,
       lineHeight: theme.typography.lineHeight.sm,
+    },
+    languageErrorBanner: {
+      alignItems: "center",
+      backgroundColor: `${theme.colors.danger}12`,
+      borderColor: `${theme.colors.danger}40`,
+      borderRadius: theme.borderRadius.medium,
+      borderWidth: 1,
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: theme.spacing.sm,
+      justifyContent: "space-between",
+      marginBottom: theme.spacing.md,
+      paddingHorizontal: theme.spacing.md,
+      paddingVertical: theme.spacing.sm,
+    },
+    languageErrorContent: {
+      alignItems: "center",
+      flex: 1,
+      flexDirection: "row",
+      gap: theme.spacing.sm,
+      minWidth: 160,
+    },
+    languageErrorText: {
+      color: theme.colors.danger,
+      flex: 1,
+      fontSize: theme.typography.fontSize.sm,
+      fontWeight: theme.typography.fontWeight.medium,
+      minWidth: 0,
+    },
+    languageRetryButton: {
+      alignItems: "center",
+      backgroundColor: theme.colors.danger,
+      borderRadius: theme.borderRadius.medium,
+      justifyContent: "center",
+      minHeight: 44,
+      paddingHorizontal: theme.spacing.md,
+      paddingVertical: theme.spacing.xs,
+    },
+    languageRetryButtonPressed: {
+      opacity: 0.82,
+    },
+    languageRetryButtonText: {
+      color: theme.colors.onPrimary,
+      fontSize: theme.typography.fontSize.sm,
+      fontWeight: theme.typography.fontWeight.semibold,
     },
     summaryCard: {
       backgroundColor: theme.colors.surface,

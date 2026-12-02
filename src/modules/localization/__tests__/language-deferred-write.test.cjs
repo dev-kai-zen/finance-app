@@ -60,7 +60,7 @@ function createElement(type, props, ...children) {
   };
 }
 
-function createScreenHarness(Component) {
+function createScreenHarness(Component, componentProps = {}) {
   let states = [];
   let refs = [];
   let memos = [];
@@ -142,12 +142,44 @@ function createScreenHarness(Component) {
     memoIndex = 0;
     callbackIndex = 0;
     activeReact = reactShim;
-    currentTree = Component({});
+    currentTree = Component(componentProps);
     mounted = true;
     return currentTree;
   }
 
   render();
+
+  function walkTree(node, visitor) {
+    if (!node) return;
+    if (Array.isArray(node)) {
+      for (const child of node) {
+        walkTree(child, visitor);
+      }
+      return;
+    }
+    if (typeof node !== "object") return;
+    visitor(node);
+    const props = node.props;
+    if (!props) return;
+    const branches = [
+      props.children,
+      props.ListHeaderComponent,
+      props.ListFooterComponent,
+      props.ListEmptyComponent,
+      props.footer,
+    ];
+    for (const branch of branches) {
+      walkTree(branch, visitor);
+    }
+  }
+
+  function findAll(predicate) {
+    const matches = [];
+    walkTree(currentTree, (node) => {
+      if (predicate(node)) matches.push(node);
+    });
+    return matches;
+  }
 
   function findFlatList(node) {
     if (!node || typeof node !== "object") return null;
@@ -178,6 +210,10 @@ function createScreenHarness(Component) {
 
   return {
     render,
+    findAll,
+    findOne(predicate) {
+      return findAll(predicate)[0] ?? null;
+    },
     getRows,
     getRow(key) {
       const row = getRows().find((entry) => entry.key === key);
@@ -268,9 +304,24 @@ Module._load = function (request, parent, ...rest) {
   }
   if (request === "@/components") {
     return {
+      AmountCalculatorField: "AmountCalculatorField",
+      AmountCalculatorModal: "AmountCalculatorModal",
       InfoModal: "InfoModal",
       ModalScreenHeader: "ModalScreenHeader",
+      ThemedSwitch: "ThemedSwitch",
     };
+  }
+  if (request === "@/utils/currency") {
+    return { CURRENCY_SYMBOLS: {} };
+  }
+  if (request === "@/modules/currencies") {
+    return { CURRENCY_NAMES: {}, SUPPORTED_CURRENCY_CODES: [] };
+  }
+  if (request === "@/modules/onboarding/components/onboarding-option-card") {
+    return { OnboardingOptionCard: "OnboardingOptionCard" };
+  }
+  if (request === "@/modules/onboarding/components/onboarding-step-shell") {
+    return { OnboardingStepShell: "OnboardingStepShell" };
   }
   if (request === "@/hooks/use-app-theme") {
     const theme = {
@@ -282,14 +333,18 @@ Module._load = function (request, parent, ...rest) {
         borderStrong: "#bbb",
         primary: "#007aff",
         onPrimary: "#fff",
+        danger: "#ff3b30",
+        info: "#007aff",
         textPrimary: "#111",
+        textSecondary: "#444",
         textMuted: "#666",
       },
       spacing: { xxs: 2, xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxxl: 48 },
       borderRadius: { medium: 8, large: 12, round: 999 },
       typography: {
         fontSize: { xs: 12, sm: 14, base: 16 },
-        fontWeight: { semibold: "600", bold: "700" },
+        fontWeight: { medium: "500", semibold: "600", bold: "700" },
+        lineHeight: { sm: 18 },
       },
     };
     return {
@@ -331,6 +386,39 @@ Module._load = function (request, parent, ...rest) {
       },
     };
   }
+  if (request === "@/infrastructure/localization/localization-provider") {
+    const constants = originalLoad.call(
+      this,
+      "@/infrastructure/localization/constants/localization.constants",
+      parent,
+      ...rest,
+    );
+    const service = originalLoad.call(
+      this,
+      "@/infrastructure/localization/services/language-preference.service",
+      parent,
+      ...rest,
+    );
+    return {
+      useLocalization: () => ({
+        activeLanguage: constants.getSupportedLanguage(
+          currentProviderState.locale,
+        ),
+        locale: currentProviderState.locale,
+        preference: currentProviderState.preference,
+        setLanguagePreference: (next) => {
+          service.setLanguagePreference(next);
+          currentProviderState.preference = next;
+          currentProviderState.locale = service.resolveSupportedLocale(
+            next,
+            "en",
+          );
+          currentProviderState.setPreferenceCalls.push(next);
+        },
+        t: (key) => key,
+      }),
+    };
+  }
   if (request === "@/infrastructure/localization") {
     const constants = originalLoad.call(
       this,
@@ -350,27 +438,24 @@ Module._load = function (request, parent, ...rest) {
       parent,
       ...rest,
     );
+    const provider = Module._load.call(
+      this,
+      "@/infrastructure/localization/localization-provider",
+      parent,
+      ...rest,
+    );
+    const selectionHook = originalLoad.call(
+      this,
+      "@/infrastructure/localization/hooks/use-language-selection",
+      parent,
+      ...rest,
+    );
     return {
       ...constants,
       ...filter,
       ...service,
-      useLocalization: () => ({
-        activeLanguage: constants.getSupportedLanguage(
-          currentProviderState.locale,
-        ),
-        locale: currentProviderState.locale,
-        preference: currentProviderState.preference,
-        setLanguagePreference: (next) => {
-          service.setLanguagePreference(next);
-          currentProviderState.preference = next;
-          currentProviderState.locale = service.resolveSupportedLocale(
-            next,
-            "en",
-          );
-          currentProviderState.setPreferenceCalls.push(next);
-        },
-        t: (key) => key,
-      }),
+      ...provider,
+      ...selectionHook,
     };
   }
   return originalLoad.call(this, request, parent, ...rest);
@@ -405,6 +490,10 @@ const {
 const {
   LanguageScreen,
 } = require("@/modules/localization/screens/language-screen");
+const {
+  GuidedLanguageStep,
+} = require("@/modules/onboarding/components/guided-onboarding-steps");
+const { translations } = require("@/infrastructure/localization/translations");
 
 const journal = require(path.join(root, "../drizzle/meta/_journal.json"));
 const migrations = journal.entries.map((entry) => ({
@@ -535,6 +624,41 @@ function connect() {
 function countLanguageUpserts() {
   return queryLog.filter((q) => /^\s*insert\s+into\s+"settings"/i.test(q))
     .length;
+}
+
+function installLanguageWriteAbortTrigger() {
+  sqlite.exec(`
+    CREATE TRIGGER abort_language_insert
+    BEFORE INSERT ON settings
+    WHEN NEW.key = 'app_language_preference'
+    BEGIN
+      SELECT RAISE(ABORT, 'disk full');
+    END;
+    CREATE TRIGGER abort_language_update
+    BEFORE UPDATE ON settings
+    WHEN NEW.key = 'app_language_preference'
+    BEGIN
+      SELECT RAISE(ABORT, 'disk full');
+    END;
+  `);
+}
+
+function removeLanguageWriteAbortTrigger() {
+  sqlite.exec(`
+    DROP TRIGGER IF EXISTS abort_language_insert;
+    DROP TRIGGER IF EXISTS abort_language_update;
+  `);
+}
+
+function collectText(node) {
+  if (typeof node === "string" || typeof node === "number") {
+    return String(node);
+  }
+  if (Array.isArray(node)) {
+    return node.map(collectText).join(" ").trim();
+  }
+  if (!node || typeof node !== "object") return "";
+  return collectText(node.props?.children);
 }
 
 beforeEach(() => {
@@ -690,12 +814,13 @@ test("LOC-F01: same-render repeated taps on the same language execute only one u
     spanishOnPress();
     spanishOnPress();
 
-    assert.equal(hapticCount, 1);
+    assert.equal(hapticCount, 0);
     assert.equal(scheduledJobs.length, 1);
 
     flushScheduledJobs();
     flushAnimationFrames();
 
+    assert.equal(hapticCount, 1);
     assert.equal(getLanguagePreference(), "es");
     assert.equal(countLanguageUpserts(), 1);
     assert.equal(syncCalls.length, 1);
@@ -799,5 +924,251 @@ test("LOC-F01: closing and reopening LanguageScreen before paint coalesces to th
     assert.equal(secondScreen.setStateAfterUnmountCount, 0);
   } finally {
     unsubscribe();
+  }
+});
+
+test("LOC-F02: LanguageScreen write failure keeps prior selection, immediately unlocks controls, suppresses haptic, and retries cleanly", () => {
+  const notified = [];
+  const unsubscribe = subscribeToLanguagePreference((value) =>
+    notified.push(value),
+  );
+
+  try {
+    installLanguageWriteAbortTrigger();
+    const screen = createScreenHarness(LanguageScreen);
+
+    // Tap Filipino while SQLite trigger aborts writes
+    screen.getRow("fil").props.onPress();
+    assert.equal(hapticCount, 0);
+    assert.equal(screen.getRow("fil").props.disabled, true);
+    assert.equal(screen.getRow("fil").props.accessibilityState.checked, false);
+    assert.equal(screen.getRow("fil").props.accessibilityState.busy, true);
+    assert.equal(screen.getRow("en").props.accessibilityState.checked, true);
+
+    // Execute deferred write — trigger aborts
+    flushScheduledJobs();
+
+    // Immediately after onError (before rAF settles), pending must already be cleared and controls unlocked
+    assert.equal(getLanguagePreference(), "en");
+    assert.equal(currentProviderState.preference, "en");
+    assert.equal(hapticCount, 0);
+    assert.deepEqual(notified, []);
+    assert.equal(screen.getRow("fil").props.disabled, false);
+    assert.equal(screen.getRow("en").props.disabled, false);
+    assert.equal(screen.getRow("fil").props.accessibilityState.checked, false);
+    assert.equal(screen.getRow("fil").props.accessibilityState.busy, false);
+    assert.equal(screen.getRow("en").props.accessibilityState.checked, true);
+
+    const alertBanner = screen.findOne(
+      (node) => node.props?.accessibilityRole === "alert",
+    );
+    assert.ok(alertBanner, "Expected accessible error alert banner after failed write");
+    assert.match(collectText(alertBanner), /language\.saveErrorMessage/);
+
+    const retryButton = screen.findOne(
+      (node) =>
+        node.props?.accessibilityRole === "button" &&
+        node.props?.accessibilityLabel === "common.retry",
+    );
+    assert.ok(retryButton, "Expected localized Retry button inside error banner");
+
+    // Flushing pending rAF must remain a safe no-op and keep the error visible
+    flushAnimationFrames();
+    assert.ok(
+      screen.findOne((node) => node.props?.accessibilityRole === "alert"),
+      "Error banner should remain visible until user retries or selects another choice",
+    );
+
+    // Remove the failure trigger and tap Retry
+    removeLanguageWriteAbortTrigger();
+    queryLog = [];
+    syncCalls = [];
+
+    retryButton.props.onPress();
+    assert.equal(
+      screen.findOne((node) => node.props?.accessibilityRole === "alert"),
+      null,
+      "Error banner should clear immediately when retry starts",
+    );
+    assert.equal(screen.getRow("fil").props.disabled, true);
+
+    flushScheduledJobs();
+    flushAnimationFrames();
+
+    assert.equal(getLanguagePreference(), "fil");
+    assert.equal(currentProviderState.preference, "fil");
+    assert.equal(countLanguageUpserts(), 1);
+    assert.equal(hapticCount, 1);
+    assert.deepEqual(notified, ["fil"]);
+    assert.equal(screen.getRow("fil").props.disabled, false);
+    assert.equal(screen.getRow("fil").props.accessibilityState.checked, true);
+    assert.equal(screen.getRow("en").props.accessibilityState.checked, false);
+  } finally {
+    removeLanguageWriteAbortTrigger();
+    unsubscribe();
+  }
+});
+
+test("LOC-F02: GuidedLanguageStep write failure does not throw, preserves prior language, and recovers via Retry", () => {
+  const notified = [];
+  const unsubscribe = subscribeToLanguagePreference((value) =>
+    notified.push(value),
+  );
+
+  try {
+    installLanguageWriteAbortTrigger();
+    const step = createScreenHarness(GuidedLanguageStep, {
+      nickname: "Alex",
+      onContinue: () => {},
+    });
+
+    const getChoiceButton = (label) =>
+      step.findOne(
+        (node) =>
+          node.type === "Pressable" &&
+          node.props?.accessibilityRole === "button" &&
+          collectText(node).includes(label),
+      );
+
+    const filipinoButton = getChoiceButton("Filipino");
+    assert.ok(filipinoButton, "Expected Filipino choice row in GuidedLanguageStep");
+
+    // Must not throw synchronously on press
+    assert.doesNotThrow(() => {
+      filipinoButton.props.onPress();
+    });
+
+    const continueButtonWhilePending = step.findOne(
+      (node) => node.props?.label === "onboarding.continue",
+    );
+    assert.equal(continueButtonWhilePending.props.disabled, true);
+    assert.equal(getChoiceButton("Filipino").props.disabled, true);
+    assert.equal(getChoiceButton("Filipino").props.accessibilityState.busy, true);
+    assert.equal(getChoiceButton("Filipino").props.accessibilityState.selected, false);
+
+    // Flush failing deferred write — must not throw
+    assert.doesNotThrow(() => {
+      flushScheduledJobs();
+    });
+
+    // Authoritative selection stays English, controls unlock immediately, error + Retry appear
+    assert.equal(getLanguagePreference(), "en");
+    assert.equal(currentProviderState.preference, "en");
+    assert.deepEqual(notified, []);
+    assert.equal(getChoiceButton("Filipino").props.disabled, false);
+    assert.equal(
+      step.findOne((node) => node.props?.label === "onboarding.continue").props
+        .disabled,
+      false,
+    );
+
+    const alertBanner = step.findOne(
+      (node) => node.props?.accessibilityRole === "alert",
+    );
+    assert.ok(alertBanner, "Expected accessible error alert in GuidedLanguageStep");
+    assert.match(collectText(alertBanner), /language\.saveErrorMessage/);
+
+    const retryButton = step.findOne(
+      (node) =>
+        node.props?.accessibilityRole === "button" &&
+        node.props?.accessibilityLabel === "common.retry",
+    );
+    assert.ok(retryButton, "Expected Retry button in GuidedLanguageStep");
+
+    // Remove trigger and retry
+    removeLanguageWriteAbortTrigger();
+    queryLog = [];
+    syncCalls = [];
+
+    retryButton.props.onPress();
+    flushScheduledJobs();
+    flushAnimationFrames();
+
+    assert.equal(getLanguagePreference(), "fil");
+    assert.equal(currentProviderState.preference, "fil");
+    assert.equal(countLanguageUpserts(), 1);
+    assert.deepEqual(notified, ["fil"]);
+    assert.equal(
+      step.findOne((node) => node.props?.accessibilityRole === "alert"),
+      null,
+    );
+    assert.equal(getChoiceButton("Filipino").props.disabled, false);
+    assert.equal(
+      getChoiceButton("Filipino").props.accessibilityState.selected,
+      true,
+    );
+  } finally {
+    removeLanguageWriteAbortTrigger();
+    unsubscribe();
+  }
+});
+
+test("LOC-F02: unmounting LanguageScreen before a failing write produces zero post-unmount state updates or haptics", () => {
+  try {
+    installLanguageWriteAbortTrigger();
+    const screen = createScreenHarness(LanguageScreen);
+    screen.getRow("fil").props.onPress();
+    screen.unmount();
+
+    assert.doesNotThrow(() => {
+      flushScheduledJobs();
+      flushAnimationFrames();
+    });
+
+    assert.equal(getLanguagePreference(), "en");
+    assert.equal(hapticCount, 0);
+    assert.equal(screen.setStateAfterUnmountCount, 0);
+  } finally {
+    removeLanguageWriteAbortTrigger();
+  }
+});
+
+test("LOC-F02: database replacement during in-flight GuidedLanguageStep write cancels cleanly without error state", () => {
+  const step = createScreenHarness(GuidedLanguageStep, {
+    onContinue: () => {},
+  });
+
+  const spanishButton = step.findOne(
+    (node) =>
+      node.type === "Pressable" &&
+      node.props?.accessibilityRole === "button" &&
+      collectText(node).includes("Español"),
+  );
+  assert.ok(spanishButton, "Expected Spanish choice row in GuidedLanguageStep");
+
+  spanishButton.props.onPress();
+  assert.equal(scheduledJobs.length, 1);
+
+  announceDatabaseReplacement();
+  flushScheduledJobs({ ignoreCancelled: true });
+  flushAnimationFrames();
+
+  assert.equal(getLanguagePreference(), "en");
+  assert.equal(countLanguageUpserts(), 0);
+  assert.equal(
+    step.findOne((node) => node.props?.accessibilityRole === "alert"),
+    null,
+  );
+  assert.equal(
+    step.findOne((node) => node.props?.label === "onboarding.continue").props
+      .disabled,
+    false,
+  );
+});
+
+test("LOC-F02: error and retry strings are localized across English, Filipino, and Spanish", () => {
+  for (const locale of ["en", "fil", "es"]) {
+    const catalog = translations[locale];
+    assert.ok(catalog, `Missing translation catalog for ${locale}`);
+    assert.equal(typeof catalog.language?.saveErrorMessage, "string");
+    assert.ok(
+      catalog.language.saveErrorMessage.trim().length > 0,
+      `Blank language.saveErrorMessage in ${locale}`,
+    );
+    assert.equal(typeof catalog.common?.retry, "string");
+    assert.ok(
+      catalog.common.retry.trim().length > 0,
+      `Blank common.retry in ${locale}`,
+    );
   }
 });

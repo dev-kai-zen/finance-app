@@ -6,9 +6,9 @@
 
 **Working tree:** Clean before investigation. This pass adds only this report.
 
-**Stage:** Remediation in progress (`LOC-F01` fixed on December 2, 2026); `LOC-F02`–`LOC-F08`, `LOC-V01`, and policy questions (`Q-LOC01`–`Q-LOC04`) remain open.
+**Stage:** Remediation in progress (`LOC-F01` and `LOC-F02` fixed on December 2, 2026); `LOC-F03`–`LOC-F08`, `LOC-V01`, and policy questions (`Q-LOC01`–`Q-LOC04`) remain open.
 
-**Result:** **NOT READY FOR FEATURE SIGN-OFF.** `LOC-F01` is **FIXED** with durable migrated-SQLite regressions; six actionable findings (`LOC-F02`–`LOC-F07`), one source layout risk requiring native validation (`LOC-F08`), and one validation gap (`LOC-V01`) remain open below. Catalog structural parity passes. No stored-money change was demonstrated by the independent fixture. No native rendering, screen-reader, or release-build frame-rate certification is claimed.
+**Result:** **NOT READY FOR FEATURE SIGN-OFF.** `LOC-F01` and `LOC-F02` are **FIXED** with durable migrated-SQLite regressions; five actionable findings (`LOC-F03`–`LOC-F07`), one source layout risk requiring native validation (`LOC-F08`), and one validation gap (`LOC-V01`) remain open below. Catalog structural parity passes. No stored-money change was demonstrated by the independent fixture. No native rendering, screen-reader, or release-build frame-rate certification is claimed.
 
 This documentation-only audit follows [AUDIT_CHECKLIST.md](../AUDIT_CHECKLIST.md) and [AGENTS.md](../../AGENTS.md), Sections 17–21. No production code, permanent tests, dependencies, migrations, release notes, application versions, or commits changed. The four pre-change answers below describe proposed corrections; none has been implemented or accepted by this report. Layout and accessibility checks remain in this unified document.
 
@@ -120,7 +120,7 @@ Catalog equality with English occurred for 138 Filipino and 31 Spanish keys, inc
 | ID | Priority / evidence | Finding |
 | --- | --- | --- |
 | LOC-F01 | **P1 [FIXED] — executed callback/service probe + source** | Deferred language writes outlive their workspace; same-render repeated callbacks are not coalesced. |
-| LOC-F02 | **P2 — executed callback/service probe** | A failed language save permanently disables selection in the current screen session. |
+| LOC-F02 | **P2 [FIXED] — executed callback/service probe** | A failed language save permanently disables selection in the current screen session. |
 | LOC-F03 | **P2 — migrated SQLite + injected real sync-config failure** | A committed local selection is reported as failed and not published if background queue preparation throws. |
 | LOC-F04 | **P2 — executed JSX/data probe** | System default previews the explicit app language rather than the language it would select. |
 | LOC-F05 | **P2 — source + host timing; native FPS unmeasured** | Whole-catalog translator construction happens synchronously during root provider render on language changes. |
@@ -139,12 +139,18 @@ Catalog equality with English occurred for 138 Filipino and 31 Spanish keys, inc
    - Updated [language-screen.tsx](../../src/modules/localization/screens/language-screen.tsx) to coordinate deferred language persistence through `scheduleDeferredPreferenceWrite` keyed by `LANGUAGE_PREFERENCE_SETTING_KEY`, with a synchronous `pendingLanguageRef` guard, request-token (`pendingWriteIdRef`) coalescing for rapid same/different/revert-to-current taps, cancellation handle retention for same-render revert-to-current, and an `isMountedRef` guard that suppresses post-unmount `setPendingLanguage(null)` while preserving ordinary same-workspace navigation saves (Q-SET01).
    - Added durable migrated-SQLite regression suite [language-deferred-write.test.cjs](../../src/modules/localization/__tests__/language-deferred-write.test.cjs) (8/8 passing; 27/27 passing across localization, notifications localization, and Settings replacement/deferred suites; 60/60 passing across all Settings suites; `npx tsc --noEmit` exit 0) verifying restore/Quick Sync replacement invalidation, Reset invalidation, same-workspace navigation persistence (Q-SET01), unmount before pending-reset `rAF`, same-render repeat deduplication, rapid different-choice coalescing, revert-to-current cancellation, and close/reopen coalescing. Release notes intentionally skipped per user instruction.
 
-### LOC-F02 — Write failure leaves the screen stuck
+### LOC-F02 — P2 [FIXED] — Write failure leaves the screen stuck
 
 1. **Actual problem:** Probe G keeps Filipino pending and all rows disabled after the SQLite trigger aborts, with no error/retry state and no queued pending reset. Leaving/reopening is the only screen-level recovery currently available.
 2. **Cause/path:** The first deferred callback calls `setLanguagePreference(next)` before scheduling the pending reset. The thrown service error escapes; no `catch`/`finally` runs. GuidedLanguageStep also calls the throwing provider setter without local recovery.
 3. **Smallest reasonable fix:** Catch the failure at the UI coordination boundary, retain the authoritative saved preference, release pending in the same resolved commit, and expose translated retry/error feedback. Keep the form/screen open. Include the existing Onboarding entry point in the shared setter outcome contract; avoid separate duplicate persistence implementations. No new screen or persistence abstraction is necessary.
 4. **Regression proof:** Inject failed insert/update, then retry successfully from Language and GuidedLanguageStep. Assert previous selection, recoverable controls, one successful write, localized feedback in all three languages, and no success haptic/announcement after failure. Test pending cleanup after unmount/replacement.
+5. **Resolution (FIXED — December 2, 2026):**
+   - Added shared UI coordination hook [use-language-selection.ts](../../src/infrastructure/localization/hooks/use-language-selection.ts) (exported via [localization/index.ts](../../src/infrastructure/localization/index.ts)) wrapping `useLocalization().setLanguagePreference` with `scheduleDeferredPreferenceWrite`. On write failure (`onError`), it preserves the authoritative saved preference, clears `pendingLanguage` and internal refs synchronously in the same React state commit as `saveError`, suppresses `onSuccess` callbacks (haptics), and exposes `retrySave()` / `clearError()`.
+   - Updated [language-screen.tsx](../../src/modules/localization/screens/language-screen.tsx) to consume `useLanguageSelection({ onSuccess: () => triggerHaptic() })`, moved haptic confirmation strictly to `onSuccess`, aligned row `accessibilityState` (`checked`, `busy`, `disabled`) with the persisted preference so failed choices are never announced as checked, and rendered an inline accessible alert banner (`accessibilityRole="alert"`, `accessibilityLiveRegion="assertive"`) with a localized Retry action while keeping the screen open.
+   - Updated `GuidedLanguageStep` in [guided-onboarding-steps.tsx](../../src/modules/onboarding/components/guided-onboarding-steps.tsx) to share `useLanguageSelection()`, eliminating uncaught synchronous press errors, guarding choice rows and Continue while a write is pending, and rendering the same accessible localized error/Retry banner.
+   - Added localized `language.saveErrorMessage` across [en.ts](../../src/infrastructure/localization/translations/en.ts), [fil.ts](../../src/infrastructure/localization/translations/fil.ts), and [es.ts](../../src/infrastructure/localization/translations/es.ts) (pairing with existing `common.retry`).
+   - Extended durable migrated-SQLite suite [language-deferred-write.test.cjs](../../src/modules/localization/__tests__/language-deferred-write.test.cjs) (13/13 passing; 22/22 passing across localization + notifications localization suites; 60/60 passing across all Settings suites; `npx tsc --noEmit` exit 0) with SQLite `BEFORE INSERT/UPDATE` abort-trigger regressions for both `LanguageScreen` and `GuidedLanguageStep`, Retry recovery, haptic suppression on failure, unmount/replacement cleanup, and `en`/`fil`/`es` translation checks. Release notes intentionally skipped per user instruction.
 
 ### LOC-F03 — Background queue failure suppresses a committed selection
 
@@ -243,7 +249,7 @@ Positive boundaries: one-row writes preserve the previous value on SQL failure; 
 ## 9. Remediation order and sign-off record
 
 1. **[FIXED]** Protect queued writes across replacement/re-entry (LOC-F01).
-2. Make save/error/sync outcomes and pending state truthful across Language and its Onboarding consumer (LOC-F02/F03/F06).
+2. **[LOC-F02 FIXED; LOC-F03/LOC-F06 open]** Make save/error/sync outcomes and pending state truthful across Language and its Onboarding consumer (LOC-F02/F03/F06).
 3. Correct System default description and public import boundary (LOC-F04/F07); settle Q-LOC01–Q-LOC04.
 4. Profile and bound translator construction/render fan-out (LOC-F05); avoid moving expensive work blindly to startup.
 5. Repair LOC-V01's test harness and run its assertions; promote reproduced language defects to durable, narrowly scoped tests.

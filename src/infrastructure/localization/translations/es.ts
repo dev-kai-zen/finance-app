@@ -1437,6 +1437,7 @@ export const es = {
     moreComingSoon: "Próximamente habrá más idiomas.",
     noResultsTitle: "No se encontraron idiomas",
     noResultsDescription: "Prueba otro nombre de idioma o código regional.",
+    saveErrorMessage: "No se pudo guardar tu elección de idioma. Inténtalo de nuevo.",
   },
   scheduledTransactions: {
     loadMoreOccurrences: "Cargar m?s ocurrencias",

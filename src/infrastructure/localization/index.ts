@@ -3,6 +3,11 @@ export {
   useLocalization,
 } from "./localization-provider";
 export {
+  useLanguageSelection,
+  type LanguageSaveError,
+  type UseLanguageSelectionOptions,
+} from "./hooks/use-language-selection";
+export {
   getLanguagePreference,
   resolveSupportedLocale,
   setLanguagePreference,

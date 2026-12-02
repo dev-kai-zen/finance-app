@@ -1414,6 +1414,7 @@ export const en = {
     moreComingSoon: "More languages coming soon.",
     noResultsTitle: "No languages found",
     noResultsDescription: "Try another language name or locale code.",
+    saveErrorMessage: "Couldn't save your language choice. Please try again.",
   },
   scheduledTransactions: {
     loadMoreOccurrences: "Load more occurrences",

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -9,7 +9,13 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { Check, Languages, Search, Smartphone } from "lucide-react-native";
+import {
+  AlertCircle,
+  Check,
+  Languages,
+  Search,
+  Smartphone,
+} from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { InfoModal, ModalScreenHeader } from "@/components";
@@ -22,11 +28,10 @@ import type {
 } from "@/infrastructure/localization";
 import {
   filterLanguages,
-  LANGUAGE_PREFERENCE_SETTING_KEY,
   SUPPORTED_LANGUAGES,
+  useLanguageSelection,
   useLocalization,
 } from "@/infrastructure/localization";
-import { scheduleDeferredPreferenceWrite } from "@/utils/deferred-preference-write";
 import { triggerHaptic } from "@/modules/settings/services/sound-and-haptics.service";
 
 type LanguageListItem =
@@ -46,12 +51,9 @@ export function LanguageScreen({
   const insets = useSafeAreaInsets();
   const theme = useAppTheme();
   const styles = useThemeStyles(createStyles);
-  const {
-    activeLanguage,
-    preference,
-    setLanguagePreference,
-    t,
-  } = useLocalization();
+  const { activeLanguage, preference, t } = useLocalization();
+  const { pendingLanguage, saveError, selectLanguage, retrySave } =
+    useLanguageSelection({ onSuccess: () => triggerHaptic() });
   const horizontalPadding = getResponsiveGutter(width, theme.spacing);
 
   const isHelpVisible = helpVisible ?? internalHelpVisible;
@@ -75,57 +77,6 @@ export function LanguageScreen({
       ? [{ kind: "system", key: "system" }, ...languages]
       : languages;
   }, [query, t]);
-
-  const isMountedRef = useRef(true);
-  const pendingLanguageRef = useRef<LanguagePreference | null>(null);
-  const pendingWriteIdRef = useRef(0);
-  const cancelPendingWriteRef = useRef<(() => void) | null>(null);
-  const [pendingLanguage, setPendingLanguage] =
-    useState<LanguagePreference | null>(null);
-
-  useEffect(() => {
-    isMountedRef.current = true;
-    return () => {
-      isMountedRef.current = false;
-    };
-  }, []);
-
-  const selectLanguage = useCallback(
-    (next: LanguagePreference) => {
-      const effectiveTarget = pendingLanguageRef.current ?? preference;
-      if (next === effectiveTarget) return;
-
-      if (next === preference) {
-        cancelPendingWriteRef.current?.();
-        cancelPendingWriteRef.current = null;
-        pendingWriteIdRef.current += 1;
-        pendingLanguageRef.current = null;
-        setPendingLanguage(null);
-        return;
-      }
-
-      const writeId = pendingWriteIdRef.current + 1;
-      pendingWriteIdRef.current = writeId;
-      pendingLanguageRef.current = next;
-      setPendingLanguage(next);
-      triggerHaptic();
-
-      cancelPendingWriteRef.current = scheduleDeferredPreferenceWrite({
-        key: LANGUAGE_PREFERENCE_SETTING_KEY,
-        write: () => {
-          setLanguagePreference(next);
-        },
-        onSettled: () => {
-          if (pendingWriteIdRef.current !== writeId) return;
-          cancelPendingWriteRef.current = null;
-          pendingLanguageRef.current = null;
-          if (!isMountedRef.current) return;
-          setPendingLanguage(null);
-        },
-      });
-    },
-    [preference, setLanguagePreference],
-  );
 
   return (
     <View style={styles.screen}>
@@ -169,6 +120,33 @@ export function LanguageScreen({
                 value={query}
               />
             </View>
+            {saveError ? (
+              <View
+                accessibilityLiveRegion="assertive"
+                accessibilityRole="alert"
+                style={styles.errorBanner}
+              >
+                <View style={styles.errorContent}>
+                  <AlertCircle color={theme.colors.danger} size={18} />
+                  <Text style={styles.errorText}>
+                    {t("language.saveErrorMessage")}
+                  </Text>
+                </View>
+                <Pressable
+                  accessibilityLabel={t("common.retry")}
+                  accessibilityRole="button"
+                  onPress={retrySave}
+                  style={({ pressed }) => [
+                    styles.retryButton,
+                    pressed && styles.retryButtonPressed,
+                  ]}
+                >
+                  <Text style={styles.retryButtonText}>
+                    {t("common.retry")}
+                  </Text>
+                </Pressable>
+              </View>
+            ) : null}
           </View>
         }
         ListFooterComponent={
@@ -193,11 +171,10 @@ export function LanguageScreen({
           const isSystem = item.kind === "system";
           const itemPref: LanguagePreference = isSystem ? "system" : item.language.code;
           const isPending = pendingLanguage === itemPref;
-          const selected = pendingLanguage !== null
-            ? isPending
-            : isSystem
-              ? preference === "system"
-              : preference === item.language.code;
+          const isSavedSelected = isSystem
+            ? preference === "system"
+            : preference === item.language.code;
+          const selected = pendingLanguage !== null ? isPending : isSavedSelected;
           const label = isSystem
             ? t("language.systemDefault")
             : item.language.englishName;
@@ -212,12 +189,16 @@ export function LanguageScreen({
           return (
             <Pressable
               accessibilityLabel={
-                selected
+                isSavedSelected
                   ? t("language.selectedAccessibility", { language: label })
                   : t("language.optionAccessibility", { language: label })
               }
               accessibilityRole="radio"
-              accessibilityState={{ checked: selected }}
+              accessibilityState={{
+                checked: isSavedSelected,
+                busy: isPending,
+                disabled: pendingLanguage !== null,
+              }}
               disabled={pendingLanguage !== null}
               onPress={() =>
                 selectLanguage(itemPref)
@@ -281,7 +262,53 @@ function createStyles(theme: AppTheme) {
       width: "100%",
     },
     header: {
+      gap: theme.spacing.md,
       paddingBottom: theme.spacing.lg,
+    },
+    errorBanner: {
+      alignItems: "center",
+      backgroundColor: `${theme.colors.danger}12`,
+      borderColor: `${theme.colors.danger}40`,
+      borderCurve: "continuous",
+      borderRadius: theme.borderRadius.large,
+      borderWidth: 1,
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: theme.spacing.sm,
+      justifyContent: "space-between",
+      paddingHorizontal: theme.spacing.md,
+      paddingVertical: theme.spacing.sm,
+    },
+    errorContent: {
+      alignItems: "center",
+      flex: 1,
+      flexDirection: "row",
+      gap: theme.spacing.sm,
+      minWidth: 160,
+    },
+    errorText: {
+      color: theme.colors.danger,
+      flex: 1,
+      fontSize: theme.typography.fontSize.sm,
+      fontWeight: theme.typography.fontWeight.medium,
+      minWidth: 0,
+    },
+    retryButton: {
+      alignItems: "center",
+      backgroundColor: theme.colors.danger,
+      borderRadius: theme.borderRadius.medium,
+      justifyContent: "center",
+      minHeight: 44,
+      paddingHorizontal: theme.spacing.md,
+      paddingVertical: theme.spacing.xs,
+    },
+    retryButtonPressed: {
+      opacity: 0.82,
+    },
+    retryButtonText: {
+      color: theme.colors.onPrimary,
+      fontSize: theme.typography.fontSize.sm,
+      fontWeight: theme.typography.fontWeight.semibold,
     },
     searchContainer: {
       alignItems: "center",

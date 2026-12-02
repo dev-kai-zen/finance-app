@@ -1451,6 +1451,7 @@ export const fil = {
     moreComingSoon: "Mas marami pang wika ang paparating.",
     noResultsTitle: "Walang nahanap na wika",
     noResultsDescription: "Subukan ang ibang pangalan ng wika o locale code.",
+    saveErrorMessage: "Hindi ma-save ang napili mong wika. Pakisubukan muli.",
   },
   scheduledTransactions: {
     loadMoreOccurrences: "Magpakita pa ng mga iskedyul",
