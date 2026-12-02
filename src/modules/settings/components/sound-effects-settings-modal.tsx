@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   Keyboard,
   Modal,
@@ -38,11 +38,37 @@ function SoundEffectsSettingsModalContent({
   const { t } = useLocalization();
   const soundAndHaptics = useSoundAndHaptics();
   const [testPlaying, setTestPlaying] = useState(false);
+  const testTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      if (testTimerRef.current) {
+        clearTimeout(testTimerRef.current);
+        testTimerRef.current = null;
+      }
+    };
+  }, []);
 
   const handleTestSound = async () => {
+    const played = await soundAndHaptics.testSoundPlayback();
+    if (!isMountedRef.current) return;
+    if (!played) {
+      setTestPlaying(false);
+      return;
+    }
     setTestPlaying(true);
-    await soundAndHaptics.testSoundPlayback();
-    setTimeout(() => setTestPlaying(false), 1500);
+    if (testTimerRef.current) {
+      clearTimeout(testTimerRef.current);
+    }
+    testTimerRef.current = setTimeout(() => {
+      testTimerRef.current = null;
+      if (isMountedRef.current) {
+        setTestPlaying(false);
+      }
+    }, 1500);
   };
 
   const handleClose = () => {

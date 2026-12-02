@@ -18,6 +18,7 @@ import { isTabletOrDesktop } from "@/constants/layout";
 import type { AppTheme } from "@/constants/theme";
 import { useAppTheme, useThemeStyles } from "@/hooks/use-app-theme";
 import { useLocalization } from "@/infrastructure/localization";
+import { MAX_USER_NICKNAME_LENGTH } from "../constants/settings.constants";
 
 export interface EditNicknameModalProps {
   currentNickname: string | null;
@@ -102,7 +103,7 @@ export function EditNicknameModal({
               ref={inputRef}
               autoCapitalize="words"
               autoCorrect={false}
-              maxLength={40}
+              maxLength={MAX_USER_NICKNAME_LENGTH}
               onChangeText={(text) => {
                 setValue(text);
                 if (saveError) setSaveError(null);

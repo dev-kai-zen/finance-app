@@ -8,6 +8,7 @@ import {
   type ThemeSelection,
 } from "@/constants/theme";
 import { db } from "@/infrastructure/database/client";
+import { getDatabaseReplacementGeneration } from "@/infrastructure/database/database-replacement";
 import { settings } from "@/infrastructure/database/schema";
 import { queueDebouncedQuickSync } from "@/infrastructure/sync/quick-sync-debounce";
 
@@ -100,7 +101,12 @@ export function writeThemeSelection(selection: ThemeSelection): void {
     // Theme changes remain usable in memory if KV storage is unavailable.
   }
 
+  const generation = getDatabaseReplacementGeneration();
   queueMicrotask(() => {
+    if (getDatabaseReplacementGeneration() !== generation) {
+      return;
+    }
+
     try {
       upsertSettingRowInDb(THEME_SELECTION_KEY, serializedSelection);
       if (selection.kind === "custom") {
@@ -152,7 +158,12 @@ export function writeSavedCustomThemeConfig(config: CustomThemeConfig): void {
   } catch {
     // Ignore KV storage write failure
   }
+  const generation = getDatabaseReplacementGeneration();
   queueMicrotask(() => {
+    if (getDatabaseReplacementGeneration() !== generation) {
+      return;
+    }
+
     try {
       upsertSettingRowInDb(CUSTOM_THEME_CONFIG_KEY, serialized);
       queueDebouncedQuickSync([CUSTOM_THEME_CONFIG_KEY]);

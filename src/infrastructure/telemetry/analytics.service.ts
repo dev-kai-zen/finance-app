@@ -61,6 +61,10 @@ export function logTelemetryEvent<K extends TelemetryEventName>(
   }
 
   scheduleAfterInteractions(() => {
+    if (!isUsageAnalyticsEnabled()) {
+      return;
+    }
+
     try {
       const analytics = getSafeAnalytics();
       if (!analytics) return;

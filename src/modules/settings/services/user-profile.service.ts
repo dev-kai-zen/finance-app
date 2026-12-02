@@ -1,5 +1,8 @@
 import type { DbContext } from "@/infrastructure/database/client";
-import { USER_NICKNAME_SETTING_KEY } from "../constants/settings.constants";
+import {
+  MAX_USER_NICKNAME_LENGTH,
+  USER_NICKNAME_SETTING_KEY,
+} from "../constants/settings.constants";
 import {
   getSettingByKey,
 } from "../repositories/settings.repository";
@@ -40,10 +43,11 @@ export function setUserNickname(
   context?: DbContext,
   now = new Date(),
 ): void {
-  const trimmed = nickname?.trim();
+  const normalized = nickname?.trim().slice(0, MAX_USER_NICKNAME_LENGTH).trim();
   persistSettingsEntries(
     {
-      [USER_NICKNAME_SETTING_KEY]: trimmed && trimmed.length > 0 ? trimmed : null,
+      [USER_NICKNAME_SETTING_KEY]:
+        normalized && normalized.length > 0 ? normalized : null,
     },
     context,
     now,

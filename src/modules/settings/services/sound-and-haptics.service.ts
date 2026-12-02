@@ -174,29 +174,39 @@ export function triggerHaptic(
 
     // Dynamically require expo-haptics
     const Haptics = require("expo-haptics");
+    let pendingHaptic: Promise<void> | undefined;
     switch (type) {
       case "light":
-        void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        pendingHaptic = Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
         break;
       case "medium":
-        void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+        pendingHaptic = Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
         break;
       case "heavy":
-        void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+        pendingHaptic = Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
         break;
       case "success":
-        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        pendingHaptic = Haptics.notificationAsync(
+          Haptics.NotificationFeedbackType.Success,
+        );
         break;
       case "warning":
-        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+        pendingHaptic = Haptics.notificationAsync(
+          Haptics.NotificationFeedbackType.Warning,
+        );
         break;
       case "error":
-        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+        pendingHaptic = Haptics.notificationAsync(
+          Haptics.NotificationFeedbackType.Error,
+        );
         break;
       default:
-        void Haptics.selectionAsync();
+        pendingHaptic = Haptics.selectionAsync();
         break;
     }
+    void Promise.resolve(pendingHaptic).catch((error) => {
+      console.warn("[HapticsService] Haptic feedback execution failed:", error);
+    });
   } catch (error) {
     console.warn("[HapticsService] Haptic feedback execution failed:", error);
   }
@@ -243,7 +253,11 @@ export async function playTransactionSavedSound(): Promise<void> {
 export function testHapticFeedback(): boolean {
   try {
     const Haptics = require("expo-haptics");
-    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    void Promise.resolve(
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success),
+    ).catch((error) => {
+      console.warn("[HapticsService] Test haptic failed:", error);
+    });
     return true;
   } catch (error) {
     console.warn("[HapticsService] Test haptic failed:", error);

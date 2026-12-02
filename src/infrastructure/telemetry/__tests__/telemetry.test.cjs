@@ -21,6 +21,8 @@ Module._resolveFilename = function (request, parent, ...rest) {
 let loggedEvents = [];
 let recordedErrors = [];
 let perfTraces = [];
+let deferInteractions = false;
+let pendingInteractionCallbacks = [];
 
 const mockAnalytics = {
   logEvent: (instance, name, params) => {
@@ -94,6 +96,14 @@ Module._load = function (request, ...args) {
   if (request === "@/utils/schedule-after-interactions") {
     return {
       scheduleAfterInteractions: (cb) => {
+        if (deferInteractions) {
+          pendingInteractionCallbacks.push(cb);
+          return () => {
+            pendingInteractionCallbacks = pendingInteractionCallbacks.filter(
+              (item) => item !== cb,
+            );
+          };
+        }
         cb();
         return () => {};
       },
@@ -188,4 +198,38 @@ test("telemetry: crashlytics does not record errors when crash reporting is disa
 
   telemetry.recordCrashlyticsError(new Error("Test error"));
   assert.equal(recordedErrors.length, 0);
+});
+
+test("telemetry: re-checks usage analytics consent inside deferred dispatch callback", async () => {
+  loggedEvents = [];
+  pendingInteractionCallbacks = [];
+  deferInteractions = true;
+  try {
+    await telemetry.syncTelemetryConsent({
+      usageAnalyticsEnabled: true,
+      crashReportsEnabled: true,
+    });
+
+    telemetry.logTelemetryEvent("transaction_created", {
+      type: "expense",
+      has_category: true,
+      has_labels: false,
+      has_attachments: false,
+      is_split: false,
+    });
+    assert.equal(pendingInteractionCallbacks.length, 1);
+
+    await telemetry.syncTelemetryConsent({
+      usageAnalyticsEnabled: false,
+      crashReportsEnabled: true,
+    });
+
+    for (const cb of pendingInteractionCallbacks.splice(0)) {
+      cb();
+    }
+    assert.equal(loggedEvents.length, 0);
+  } finally {
+    deferInteractions = false;
+    pendingInteractionCallbacks = [];
+  }
 });

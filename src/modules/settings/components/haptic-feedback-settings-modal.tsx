@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   Keyboard,
   Modal,
@@ -38,11 +38,31 @@ function HapticFeedbackSettingsModalContent({
   const { t } = useLocalization();
   const soundAndHaptics = useSoundAndHaptics();
   const [testTriggered, setTestTriggered] = useState(false);
+  const testTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (testTimerRef.current) {
+        clearTimeout(testTimerRef.current);
+        testTimerRef.current = null;
+      }
+    };
+  }, []);
 
   const handleTestHaptic = () => {
-    soundAndHaptics.testHapticFeedback();
+    const triggered = soundAndHaptics.testHapticFeedback();
+    if (!triggered) {
+      setTestTriggered(false);
+      return;
+    }
     setTestTriggered(true);
-    setTimeout(() => setTestTriggered(false), 1500);
+    if (testTimerRef.current) {
+      clearTimeout(testTimerRef.current);
+    }
+    testTimerRef.current = setTimeout(() => {
+      testTimerRef.current = null;
+      setTestTriggered(false);
+    }, 1500);
   };
 
   const handleClose = () => {
