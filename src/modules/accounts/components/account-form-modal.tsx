@@ -1240,8 +1240,8 @@ function AccountFormModalContent({
 
       <CurrencyPickerModal
         selectedCode={activeCurrencyCode}
-        subtitle="Balances and limits use this currency for the account."
-        title="Account currency"
+        subtitle={t("currency.accountPickerSubtitle")}
+        title={t("currency.accountPickerTitle")}
         visible={currencyPickerOpen}
         onClose={() => setCurrencyPickerOpen(false)}
         onSelect={(code) => {

@@ -15,6 +15,7 @@ import {
   getCurrencyPreferenceEntries,
   saveCurrencyPreferenceEntries,
 } from "../repositories/currency-preferences.repository";
+import { CurrencyServiceError } from "../utils/currency-errors";
 
 type CurrencyPreferencesListener = (preferences: CurrencyPreferences) => void;
 const listeners = new Set<CurrencyPreferencesListener>();
@@ -68,7 +69,10 @@ export function saveDefaultCurrencyCode(
   now = new Date(),
 ): void {
   if (!SUPPORTED_CURRENCY_CODES.includes(currencyCode)) {
-    throw new Error("Choose a supported currency.");
+    throw new CurrencyServiceError(
+      "UNSUPPORTED_DEFAULT_CURRENCY",
+      "Choose a supported currency.",
+    );
   }
   const entries = {
     [CURRENCY_PREFERENCE_KEYS.defaultCurrency]: currencyCode,
@@ -112,13 +116,22 @@ function validateCurrencyPreferences(
   preferences: CurrencyPreferences,
 ): CurrencyPreferences {
   if (!SUPPORTED_CURRENCY_CODES.includes(preferences.defaultCurrency)) {
-    throw new Error("Choose a supported currency.");
+    throw new CurrencyServiceError(
+      "UNSUPPORTED_DEFAULT_CURRENCY",
+      "Choose a supported currency.",
+    );
   }
   if (!NEGATIVE_FORMATS.includes(preferences.negativeFormat)) {
-    throw new Error("Choose a supported negative number format.");
+    throw new CurrencyServiceError(
+      "UNSUPPORTED_NEGATIVE_FORMAT",
+      "Choose a supported negative number format.",
+    );
   }
   if (!DECIMAL_FORMATS.includes(preferences.decimalFormat)) {
-    throw new Error("Choose a supported decimal format.");
+    throw new CurrencyServiceError(
+      "UNSUPPORTED_DECIMAL_FORMAT",
+      "Choose a supported decimal format.",
+    );
   }
   return { ...preferences };
 }

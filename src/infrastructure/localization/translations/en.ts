@@ -1125,6 +1125,36 @@ export const en = {
       "Saved, but could not refresh the list. Tap Retry to reload.",
     savePreferenceError:
       "Could not save your currency preference. Please try again.",
+    pickerTitle: "Select currency",
+    loadingCurrencies: "Loading currencies",
+    selectedBadge: "Selected",
+    noMatchingOptions: "No matching options",
+    optionHelpAccessibility: "%{title} help",
+    accountPickerTitle: "Account currency",
+    accountPickerSubtitle:
+      "Balances and limits use this currency for the account.",
+    transactionPickerTitle: "Transaction currency",
+    transactionPickerSubtitle:
+      "Amounts are entered in this currency. Your account balance uses the account currency at the current rate when they differ.",
+    errors: {
+      invalidCode:
+        "Currency code must be 3–8 letters or numbers (e.g. CAD, AUD, KWD).",
+      nameRequired: "Currency name is required.",
+      symbolRequired: "Currency symbol is required.",
+      invalidExponent: "Decimal places must be a whole number from 0 to 3.",
+      alreadyExists: "Currency %{code} already exists.",
+      notFound: "Currency %{code} was not found.",
+      builtinRenameForbidden: "Built-in currencies cannot be renamed.",
+      builtinDeleteForbidden: "Built-in currencies cannot be deleted.",
+      inUseUpdateForbidden:
+        "This currency is referenced by existing financial records or your default currency and cannot be changed.",
+      inUseDeleteForbidden:
+        "This currency is referenced by existing financial records or your default currency and cannot be deleted.",
+      unsupportedDefaultCurrency: "Choose a supported currency.",
+      unsupportedNegativeFormat: "Choose a supported negative number format.",
+      unsupportedDecimalFormat: "Choose a supported decimal format.",
+      unknown: "Something went wrong. Please try again.",
+    },
     decimalFormat: "Decimal Format",
     automaticFormat: "Automatic · Based on device region",
     chooseCurrency: "Default Currency",

@@ -16,6 +16,7 @@ import { HelpIconButton, InfoModal } from "@/components";
 import { isTabletOrDesktop } from "@/constants/layout";
 import type { AppTheme } from "@/constants/theme";
 import { useAppTheme, useThemeStyles } from "@/hooks/use-app-theme";
+import { useLocalization } from "@/infrastructure/localization";
 
 export interface CurrencyOption<T extends string | number> {
   label: string;
@@ -31,10 +32,11 @@ export function CurrencyOptionSheet<T extends string | number>({
   cancelLabel,
   confirmLabel,
   searchable = false,
-  searchPlaceholder = "Search",
-  emptyLabel = "No matching options",
+  searchPlaceholder,
+  emptyLabel,
   helpTitle,
   helpMessage,
+  helpAccessibilityLabel,
   onPressHelp,
   showCount = true,
   onChange,
@@ -53,6 +55,7 @@ export function CurrencyOptionSheet<T extends string | number>({
   emptyLabel?: string;
   helpTitle?: string;
   helpMessage?: string;
+  helpAccessibilityLabel?: string;
   onPressHelp?: () => void;
   showCount?: boolean;
   onChange: (value: T) => void;
@@ -61,7 +64,12 @@ export function CurrencyOptionSheet<T extends string | number>({
 }) {
   const theme = useAppTheme();
   const styles = useThemeStyles(createStyles);
+  const { t } = useLocalization();
   const insets = useSafeAreaInsets();
+  const resolvedSearchPlaceholder = searchPlaceholder ?? t("common.search");
+  const resolvedEmptyLabel = emptyLabel ?? t("currency.noMatchingOptions");
+  const resolvedHelpAccessibilityLabel =
+    helpAccessibilityLabel ?? t("currency.optionHelpAccessibility", { title });
   const { width } = useWindowDimensions();
   const isDesktop = isTabletOrDesktop(width);
   const [query, setQuery] = useState("");
@@ -118,7 +126,7 @@ export function CurrencyOptionSheet<T extends string | number>({
                 </Text>
                 {helpMessage || onPressHelp ? (
                   <HelpIconButton
-                    accessibilityLabel={`${title} help`}
+                    accessibilityLabel={resolvedHelpAccessibilityLabel}
                     onPress={() => {
                       if (onPressHelp) {
                         onPressHelp();
@@ -151,12 +159,12 @@ export function CurrencyOptionSheet<T extends string | number>({
             <View style={styles.searchField}>
               <Search color={theme.colors.textMuted} size={18} />
               <TextInput
-                accessibilityLabel={searchPlaceholder}
+                accessibilityLabel={resolvedSearchPlaceholder}
                 autoCapitalize="none"
                 autoCorrect={false}
                 clearButtonMode="while-editing"
                 onChangeText={setQuery}
-                placeholder={searchPlaceholder}
+                placeholder={resolvedSearchPlaceholder}
                 placeholderTextColor={theme.colors.textMuted}
                 returnKeyType="search"
                 style={styles.searchInput}
@@ -181,7 +189,7 @@ export function CurrencyOptionSheet<T extends string | number>({
             ListEmptyComponent={
               <View style={styles.emptyState}>
                 <Search color={theme.colors.textMuted} size={28} />
-                <Text style={styles.emptyLabel}>{emptyLabel}</Text>
+                <Text style={styles.emptyLabel}>{resolvedEmptyLabel}</Text>
               </View>
             }
             renderItem={({ item: option }) => {

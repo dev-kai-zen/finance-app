@@ -31,6 +31,7 @@ import {
   isKnownCurrencyCode,
 } from "../services/currency-catalog.service";
 import type { CurrencyListItem } from "../types/currency.types";
+import { formatCurrencyError } from "../utils/currency-errors";
 import { formatCurrencyUsageMessage } from "../utils/format-currency-usage-message";
 
 type EditorValue = {
@@ -564,10 +565,13 @@ function CurrencyCatalogModalContent({
       />
 
       <NotificationModal
-        message={mutations.error ?? ""}
+        message={formatCurrencyError(
+          mutations.errorPayload ?? null,
+          (key, params) => t(key as Parameters<typeof t>[0], params),
+        )}
         title={t("currency.errorTitle")}
         variant="error"
-        visible={Boolean(mutations.error)}
+        visible={Boolean(mutations.errorPayload ?? mutations.error)}
         onClose={mutations.clearError}
       />
     </>

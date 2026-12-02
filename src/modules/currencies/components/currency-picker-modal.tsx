@@ -18,6 +18,7 @@ import {
   getDatabaseReplacementGeneration,
   subscribeToDatabaseReplacement,
 } from "@/infrastructure/database/database-replacement";
+import { useLocalization } from "@/infrastructure/localization";
 import { AccountSearchBox } from "@/modules/accounts";
 import { PageLoadingState } from "@/components/page-container";
 import { scheduleAfterPaint } from "@/utils/schedule-after-paint";
@@ -41,7 +42,7 @@ export function CurrencyPickerModal(props: CurrencyPickerModalProps) {
 function CurrencyPickerModalContent({
   visible,
   selectedCode,
-  title = "Select currency",
+  title,
   subtitle,
   onClose,
   onSelect,
@@ -49,9 +50,12 @@ function CurrencyPickerModalContent({
   const theme = useAppTheme();
   const styles = useThemeStyles(createStyles);
   const insets = useSafeAreaInsets();
+  const { t } = useLocalization();
   const { currencies, loading, error, refresh } = useCurrencyOptions();
   const [search, setSearch] = useState("");
   const [pendingCode, setPendingCode] = useState<string | null>(null);
+  const resolvedTitle = title ?? t("currency.pickerTitle");
+  const selectedLabel = t("currency.selectedBadge");
 
   const selectionPendingRef = useRef(false);
   const cancelSelectionRef = useRef<(() => void) | null>(null);
@@ -101,10 +105,11 @@ function CurrencyPickerModalContent({
     <CurrencyRow
       currency={item}
       selected={item.code.toUpperCase() === effectiveSelectedCode}
+      selectedLabel={selectedLabel}
       disabled={pendingCode !== null}
       onSelect={handleSelect}
     />
-  ), [effectiveSelectedCode, pendingCode, handleSelect]);
+  ), [effectiveSelectedCode, selectedLabel, pendingCode, handleSelect]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -125,7 +130,12 @@ function CurrencyPickerModalContent({
         behavior="height"
         style={styles.overlay}
       >
-        <Pressable accessibilityLabel="Close" style={styles.backdrop} onPress={handleClose} />
+        <Pressable
+          accessibilityLabel={t("common.close")}
+          accessibilityRole="button"
+          style={styles.backdrop}
+          onPress={handleClose}
+        />
         <View
           style={[
             styles.sheet,
@@ -133,28 +143,34 @@ function CurrencyPickerModalContent({
           ]}
         >
           <View style={styles.header}>
-            <Text style={styles.title}>{title}</Text>
-            <Pressable accessibilityRole="button" hitSlop={12} onPress={handleClose}>
+            <Text style={styles.title}>{resolvedTitle}</Text>
+            <Pressable
+              accessibilityLabel={t("common.close")}
+              accessibilityRole="button"
+              hitSlop={12}
+              onPress={handleClose}
+            >
               <X color={theme.colors.textSecondary} size={22} />
             </Pressable>
           </View>
           {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
           <AccountSearchBox
-            accessibilityLabel="Search currencies"
-            clearAccessibilityLabel="Clear"
-            placeholder="Search currencies"
+            accessibilityLabel={t("currency.searchCurrencies")}
+            clearAccessibilityLabel={t("common.clear")}
+            placeholder={t("currency.searchCurrencies")}
             value={search}
             onChangeText={setSearch}
           />
           {loading ? (
-            <PageLoadingState message="Loading currencies" variant="list" />
+            <PageLoadingState
+              message={t("currency.loadingCurrencies")}
+              variant="list"
+            />
           ) : error && currencies.length === 0 ? (
             <View style={styles.errorState}>
-              <Text style={styles.errorText}>
-                Could not load currencies. Please try again.
-              </Text>
+              <Text style={styles.errorText}>{t("currency.loadError")}</Text>
               <Pressable
-                accessibilityLabel="Retry"
+                accessibilityLabel={t("common.retry")}
                 accessibilityRole="button"
                 onPress={refresh}
                 style={({ pressed }) => [
@@ -162,7 +178,7 @@ function CurrencyPickerModalContent({
                   pressed && styles.pressed,
                 ]}
               >
-                <Text style={styles.retryBtnText}>Retry</Text>
+                <Text style={styles.retryBtnText}>{t("common.retry")}</Text>
               </Pressable>
             </View>
           ) : (
@@ -170,10 +186,10 @@ function CurrencyPickerModalContent({
               {error ? (
                 <View style={styles.errorBanner}>
                   <Text style={styles.errorBannerText}>
-                    Could not refresh currencies.
+                    {t("currency.refreshError")}
                   </Text>
                   <Pressable
-                    accessibilityLabel="Retry"
+                    accessibilityLabel={t("common.retry")}
                     accessibilityRole="button"
                     onPress={refresh}
                     style={({ pressed }) => [
@@ -181,7 +197,9 @@ function CurrencyPickerModalContent({
                       pressed && styles.pressed,
                     ]}
                   >
-                    <Text style={styles.retryInlineBtnText}>Retry</Text>
+                    <Text style={styles.retryInlineBtnText}>
+                      {t("common.retry")}
+                    </Text>
                   </Pressable>
                 </View>
               ) : null}
@@ -195,7 +213,11 @@ function CurrencyPickerModalContent({
                 windowSize={5}
                 contentContainerStyle={styles.list}
                 ItemSeparatorComponent={CurrencySeparator}
-                ListEmptyComponent={<Text style={styles.muted}>No currencies found.</Text>}
+                ListEmptyComponent={
+                  <Text style={styles.muted}>
+                    {t("currency.noCurrenciesFound")}
+                  </Text>
+                }
                 keyboardShouldPersistTaps="handled"
                 style={styles.listScroll}
               />
@@ -219,11 +241,13 @@ function CurrencySeparator() {
 const CurrencyRow = memo(function CurrencyRow({
   currency,
   selected,
+  selectedLabel,
   disabled,
   onSelect,
 }: {
   currency: Currency;
   selected: boolean;
+  selectedLabel: string;
   disabled: boolean;
   onSelect: (code: string) => void;
 }) {
@@ -249,7 +273,7 @@ const CurrencyRow = memo(function CurrencyRow({
         <Text style={styles.code}>{currency.code}</Text>
         <Text style={styles.name} numberOfLines={1}>{currency.name}</Text>
       </View>
-      {selected ? <Text style={styles.check}>Selected</Text> : null}
+      {selected ? <Text style={styles.check}>{selectedLabel}</Text> : null}
     </Pressable>
   );
 });

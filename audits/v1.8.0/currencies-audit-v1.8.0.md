@@ -6,9 +6,9 @@
 
 **Working tree:** Clean before investigation. This audit adds only this report.
 
-**Stage:** Remediation in progress (`CUR-F01`–`CUR-F07` fixed and `Q-CUR01`/`Q-CUR05` settled on host SQLite/harness; `CUR-F08`–`CUR-F10`, `CUR-V01`, `Q-CUR02`–`Q-CUR04`, and native acceptance remain open).
+**Stage:** Remediation in progress (`CUR-F01`–`CUR-F08` fixed and `Q-CUR01`/`Q-CUR05` settled on host SQLite/harness; `CUR-F09`–`CUR-F10`, `CUR-V01`, `Q-CUR02`–`Q-CUR04`, and native acceptance remain open).
 
-**Result:** **NOT READY FOR FEATURE SIGN-OFF.** `CUR-F01`–`CUR-F07` (denomination protection, closed-catalog/Setup query bounds & `FlatList`, permanent built-ins, custom symbol display, error/retry recovery & commit-vs-refresh separation, pure render validation + deferred usage + public module boundaries, and catalog-change invalidation + replacement-safe picker selection) are now fixed at the code level. `CUR-F08`–`CUR-F10`, `Q-CUR02`–`Q-CUR04`, `CUR-V01`, and native acceptance gaps remain open below.
+**Result:** **NOT READY FOR FEATURE SIGN-OFF.** `CUR-F01`–`CUR-F08` (denomination protection, closed-catalog/Setup query bounds & `FlatList`, permanent built-ins, custom symbol display, error/retry recovery & commit-vs-refresh separation, pure render validation + deferred usage + public module boundaries, catalog-change invalidation + replacement-safe picker selection, and tri-locale localization of pickers, option-sheet help labels, and coded service errors) are now fixed at the code level. `CUR-F09`–`CUR-F10`, `Q-CUR02`–`Q-CUR04`, `CUR-V01`, and native acceptance gaps remain open below.
 
 This documentation-only audit follows [AUDIT_CHECKLIST.md](../AUDIT_CHECKLIST.md) and [AGENTS.md](../../AGENTS.md), Sections 17–21. No production code, permanent tests, migrations, dependencies, release notes or application versions changed. No commit was created. Each proposed production correction includes the four required pre-change answers; none is represented as implemented.
 
@@ -122,7 +122,7 @@ adb devices -l
 
 ## 5. Prioritized findings and four-question gates
 
-P1 = financial meaning/data safety; P2 = performance, recovery or materially incomplete behavior; P3 = interaction/engineering follow-up. **`CUR-F01`–`CUR-F07` are fixed; `CUR-F08`–`CUR-F10` remain open.** Source risks are not native-reproduced failures.
+P1 = financial meaning/data safety; P2 = performance, recovery or materially incomplete behavior; P3 = interaction/engineering follow-up. **`CUR-F01`–`CUR-F08` are fixed; `CUR-F09`–`CUR-F10` remain open.** Source risks are not native-reproduced failures.
 
 | ID | Priority / evidence | Finding |
 | --- | --- | --- |
@@ -133,7 +133,7 @@ P1 = financial meaning/data safety; P2 = performance, recovery or materially inc
 | CUR-F05 | **P2 [FIXED] — executed callback + source paths** | Read/refresh failures lack truthful recovery and can misreport committed writes. |
 | CUR-F06 | **P2 [FIXED] — source-confirmed** | Render-time SQL bypasses code debounce and UI boundaries. |
 | CUR-F07 | **P2 [FIXED] — source-confirmed** | Independent catalog snapshots do not invalidate after ordinary catalog writes. |
-| CUR-F08 | **P2 — source-confirmed** | Shared picker, validation errors and help accessibility retain English copy. |
+| CUR-F08 | **P2 [FIXED] — source-confirmed** | Shared picker, validation errors and help accessibility retain English copy. |
 | CUR-F09 | **P2/P3 — layout source risk; target size source-confirmed** | Long symbols/header text and large text lack native acceptance; Add target is 40×40. |
 | CUR-F10 | **P3 — source-confirmed engineering risk** | Global formatting provider combines state/dispatch and mutates global formatting during render. |
 
@@ -223,12 +223,16 @@ P1 = financial meaning/data safety; P2 = performance, recovery or materially inc
    - Guarded pending deferred selections in [currency-picker-modal.tsx](../../src/modules/currencies/components/currency-picker-modal.tsx) with `getDatabaseReplacementGeneration()` and `subscribeToDatabaseReplacement(...)` so a replacement cancels any in-flight selection before `onSelect` can fire.
    - Added durable regressions in [currency-catalog-lifecycle.test.cjs](../../src/modules/currencies/__tests__/currency-catalog-lifecycle.test.cjs) and [currency-picker.test.cjs](../../src/modules/currencies/__tests__/currency-picker.test.cjs) (63/63 passing across currency, utility, localization, and seed-defaults suites; `npx tsc --noEmit` exit 0) verifying one invalidation per committed create/update/delete across independent count/manager/picker consumers, zero notifications on rollback, zero hidden management reads when closed, and cancellation of pending picker selections on database replacement. Release notes intentionally skipped per user instruction.
 
-### CUR-F08 — localized surface remains incomplete
+### CUR-F08 — P2 [FIXED] — localized surface remains incomplete
 
 1. **Actual problem:** Shared picker visibly uses “Search currencies”, “Loading currencies”, “Selected” and “No currencies found.”; close/clear labels and default title are English. Service errors are displayed verbatim in the manager. Option-sheet help accessibility appends English “help”.
 2. **Cause/path:** [Picker](../../src/modules/currencies/components/currency-picker-modal.tsx#L44), [option sheet](../../src/modules/currencies/components/currency-option-sheet.tsx) and create/update/delete/preference services contain literal English strings. The Transaction adapter supplies English title/subtitle. The 52-key parity check cannot cover these literals.
 3. **Smallest reasonable fix:** Use the existing localization mechanism for presentation and translate stable validation outcomes at the UI boundary; add English/Filipino/Spanish strings together. Preserve device-region-based automatic number formatting, which is explicitly described by the current option label.
 4. **Regression proof:** All picker/loading/empty/selected/help/close/error states in three languages, including actual rejected service calls and screen-reader labels. Check interpolation, large localized numbers, and consumer-supplied titles. Do not treat key existence as language quality or native layout acceptance.
+5. **Resolution (FIXED — December 2, 2026):**
+   - Added typed `CurrencyServiceError`, `toCurrencyErrorPayload`, and `formatCurrencyError` in [currency-errors.ts](../../src/modules/currencies/utils/currency-errors.ts), updated [create-currency.service.ts](../../src/modules/currencies/services/create-currency.service.ts), [update-currency.service.ts](../../src/modules/currencies/services/update-currency.service.ts), [delete-currency.service.ts](../../src/modules/currencies/services/delete-currency.service.ts), and [currency-preferences.service.ts](../../src/modules/currencies/services/currency-preferences.service.ts) to throw stable coded errors (preserving existing English `Error.message`), exposed `errorPayload` from [use-currency-mutations.ts](../../src/modules/currencies/hooks/use-currency-mutations.ts), and translated mutation errors at the UI boundary in [currency-catalog-modal.tsx](../../src/modules/currencies/components/currency-catalog-modal.tsx).
+   - Localized [currency-picker-modal.tsx](../../src/modules/currencies/components/currency-picker-modal.tsx) via `useLocalization()` (default title, both close backdrop & X button accessibility labels, search placeholder & clear label, loading message, selected badge, empty state, and error/retry copy), localized consumer picker titles/subtitles in [transaction-currency-picker-modal.tsx](../../src/modules/transactions/components/transaction-currency-picker-modal.tsx) and [account-form-modal.tsx](../../src/modules/accounts/components/account-form-modal.tsx), and localized [currency-option-sheet.tsx](../../src/modules/currencies/components/currency-option-sheet.tsx) help accessibility (`currency.optionHelpAccessibility`) and fallback labels while preserving device-region-based automatic number formatting.
+   - Added matching tri-locale strings across `en.ts`, `fil.ts`, and `es.ts`, and added durable tri-locale regressions in [currency-error-recovery.test.cjs](../../src/modules/currencies/__tests__/currency-error-recovery.test.cjs) (64/64 passing across currency, utility, localization, and seed-defaults suites; `npx tsc --noEmit` exit 0) covering actual rejected service calls, interpolation, picker states, close/clear labels, and option-sheet help accessibility across English, Filipino, and Spanish. Native language-quality and layout acceptance remain part of physical-device verification. Release notes intentionally skipped per user instruction.
 
 ### CUR-F09 — unified layout and touch-target finding
 
@@ -316,7 +320,7 @@ Positive boundaries retained: preference upserts roll back together; rate/catalo
 2. ~~Settle built-in/custom support policies; correct delete (`CUR-F03` / `Q-CUR01`) and symbol behavior (`CUR-F04` / `Q-CUR05`).~~ **[FIXED — December 2, 2026]**
 3. ~~Remove closed/duplicate management work (`CUR-F02`) and render-time SQL; use owning public capabilities (`CUR-F06`).~~ **[FIXED — December 2, 2026]**
 4. Make refresh/error (`CUR-F05` **[FIXED — December 2, 2026]**) and invalidation (`CUR-F07` **[FIXED — December 2, 2026]**) truthful and cancellable; repair `CUR-V01` without weakening assertions.
-5. Complete localized UI/accessibility, source target gaps and provider discipline (CUR-F08–F10); validate §7 and release-device performance.
+5. Complete localized UI/accessibility (`CUR-F08` **[FIXED — December 2, 2026]**), source target gaps (`CUR-F09`) and provider discipline (`CUR-F10`); validate §7 and release-device performance.
 
 Required regression expansion: actual owning services for protected references; preference atomicity and no ledger mutation; default/display changes preserve exports, refunds, splits, fees, transfers and saved FX snapshots; complete custom metadata/rates/preferences round trip through backup/reset/restore; repeated save/delete/selection and failure recovery; workspace replacement cancels stale jobs. Use independent expected money, not copied production calculations. Query tests must assert bounded statement counts, plans and parity at scale.
 

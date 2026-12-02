@@ -6,27 +6,31 @@ import type {
   CreateCurrencyInput,
   UpdateCurrencyInput,
 } from "../types/currency.types";
+import {
+  toCurrencyErrorPayload,
+  type CurrencyErrorPayload,
+} from "../utils/currency-errors";
 
 export function useCurrencyMutations(onSuccess: () => void) {
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [errorPayload, setErrorPayload] = useState<CurrencyErrorPayload | null>(
+    null,
+  );
   const [refreshError, setRefreshError] = useState<string | null>(null);
 
-  const clearError = useCallback(() => setError(null), []);
+  const clearError = useCallback(() => setErrorPayload(null), []);
   const clearRefreshError = useCallback(() => setRefreshError(null), []);
 
   const run = useCallback(
     (action: () => void): boolean => {
       setPending(true);
-      setError(null);
+      setErrorPayload(null);
       setRefreshError(null);
 
       try {
         action();
       } catch (cause) {
-        setError(
-          cause instanceof Error ? cause.message : "Something went wrong.",
-        );
+        setErrorPayload(toCurrencyErrorPayload(cause));
         setPending(false);
         return false;
       }
@@ -50,7 +54,8 @@ export function useCurrencyMutations(onSuccess: () => void) {
 
   return {
     pending,
-    error,
+    error: errorPayload?.message ?? null,
+    errorPayload,
     refreshError,
     clearError,
     clearRefreshError,

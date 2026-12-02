@@ -80,6 +80,7 @@ function picker() {
   native.StyleSheet = { create: value => value };
   let replacementGeneration = 0;
   let replacementListener = null;
+  const stableT = (key) => key;
   const h = harness("../components/currency-picker-modal.tsx", {
     "react-native": native,
     "react-native-keyboard-controller": { KeyboardAvoidingView: "KeyboardAvoidingView" },
@@ -94,6 +95,9 @@ function picker() {
           replacementListener = null;
         };
       },
+    },
+    "@/infrastructure/localization": {
+      useLocalization: () => ({ t: stableT }),
     },
     "@/modules/accounts": { AccountSearchBox: "Search" },
     "@/components/page-container": { PageLoadingState: "Skeleton" },

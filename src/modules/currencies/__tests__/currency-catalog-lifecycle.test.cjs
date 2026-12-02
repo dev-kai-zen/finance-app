@@ -180,6 +180,7 @@ test("CUR-F02: closed CurrencyCatalogModal mounts no hooks; open modal shows loa
       isCurrencyCodeInUse: () => false,
       isKnownCurrencyCode: () => false,
     },
+    "../utils/currency-errors": { formatCurrencyError: (err) => err?.message ?? "" },
     "../utils/format-currency-usage-message": {
       formatCurrencyUsageMessage: () => "",
     },
@@ -322,6 +323,7 @@ test("CUR-F03: CurrencyCatalogModal hides Delete for unlocked built-ins and lock
       isCurrencyCodeInUse: () => false,
       isKnownCurrencyCode: () => false,
     },
+    "../utils/currency-errors": { formatCurrencyError: (err) => err?.message ?? "" },
     "../utils/format-currency-usage-message": {
       formatCurrencyUsageMessage: () => "",
     },
@@ -457,6 +459,7 @@ test("CUR-F06: typing XTS12345 triggers zero render-time SQL before debounce, ca
         return norm === "PHP" || norm === dbDuplicateCode;
       },
     },
+    "../utils/currency-errors": { formatCurrencyError: (err) => err?.message ?? "" },
     "../utils/format-currency-usage-message": { formatCurrencyUsageMessage: () => "" },
   };
   const modalExports = {};

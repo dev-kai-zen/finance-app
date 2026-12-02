@@ -69,6 +69,7 @@ function harness(file, dependencies) {
     {
       exports,
       Error,
+      process: { env: {} },
       setTimeout,
       clearTimeout,
       require(name) {
@@ -186,6 +187,13 @@ const {
   getCurrencyPreferences,
   saveCurrencyPreferences,
 } = require("@/modules/currencies/services/currency-preferences.service");
+const {
+  formatCurrencyError,
+  toCurrencyErrorPayload,
+} = require("@/modules/currencies/utils/currency-errors");
+const { en } = require("@/infrastructure/localization/translations/en");
+const { fil } = require("@/infrastructure/localization/translations/fil");
+const { es } = require("@/infrastructure/localization/translations/es");
 
 const journal = JSON.parse(
   fs.readFileSync(path.join(root, "../drizzle/meta/_journal.json"), "utf8"),
@@ -297,6 +305,7 @@ test("CUR-F05: useCurrencyMutations reports committed create as true even when p
     "../services/create-currency.service": { createCurrency },
     "../services/update-currency.service": { updateCurrency },
     "../services/delete-currency.service": { deleteCurrency },
+    "../utils/currency-errors": { toCurrencyErrorPayload },
   });
 
   const onSuccess = () => {
@@ -465,6 +474,9 @@ test("CUR-F05: CurrencyCatalogModal and CurrencyPickerModal show Retry on initia
       getDatabaseReplacementGeneration: () => 0,
       subscribeToDatabaseReplacement: () => () => {},
     },
+    "@/infrastructure/localization": {
+      useLocalization: () => ({ t: (k) => k }),
+    },
     "@/modules/accounts": { AccountSearchBox: "Search" },
     "@/components/page-container": { PageLoadingState: "Skeleton" },
     "@/utils/schedule-after-paint": { scheduleAfterPaint: (fn) => { fn(); return () => {}; } },
@@ -485,7 +497,7 @@ test("CUR-F05: CurrencyCatalogModal and CurrencyPickerModal show Retry on initia
   // Initial error renders Retry button, not FlatList
   let tree = renderPicker();
   assert.equal(findAll(tree, (n) => n.type === "FlatList").length, 0);
-  const retryBtns = findAll(tree, (n) => n.type === "Pressable" && n.props?.accessibilityLabel === "Retry");
+  const retryBtns = findAll(tree, (n) => n.type === "Pressable" && n.props?.accessibilityLabel === "common.retry");
   assert.equal(retryBtns.length, 1);
   retryBtns[0].props.onPress();
   assert.equal(pickerRetries, 1);
@@ -498,7 +510,7 @@ test("CUR-F05: CurrencyCatalogModal and CurrencyPickerModal show Retry on initia
   tree = renderPicker();
   assert.equal(findAll(tree, (n) => n.type === "FlatList").length, 1);
   assert.equal(
-    findAll(tree, (n) => n.type === "Pressable" && n.props?.accessibilityLabel === "Retry").length,
+    findAll(tree, (n) => n.type === "Pressable" && n.props?.accessibilityLabel === "common.retry").length,
     1,
   );
   pickerHarness.unmount();
@@ -543,6 +555,7 @@ test("CUR-F05: CurrencyCatalogModal and CurrencyPickerModal show Retry on initia
       isCurrencyCodeInUse: () => false,
       isKnownCurrencyCode: () => false,
     },
+    "../utils/currency-errors": { formatCurrencyError },
     "../utils/format-currency-usage-message": { formatCurrencyUsageMessage: () => "" },
   });
 
@@ -723,4 +736,158 @@ test("CUR-F05: CurrencyPreferencesProvider catches rolled-back preference writes
 
   setupHarness.unmount();
   providerHarness.unmount();
+});
+
+test("CUR-F08: CurrencyPickerModal, CurrencyOptionSheet help accessibility, and actual rejected service errors localize across en, fil, and es", () => {
+  const makeT = (localeName, dict) => (key, params = {}) => {
+    const value = key.split(".").reduce((acc, part) => acc?.[part], dict);
+    assert.equal(typeof value, "string", `Missing key "${key}" in ${localeName}`);
+    return value.replace(/%\{(\w+)\}/g, (_, k) => String(params[k] ?? ""));
+  };
+
+  // 1. Actual rejected service calls translate cleanly across all 3 languages
+  const rejectedCalls = [
+    () => createCurrency({ code: "1", name: "Bad", symbol: "$", minorUnitExponent: 2 }, database),
+    () => createCurrency({ code: "PHP", name: "Dup", symbol: "₱", minorUnitExponent: 2 }, database),
+    () => updateCurrency({ code: "NOPE", minorUnitExponent: 2 }, database),
+    () => updateCurrency({ code: "EUR", name: "Renamed Euro" }, database),
+    () => deleteCurrency("EUR", database),
+    () => saveCurrencyPreferences({
+      defaultCurrency: "XUNSUPPORTED",
+      displayCurrency: true,
+      colorAmounts: true,
+      negativeFormat: "minus",
+      decimalFormat: "comma-dot",
+    }, database),
+  ];
+
+  const capturedPayloads = rejectedCalls.map((fn) => {
+    let caught = null;
+    try {
+      fn();
+    } catch (err) {
+      caught = err;
+    }
+    assert.ok(caught, "Expected service call to throw");
+    const payload = toCurrencyErrorPayload(caught);
+    assert.notEqual(payload.code, "UNKNOWN", `Expected typed CurrencyServiceError, got ${caught.message}`);
+    return payload;
+  });
+
+  const tEn = makeT("en", en);
+  const tFil = makeT("fil", fil);
+  const tEs = makeT("es", es);
+
+  for (const payload of capturedPayloads) {
+    const enMsg = formatCurrencyError(payload, tEn);
+    const filMsg = formatCurrencyError(payload, tFil);
+    const esMsg = formatCurrencyError(payload, tEs);
+    assert.ok(enMsg.length > 0);
+    assert.ok(filMsg.length > 0 && filMsg !== enMsg, `Filipino error must differ from English: ${filMsg}`);
+    assert.ok(esMsg.length > 0 && esMsg !== enMsg, `Spanish error must differ from English: ${esMsg}`);
+    assert.equal(filMsg.includes("%{"), false, `Uninterpolated placeholder in fil: ${filMsg}`);
+    assert.equal(esMsg.includes("%{"), false, `Uninterpolated placeholder in es: ${esMsg}`);
+  }
+
+  // 2. Shared picker & option sheet render localized copy in Filipino and Spanish (no English leaks)
+  const styles = new Proxy({}, { get: (_, key) => key });
+  const native = Object.fromEntries(
+    ["FlatList", "KeyboardAvoidingView", "Modal", "Pressable", "Text", "TextInput", "View"].map((k) => [k, k]),
+  );
+  native.Keyboard = { dismiss: () => {} };
+  native.StyleSheet = { create: (v) => v, hairlineWidth: 1, absoluteFill: {} };
+  native.useWindowDimensions = () => ({ width: 390, height: 844 });
+
+  for (const [localeName, t] of [["fil", tFil], ["es", tEs]]) {
+    let pickerState = { currencies: [], loading: true, error: null, refresh: () => {} };
+    const pickerHarness = harness("../components/currency-picker-modal.tsx", {
+      "react-native": native,
+      "react-native-keyboard-controller": { KeyboardAvoidingView: "KeyboardAvoidingView" },
+      "react-native-safe-area-context": { useSafeAreaInsets: () => ({ bottom: 0 }) },
+      "lucide-react-native": { X: "X" },
+      "@/hooks/use-app-theme": { useAppTheme: () => ({ spacing: { xl: 20 }, colors: {} }), useThemeStyles: () => styles },
+      "@/infrastructure/database/database-replacement": {
+        getDatabaseReplacementGeneration: () => 0,
+        subscribeToDatabaseReplacement: () => () => {},
+      },
+      "@/infrastructure/localization": { useLocalization: () => ({ t }) },
+      "@/modules/accounts": { AccountSearchBox: "Search" },
+      "@/components/page-container": { PageLoadingState: "Skeleton" },
+      "@/utils/schedule-after-paint": { scheduleAfterPaint: (fn) => { fn(); return () => {}; } },
+      "../hooks/use-currency-options": { useCurrencyOptions: () => pickerState },
+    });
+
+    const renderPicker = () =>
+      pickerHarness.render((exports) => {
+        const outer = exports.CurrencyPickerModal({
+          visible: true,
+          selectedCode: "PHP",
+          onClose: () => {},
+          onSelect: () => {},
+        });
+        return outer.type(outer.props);
+      });
+
+    // Loading state + search + close labels
+    let tree = renderPicker();
+    const skeleton = findAll(tree, (n) => n.type === "Skeleton")[0];
+    assert.equal(skeleton.props.message, t("currency.loadingCurrencies"));
+    assert.notEqual(skeleton.props.message, "Loading currencies");
+    const search = findAll(tree, (n) => n.type === "Search")[0];
+    assert.equal(search.props.placeholder, t("currency.searchCurrencies"));
+    assert.equal(search.props.clearAccessibilityLabel, t("common.clear"));
+    const closeBtns = findAll(tree, (n) => n.type === "Pressable" && n.props?.accessibilityLabel === t("common.close"));
+    assert.equal(closeBtns.length, 2, `${localeName} picker must localize both backdrop and X close button`);
+
+    // Loaded state with selected badge
+    pickerState = {
+      currencies: [{ code: "PHP", name: "Philippine Peso", symbol: "₱", isActive: true }],
+      loading: false,
+      error: null,
+      refresh: () => {},
+    };
+    tree = renderPicker();
+    const list = findAll(tree, (n) => n.type === "FlatList")[0];
+    const row = list.props.renderItem({ item: list.props.data[0] });
+    assert.equal(row.props.selectedLabel, t("currency.selectedBadge"));
+    assert.notEqual(row.props.selectedLabel, "Selected");
+    assert.equal(list.props.ListEmptyComponent.props.children, t("currency.noCurrenciesFound"));
+    pickerHarness.unmount();
+
+    // Option sheet help button accessibility must NOT append English "help"
+    const sheetHarness = harness("../components/currency-option-sheet.tsx", {
+      "react-native": native,
+      "lucide-react-native": { Search: "SearchIcon", X: "X" },
+      "react-native-safe-area-context": { useSafeAreaInsets: () => ({ bottom: 0 }) },
+      "@/components": { HelpIconButton: "HelpIconButton", InfoModal: "InfoModal" },
+      "@/constants/layout": { isTabletOrDesktop: () => false },
+      "@/hooks/use-app-theme": { useAppTheme: () => ({ spacing: { lg: 16 }, colors: { textMuted: "#666" } }), useThemeStyles: () => styles },
+      "@/infrastructure/localization": { useLocalization: () => ({ t }) },
+    });
+    const sheetTree = sheetHarness.render((exports) =>
+      exports.CurrencyOptionSheet({
+        title: t("currency.decimalFormat"),
+        options: [{ label: "1,234.56", value: "comma-dot" }],
+        selectedValue: "comma-dot",
+        visible: true,
+        cancelLabel: t("common.cancel"),
+        confirmLabel: t("common.ok"),
+        helpMessage: t("currency.decimalFormatDescription"),
+        onChange: () => {},
+        onClose: () => {},
+        onConfirm: () => {},
+      }),
+    );
+    const helpBtn = findAll(sheetTree, (n) => n.type === "HelpIconButton")[0];
+    assert.equal(
+      helpBtn.props.accessibilityLabel,
+      t("currency.optionHelpAccessibility", { title: t("currency.decimalFormat") }),
+    );
+    assert.equal(
+      helpBtn.props.accessibilityLabel.toLowerCase().includes("help"),
+      false,
+      `${localeName} help accessibility label must not contain English "help": ${helpBtn.props.accessibilityLabel}`,
+    );
+    sheetHarness.unmount();
+  }
 });

@@ -9,6 +9,7 @@ import {
   notifyCurrencyCatalogChanged,
   refreshActiveCurrencyCatalog,
 } from "./currency-catalog.service";
+import { CurrencyServiceError } from "../utils/currency-errors";
 
 export function updateCurrency(
   input: UpdateCurrencyInput,
@@ -19,10 +20,15 @@ export function updateCurrency(
   const updated = context.transaction((tx) => {
     const existing = getCurrencyByCode(code, tx);
     if (!existing) {
-      throw new Error(`Currency ${code} was not found.`);
+      throw new CurrencyServiceError(
+        "NOT_FOUND",
+        `Currency ${code} was not found.`,
+        { code },
+      );
     }
     if (isCurrencyReferencedInLedger(code, tx)) {
-      throw new Error(
+      throw new CurrencyServiceError(
+        "IN_USE_UPDATE_FORBIDDEN",
         "This currency is referenced by existing financial records or your default currency and cannot be changed.",
       );
     }
@@ -36,24 +42,36 @@ export function updateCurrency(
         : existing.minorUnitExponent;
 
     if (!name) {
-      throw new Error("Currency name is required.");
+      throw new CurrencyServiceError(
+        "NAME_REQUIRED",
+        "Currency name is required.",
+      );
     }
     if (!symbol) {
-      throw new Error("Currency symbol is required.");
+      throw new CurrencyServiceError(
+        "SYMBOL_REQUIRED",
+        "Currency symbol is required.",
+      );
     }
     if (
       !Number.isInteger(minorUnitExponent) ||
       minorUnitExponent < 0 ||
       minorUnitExponent > 3
     ) {
-      throw new Error("Decimal places must be a whole number from 0 to 3.");
+      throw new CurrencyServiceError(
+        "INVALID_EXPONENT",
+        "Decimal places must be a whole number from 0 to 3.",
+      );
     }
 
     if (
       !existing.isCustom &&
       (name !== existing.name || symbol !== existing.symbol)
     ) {
-      throw new Error("Built-in currencies cannot be renamed.");
+      throw new CurrencyServiceError(
+        "BUILTIN_RENAME_FORBIDDEN",
+        "Built-in currencies cannot be renamed.",
+      );
     }
 
     return updateCurrencyRecord(

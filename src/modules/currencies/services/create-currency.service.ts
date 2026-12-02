@@ -6,6 +6,7 @@ import {
   notifyCurrencyCatalogChanged,
   refreshActiveCurrencyCatalog,
 } from "./currency-catalog.service";
+import { CurrencyServiceError } from "../utils/currency-errors";
 
 const CODE_PATTERN = /^[A-Z0-9]{3,8}$/;
 
@@ -18,25 +19,41 @@ export function createCurrency(
   const symbol = input.symbol.trim();
 
   if (!CODE_PATTERN.test(code)) {
-    throw new Error("Currency code must be 3–8 letters or numbers (e.g. CAD, AUD, KWD).");
+    throw new CurrencyServiceError(
+      "INVALID_CODE",
+      "Currency code must be 3–8 letters or numbers (e.g. CAD, AUD, KWD).",
+    );
   }
   if (!name) {
-    throw new Error("Currency name is required.");
+    throw new CurrencyServiceError(
+      "NAME_REQUIRED",
+      "Currency name is required.",
+    );
   }
   if (!symbol) {
-    throw new Error("Currency symbol is required.");
+    throw new CurrencyServiceError(
+      "SYMBOL_REQUIRED",
+      "Currency symbol is required.",
+    );
   }
   if (
     !Number.isInteger(input.minorUnitExponent) ||
     input.minorUnitExponent < 0 ||
     input.minorUnitExponent > 3
   ) {
-    throw new Error("Decimal places must be a whole number from 0 to 3.");
+    throw new CurrencyServiceError(
+      "INVALID_EXPONENT",
+      "Decimal places must be a whole number from 0 to 3.",
+    );
   }
 
   const created = context.transaction((tx) => {
     if (isCurrencyCodeInUse(code, [], tx)) {
-      throw new Error(`Currency ${code} already exists.`);
+      throw new CurrencyServiceError(
+        "ALREADY_EXISTS",
+        `Currency ${code} already exists.`,
+        { code },
+      );
     }
 
     return insertCurrency(

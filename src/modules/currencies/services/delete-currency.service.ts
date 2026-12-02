@@ -9,6 +9,7 @@ import {
   notifyCurrencyCatalogChanged,
   refreshActiveCurrencyCatalog,
 } from "./currency-catalog.service";
+import { CurrencyServiceError } from "../utils/currency-errors";
 
 export function deleteCurrency(code: string, context: DbContext = db): void {
   const normalized = code.trim().toUpperCase();
@@ -16,13 +17,21 @@ export function deleteCurrency(code: string, context: DbContext = db): void {
   context.transaction((tx) => {
     const existing = getCurrencyByCode(normalized, tx);
     if (!existing) {
-      throw new Error(`Currency ${normalized} was not found.`);
+      throw new CurrencyServiceError(
+        "NOT_FOUND",
+        `Currency ${normalized} was not found.`,
+        { code: normalized },
+      );
     }
     if (!existing.isCustom) {
-      throw new Error("Built-in currencies cannot be deleted.");
+      throw new CurrencyServiceError(
+        "BUILTIN_DELETE_FORBIDDEN",
+        "Built-in currencies cannot be deleted.",
+      );
     }
     if (isCurrencyReferencedInLedger(normalized, tx)) {
-      throw new Error(
+      throw new CurrencyServiceError(
+        "IN_USE_DELETE_FORBIDDEN",
         "This currency is referenced by existing financial records or your default currency and cannot be deleted.",
       );
     }

@@ -1,3 +1,4 @@
+import { useLocalization } from "@/infrastructure/localization";
 import { CurrencyPickerModal } from "@/modules/currencies";
 
 export function TransactionCurrencyPickerModal({
@@ -11,11 +12,13 @@ export function TransactionCurrencyPickerModal({
   onClose: () => void;
   onSelect: (code: string) => void;
 }) {
+  const { t } = useLocalization();
+
   return (
     <CurrencyPickerModal
       selectedCode={selectedCode}
-      subtitle="Amounts are entered in this currency. Your account balance uses the account currency at the current rate when they differ."
-      title="Transaction currency"
+      subtitle={t("currency.transactionPickerSubtitle")}
+      title={t("currency.transactionPickerTitle")}
       visible={visible}
       onClose={onClose}
       onSelect={onSelect}

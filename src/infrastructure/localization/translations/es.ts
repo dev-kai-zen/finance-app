@@ -1144,6 +1144,36 @@ export const es = {
       "Guardado, pero no se pudo actualizar la lista. Pulsa Reintentar.",
     savePreferenceError:
       "No se pudo guardar tu preferencia de moneda. Inténtalo de nuevo.",
+    pickerTitle: "Seleccionar moneda",
+    loadingCurrencies: "Cargando monedas",
+    selectedBadge: "Seleccionada",
+    noMatchingOptions: "No hay opciones coincidentes",
+    optionHelpAccessibility: "Ayuda de %{title}",
+    accountPickerTitle: "Moneda de la cuenta",
+    accountPickerSubtitle:
+      "Los saldos y límites usan esta moneda para la cuenta.",
+    transactionPickerTitle: "Moneda de la transacción",
+    transactionPickerSubtitle:
+      "Los importes se ingresan en esta moneda. El saldo de tu cuenta usa la moneda de la cuenta al tipo de cambio actual cuando difieren.",
+    errors: {
+      invalidCode:
+        "El código de moneda debe tener entre 3 y 8 letras o números (p. ej., CAD, AUD, KWD).",
+      nameRequired: "El nombre de la moneda es obligatorio.",
+      symbolRequired: "El símbolo de la moneda es obligatorio.",
+      invalidExponent: "Los decimales deben ser un número entero del 0 al 3.",
+      alreadyExists: "La moneda %{code} ya existe.",
+      notFound: "No se encontró la moneda %{code}.",
+      builtinRenameForbidden: "Las monedas integradas no se pueden renombrar.",
+      builtinDeleteForbidden: "Las monedas integradas no se pueden eliminar.",
+      inUseUpdateForbidden:
+        "Esta moneda se usa en registros financieros existentes o como tu moneda predeterminada y no se puede cambiar.",
+      inUseDeleteForbidden:
+        "Esta moneda se usa en registros financieros existentes o como tu moneda predeterminada y no se puede eliminar.",
+      unsupportedDefaultCurrency: "Elige una moneda compatible.",
+      unsupportedNegativeFormat: "Elige un formato de números negativos compatible.",
+      unsupportedDecimalFormat: "Elige un formato decimal compatible.",
+      unknown: "Algo salió mal. Inténtalo de nuevo.",
+    },
     decimalFormat: "Formato decimal",
     automaticFormat: "Automático · Según la región del dispositivo",
     chooseCurrency: "Moneda predeterminada",
