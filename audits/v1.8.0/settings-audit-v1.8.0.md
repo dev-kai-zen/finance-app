@@ -5,7 +5,7 @@
 
 **Working tree:** Clean before investigation. This pass adds only this report.
 
-**Stage:** Remediation in progress (`SET-F01`–`SET-F06` fixed and `Q-SET01` settled with migrated-SQLite/host regressions; `SET-F07`–`SET-F10` remain open for remediation).
+**Stage:** Remediation in progress (`SET-F01`–`SET-F07` fixed and `Q-SET01` settled with migrated-SQLite/host regressions; `SET-F08`–`SET-F10` remain open for remediation).
 
 **Result:** **NOT READY FOR FEATURE SIGN-OFF.** Ten findings cover workspace isolation, preference persistence/recovery, reset re-entry, render-time reads, modal lifecycle, localization and accessibility/layout. No ledger arithmetic defect was demonstrated. Existing regression suites pass, but do not cover the newly reproduced failures.
 
@@ -216,7 +216,7 @@ Performance: O(1) guard prevents repeated destructive scans/file cleanup. It doe
 
 Performance: location work is a fixed four primary-key lookups, each indexed, **not** an O(ledger) scan. Cold preference hooks can add up to seven direct Settings SELECTs before location reads, depending on warm shared caches; the complete screen/native call count was not measured. Fix render coupling before adding indexes or global caches.
 
-### SET-F07 — P2 — Deep-link child timer survives effect cleanup
+### SET-F07 — P2 [FIXED] — Deep-link child timer survives effect cleanup
 
 **Evidence: isolated production-effect reproduction, probe K.** Settings screen lines 181–248.
 
@@ -224,6 +224,9 @@ Performance: location work is a fixed four primary-key lookups, each indexed, **
 2. **Cause/path:** The async timer callback returns a child-timer cleanup function. React only receives the outer effect's return, which clears the outer/highlight timers. An awaited target measurement also has no disposed check before it schedules further work.
 3. **Smallest fix:** Own every timer in the effect's scope, clear them all in its cleanup, and check a disposed/request generation after the awaited measurement. Gate route-driven effects to the relevant focused session. No shared timing abstraction is necessary.
 4. **Regression proof:** Change target/unmount/blur before the outer callback, during measurement and after child scheduling. Assert no old modal opens/navigation; the latest supported target opens once and still scrolls/highlights correctly.
+5. **Resolution (FIXED — December 2, 2026):**
+   - Converted the target deep-link effect in [settings-screen.tsx](../../src/modules/settings/screens/settings-screen.tsx) to `useFocusEffect(useCallback(...))`, hoisted `modalTimer` into the outer effect scope, cleared all three timers (`scrollTimer`, `modalTimer`, `clearHighlightTimer`) in the focus cleanup, added `disposed` + monotonic `targetRequestIdRef` guards after `await measureTargetInAncestor(...)` and inside child timer callbacks, and wrapped measurement in `try / catch` with `itemScrollY` fallback.
+   - Added durable production-effect regression suite [settings-deeplink-cleanup.test.cjs](../../src/modules/settings/__tests__/settings-deeplink-cleanup.test.cjs) (5/5 passing; 44/44 passing across `src/modules/settings/__tests__/*.test.cjs`; `npx tsc --noEmit` exit 0) covering Probe K child-timer cleanup, mid-measurement disposal, pre-250ms cleanup, mid-flight target replacement, and happy-path refocus deduplication. Release notes intentionally skipped per user instruction.
 
 Performance: O(1) cancellation; prevents work and unexpected navigation on inactive screens. No queries or layout-measurement loop added.
 

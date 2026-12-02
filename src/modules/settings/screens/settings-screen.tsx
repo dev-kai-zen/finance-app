@@ -171,6 +171,7 @@ function SettingsScreenContent() {
   const sectionOffsets = useRef<Record<string, number>>({});
   const itemScrollY = useRef<Record<string, number>>({});
   const handledTargetRef = useRef<string | null>(null);
+  const targetRequestIdRef = useRef(0);
 
   useEffect(() => {
     if (openPro === "true" || openPro === "1") {
@@ -178,74 +179,106 @@ function SettingsScreenContent() {
     }
   }, [openPro]);
 
-  useEffect(() => {
-    if (!target) return;
-    const targetKey = `${target}-${openModal ?? "false"}`;
-    if (handledTargetRef.current === targetKey) return;
-    handledTargetRef.current = targetKey;
-
-    setHighlightedTarget(target);
-
-    const scrollTimer = setTimeout(async () => {
-      const layout = await measureTargetInAncestor(
-        target as WalkthroughTargetId,
-        scrollContentRef,
-      );
-      const offset = layout ? layout.y : itemScrollY.current[target];
-      if (offset !== undefined) {
-        scrollRef.current?.scrollTo({
-          y: Math.max(0, offset - WALKTHROUGH_SCROLL_TOP_OFFSET),
-          animated: true,
-        });
+  useFocusEffect(
+    useCallback(() => {
+      if (!target) {
+        handledTargetRef.current = null;
+        return;
       }
+      const targetKey = `${target}-${openModal ?? "false"}`;
+      if (handledTargetRef.current === targetKey) return;
+      handledTargetRef.current = targetKey;
 
-      if (openModal === "true") {
-        const modalTimer = setTimeout(() => {
-          if (target === "settingsSecurity") {
-            setIsSecurityOpen(true);
-          } else if (target === "settingsTheme") {
-            setIsThemePickerOpen(true);
-          } else if (target === "settingsHexColors") {
-            setIsHexColorsOpen(true);
-          } else if (target === "settingsNickname") {
-            setIsNicknameModalOpen(true);
-          } else if (target === "settingsDefaultExpense") {
-            setIsExpensePickerOpen(true);
-          } else if (target === "settingsDefaultIncome") {
-            setIsIncomePickerOpen(true);
-          } else if (target === "settingsResetData") {
-            setIsResetDataOpen(true);
-          } else if (target === "settingsVersionHistory") {
-            setIsVersionHistoryOpen(true);
-          } else if (target === "settingsDeveloperMessage") {
-            setIsDeveloperMessageOpen(true);
-          } else if (target === "settingsSupportDevelopment") {
-            router.navigate("/support" as any);
-          } else if (target === "settingsHaptics") {
-            setIsHapticsModalOpen(true);
-          } else if (target === "settingsSound") {
-            setIsSoundModalOpen(true);
-          } else if (target === "settingsGestures") {
-            setIsGesturesModalOpen(true);
-          } else if (target === "settingsKaiChatMode") {
-            setIsChatSettingsOpen(true);
-          } else if (target === "settingsPro") {
-            setIsPaywallOpen(true);
+      let disposed = false;
+      const requestId = ++targetRequestIdRef.current;
+      let modalTimer: ReturnType<typeof setTimeout> | null = null;
+
+      setHighlightedTarget(target);
+
+      const scrollTimer = setTimeout(() => {
+        void (async () => {
+          let layout = null;
+          try {
+            layout = await measureTargetInAncestor(
+              target as WalkthroughTargetId,
+              scrollContentRef,
+            );
+          } catch {
+            layout = null;
           }
-        }, 350);
-        return () => clearTimeout(modalTimer);
-      }
-    }, 250);
+          if (disposed || requestId !== targetRequestIdRef.current) {
+            return;
+          }
 
-    const clearHighlightTimer = setTimeout(() => {
-      setHighlightedTarget(null);
-    }, 3500);
+          const offset = layout ? layout.y : itemScrollY.current[target];
+          if (offset !== undefined) {
+            scrollRef.current?.scrollTo({
+              y: Math.max(0, offset - WALKTHROUGH_SCROLL_TOP_OFFSET),
+              animated: true,
+            });
+          }
 
-    return () => {
-      clearTimeout(scrollTimer);
-      clearTimeout(clearHighlightTimer);
-    };
-  }, [target, openModal, router]);
+          if (openModal === "true") {
+            modalTimer = setTimeout(() => {
+              modalTimer = null;
+              if (disposed || requestId !== targetRequestIdRef.current) {
+                return;
+              }
+              if (target === "settingsSecurity") {
+                setIsSecurityOpen(true);
+              } else if (target === "settingsTheme") {
+                setIsThemePickerOpen(true);
+              } else if (target === "settingsHexColors") {
+                setIsHexColorsOpen(true);
+              } else if (target === "settingsNickname") {
+                setIsNicknameModalOpen(true);
+              } else if (target === "settingsDefaultExpense") {
+                setIsExpensePickerOpen(true);
+              } else if (target === "settingsDefaultIncome") {
+                setIsIncomePickerOpen(true);
+              } else if (target === "settingsResetData") {
+                setIsResetDataOpen(true);
+              } else if (target === "settingsVersionHistory") {
+                setIsVersionHistoryOpen(true);
+              } else if (target === "settingsDeveloperMessage") {
+                setIsDeveloperMessageOpen(true);
+              } else if (target === "settingsSupportDevelopment") {
+                router.navigate("/support" as any);
+              } else if (target === "settingsHaptics") {
+                setIsHapticsModalOpen(true);
+              } else if (target === "settingsSound") {
+                setIsSoundModalOpen(true);
+              } else if (target === "settingsGestures") {
+                setIsGesturesModalOpen(true);
+              } else if (target === "settingsKaiChatMode") {
+                setIsChatSettingsOpen(true);
+              } else if (target === "settingsPro") {
+                setIsPaywallOpen(true);
+              }
+            }, 350);
+          }
+        })();
+      }, 250);
+
+      const clearHighlightTimer = setTimeout(() => {
+        if (disposed || requestId !== targetRequestIdRef.current) {
+          return;
+        }
+        setHighlightedTarget(null);
+      }, 3500);
+
+      return () => {
+        disposed = true;
+        targetRequestIdRef.current += 1;
+        clearTimeout(scrollTimer);
+        if (modalTimer !== null) {
+          clearTimeout(modalTimer);
+          modalTimer = null;
+        }
+        clearTimeout(clearHighlightTimer);
+      };
+    }, [measureTargetInAncestor, openModal, router, target]),
+  );
 
   const {
     isPro,
