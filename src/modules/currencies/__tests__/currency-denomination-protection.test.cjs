@@ -481,6 +481,94 @@ test("CUR-F01: genuinely unused custom currency can still be edited and deleted 
     .prepare("SELECT COUNT(*) AS total FROM exchange_rates WHERE quote_currency = 'XUN'")
     .get();
   assert.equal(remainingRates.total, 0, "Exchange rate rows must be removed atomically");
+
+  // Re-running seedCurrenciesIfEmpty must not resurrect a deleted custom currency.
+  seedCurrenciesIfEmpty(database);
+  assert.equal(getCurrencyByCode("XUN", database), null);
+});
+
+test("CUR-F03: built-in currency deletion is rejected and preserves both catalog and exchange_rates; custom deletion rolls back atomically on failure", () => {
+  const now = Date.UTC(2026, 11, 2);
+
+  // EUR is an unused built-in currency with a seeded PHP->EUR rate row.
+  assert.equal(isCurrencyReferencedInLedger("EUR", database), false);
+  const beforeRate = sqlite
+    .prepare(
+      "SELECT rate_basis_points FROM exchange_rates WHERE base_currency = 'PHP' AND quote_currency = 'EUR'",
+    )
+    .get();
+  assert.equal(beforeRate.rate_basis_points, 635000);
+
+  assert.throws(() => {
+    deleteCurrency("EUR", database);
+  }, /built-in currencies cannot be deleted/i);
+
+  assert.ok(getCurrencyByCode("EUR", database), "EUR must remain in currencies");
+  const afterRate = sqlite
+    .prepare(
+      "SELECT rate_basis_points FROM exchange_rates WHERE base_currency = 'PHP' AND quote_currency = 'EUR'",
+    )
+    .get();
+  assert.equal(
+    afterRate.rate_basis_points,
+    635000,
+    "EUR persisted exchange rate must remain intact",
+  );
+
+  // Refreshing and cold re-seeding keep EUR and its persisted rate untouched.
+  assert.ok(listCurrenciesWithUsage(database).some((c) => c.code === "EUR"));
+  seedCurrenciesIfEmpty(database);
+  assert.equal(
+    sqlite
+      .prepare(
+        "SELECT rate_basis_points FROM exchange_rates WHERE base_currency = 'PHP' AND quote_currency = 'EUR'",
+      )
+      .get().rate_basis_points,
+    635000,
+  );
+
+  // Custom currency deletion must roll back rate deletion if currency delete fails.
+  createCurrency(
+    { code: "XRB", name: "Rollback Coin", symbol: "R$", minorUnitExponent: 2 },
+    database,
+  );
+  sqlite
+    .prepare(
+      `INSERT INTO exchange_rates (id, base_currency, quote_currency, rate_basis_points, created_at, updated_at)
+       VALUES ('rate-php-xrb', 'PHP', 'XRB', 25000, ?, ?)`,
+    )
+    .run(now, now);
+  sqlite.exec(`
+    CREATE TRIGGER fail_delete_xrb
+    BEFORE DELETE ON currencies
+    WHEN OLD.code = 'XRB'
+    BEGIN
+      SELECT RAISE(ABORT, 'injected currency delete failure');
+    END;
+  `);
+
+  assert.throws(() => {
+    deleteCurrency("XRB", database);
+  }, /injected currency delete failure/);
+
+  assert.ok(getCurrencyByCode("XRB", database), "XRB must remain after rollback");
+  assert.equal(
+    sqlite
+      .prepare("SELECT COUNT(*) AS total FROM exchange_rates WHERE quote_currency = 'XRB'")
+      .get().total,
+    1,
+    "XRB exchange rate deletion must roll back atomically",
+  );
+
+  sqlite.exec("DROP TRIGGER fail_delete_xrb");
+  deleteCurrency("XRB", database);
+  assert.equal(getCurrencyByCode("XRB", database), null);
+  assert.equal(
+    sqlite
+      .prepare("SELECT COUNT(*) AS total FROM exchange_rates WHERE quote_currency = 'XRB'")
+      .get().total,
+    0,
+  );
 });
 
 test("CUR-F01: formatCurrencyUsageMessage renders all new durable-money reasons in en, fil, and es", () => {

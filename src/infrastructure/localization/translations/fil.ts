@@ -1138,7 +1138,7 @@ export const fil = {
     fieldDecimalPlacesHint:
       "Buong numero mula 0 hanggang 3 (hal. 2 para sa cents, 0 para sa yen, 3 para sa dinar).",
     builtinEditHint:
-      "Built-in currency: puwede lang baguhin ang decimal places bago gamitin.",
+      "Hindi maaaring palitan ang pangalan o burahin ang mga built-in currency. Puwede lang baguhin ang decimal places bago gamitin.",
     deleteTitle: "Burahin ang currency",
     deleteAction: "Burahin",
     deleteCurrency: "Burahin ang currency",

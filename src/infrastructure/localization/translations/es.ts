@@ -1127,7 +1127,7 @@ export const es = {
     fieldDecimalPlacesHint:
       "Número entero de 0 a 3 (p. ej., 2 para céntimos, 0 para yen, 3 para dinar).",
     builtinEditHint:
-      "Monedas integradas: solo puedes cambiar los decimales antes de usarlas.",
+      "Las monedas integradas no se pueden renombrar ni eliminar. Solo puedes cambiar los decimales antes de usarlas.",
     deleteTitle: "Eliminar moneda",
     deleteAction: "Eliminar",
     deleteCurrency: "Eliminar moneda",

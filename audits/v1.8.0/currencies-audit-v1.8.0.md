@@ -6,9 +6,9 @@
 
 **Working tree:** Clean before investigation. This audit adds only this report.
 
-**Stage:** Remediation in progress (`CUR-F01`–`CUR-F02` fixed and verified on host SQLite/harness; `CUR-F03`–`CUR-F10`, `CUR-V01`, `Q-CUR01`–`Q-CUR05`, and native acceptance remain open).
+**Stage:** Remediation in progress (`CUR-F01`–`CUR-F03` fixed and `Q-CUR01` settled on host SQLite/harness; `CUR-F04`–`CUR-F10`, `CUR-V01`, `Q-CUR02`–`Q-CUR05`, and native acceptance remain open).
 
-**Result:** **NOT READY FOR FEATURE SIGN-OFF.** `CUR-F01` (denomination protection) and `CUR-F02` (closed-catalog gating, Setup count-only query, deferred/cancellable management reads, seed gating, and catalog `FlatList` virtualization) are now fixed at the code level. `CUR-F03`–`CUR-F10`, policy questions, `CUR-V01`, and native acceptance gaps remain open below.
+**Result:** **NOT READY FOR FEATURE SIGN-OFF.** `CUR-F01` (denomination protection), `CUR-F02` (closed-catalog gating, Setup count-only query, deferred/cancellable management reads, seed gating, and catalog `FlatList` virtualization), and `CUR-F03` / `Q-CUR01` (built-in currencies are permanent and cannot be deleted) are now fixed at the code level. `CUR-F04`–`CUR-F10`, `Q-CUR02`–`Q-CUR05`, `CUR-V01`, and native acceptance gaps remain open below.
 
 This documentation-only audit follows [AUDIT_CHECKLIST.md](../AUDIT_CHECKLIST.md) and [AGENTS.md](../../AGENTS.md), Sections 17–21. No production code, permanent tests, migrations, dependencies, release notes or application versions changed. No commit was created. Each proposed production correction includes the four required pre-change answers; none is represented as implemented.
 
@@ -122,13 +122,13 @@ adb devices -l
 
 ## 5. Prioritized findings and four-question gates
 
-P1 = financial meaning/data safety; P2 = performance, recovery or materially incomplete behavior; P3 = interaction/engineering follow-up. **`CUR-F01`–`CUR-F02` are fixed; `CUR-F03`–`CUR-F10` remain open.** Source risks are not native-reproduced failures.
+P1 = financial meaning/data safety; P2 = performance, recovery or materially incomplete behavior; P3 = interaction/engineering follow-up. **`CUR-F01`–`CUR-F03` are fixed; `CUR-F04`–`CUR-F10` remain open.** Source risks are not native-reproduced failures.
 
 | ID | Priority / evidence | Finding |
 | --- | --- | --- |
 | CUR-F01 | **P1 [FIXED] — executed services + migrated SQLite** | Usage protection misses stored budget/subscription/preset denominations. |
 | CUR-F02 | **P2 [FIXED] — executed query counts + source path** | Closed catalog and Setup duplicate 1,533-query refreshes. |
-| CUR-F03 | **P2 — executed services + source callback** | Deleting a built-in currency immediately reseeds it. |
+| CUR-F03 | **P2 [FIXED] — executed services + source callback** | Deleting a built-in currency immediately reseeds it. |
 | CUR-F04 | **P2 — executed services/formatter** | Custom symbols are stored but not used for money formatting. |
 | CUR-F05 | **P2 — executed callback + source paths** | Read/refresh failures lack truthful recovery and can misreport committed writes. |
 | CUR-F06 | **P2 — source-confirmed** | Render-time SQL bypasses code debounce and UI boundaries. |
@@ -163,12 +163,17 @@ P1 = financial meaning/data safety; P2 = performance, recovery or materially inc
    - Added workspace-generation-gated `ensureCurrenciesSeededForCurrentWorkspace()` in [seed-currencies.service.ts](../../src/modules/currencies/services/seed-currencies.service.ts) and wired [currency-preferences-provider.tsx](../../src/modules/currencies/providers/currency-preferences-provider.tsx) to invoke it on boot and database replacement only. Retained the batched O(1)-statement `listCurrenciesWithUsage` from CUR-F01 and the already lightweight general picker (`CurrencyPickerModal` / `useCurrencyOptions`).
    - Added durable regression suite [currency-catalog-lifecycle.test.cjs](../../src/modules/currencies/__tests__/currency-catalog-lifecycle.test.cjs) (4/4 passing; 53/53 passing across currency, utility, localization, and seed-defaults suites; `npx tsc --noEmit` exit 0) verifying zero hidden-catalog hooks/reads, `PageLoadingState` + `FlatList` virtualization/callback stability, deferred/cancellable/coalesced `useCurrencies` & `useActiveCurrencyCount`, 1 covering-index `COUNT(*)` query on Setup, and once-per-workspace-generation seed gating. Release-device 60–120fps profiling at 1k–10k ledger rows remains part of native release acceptance. Release notes intentionally skipped per user instruction.
 
-### CUR-F03 — built-in deletion is undone
+### CUR-F03 — P2 [FIXED] — built-in deletion is undone
 
 1. **Actual problem:** Probe D deletes EUR, then the next seed recreates it. The UI's own successful-delete refresh follows that path, while the rate deletion remains committed.
 2. **Cause/path:** [deleteCurrency](../../src/modules/currencies/services/delete-currency.service.ts) permits an unused built-in. `useCurrencyMutations.remove` calls `onSuccess` → `useCurrencies.refresh` → [seedCurrenciesIfEmpty](../../src/modules/currencies/services/seed-currencies.service.ts#L11), which replenishes every missing built-in.
 3. **Smallest reasonable fix:** Settle Q-CUR01. If built-ins must always exist, reject/hide their delete action and state that rule. If catalog removal is supported, preserve that decision across initialization rather than immediately reseeding it. Do not remove required offline rates silently.
 4. **Regression proof:** Invoke the actual delete-plus-refresh path, close/reopen, cold initialize and restore. Assert the chosen deletion policy and rate behavior. Custom deletion and rollback must continue to work.
+5. **Resolution (FIXED — December 2, 2026; `Q-CUR01` settled — keep built-ins permanent):**
+   - Added an explicit `if (!existing.isCustom)` guard inside `context.transaction(...)` in [delete-currency.service.ts](../../src/modules/currencies/services/delete-currency.service.ts), rejecting built-in currency deletion before running ledger-reference checks or touching `exchange_rates`.
+   - Updated `canDeleteCurrency` in [currency-catalog-modal.tsx](../../src/modules/currencies/components/currency-catalog-modal.tsx) to require `Boolean(editor.source?.isCustom) && !editor.source?.isLocked`, hiding the Delete action for all built-in currencies while keeping it available for unlocked custom currencies.
+   - Updated `currency.builtinEditHint` across `en.ts`, `fil.ts`, and `es.ts` to state that built-in currencies cannot be renamed or deleted (and decimal places can only be changed before use).
+   - Added durable regressions in [currency-denomination-protection.test.cjs](../../src/modules/currencies/__tests__/currency-denomination-protection.test.cjs) and [currency-catalog-lifecycle.test.cjs](../../src/modules/currencies/__tests__/currency-catalog-lifecycle.test.cjs) (55/55 passing across currency, utility, localization, and seed-defaults suites; `npx tsc --noEmit` exit 0) verifying built-in delete rejection, persisted `exchange_rates` preservation across refresh/reseed, atomic custom deletion + rollback on trigger failure, and modal `onDelete` visibility across built-in / unlocked-custom / locked-custom states. Release notes intentionally skipped per user instruction.
 
 ### CUR-F04 — saved symbol is not used for amounts
 
@@ -277,7 +282,7 @@ Privacy: currency names/rates are not themselves account balances. Usage details
 
 | ID | Decision needed / recommendation |
 | --- | --- |
-| Q-CUR01 | May unused built-in currencies be deleted? Recommend keep built-ins and disallow deleting them unless durable removal has a clear product purpose. Current reseeding conflicts with the delete action. |
+| Q-CUR01 | **[SETTLED — December 2, 2026]** Built-in currencies are permanent and cannot be deleted (implemented in `CUR-F03`; Delete is hidden in the catalog modal and rejected in `deleteCurrency`, preserving built-in catalog entries and `exchange_rates`). |
 | Q-CUR02 | Are rate-only references intended to lock decimal edits/deletion? Current guard deliberately excludes them, but catalog help includes rates. Preserve existing behavior until policy is settled, then align help and tests. |
 | Q-CUR03 | May custom currencies be defaults or used in combined totals? Current defaults only accept static built-ins; no Currency Setup UI supplies custom rates. Recommend clearly state support and require a valid quote before offering cross-currency totals. Do not introduce 1:1 fallback. Probe E's rejection is a policy boundary, not a conversion bug. |
 | Q-CUR04 | Is Back allowed to discard a modified catalog editor without confirmation? Decide consistently with other forms and validate keyboard/system-back behavior. |
@@ -288,7 +293,7 @@ Positive boundaries retained: preference upserts roll back together; rate/catalo
 ## 9. Remediation order and sign-off
 
 1. ~~Protect all stored money denominations (CUR-F01) before allowing further exponent/deletion changes.~~ **[FIXED — December 2, 2026]**
-2. Settle built-in/custom support policies; correct delete/symbol behavior (CUR-F03/F04).
+2. Settle built-in/custom support policies; correct delete (`CUR-F03` / `Q-CUR01` **[FIXED — December 2, 2026]**) and symbol behavior (`CUR-F04`).
 3. Remove closed/duplicate management work (`CUR-F02` **[FIXED — December 2, 2026]**) and render-time SQL; use owning public capabilities (`CUR-F06`).
 4. Make refresh/error/invalidation truthful and cancellable (CUR-F05/F07); repair CUR-V01 without weakening assertions.
 5. Complete localized UI/accessibility, source target gaps and provider discipline (CUR-F08–F10); validate §7 and release-device performance.

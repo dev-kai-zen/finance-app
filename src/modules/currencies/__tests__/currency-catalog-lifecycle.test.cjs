@@ -219,6 +219,129 @@ test("CUR-F02: closed CurrencyCatalogModal mounts no hooks; open modal shows loa
   h.unmount();
 });
 
+test("CUR-F03: CurrencyCatalogModal hides Delete for unlocked built-ins and locked custom currencies, and shows Delete only for unlocked custom currencies", () => {
+  const eurBuiltIn = {
+    code: "EUR",
+    name: "Euro",
+    symbol: "€",
+    minorUnitExponent: 2,
+    isUsed: false,
+    isLocked: false,
+    isCustom: false,
+  };
+  const xtsCustomUnlocked = {
+    code: "XTS",
+    name: "Test Coin",
+    symbol: "T$",
+    minorUnitExponent: 2,
+    isUsed: false,
+    isLocked: false,
+    isCustom: true,
+  };
+  const xlkCustomLocked = {
+    code: "XLK",
+    name: "Locked Coin",
+    symbol: "L$",
+    minorUnitExponent: 2,
+    isUsed: true,
+    isLocked: true,
+    isCustom: true,
+  };
+
+  const stableT = (key) => key;
+  const stableClearError = () => {};
+  const stableTheme = { colors: { primary: "#000", textMuted: "#666" } };
+  const styles = new Proxy({}, { get: (_, key) => key });
+  const native = Object.fromEntries(
+    ["FlatList", "Pressable", "ScrollView", "Text", "TextInput", "View"].map((k) => [k, k]),
+  );
+  native.StyleSheet = { create: (v) => v, hairlineWidth: 1 };
+
+  const h = harness("../components/currency-catalog-modal.tsx", {
+    "lucide-react-native": { ChevronRight: "ChevronRight", Plus: "Plus" },
+    "react-native": native,
+    "@/components": {
+      ConfirmModal: "ConfirmModal",
+      FullScreenFormModal: "FullScreenFormModal",
+      InfoModal: "InfoModal",
+      NotificationModal: "NotificationModal",
+      ScreenTitleWithHelp: "ScreenTitleWithHelp",
+    },
+    "@/components/page-container": { PageLoadingState: "PageLoadingState" },
+    "@/modules/accounts": { AccountSearchBox: "AccountSearchBox" },
+    "@/hooks/use-app-theme": {
+      useAppTheme: () => stableTheme,
+      useThemeStyles: () => styles,
+    },
+    "@/infrastructure/localization": {
+      useLocalization: () => ({ t: stableT }),
+    },
+    "../hooks/use-currencies": {
+      useCurrencies: () => ({
+        currencies: [eurBuiltIn, xtsCustomUnlocked, xlkCustomLocked],
+        loading: false,
+        refresh: () => {},
+      }),
+    },
+    "../hooks/use-currency-mutations": {
+      useCurrencyMutations: () => ({
+        pending: false,
+        error: null,
+        clearError: stableClearError,
+        create: () => true,
+        update: () => true,
+        remove: () => true,
+      }),
+    },
+    "../services/currency-usage.service": {
+      getCurrencyUsageReasons: () => [],
+    },
+    "../services/currency-catalog.service": {
+      isCurrencyCodeInUse: () => false,
+    },
+    "../utils/format-currency-usage-message": {
+      formatCurrencyUsageMessage: () => "",
+    },
+  });
+
+  const renderOpen = () =>
+    h.render((exports) => {
+      const outer = exports.CurrencyCatalogModal({
+        visible: true,
+        onClose: () => {},
+      });
+      return outer ? outer.type(outer.props) : outer;
+    });
+
+  const openCurrency = (item) => {
+    const tree = renderOpen();
+    const list = find(tree, "FlatList");
+    const rowEl = list.props.renderItem({ item });
+    rowEl.props.onPress(item);
+    return renderOpen();
+  };
+
+  // Unlocked built-in currency: Delete must be hidden, Save still allowed for decimal places
+  const eurTree = openCurrency(eurBuiltIn);
+  const eurModal = find(eurTree, "FullScreenFormModal");
+  assert.equal(eurModal.props.onDelete, undefined, "Built-in currencies must not expose Delete");
+  assert.equal(typeof eurModal.props.onSave, "function");
+
+  // Back to list, then open unlocked custom currency: Delete must be available
+  eurModal.props.onClose();
+  const xtsTree = openCurrency(xtsCustomUnlocked);
+  const xtsModal = find(xtsTree, "FullScreenFormModal");
+  assert.equal(typeof xtsModal.props.onDelete, "function", "Unlocked custom currency must expose Delete");
+
+  // Back to list, then open locked custom currency: Delete must be hidden
+  xtsModal.props.onClose();
+  const xlkTree = openCurrency(xlkCustomLocked);
+  const xlkModal = find(xlkTree, "FullScreenFormModal");
+  assert.equal(xlkModal.props.onDelete, undefined, "Locked custom currency must not expose Delete");
+
+  h.unmount();
+});
+
 test("CUR-F02: useCurrencies defers management reads after paint, skips seeding, coalesces replacements, and cancels on unmount", () => {
   const scheduled = [];
   let replacementListener = null;

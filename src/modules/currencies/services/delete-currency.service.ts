@@ -15,6 +15,9 @@ export function deleteCurrency(code: string, context: DbContext = db): void {
     if (!existing) {
       throw new Error(`Currency ${normalized} was not found.`);
     }
+    if (!existing.isCustom) {
+      throw new Error("Built-in currencies cannot be deleted.");
+    }
     if (isCurrencyReferencedInLedger(normalized, tx)) {
       throw new Error(
         "This currency is referenced by existing financial records or your default currency and cannot be deleted.",

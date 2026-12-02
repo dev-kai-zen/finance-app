@@ -1110,7 +1110,7 @@ export const en = {
     fieldDecimalPlacesHint:
       "Whole number from 0 to 3 (e.g. 2 for cents, 0 for yen, 3 for dinar).",
     builtinEditHint:
-      "Built-in currencies: you can only change decimal places before use.",
+      "Built-in currencies cannot be renamed or deleted. Decimal places can only be changed before use.",
     deleteTitle: "Delete currency",
     deleteAction: "Delete",
     deleteCurrency: "Delete currency",

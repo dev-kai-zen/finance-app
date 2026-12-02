@@ -237,7 +237,9 @@ function CurrencyCatalogModalContent({
       (/^[A-Z0-9]{3,8}$/.test(trimmedEditorCode) &&
         !isCurrencyCodeInUse(trimmedEditorCode, currencies)));
   const canDeleteCurrency =
-    editor?.mode === "edit" && Boolean(editor.source) && !editor.source?.isLocked;
+    editor?.mode === "edit" &&
+    Boolean(editor.source?.isCustom) &&
+    !editor.source?.isLocked;
 
   const managerHeader = (
     <Pressable
