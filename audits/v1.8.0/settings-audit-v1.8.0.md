@@ -5,7 +5,7 @@
 
 **Working tree:** Clean before investigation. This pass adds only this report.
 
-**Stage:** Remediation in progress (`SET-F01` fixed with migrated-SQLite regressions; `SET-F02`–`SET-F10` remain open for remediation).
+**Stage:** Remediation in progress (`SET-F01`, `SET-F02` fixed with migrated-SQLite regressions; `SET-F03`–`SET-F10` remain open for remediation).
 
 **Result:** **NOT READY FOR FEATURE SIGN-OFF.** Ten findings cover workspace isolation, preference persistence/recovery, reset re-entry, render-time reads, modal lifecycle, localization and accessibility/layout. No ledger arithmetic defect was demonstrated. Existing regression suites pass, but do not cover the newly reproduced failures.
 
@@ -139,7 +139,7 @@ Priority: **P1** = address before release because privacy/workspace isolation ca
 
 Performance: invalidation is O(1); first subsequent reads add one bounded settings lookup per cache, then reuse it. No ledger query or per-frame listener is needed.
 
-### SET-F02 — P2 — Default account/pocket saves are not atomic
+### SET-F02 — P2 [FIXED] — Default account/pocket saves are not atomic
 
 **Evidence: executed migrated-SQLite reproduction, probe B.** [Default services](../../src/modules/settings/services/default-accounts.service.ts), lines 79–108 → `persistSettingsEntries` → `saveSettingsEntries`, lines 32–60.
 
@@ -147,6 +147,10 @@ Performance: invalidation is O(1); first subsequent reads add one bounded settin
 2. **Cause/path:** Repository loops through independent writes. Default setters supply no transaction when called from Settings, so the second failure cannot undo the first. Account resolution later rejects a mismatched pocket and falls back to the account; this audit does not claim corrupted transaction membership.
 3. **Smallest fix:** Put each location save/clear inside a service-owned transaction when no existing transaction context is supplied. Keep caller-owned transaction support; publish cache/listener/sync effects after successful commit. Avoid changing every unrelated settings operation.
 4. **Regression proof:** Inject failure on second upsert and second delete for both expense/income defaults. Assert both keys, cached snapshot and subscriber/sync counts stay unchanged. Verify ordinary account/pocket selection, None, archived/missing pocket fallback and the independent money fixture.
+5. **Resolution (FIXED — December 2, 2026):**
+   - Added private `persistDefaultLocation(entries, context)` helper in [default-accounts.service.ts](../../src/modules/settings/services/default-accounts.service.ts) that wraps both key writes (`saveSettingsEntries`) in a synchronous `db.transaction((tx) => ...)` when no caller `context` is provided, and publishes `queueDebouncedQuickSync` + `notifyListeners()` only after successful commit.
+   - Preserved caller-owned `DbContext` / `tx` support via `persistSettingsEntries(entries, context)` for cross-module callers (`deleteAccount`, `archivePocket`, `deletePocket`, `workspace.service.ts`) without nested transactions or changes to unrelated settings operations.
+   - Added durable migrated-SQLite regression suite [default-accounts-atomicity.test.cjs](../../src/modules/settings/__tests__/default-accounts-atomicity.test.cjs) (6/6 passing; 60/60 passing across Settings/Security/Currencies/Localization/Replacement/Telemetry suites; `npx tsc --noEmit` exit 0) covering injected second-upsert failures, second-delete (`None`) failures, pocket-to-parent-only failures, caller-owned transaction commit/rollback, archived/missing pocket fallback, and ledger balance invariance. Release notes intentionally skipped per user instruction.
 
 Performance: two bounded writes remain two bounded writes, with one transaction boundary. No new account balance calculation is required.
 

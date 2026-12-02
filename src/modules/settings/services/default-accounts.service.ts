@@ -1,8 +1,10 @@
 import { db, type DbContext } from "@/infrastructure/database/client";
 import { subscribeToDatabaseReplacement } from "@/infrastructure/database/database-replacement";
+import { queueDebouncedQuickSync } from "@/infrastructure/sync";
 import { DEFAULT_ACCOUNT_SETTINGS_KEYS } from "../constants/settings.constants";
 import {
   getSettingsByKey,
+  saveSettingsEntries,
 } from "../repositories/settings.repository";
 import { persistSettingsEntries } from "./persist-settings.service";
 
@@ -76,19 +78,33 @@ export function getDefaultAccounts(
   return result;
 }
 
+function persistDefaultLocation(
+  entries: Record<string, string | null>,
+  context?: DbContext,
+): void {
+  if (context) {
+    persistSettingsEntries(entries, context);
+  } else {
+    db.transaction((tx) => {
+      saveSettingsEntries(entries, tx);
+    });
+    queueDebouncedQuickSync(Object.keys(entries));
+  }
+  notifyListeners();
+}
+
 export function setDefaultExpenseAccount(
   accountId: string | null,
   pocketId: string | null = null,
   context?: DbContext,
 ): void {
-  persistSettingsEntries(
+  persistDefaultLocation(
     {
       [DEFAULT_ACCOUNT_SETTINGS_KEYS.defaultExpenseAccountId]: accountId,
       [DEFAULT_ACCOUNT_SETTINGS_KEYS.defaultExpensePocketId]: accountId ? pocketId : null,
     },
     context,
   );
-  notifyListeners();
 }
 
 export function setDefaultIncomeAccount(
@@ -96,12 +112,11 @@ export function setDefaultIncomeAccount(
   pocketId: string | null = null,
   context?: DbContext,
 ): void {
-  persistSettingsEntries(
+  persistDefaultLocation(
     {
       [DEFAULT_ACCOUNT_SETTINGS_KEYS.defaultIncomeAccountId]: accountId,
       [DEFAULT_ACCOUNT_SETTINGS_KEYS.defaultIncomePocketId]: accountId ? pocketId : null,
     },
     context,
   );
-  notifyListeners();
 }
