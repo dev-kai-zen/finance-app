@@ -1933,6 +1933,7 @@ function createStyles(theme: AppTheme) {
       alignItems: "center",
       backgroundColor: theme.colors.surfaceMuted,
       borderRadius: theme.borderRadius.medium,
+      flexShrink: 0,
       height: 40,
       justifyContent: "center",
       width: 40,
@@ -1948,6 +1949,7 @@ function createStyles(theme: AppTheme) {
     settingCopy: {
       flex: 1,
       gap: 2,
+      minWidth: 0,
     },
     settingLabel: {
       flexShrink: 1,
@@ -1957,11 +1959,13 @@ function createStyles(theme: AppTheme) {
     },
     settingDescription: {
       color: theme.colors.textMuted,
+      flexShrink: 1,
       fontSize: theme.typography.fontSize.xs,
     },
     rowAccessory: {
       alignItems: "center",
       flexDirection: "row",
+      flexShrink: 0,
       gap: theme.spacing.xs,
     },
     countBadge: {

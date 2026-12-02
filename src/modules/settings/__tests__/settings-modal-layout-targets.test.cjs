@@ -117,4 +117,13 @@ test("SET-F09: ResetDataModal actions allow natural reflow and Settings modals p
       `${filename}: must not disable system font scaling`,
     );
   }
+
+  const screenSource = fs.readFileSync(
+    path.resolve(__dirname, "../screens/settings-screen.tsx"),
+    "utf8",
+  );
+  assert.match(screenSource, /iconContainer:\s*\{[\s\S]*flexShrink:\s*0/);
+  assert.match(screenSource, /settingCopy:\s*\{[\s\S]*flex:\s*1[\s\S]*minWidth:\s*0/);
+  assert.match(screenSource, /settingDescription:\s*\{[\s\S]*flexShrink:\s*1/);
+  assert.match(screenSource, /rowAccessory:\s*\{[\s\S]*flexShrink:\s*0/);
 });
