@@ -150,7 +150,12 @@ function hslToHex(h: number, s: number, l: number): string {
   return `#${toHex(rPrime)}${toHex(gPrime)}${toHex(bPrime)}`;
 }
 
-export function ThemePickerModal({
+export function ThemePickerModal(props: ThemePickerModalProps) {
+  if (!props.visible) return null;
+  return <ThemePickerModalContent {...props} />;
+}
+
+function ThemePickerModalContent({
   visible,
   selectedThemeId,
   isFollowingSystem,
@@ -382,8 +387,6 @@ export function ThemePickerModal({
 
   const isCustomActive =
     !isFollowingSystem && selectedThemeId === CUSTOM_THEME_ID;
-
-  if (!visible) return null;
 
   return (
     <Modal

@@ -20,7 +20,14 @@ export interface HapticFeedbackSettingsModalProps {
   onClose: () => void;
 }
 
-export function HapticFeedbackSettingsModal({
+export function HapticFeedbackSettingsModal(
+  props: HapticFeedbackSettingsModalProps,
+) {
+  if (!props.visible) return null;
+  return <HapticFeedbackSettingsModalContent {...props} />;
+}
+
+function HapticFeedbackSettingsModalContent({
   visible,
   onClose,
 }: HapticFeedbackSettingsModalProps) {

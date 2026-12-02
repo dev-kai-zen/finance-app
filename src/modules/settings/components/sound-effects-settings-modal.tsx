@@ -20,7 +20,14 @@ export interface SoundEffectsSettingsModalProps {
   onClose: () => void;
 }
 
-export function SoundEffectsSettingsModal({
+export function SoundEffectsSettingsModal(
+  props: SoundEffectsSettingsModalProps,
+) {
+  if (!props.visible) return null;
+  return <SoundEffectsSettingsModalContent {...props} />;
+}
+
+function SoundEffectsSettingsModalContent({
   visible,
   onClose,
 }: SoundEffectsSettingsModalProps) {

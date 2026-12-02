@@ -33,7 +33,12 @@ export interface SecuritySettingsModalProps {
   onClose: () => void;
 }
 
-export function SecuritySettingsModal({
+export function SecuritySettingsModal(props: SecuritySettingsModalProps) {
+  if (!props.visible) return null;
+  return <SecuritySettingsModalContent {...props} />;
+}
+
+function SecuritySettingsModalContent({
   visible,
   onClose,
 }: SecuritySettingsModalProps) {
@@ -66,8 +71,6 @@ export function SecuritySettingsModal({
     useState<PasswordModalMode>("set");
   const [pendingBiometricEnable, setPendingBiometricEnable] = useState(false);
   const [infoModalVisible, setInfoModalVisible] = useState(false);
-
-  if (!visible) return null;
 
   const openPasswordModal = (
     mode: PasswordModalMode,

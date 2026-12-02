@@ -5,7 +5,7 @@
 
 **Working tree:** Clean before investigation. This pass adds only this report.
 
-**Stage:** Remediation in progress (`SET-F01`–`SET-F05` fixed and `Q-SET01` settled with migrated-SQLite/host regressions; `SET-F06`–`SET-F10` remain open for remediation).
+**Stage:** Remediation in progress (`SET-F01`–`SET-F06` fixed and `Q-SET01` settled with migrated-SQLite/host regressions; `SET-F07`–`SET-F10` remain open for remediation).
 
 **Result:** **NOT READY FOR FEATURE SIGN-OFF.** Ten findings cover workspace isolation, preference persistence/recovery, reset re-entry, render-time reads, modal lifecycle, localization and accessibility/layout. No ledger arithmetic defect was demonstrated. Existing regression suites pass, but do not cover the newly reproduced failures.
 
@@ -201,7 +201,7 @@ Performance: cancellation/generation checks are O(1); eliminate duplicate schedu
 
 Performance: O(1) guard prevents repeated destructive scans/file cleanup. It does not make the remaining synchronous reset transaction frame-safe; measure that separately.
 
-### SET-F06 — P2 — Render-time SQL and closed modal work need tighter bounds
+### SET-F06 — P2 [FIXED] — Render-time SQL and closed modal work need tighter bounds
 
 **Evidence: executed getter query count, probe H; source-confirmed modal mounts, native cost unmeasured.** Default hook lines 80–94 and Settings destructuring lines 124–125; Theme picker lines 162–240/386; Haptics/Sound sheets line 31; Security modal hooks before line 70.
 
@@ -209,6 +209,10 @@ Performance: O(1) guard prevents repeated destructive scans/file cleanup. It doe
 2. **Cause/path:** Getter bodies resolve accounts/pockets synchronously rather than expose a resolved snapshot. `visible` reaches already-mounted components; late returns cannot prevent prior hooks/subscriptions. Cached feedback hooks need not add SQL to still add mounted consumers and hidden work.
 3. **Smallest fix:** Resolve default display locations in a cancellable refresh tied to focus, relevant account changes and replacement, then expose stable data/loading/error state. Gate expensive modal bodies at an outer visibility boundary. Reuse the parent's summary where useful without coupling credential mutation ownership.
 4. **Regression proof:** Count SQL for mount/focus, unrelated rerenders and default/account changes; closed modals must mount zero domain hooks. Verify picker reopen, account/pocket rename/archive/delete, restore, initial errors/retry and resolved display text. Use React Native Profiler and release-device frame timings with 1k/10k ledger fixtures.
+5. **Resolution (FIXED — December 2, 2026; native device profiling remains part of final release acceptance):**
+   - Refactored [use-default-accounts.ts](../../src/modules/settings/hooks/use-default-accounts.ts) to replace render-time SQL getters with opt-in `useDefaultAccounts({ resolveLocations: true })` (passed by [settings-screen.tsx](../../src/modules/settings/screens/settings-screen.tsx)), resolving `expenseLocation` / `incomeLocation` inside a cancellable `scheduleAfterPaint` + `requestIdRef` pass tied to focus (`useFocusEffect`), default-account subscriptions, focused `accounts`/`pockets` table changes (`addDatabaseChangeListener`), and database replacement while exposing `locationsLoading` / `locationsError` / `refresh`. Lightweight callers (`AccountRow`, form modals) keep `resolveLocations: false` with zero location SQL or table listeners.
+   - Added outer `if (!props.visible) return null;` visibility wrappers around inner `*Content` components in [theme-picker-modal.tsx](../../src/modules/settings/components/theme-picker-modal.tsx), [security-settings-modal.tsx](../../src/modules/security/components/security-settings-modal.tsx), [haptic-feedback-settings-modal.tsx](../../src/modules/settings/components/haptic-feedback-settings-modal.tsx), and [sound-effects-settings-modal.tsx](../../src/modules/settings/components/sound-effects-settings-modal.tsx) so closed modals mount zero domain hooks, subscriptions, memos, or duplicate SecureStore/biometric refreshes.
+   - Added durable migrated-SQLite & host regression suite [settings-render-and-modal-bounds.test.cjs](../../src/modules/settings/__tests__/settings-render-and-modal-bounds.test.cjs) (4/4 passing; 55/55 passing across Settings and Security suites; `npx tsc --noEmit` exit 0). Release notes intentionally skipped per user instruction; on-device React Native Profiler and 1k/10k frame-timing verification remain part of release-device acceptance.
 
 Performance: location work is a fixed four primary-key lookups, each indexed, **not** an O(ledger) scan. Cold preference hooks can add up to seven direct Settings SELECTs before location reads, depending on warm shared caches; the complete screen/native call count was not measured. Fix render coupling before adding indexes or global caches.
 

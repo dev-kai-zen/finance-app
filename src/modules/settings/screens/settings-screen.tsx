@@ -125,7 +125,7 @@ function SettingsScreenContent() {
     incomeLocation,
     setExpenseAccount,
     setIncomeAccount,
-  } = useDefaultAccounts();
+  } = useDefaultAccounts({ resolveLocations: true });
 
   const { nickname, setNickname } = useUserNickname();
   const { mode: chatMode, setMode: setChatMode } = useChatTransactionMode();
