@@ -94,6 +94,10 @@ export function getActiveCurrencyFormattingPreferences(): CurrencyPreferences {
   return activeCurrencyPreferences;
 }
 
+export function getActiveCurrencyLocale(): string {
+  return activeCurrencyLocale;
+}
+
 /**
  * Currency display symbols mapped by ISO 4217 code.
  */

@@ -2,7 +2,7 @@ import React, {
   createContext,
   useCallback,
   useEffect,
-  useMemo,
+  useRef,
   useState,
   type PropsWithChildren,
 } from "react";
@@ -10,6 +10,8 @@ import { useLocales } from "expo-localization";
 import { subscribeToDatabaseReplacement } from "@/infrastructure/database/database-replacement";
 import {
   DEFAULT_CURRENCY_PREFERENCES,
+  getActiveCurrencyFormattingPreferences,
+  getActiveCurrencyLocale,
   setActiveCurrencyFormattingPreferences,
   type CurrencyPreferences,
 } from "@/utils/currency";
@@ -24,21 +26,31 @@ export type CurrencyPreferencesUpdateResult =
   | { ok: true; preferences: CurrencyPreferences }
   | { ok: false; error: string };
 
-interface CurrencyPreferencesContextValue {
-  preferences: CurrencyPreferences;
-  updatePreferences: (
-    update: Partial<CurrencyPreferences> | CurrencyPreferences,
-  ) => CurrencyPreferencesUpdateResult;
-}
+export type UpdateCurrencyPreferences = (
+  update: Partial<CurrencyPreferences> | CurrencyPreferences,
+) => CurrencyPreferencesUpdateResult;
 
-export const CurrencyPreferencesContext =
-  createContext<CurrencyPreferencesContextValue>({
+export const CurrencyPreferencesStateContext =
+  createContext<CurrencyPreferences>(DEFAULT_CURRENCY_PREFERENCES);
+
+export const CurrencyPreferencesDispatchContext =
+  createContext<UpdateCurrencyPreferences>(() => ({
+    ok: true,
     preferences: DEFAULT_CURRENCY_PREFERENCES,
-    updatePreferences: () => ({
-      ok: true,
-      preferences: DEFAULT_CURRENCY_PREFERENCES,
-    }),
-  });
+  }));
+
+function areCurrencyPreferencesEqual(
+  a: CurrencyPreferences,
+  b: CurrencyPreferences,
+): boolean {
+  return (
+    a.defaultCurrency === b.defaultCurrency &&
+    a.displayCurrency === b.displayCurrency &&
+    a.colorAmounts === b.colorAmounts &&
+    a.negativeFormat === b.negativeFormat &&
+    a.decimalFormat === b.decimalFormat
+  );
+}
 
 export function CurrencyPreferencesProvider({ children }: PropsWithChildren) {
   const locale = useLocales()[0]?.languageTag ?? "en-PH";
@@ -49,11 +61,33 @@ export function CurrencyPreferencesProvider({ children }: PropsWithChildren) {
       return DEFAULT_CURRENCY_PREFERENCES;
     }
   });
+  const preferencesRef = useRef<CurrencyPreferences>(preferences);
+  const localeRef = useRef<string>(locale);
 
-  setActiveCurrencyFormattingPreferences(preferences, locale);
+  useEffect(() => {
+    preferencesRef.current = preferences;
+    localeRef.current = locale;
+    const prevActive = getActiveCurrencyFormattingPreferences();
+    const prevLocale = getActiveCurrencyLocale();
+    const formattingChanged =
+      !areCurrencyPreferencesEqual(prevActive, preferences) ||
+      (preferences.decimalFormat === "automatic" && prevLocale !== locale);
+    setActiveCurrencyFormattingPreferences(preferences, locale);
+    if (formattingChanged) {
+      setPreferences((current) =>
+        areCurrencyPreferencesEqual(current, preferences)
+          ? { ...current }
+          : current,
+      );
+    }
+  }, [preferences, locale]);
 
   useEffect(
-    () => subscribeToCurrencyPreferences(setPreferences),
+    () =>
+      subscribeToCurrencyPreferences((next) => {
+        preferencesRef.current = next;
+        setPreferences(next);
+      }),
     [],
   );
 
@@ -73,22 +107,25 @@ export function CurrencyPreferencesProvider({ children }: PropsWithChildren) {
         } catch {
           // Database may not be ready during replacement.
         }
+        let reloaded: CurrencyPreferences;
         try {
-          setPreferences(getCurrencyPreferences());
+          reloaded = getCurrencyPreferences();
         } catch {
-          setPreferences(DEFAULT_CURRENCY_PREFERENCES);
+          reloaded = DEFAULT_CURRENCY_PREFERENCES;
         }
+        preferencesRef.current = reloaded;
+        setActiveCurrencyFormattingPreferences(reloaded, localeRef.current);
+        setPreferences(reloaded);
       }),
     [],
   );
 
-  const updatePreferences = useCallback(
-    (
-      update: Partial<CurrencyPreferences> | CurrencyPreferences,
-    ): CurrencyPreferencesUpdateResult => {
-      const next = { ...preferences, ...update };
+  const updatePreferences = useCallback<UpdateCurrencyPreferences>(
+    (update) => {
+      const next = { ...preferencesRef.current, ...update };
       try {
         const saved = saveCurrencyPreferences(next);
+        preferencesRef.current = saved;
         setPreferences(saved);
         return { ok: true, preferences: saved };
       } catch (cause) {
@@ -101,18 +138,15 @@ export function CurrencyPreferencesProvider({ children }: PropsWithChildren) {
         };
       }
     },
-    [preferences],
-  );
-
-  const value = useMemo(
-    () => ({ preferences, updatePreferences }),
-    [preferences, updatePreferences],
+    [],
   );
 
   return (
-    <CurrencyPreferencesContext.Provider value={value}>
-      {children}
-    </CurrencyPreferencesContext.Provider>
+    <CurrencyPreferencesDispatchContext.Provider value={updatePreferences}>
+      <CurrencyPreferencesStateContext.Provider value={preferences}>
+        {children}
+      </CurrencyPreferencesStateContext.Provider>
+    </CurrencyPreferencesDispatchContext.Provider>
   );
 }
 

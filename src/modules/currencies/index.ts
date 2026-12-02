@@ -5,8 +5,16 @@ export {
   SUPPORTED_CURRENCY_CODES,
   CURRENCY_NAMES,
 } from "./constants/currency-preferences.constants";
-export { CurrencyPreferencesProvider } from "./providers/currency-preferences-provider";
-export { useCurrencyPreferences } from "./hooks/use-currency-preferences";
+export {
+  CurrencyPreferencesProvider,
+  type CurrencyPreferencesUpdateResult,
+  type UpdateCurrencyPreferences,
+} from "./providers/currency-preferences-provider";
+export {
+  useCurrencyPreferences,
+  useCurrencyPreferencesState,
+  useCurrencyPreferencesDispatch,
+} from "./hooks/use-currency-preferences";
 export {
   getCurrencyPreferences,
   saveCurrencyPreferences,

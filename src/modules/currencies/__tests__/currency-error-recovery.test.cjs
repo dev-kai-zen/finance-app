@@ -625,6 +625,14 @@ test("CUR-F05: CurrencyPreferencesProvider catches rolled-back preference writes
         negativeFormat: "minus",
         decimalFormat: "comma-dot",
       },
+      getActiveCurrencyFormattingPreferences: () => ({
+        defaultCurrency: "PHP",
+        displayCurrency: true,
+        colorAmounts: true,
+        negativeFormat: "minus",
+        decimalFormat: "comma-dot",
+      }),
+      getActiveCurrencyLocale: () => "en-PH",
       setActiveCurrencyFormattingPreferences: () => {},
     },
     "../services/currency-preferences.service": {
@@ -638,9 +646,14 @@ test("CUR-F05: CurrencyPreferencesProvider catches rolled-back preference writes
   });
 
   const getCtx = () =>
-    providerHarness.render((exports) =>
-      exports.CurrencyPreferencesProvider({ children: null }),
-    ).props.value;
+    providerHarness.render((exports) => {
+      const dispatchTree = exports.CurrencyPreferencesProvider({ children: null });
+      const stateTree = dispatchTree.props.children;
+      return {
+        updatePreferences: dispatchTree.props.value,
+        preferences: stateTree.props.value,
+      };
+    });
 
   // 1. Failing write returns { ok: false }, leaves SQLite and provider state unchanged
   let ctx = getCtx();
@@ -1149,4 +1162,156 @@ test("CUR-F09: touch targets >= 44dp, flexible badge/header/action containment, 
   assert.equal(capturedTitleStyles.headerTitleContainer.minWidth, 0);
   assert.equal(capturedTitleStyles.headerTitleText.flexShrink, 1);
   titleHarness.unmount();
+});
+
+test("CUR-F10: split state/dispatch keeps dispatcher stable, preserves back-to-back updates, avoids render-body mutations, and handles failure/replacement", () => {
+  const {
+    DEFAULT_CURRENCY_PREFERENCES,
+    getActiveCurrencyFormattingPreferences,
+    getActiveCurrencyLocale,
+    setActiveCurrencyFormattingPreferences,
+  } = require("@/utils/currency");
+
+  // Reset global formatting snapshot to defaults before starting
+  setActiveCurrencyFormattingPreferences(DEFAULT_CURRENCY_PREFERENCES, "en-PH");
+
+  // Seed initial persisted preferences in SQLite
+  saveCurrencyPreferences(
+    {
+      defaultCurrency: "PHP",
+      displayCurrency: true,
+      colorAmounts: true,
+      negativeFormat: "minus",
+      decimalFormat: "comma-dot",
+    },
+    database,
+  );
+  // Reset active global formatting again to verify cold-boot publication happens in commit effect, NOT render
+  setActiveCurrencyFormattingPreferences(DEFAULT_CURRENCY_PREFERENCES, "en-PH");
+
+  let isRendering = false;
+  let publishDuringRenderCount = 0;
+  let replacementListener = null;
+  let currentLocale = "en-PH";
+
+  const providerHarness = harness("../providers/currency-preferences-provider.tsx", {
+    "expo-localization": { useLocales: () => [{ languageTag: currentLocale }] },
+    "@/infrastructure/database/database-replacement": {
+      subscribeToDatabaseReplacement: (fn) => {
+        replacementListener = fn;
+        return () => {
+          replacementListener = null;
+        };
+      },
+    },
+    "@/utils/currency": {
+      DEFAULT_CURRENCY_PREFERENCES,
+      getActiveCurrencyFormattingPreferences,
+      getActiveCurrencyLocale,
+      setActiveCurrencyFormattingPreferences: (prefs, loc) => {
+        if (isRendering) publishDuringRenderCount += 1;
+        setActiveCurrencyFormattingPreferences(prefs, loc);
+      },
+    },
+    "../services/currency-preferences.service": {
+      getCurrencyPreferences: () => getCurrencyPreferences(database),
+      saveCurrencyPreferences: (next) => saveCurrencyPreferences(next, database),
+      subscribeToCurrencyPreferences: () => () => {},
+    },
+    "../services/seed-currencies.service": {
+      ensureCurrenciesSeededForCurrentWorkspace: () => {},
+    },
+  });
+
+  const renderProvider = () =>
+    providerHarness.render((exports) => {
+      isRendering = true;
+      try {
+        const dispatchTree = exports.CurrencyPreferencesProvider({ children: null });
+        const stateTree = dispatchTree.props.children;
+        return {
+          updatePreferences: dispatchTree.props.value,
+          preferences: stateTree.props.value,
+        };
+      } finally {
+        isRendering = false;
+      }
+    });
+
+  // 1. Initial mount publishes formatting in effect (zero render-body mutations)
+  const initial = renderProvider();
+  assert.equal(publishDuringRenderCount, 0, "Provider must never mutate formatting globals during render");
+  assert.equal(getActiveCurrencyFormattingPreferences().decimalFormat, "comma-dot");
+  const initialDispatch = initial.updatePreferences;
+
+  // 2. Two back-to-back preference actions BEFORE re-render must preserve BOTH updates
+  const firstResult = initialDispatch({ displayCurrency: false });
+  const secondResult = initialDispatch({ colorAmounts: false });
+  assert.equal(firstResult.ok, true);
+  assert.equal(secondResult.ok, true);
+
+  const persistedAfterPair = getCurrencyPreferences(database);
+  assert.equal(persistedAfterPair.displayCurrency, false, "First update must not be overwritten by second update");
+  assert.equal(persistedAfterPair.colorAmounts, false, "Second update must be persisted");
+  assert.equal(getActiveCurrencyFormattingPreferences().displayCurrency, false);
+  assert.equal(getActiveCurrencyFormattingPreferences().colorAmounts, false);
+
+  // Re-render: state reflects both updates, dispatch reference is strictly identical
+  const afterPair = renderProvider();
+  assert.equal(afterPair.preferences.displayCurrency, false);
+  assert.equal(afterPair.preferences.colorAmounts, false);
+  assert.equal(afterPair.updatePreferences, initialDispatch, "Dispatch identity must stay strictly stable across preference updates");
+  assert.equal(publishDuringRenderCount, 0);
+
+  // 3. Failed write must NOT publish formatting globals or alter state/ref
+  sqlite.exec(`
+    CREATE TRIGGER fail_cur_f10_write
+    BEFORE UPDATE ON settings
+    WHEN NEW.key = 'currency_negative_format'
+    BEGIN
+      SELECT RAISE(ABORT, 'simulated write failure');
+    END;
+  `);
+  const failed = afterPair.updatePreferences({
+    defaultCurrency: "USD",
+    negativeFormat: "parentheses",
+  });
+  assert.equal(failed.ok, false);
+  assert.equal(getActiveCurrencyFormattingPreferences().defaultCurrency, "PHP");
+  assert.equal(getActiveCurrencyFormattingPreferences().negativeFormat, "minus");
+  const afterFail = renderProvider();
+  assert.equal(afterFail.preferences.defaultCurrency, "PHP");
+  assert.equal(afterFail.preferences.negativeFormat, "minus");
+  assert.equal(afterFail.updatePreferences, initialDispatch);
+  sqlite.exec("DROP TRIGGER fail_cur_f10_write");
+
+  // 4. Subsequent partial update after failure still merges cleanly on latest valid state
+  const afterFailUpdate = afterFail.updatePreferences({ negativeFormat: "parentheses" });
+  assert.equal(afterFailUpdate.ok, true);
+  assert.equal(getCurrencyPreferences(database).displayCurrency, false);
+  assert.equal(getCurrencyPreferences(database).colorAmounts, false);
+  assert.equal(getCurrencyPreferences(database).negativeFormat, "parentheses");
+  const afterRecover = renderProvider();
+  assert.equal(afterRecover.updatePreferences, initialDispatch);
+
+  // 5. Database replacement reloads preferences & immediately updates active formatting globals
+  sqlite.exec(`
+    UPDATE settings SET value = 'USD' WHERE key = 'currency_default_code';
+    UPDATE settings SET value = 'true' WHERE key = 'currency_display_symbol';
+    UPDATE settings SET value = 'dot-comma' WHERE key = 'currency_decimal_format';
+  `);
+  assert.ok(replacementListener, "Provider must subscribe to database replacement");
+  replacementListener();
+  assert.equal(getActiveCurrencyFormattingPreferences().defaultCurrency, "USD");
+  assert.equal(getActiveCurrencyFormattingPreferences().displayCurrency, true);
+  assert.equal(getActiveCurrencyFormattingPreferences().decimalFormat, "dot-comma");
+  const afterReplacement = renderProvider();
+  assert.equal(afterReplacement.preferences.defaultCurrency, "USD");
+  assert.equal(afterReplacement.preferences.decimalFormat, "dot-comma");
+  assert.equal(afterReplacement.updatePreferences, initialDispatch);
+  assert.equal(publishDuringRenderCount, 0);
+
+  // Clean up global formatting state
+  setActiveCurrencyFormattingPreferences(DEFAULT_CURRENCY_PREFERENCES, "en-PH");
+  providerHarness.unmount();
 });

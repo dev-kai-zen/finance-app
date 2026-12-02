@@ -6,9 +6,9 @@
 
 **Working tree:** Clean before investigation. This audit adds only this report.
 
-**Stage:** Remediation in progress (`CUR-F01`–`CUR-F09` fixed at code level and `Q-CUR01`/`Q-CUR05` settled on host SQLite/harness; `CUR-F10`, `CUR-V01`, `Q-CUR02`–`Q-CUR04`, and native §7 acceptance remain open).
+**Stage:** Remediation in progress (`CUR-F01`–`CUR-F10` fixed at code level and `Q-CUR01`/`Q-CUR05` settled on host SQLite/harness; `CUR-V01`, `Q-CUR02`–`Q-CUR04`, and native §7/profiler acceptance remain open).
 
-**Result:** **NOT READY FOR FEATURE SIGN-OFF.** `CUR-F01`–`CUR-F09` (denomination protection, closed-catalog/Setup query bounds & `FlatList`, permanent built-ins, custom symbol display, error/retry recovery & commit-vs-refresh separation, pure render validation + deferred usage + public module boundaries, catalog-change invalidation + replacement-safe picker selection, tri-locale localization of pickers/help/coded errors, and touch-target + flex/min-height/wrap layout hardening) are now fixed at the code level. `CUR-F10`, `Q-CUR02`–`Q-CUR04`, `CUR-V01`, and native §7 acceptance gaps remain open below.
+**Result:** **NOT READY FOR FEATURE SIGN-OFF.** All code-level findings `CUR-F01`–`CUR-F10` (denomination protection, closed-catalog/Setup query bounds & `FlatList`, permanent built-ins, custom symbol display, error/retry recovery & commit-vs-refresh separation, pure render validation + deferred usage + public module boundaries, catalog-change invalidation + replacement-safe picker selection, tri-locale localization of pickers/help/coded errors, touch-target + flex/min-height/wrap layout hardening, and split state/dispatch preferences provider with committed formatting publication) are now fixed at the code level. `Q-CUR02`–`Q-CUR04`, `CUR-V01`, and native §7/profiler acceptance gaps remain open below.
 
 This documentation-only audit follows [AUDIT_CHECKLIST.md](../AUDIT_CHECKLIST.md) and [AGENTS.md](../../AGENTS.md), Sections 17–21. No production code, permanent tests, migrations, dependencies, release notes or application versions changed. No commit was created. Each proposed production correction includes the four required pre-change answers; none is represented as implemented.
 
@@ -122,7 +122,7 @@ adb devices -l
 
 ## 5. Prioritized findings and four-question gates
 
-P1 = financial meaning/data safety; P2 = performance, recovery or materially incomplete behavior; P3 = interaction/engineering follow-up. **`CUR-F01`–`CUR-F09` are fixed at the code level; `CUR-F10` and §7 native acceptance remain open.** Source risks are not native-reproduced failures.
+P1 = financial meaning/data safety; P2 = performance, recovery or materially incomplete behavior; P3 = interaction/engineering follow-up. **`CUR-F01`–`CUR-F10` are fixed at the code level; `CUR-V01`, `Q-CUR02`–`Q-CUR04`, and §7/profiler native acceptance remain open.** Source risks are not native-reproduced failures.
 
 | ID | Priority / evidence | Finding |
 | --- | --- | --- |
@@ -135,7 +135,7 @@ P1 = financial meaning/data safety; P2 = performance, recovery or materially inc
 | CUR-F07 | **P2 [FIXED] — source-confirmed** | Independent catalog snapshots do not invalidate after ordinary catalog writes. |
 | CUR-F08 | **P2 [FIXED] — source-confirmed** | Shared picker, validation errors and help accessibility retain English copy. |
 | CUR-F09 | **P2/P3 [FIXED — code level; §7 native verification pending]** | Long symbols/header text and large text lack native acceptance; Add target is 40×40. |
-| CUR-F10 | **P3 — source-confirmed engineering risk** | Global formatting provider combines state/dispatch and mutates global formatting during render. |
+| CUR-F10 | **P3 [FIXED — code level; native profiler acceptance pending]** | Global formatting provider combines state/dispatch and mutates global formatting during render. |
 
 ### CUR-F01 — P1 [FIXED] — incomplete denomination protection
 
@@ -246,12 +246,17 @@ P1 = financial meaning/data safety; P2 = performance, recovery or materially inc
    - Added explicit header shrink/wrap and row reflow containment: [currency-picker-modal.tsx](../../src/modules/currencies/components/currency-picker-modal.tsx) (`header` gap, `title` `flex: 1`/`minWidth: 0`, wrapping `codeRow` for code + selected badge, removed single-line `numberOfLines={1}` on `name`, added full `accessibilityLabel`, wrapping `errorBanner`); [currency-option-sheet.tsx](../../src/modules/currencies/components/currency-option-sheet.tsx) (`modalTitle` `flexShrink: 1`, `modalTitleCopy`/`modalTitleRow`/`optionLabel`/`searchInput` `minWidth: 0`, `optionsList` `flexShrink: 1` for keyboard compression, `actions` `flexWrap: "wrap"` + `flexShrink: 0`, `action` `paddingVertical` + `flexShrink: 1`); [currency-setup-screen.tsx](../../src/modules/currencies/screens/currency-setup-screen.tsx) (`icon` `flexShrink: 0` and clean `accessibilityLabel` when `value` is absent). Preserved `allowFontScaling` everywhere and added zero `onLayout` measurement loops.
    - Added style/accessibility regression checks in [currency-error-recovery.test.cjs](../../src/modules/currencies/__tests__/currency-error-recovery.test.cjs) (65/65 passing across currency, utility, localization, and seed-defaults suites; `npx tsc --noEmit` exit 0). Whole-surface physical-device screenshots across the §7 width/text-scale/locale/keyboard matrix remain required for native acceptance. Release notes intentionally skipped per user instruction.
 
-### CUR-F10 — provider render and subscription scope
+### CUR-F10 — P3 [FIXED — code level; native profiler acceptance pending] — provider render and subscription scope
 
 1. **Actual problem:** State and dispatch consumers share one currency context; preference changes replace the callback/value and notify all subscribers. Formatting globals are written during provider render. This is an engineering/performance risk, not an executed stale-format or dropped-frame reproduction.
 2. **Cause/path:** [Provider line 46](../../src/modules/currencies/providers/currency-preferences-provider.tsx#L46) mutates active formatting; `updatePreferences` closes over the full preference object; lines 85–94 memoize a combined `{ preferences, updatePreferences }`. Many mounted financial screens/rows subscribe. Memoization is present; the report does not call the value un-memoized.
 3. **Smallest reasonable fix:** Follow the state/dispatch split required by AGENTS.md when remediating this provider, retain a stable dispatch and committed formatting publication, and avoid adding unrelated navigation subscriptions or providers. Preserve synchronous service formatting behavior and replacement semantics; settle details with profiler evidence before broader optimization.
 4. **Regression proof:** Two preference actions before re-render do not lose either update; failed writes do not publish; replacement updates formatting; dispatcher-only consumers remain stable. Profile actual mounted screens/rows with Highlight Updates and record render/JS time. Necessary rerenders to display a changed format are expected.
+5. **Resolution (FIXED at code level — December 2, 2026; native profiler acceptance still required):**
+   - Split [currency-preferences-provider.tsx](../../src/modules/currencies/providers/currency-preferences-provider.tsx) into `CurrencyPreferencesStateContext` and `CurrencyPreferencesDispatchContext` (per `AGENTS.md` §19.2), exporting `useCurrencyPreferencesState` and `useCurrencyPreferencesDispatch` alongside backward-compatible memoized `useCurrencyPreferences` in [use-currency-preferences.ts](../../src/modules/currencies/hooks/use-currency-preferences.ts) and `@/modules/currencies`.
+   - Backed `updatePreferences` with `preferencesRef` and `useCallback(..., [])` so its identity stays permanently stable across preference changes and back-to-back partial updates before re-render merge cleanly without lost updates while failed writes leave ref, state, SQLite, and active formatting globals unchanged.
+   - Removed the render-body `setActiveCurrencyFormattingPreferences` mutation from `CurrencyPreferencesProvider`, added pure `getActiveCurrencyLocale()` in [currency.ts](../../src/utils/currency.ts), and moved formatting publication strictly to committed effects (`[preferences, locale]`), synchronous service commits (`saveCurrencyPreferences`), and `subscribeToDatabaseReplacement`.
+   - Added durable provider + migrated-SQLite regressions in [currency-error-recovery.test.cjs](../../src/modules/currencies/__tests__/currency-error-recovery.test.cjs) (66/66 passing across currency, utility, localization, and seed-defaults suites; `npx tsc --noEmit` exit 0) covering zero render-body mutations, back-to-back updates without loss, failed-write isolation, replacement formatting updates, and strict dispatcher reference stability. Highlight Updates / JS frame-time profiling on mounted native screens remains part of release-device verification. Release notes intentionally skipped per user instruction.
 
 ### CUR-V01 — existing Budget regression harness is stale
 
