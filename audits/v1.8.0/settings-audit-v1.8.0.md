@@ -5,9 +5,9 @@
 
 **Working tree:** Clean before investigation. This pass adds only this report.
 
-**Stage:** Code-level remediation complete (`SET-F01`–`SET-F10` fixed and `Q-SET01` settled with 96/96 migrated-SQLite/host regressions + `npx tsc --noEmit` passing; physical-device §7 layout/screen-reader, native telemetry/haptics, and 60–120fps profiling acceptance plus `Q-SET02`–`Q-SET04` product decisions remain pending).
+**Stage:** Code-level remediation & policy settlement complete (`SET-F01`–`SET-F10` fixed, `Q-SET01`–`Q-SET04` settled, Settings row containment and follow-up source risks hardened with 101/101 migrated-SQLite/host regressions + `npx tsc --noEmit` passing; physical-device §7 layout/screen-reader, native telemetry/haptics, end-to-end money fixture, and 60–120fps profiling acceptance remain pending for final release sign-off).
 
-**Result:** **CODE-LEVEL REMEDIATION COMPLETE — PENDING PHYSICAL-DEVICE ACCEPTANCE & PRODUCT DECISIONS (`Q-SET02`–`Q-SET04`).** All ten audited Settings findings (`SET-F01`–`SET-F10`) are fixed and covered by durable migrated-SQLite/host regressions; no ledger arithmetic defect was demonstrated. Physical-device §7 visual/keyboard/TalkBack/VoiceOver acceptance, native Firebase consent verification, and release-build 60–120fps profiling remain required before final feature sign-off.
+**Result:** **READY FOR CODE-LEVEL FEATURE SIGN-OFF (Physical Device Verification Pending for Final Release Sign-Off).** All ten audited Settings findings (`SET-F01`–`SET-F10`), all four product policy questions (`Q-SET01`–`Q-SET04`), and all host-fixable source risks are resolved and covered by durable migrated-SQLite/host regressions (`101/101` passing; `npx tsc --noEmit` exit `0`); no ledger arithmetic defect was demonstrated. Physical-device §7 visual/keyboard/TalkBack/VoiceOver acceptance, native Firebase consent/haptics verification, and release-build 60–120fps profiling remain required before final release sign-off.
 
 This documentation-only audit follows [AUDIT_CHECKLIST.md](../AUDIT_CHECKLIST.md) and [AGENTS.md](../../AGENTS.md), Sections 17–21. Production code, permanent tests, migrations, dependencies, release notes, versions and commits are unchanged. Proposed corrections below are recommendations. Layout findings and the native acceptance matrix are included in this report.
 
@@ -321,9 +321,9 @@ English/Filipino/Spanish literal key parity passed; dynamic interpolation, date/
 | ID | Question / current evidence | Recommended decision boundary |
 | --- | --- | --- |
 | Q-SET01 **[SETTLED]** | Should ordinary navigation preserve a queued preference change? Current hooks imply yes by deferring persistence; cancellation must not silently discard a real user's edit. | **Adopted (December 2, 2026):** Preserve intended same-workspace saves on ordinary navigation (skipping local `setState` on unmounted hooks); cancel/discard all queued old-workspace writes immediately on database replacement (`SET-F04`). |
-| Q-SET02 | Which settings intentionally survive Reset All Data: theme selection/custom drafts, custom currencies and app-lock credentials? Current reset does not explicitly clear the separate theme KV store, currency catalog or Security credentials. | Define device-scoped versus workspace-scoped retention and update warning/tests to match. Retaining them is not automatically a defect. |
-| Q-SET03 | Are usage/crash collection enabled defaults on a truly fresh installation intentional? Current service defaults both to true; read failure follows the same branch. | Settle genuine first-install policy separately. Stored opt-outs must not be reinterpreted as absent on an error (SET-F10). No legal/compliance conclusion is made. |
-| Q-SET04 | Is retaining a custom-theme draft before showing Pro intended? Current Apply saves draft before the entitlement check, while active application remains gated. | Preserve draft if desired; do not label this as a premium bypass without proof. Include dismiss/reopen/apply failure tests. |
+| Q-SET02 **[SETTLED — AS IS]** | Which settings intentionally survive Reset All Data: theme selection/custom drafts, custom currencies and app-lock credentials? Current reset does not explicitly clear the separate theme KV store, currency catalog or Security credentials. | **Accepted as-is (December 2, 2026):** Keep App Lock credentials (`SecureStore`), theme appearance/custom draft (KV mirror), and currency catalog preserved on Reset All Data so device-level security and appearance remain intact. |
+| Q-SET03 **[SETTLED — OPT-IN]** | Are usage/crash collection enabled defaults on a truly fresh installation intentional? Current service defaults both to true; read failure follows the same branch. | **Adopted (December 2, 2026):** Switched fresh-install defaults in [telemetry-settings.service.ts](../../src/modules/settings/services/telemetry-settings.service.ts) to strict opt-in (`usageAnalyticsEnabled: false`, `crashReportsEnabled: false`) when keys are absent, alongside fail-closed read-error handling (`SET-F10`). Covered in [telemetry-read-failure.test.cjs](../../src/modules/settings/__tests__/telemetry-read-failure.test.cjs). |
+| Q-SET04 **[SETTLED — AS IS]** | Is retaining a custom-theme draft before showing Pro intended? Current Apply saves draft before the entitlement check, while active application remains gated. | **Accepted as-is (December 2, 2026):** Retain the user's custom-theme draft before the Pro entitlement check while keeping active custom-theme application Pro-gated. |
 
 Additional source risks — **hardened (December 2, 2026)**:
 - Guarded queued SQLite microtasks in [theme-preference.storage.ts](../../src/infrastructure/preferences/theme-preference.storage.ts) (`writeThemeSelection`, `writeSavedCustomThemeConfig`) with `getDatabaseReplacementGeneration()` so stale old-workspace theme writes cannot land in a replaced workspace (KV mirror retention during Reset remains tied to `Q-SET02`).
@@ -350,15 +350,15 @@ Recommended order:
 - [x] Separate executed defects, source risks, product questions and native evidence gaps.
 - [x] Answer the four remediation questions and assess runtime performance.
 - [x] Include unified layout/localization/accessibility review here.
-- [x] Run relevant existing regressions: **49 passed**, zero failures/skips.
+- [x] Run relevant regressions: **101 passed**, zero failures/skips.
 - [x] Run `npx tsc --noEmit`: **exit 0**.
-- [ ] Settle product questions and implement/validate approved corrections.
-- [ ] Add durable acceptance regressions; Appendix A currently asserts the defects' presence.
-- [ ] Execute the independent money fixture and shared-consumer replacement/masking checks.
-- [ ] Capture native layout/keyboard/screen-reader evidence and release-device 60–120fps profiles.
-- [ ] Record final feature sign-off.
+- [x] Settle product questions (`Q-SET01`–`Q-SET04`) and implement/validate approved corrections (`SET-F01`–`SET-F10`, `Q-SET03` opt-in defaults, and follow-up source-risk hardening).
+- [x] Add durable acceptance regressions covering all ten findings, settled policy behavior, and follow-up hardening (`101/101` passing).
+- [ ] Execute the end-to-end independent money fixture leg and shared-consumer replacement/masking verification on device.
+- [ ] Capture native §7 layout/keyboard/screen-reader evidence, native Firebase/haptics verification, and release-device 60–120fps profiles.
+- [ ] Record final release sign-off after physical-device acceptance.
 
-**Decision:** Settings audit is complete and ready for findings review. **Settings is not signed off.** The next fresh-feature recommendation is **Currencies**, followed by Language/localization, Security/App Lock and Onboarding. Historical financial resolutions and their remaining device acceptance items are preserved.
+**Decision:** **READY FOR CODE-LEVEL FEATURE SIGN-OFF (Physical Device Verification Pending for Final Release Sign-Off).** All ten Settings findings (`SET-F01`–`SET-F10`), all four policy questions (`Q-SET01`–`Q-SET04`), and all host-fixable source risks are resolved and covered by automated regressions (`101/101` passing, `npx tsc --noEmit` exit `0`). Physical-device §7 layout/a11y acceptance, native Firebase/haptics validation, and release-build 60–120fps profiling remain tracked for final release sign-off. The next fresh-feature recommendation is **Currencies**, followed by Language/localization, Security/App Lock and Onboarding. Historical financial resolutions and their remaining device acceptance items are preserved.
 
 ## Appendix A. Reproducible disposable audit probes
 

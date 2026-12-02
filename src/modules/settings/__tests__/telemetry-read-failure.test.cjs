@@ -483,13 +483,13 @@ test("SET-F10 (Probe J inverted): stored opt-outs fail closed on read error and 
   assert.equal(telemetryInfra.isCrashReportsEnabled(), false);
 });
 
-test("SET-F10: distinguishes genuinely absent first-install keys from read errors and reloads mixed stored choices", () => {
-  // Fresh DB with absent keys preserves existing first-install defaults (Q-SET03 untouched)
+test("SET-F10 / Q-SET03: distinguishes genuinely absent first-install opt-in keys from read errors and reloads mixed stored choices", () => {
+  // Fresh DB with absent keys defaults strictly to opt-in (false) with ok: true (Q-SET03 settled)
   const freshRead = readTelemetryPrivacySettings();
   assert.equal(freshRead.ok, true);
   assert.equal(freshRead.error, null);
-  assert.equal(freshRead.preferences.usageAnalyticsEnabled, true);
-  assert.equal(freshRead.preferences.crashReportsEnabled, true);
+  assert.equal(freshRead.preferences.usageAnalyticsEnabled, false);
+  assert.equal(freshRead.preferences.crashReportsEnabled, false);
 
   // Mixed choices: usage=true, crash=false -> fail read -> fail closed -> recover -> exact mixed values
   setUsageAnalyticsSetting(true);

@@ -77,9 +77,9 @@ export function readTelemetryPrivacySettings(
     const crashVal = entries[CRASH_REPORTS_SETTING_KEY];
 
     const preferences: TelemetryPrivacyPreferences = {
-      // Preserve existing first-install defaults when keys are genuinely absent (Q-SET03)
-      usageAnalyticsEnabled: usageVal !== undefined ? usageVal === "true" : true,
-      crashReportsEnabled: crashVal !== undefined ? crashVal === "true" : true,
+      // Strict opt-in by default on fresh installs when keys are absent (Q-SET03)
+      usageAnalyticsEnabled: usageVal === "true",
+      crashReportsEnabled: crashVal === "true",
     };
 
     if (!context) {
