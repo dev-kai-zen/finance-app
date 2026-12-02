@@ -45,7 +45,7 @@ function CurrencyPickerModalContent({
   const theme = useAppTheme();
   const styles = useThemeStyles(createStyles);
   const insets = useSafeAreaInsets();
-  const { currencies, loading } = useCurrencyOptions();
+  const { currencies, loading, error, refresh } = useCurrencyOptions();
   const [search, setSearch] = useState("");
   const [pendingCode, setPendingCode] = useState<string | null>(null);
 
@@ -124,21 +124,58 @@ function CurrencyPickerModalContent({
           />
           {loading ? (
             <PageLoadingState message="Loading currencies" variant="list" />
+          ) : error && currencies.length === 0 ? (
+            <View style={styles.errorState}>
+              <Text style={styles.errorText}>
+                Could not load currencies. Please try again.
+              </Text>
+              <Pressable
+                accessibilityLabel="Retry"
+                accessibilityRole="button"
+                onPress={refresh}
+                style={({ pressed }) => [
+                  styles.retryBtn,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text style={styles.retryBtnText}>Retry</Text>
+              </Pressable>
+            </View>
           ) : (
-            <FlatList
-              data={filtered}
-              renderItem={renderItem}
-              keyExtractor={currencyKeyExtractor}
-              extraData={effectiveSelectedCode}
-              initialNumToRender={15}
-              maxToRenderPerBatch={15}
-              windowSize={5}
-              contentContainerStyle={styles.list}
-              ItemSeparatorComponent={CurrencySeparator}
-              ListEmptyComponent={<Text style={styles.muted}>No currencies found.</Text>}
-              keyboardShouldPersistTaps="handled"
-              style={styles.listScroll}
-            />
+            <View style={styles.listSection}>
+              {error ? (
+                <View style={styles.errorBanner}>
+                  <Text style={styles.errorBannerText}>
+                    Could not refresh currencies.
+                  </Text>
+                  <Pressable
+                    accessibilityLabel="Retry"
+                    accessibilityRole="button"
+                    onPress={refresh}
+                    style={({ pressed }) => [
+                      styles.retryInlineBtn,
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <Text style={styles.retryInlineBtnText}>Retry</Text>
+                  </Pressable>
+                </View>
+              ) : null}
+              <FlatList
+                data={filtered}
+                renderItem={renderItem}
+                keyExtractor={currencyKeyExtractor}
+                extraData={effectiveSelectedCode}
+                initialNumToRender={15}
+                maxToRenderPerBatch={15}
+                windowSize={5}
+                contentContainerStyle={styles.list}
+                ItemSeparatorComponent={CurrencySeparator}
+                ListEmptyComponent={<Text style={styles.muted}>No currencies found.</Text>}
+                keyboardShouldPersistTaps="handled"
+                style={styles.listScroll}
+              />
+            </View>
           )}
         </View>
       </KeyboardAvoidingView>
@@ -206,6 +243,10 @@ function createStyles(theme: AppTheme) {
       paddingHorizontal: theme.spacing.lg,
       paddingTop: theme.spacing.lg,
       width: "100%",
+    },
+    listSection: {
+      flexShrink: 1,
+      gap: theme.spacing.sm,
     },
     listScroll: {
       flexGrow: 0,
@@ -277,6 +318,55 @@ function createStyles(theme: AppTheme) {
       fontSize: theme.typography.fontSize.sm,
       paddingVertical: theme.spacing.lg,
       textAlign: "center",
+    },
+    errorState: {
+      alignItems: "center",
+      gap: theme.spacing.md,
+      paddingVertical: theme.spacing.lg,
+    },
+    errorText: {
+      color: theme.colors.danger,
+      fontSize: theme.typography.fontSize.sm,
+      textAlign: "center",
+    },
+    retryBtn: {
+      backgroundColor: theme.colors.primary,
+      borderRadius: theme.borderRadius.medium,
+      justifyContent: "center",
+      minHeight: 44,
+      paddingHorizontal: theme.spacing.lg,
+      paddingVertical: theme.spacing.sm,
+    },
+    retryBtnText: {
+      color: theme.colors.surface,
+      fontSize: theme.typography.fontSize.sm,
+      fontWeight: theme.typography.fontWeight.semibold,
+    },
+    errorBanner: {
+      alignItems: "center",
+      backgroundColor: `${theme.colors.danger}12`,
+      borderColor: `${theme.colors.danger}40`,
+      borderRadius: theme.borderRadius.medium,
+      borderWidth: 1,
+      flexDirection: "row",
+      gap: theme.spacing.sm,
+      justifyContent: "space-between",
+      paddingHorizontal: theme.spacing.md,
+      paddingVertical: theme.spacing.xs,
+    },
+    errorBannerText: {
+      color: theme.colors.danger,
+      flex: 1,
+      fontSize: theme.typography.fontSize.xs,
+    },
+    retryInlineBtn: {
+      paddingHorizontal: theme.spacing.sm,
+      paddingVertical: theme.spacing.xs,
+    },
+    retryInlineBtnText: {
+      color: theme.colors.primary,
+      fontSize: theme.typography.fontSize.xs,
+      fontWeight: theme.typography.fontWeight.semibold,
     },
   });
 }

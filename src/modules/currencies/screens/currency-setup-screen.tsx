@@ -8,7 +8,13 @@ import {
   Minus,
   Palette,
 } from "lucide-react-native";
-import { InfoModal, ModalScreenHeader, PageContainer, ThemedSwitch } from "@/components";
+import {
+  InfoModal,
+  ModalScreenHeader,
+  NotificationModal,
+  PageContainer,
+  ThemedSwitch,
+} from "@/components";
 import type { AppTheme } from "@/constants/theme";
 import { useAppTheme, useThemeStyles } from "@/hooks/use-app-theme";
 import { useLocalization } from "@/infrastructure/localization";
@@ -43,12 +49,14 @@ export function CurrencySetupScreen({
   const {
     count: currencyCount,
     loading: currencyCountLoading,
+    error: currencyCountError,
     refresh: refreshCurrencyCount,
   } = useActiveCurrencyCount();
   const [internalHelpVisible, setInternalHelpVisible] = useState(false);
   const [sheet, setSheet] = useState<SheetKind>(null);
   const [catalogVisible, setCatalogVisible] = useState(false);
   const [draft, setDraft] = useState<CurrencyPreferences>(preferences);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const isHelpVisible = helpVisible ?? internalHelpVisible;
   const handleCloseHelp = onCloseHelp ?? (() => setInternalHelpVisible(false));
@@ -80,12 +88,26 @@ export function CurrencySetupScreen({
   ];
 
   const openSheet = (kind: Exclude<SheetKind, null>) => {
+    setSaveError(null);
     setDraft(preferences);
     setSheet(kind);
   };
   const confirmSheet = () => {
-    updatePreferences(draft);
-    setSheet(null);
+    const result = updatePreferences(draft);
+    if (result.ok) {
+      setSaveError(null);
+      setSheet(null);
+    } else {
+      setSaveError(t("currency.savePreferenceError"));
+    }
+  };
+  const applySwitchPreference = (update: Partial<CurrencyPreferences>) => {
+    const result = updatePreferences(update);
+    if (result.ok) {
+      setSaveError(null);
+    } else {
+      setSaveError(t("currency.savePreferenceError"));
+    }
   };
 
   return (
@@ -114,7 +136,7 @@ export function CurrencySetupScreen({
             <ThemedSwitch
               value={preferences.displayCurrency}
               onValueChange={(displayCurrency) =>
-                updatePreferences({ displayCurrency })
+                applySwitchPreference({ displayCurrency })
               }
             />
           }
@@ -128,7 +150,7 @@ export function CurrencySetupScreen({
             <ThemedSwitch
               value={preferences.colorAmounts}
               onValueChange={(colorAmounts) =>
-                updatePreferences({ colorAmounts })
+                applySwitchPreference({ colorAmounts })
               }
             />
           }
@@ -146,7 +168,7 @@ export function CurrencySetupScreen({
           label={t("currency.catalogRowLabel")}
           onPress={() => setCatalogVisible(true)}
           value={
-            currencyCountLoading
+            currencyCountLoading || currencyCountError
               ? undefined
               : t("currency.catalogRowValue", { count: currencyCount })
           }
@@ -217,6 +239,14 @@ export function CurrencySetupScreen({
         onClose={handleCloseHelp}
         title={t("currency.helpTitle")}
         visible={isHelpVisible}
+      />
+
+      <NotificationModal
+        message={saveError ?? ""}
+        onClose={() => setSaveError(null)}
+        title={t("currency.errorTitle")}
+        variant="error"
+        visible={Boolean(saveError)}
       />
 
     </PageContainer>

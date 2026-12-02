@@ -6,9 +6,9 @@
 
 **Working tree:** Clean before investigation. This audit adds only this report.
 
-**Stage:** Remediation in progress (`CUR-F01`–`CUR-F04` fixed and `Q-CUR01`/`Q-CUR05` settled on host SQLite/harness; `CUR-F05`–`CUR-F10`, `CUR-V01`, `Q-CUR02`–`Q-CUR04`, and native acceptance remain open).
+**Stage:** Remediation in progress (`CUR-F01`–`CUR-F05` fixed and `Q-CUR01`/`Q-CUR05` settled on host SQLite/harness; `CUR-F06`–`CUR-F10`, `CUR-V01`, `Q-CUR02`–`Q-CUR04`, and native acceptance remain open).
 
-**Result:** **NOT READY FOR FEATURE SIGN-OFF.** `CUR-F01` (denomination protection), `CUR-F02` (closed-catalog gating, Setup count-only query, deferred/cancellable management reads, seed gating, and catalog `FlatList` virtualization), `CUR-F03` / `Q-CUR01` (permanent built-in currencies), and `CUR-F04` / `Q-CUR05` (in-memory active custom symbol snapshot for formatting & calculator) are now fixed at the code level. `CUR-F05`–`CUR-F10`, `Q-CUR02`–`Q-CUR04`, `CUR-V01`, and native acceptance gaps remain open below.
+**Result:** **NOT READY FOR FEATURE SIGN-OFF.** `CUR-F01` (denomination protection), `CUR-F02` (closed-catalog gating, Setup count-only query, deferred/cancellable management reads, seed gating, and catalog `FlatList` virtualization), `CUR-F03` / `Q-CUR01` (permanent built-in currencies), `CUR-F04` / `Q-CUR05` (active custom symbol snapshot), and `CUR-F05` (truthful commit-vs-refresh separation, read error/retry recovery, and preference write rollback + draft preservation) are now fixed at the code level. `CUR-F06`–`CUR-F10`, `Q-CUR02`–`Q-CUR04`, `CUR-V01`, and native acceptance gaps remain open below.
 
 This documentation-only audit follows [AUDIT_CHECKLIST.md](../AUDIT_CHECKLIST.md) and [AGENTS.md](../../AGENTS.md), Sections 17–21. No production code, permanent tests, migrations, dependencies, release notes or application versions changed. No commit was created. Each proposed production correction includes the four required pre-change answers; none is represented as implemented.
 
@@ -122,7 +122,7 @@ adb devices -l
 
 ## 5. Prioritized findings and four-question gates
 
-P1 = financial meaning/data safety; P2 = performance, recovery or materially incomplete behavior; P3 = interaction/engineering follow-up. **`CUR-F01`–`CUR-F04` are fixed; `CUR-F05`–`CUR-F10` remain open.** Source risks are not native-reproduced failures.
+P1 = financial meaning/data safety; P2 = performance, recovery or materially incomplete behavior; P3 = interaction/engineering follow-up. **`CUR-F01`–`CUR-F05` are fixed; `CUR-F06`–`CUR-F10` remain open.** Source risks are not native-reproduced failures.
 
 | ID | Priority / evidence | Finding |
 | --- | --- | --- |
@@ -130,7 +130,7 @@ P1 = financial meaning/data safety; P2 = performance, recovery or materially inc
 | CUR-F02 | **P2 [FIXED] — executed query counts + source path** | Closed catalog and Setup duplicate 1,533-query refreshes. |
 | CUR-F03 | **P2 [FIXED] — executed services + source callback** | Deleting a built-in currency immediately reseeds it. |
 | CUR-F04 | **P2 [FIXED] — executed services/formatter** | Custom symbols are stored but not used for money formatting. |
-| CUR-F05 | **P2 — executed callback + source paths** | Read/refresh failures lack truthful recovery and can misreport committed writes. |
+| CUR-F05 | **P2 [FIXED] — executed callback + source paths** | Read/refresh failures lack truthful recovery and can misreport committed writes. |
 | CUR-F06 | **P2 — source-confirmed** | Render-time SQL bypasses code debounce and UI boundaries. |
 | CUR-F07 | **P2 — source-confirmed** | Independent catalog snapshots do not invalidate after ordinary catalog writes. |
 | CUR-F08 | **P2 — source-confirmed** | Shared picker, validation errors and help accessibility retain English copy. |
@@ -186,12 +186,18 @@ P1 = financial meaning/data safety; P2 = performance, recovery or materially inc
    - Updated [refreshActiveCurrencyCatalog](../../src/modules/currencies/services/currency-catalog.service.ts) to build and publish both exponents and validated display symbols from its single existing `listCurrencies(context)` read (preserving exact built-in parity from `CURRENCY_SYMBOLS`, stripping control characters on custom symbols, spacing alphanumeric-ending custom symbols such as `PTS ` so they never collide with digits, and resetting to static defaults when the catalog is empty or replaced).
    - Added migrated-SQLite regressions in [currency-denomination-protection.test.cjs](../../src/modules/currencies/__tests__/currency-denomination-protection.test.cjs) (56/56 passing across currency, utility, localization, and seed-defaults suites; `npx tsc --noEmit` exit 0) verifying 0/2/3 decimal positive/negative/zero formatting, symbol edits, `useCode`/`hideCurrency`/`displayCurrency: false` authority, built-in parity, zero SQLite queries during formatting, and custom symbol cleanup on deletion/database replacement. Release notes intentionally skipped per user instruction.
 
-### CUR-F05 — read errors and committed-write outcomes
+### CUR-F05 — P2 [FIXED] — read errors and committed-write outcomes
 
 1. **Actual problem:** Probe I returns save failure despite a persisted new currency. Initial management reads, picker reads and preference saves have no feature error/retry presentation.
 2. **Cause/path:** [Mutation hook](../../src/modules/currencies/hooks/use-currency-mutations.ts#L17) wraps `action()` and `onSuccess()` in one catch. [Management hook](../../src/modules/currencies/hooks/use-currencies.ts#L16) only has `finally`; [picker hook](../../src/modules/currencies/hooks/use-currency-options.ts#L16) delegates to a deferred utility that also only has `finally`. Setup's `confirmSheet`/switch callbacks let preference errors escape. Existing preference SQL atomicity itself passes Probe F.
 3. **Smallest reasonable fix:** Represent initial/refresh failures with retry, preserve valid snapshots/drafts, and distinguish committed mutation success from refresh failure. Catch preference persistence errors at the hook/provider boundary and surface them through Setup. Do not retry a committed creation automatically or add a global error framework.
 4. **Regression proof:** Inject SELECT failures, second-stage refresh failures, catalog refresh failure after commit, and each preference-write failure. Assert truthful result, retained draft, retry without duplicate records and unchanged preferences on rollback; verify replacement cancellation and native toast/modal/keyboard behavior.
+5. **Resolution (FIXED — December 2, 2026):**
+   - Separated committed mutation writes (`action()`) from post-save refresh (`onSuccess()`) in [use-currency-mutations.ts](../../src/modules/currencies/hooks/use-currency-mutations.ts), returning `true` when the write commits even if refresh throws and surfacing refresh failure separately via `refreshError` / `clearRefreshError` without re-running the write.
+   - Updated [run-deferred-sync-query.ts](../../src/utils/run-deferred-sync-query.ts) so `onMarkLoaded` runs only after a successful query (not in `finally` on throw), and added `try/catch` error capture, valid-snapshot preservation on same-workspace refresh failures, workspace-isolation reset on replacement, and `error` / `refresh` exposure to [use-currencies.ts](../../src/modules/currencies/hooks/use-currencies.ts), [use-currency-options.ts](../../src/modules/currencies/hooks/use-currency-options.ts), and [use-active-currency-count.ts](../../src/modules/currencies/hooks/use-active-currency-count.ts).
+   - Added full-state error + Retry UI (on initial load failure) and inline Retry banner while preserving the valid `FlatList` (on refresh / post-save refresh failure) in [currency-catalog-modal.tsx](../../src/modules/currencies/components/currency-catalog-modal.tsx) and [currency-picker-modal.tsx](../../src/modules/currencies/components/currency-picker-modal.tsx), with tri-locale keys in `en.ts`, `fil.ts`, and `es.ts`.
+   - Caught preference persistence errors inside [currency-preferences-provider.tsx](../../src/modules/currencies/providers/currency-preferences-provider.tsx) returning `{ ok: true, preferences } | { ok: false, error }` without mutating global context state on rollback or adding error state to the shared context, and updated [currency-setup-screen.tsx](../../src/modules/currencies/screens/currency-setup-screen.tsx) to keep open option sheets/drafts intact on failure and display a recoverable error `NotificationModal` for both sheet confirms and switch toggles.
+   - Added durable failure-injection regression suite [currency-error-recovery.test.cjs](../../src/modules/currencies/__tests__/currency-error-recovery.test.cjs) (4/4 passing; 60/60 passing across currency, utility, localization, and seed-defaults suites; `npx tsc --noEmit` exit 0). Native toast/modal/keyboard acceptance remains part of physical-device validation. Release notes intentionally skipped per user instruction.
 
 ### CUR-F06 — SQL during render and boundary violations
 
@@ -299,7 +305,7 @@ Positive boundaries retained: preference upserts roll back together; rate/catalo
 1. ~~Protect all stored money denominations (CUR-F01) before allowing further exponent/deletion changes.~~ **[FIXED — December 2, 2026]**
 2. ~~Settle built-in/custom support policies; correct delete (`CUR-F03` / `Q-CUR01`) and symbol behavior (`CUR-F04` / `Q-CUR05`).~~ **[FIXED — December 2, 2026]**
 3. Remove closed/duplicate management work (`CUR-F02` **[FIXED — December 2, 2026]**) and render-time SQL; use owning public capabilities (`CUR-F06`).
-4. Make refresh/error/invalidation truthful and cancellable (CUR-F05/F07); repair CUR-V01 without weakening assertions.
+4. Make refresh/error (`CUR-F05` **[FIXED — December 2, 2026]**) and invalidation (`CUR-F07`) truthful and cancellable; repair `CUR-V01` without weakening assertions.
 5. Complete localized UI/accessibility, source target gaps and provider discipline (CUR-F08–F10); validate §7 and release-device performance.
 
 Required regression expansion: actual owning services for protected references; preference atomicity and no ledger mutation; default/display changes preserve exports, refunds, splits, fees, transfers and saved FX snapshots; complete custom metadata/rates/preferences round trip through backup/reset/restore; repeated save/delete/selection and failure recovery; workspace replacement cancels stale jobs. Use independent expected money, not copied production calculations. Query tests must assert bounded statement counts, plans and parity at scale.

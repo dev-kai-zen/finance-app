@@ -1117,6 +1117,12 @@ export const en = {
     deleteConfirm:
       "Delete %{code}? Conversion rate settings for this currency will be removed. This cannot be undone.",
     errorTitle: "Could not save",
+    loadError: "Could not load currencies. Please try again.",
+    refreshError: "Could not refresh the currency list. Tap Retry to reload.",
+    refreshAfterSaveError:
+      "Saved, but could not refresh the list. Tap Retry to reload.",
+    savePreferenceError:
+      "Could not save your currency preference. Please try again.",
     decimalFormat: "Decimal Format",
     automaticFormat: "Automatic · Based on device region",
     chooseCurrency: "Default Currency",

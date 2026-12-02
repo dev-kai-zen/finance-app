@@ -1,0 +1,708 @@
+const { test, beforeEach, afterEach } = require("node:test");
+const assert = require("node:assert/strict");
+const { DatabaseSync } = require("node:sqlite");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+const Module = require("node:module");
+const ts = require("typescript");
+
+const root = path.resolve(__dirname, "../../..");
+
+function harness(file, dependencies) {
+  const slots = [];
+  let cursor = 0;
+  let effects = [];
+  const cleanups = [];
+  const same = (a, b) =>
+    a && a.length === b.length && a.every((v, i) => Object.is(v, b[i]));
+  const react = {
+    memo: (component) => component,
+    createContext: (defaultValue) => ({
+      Provider: ({ value, children }) => ({ type: "ContextProvider", props: { value, children } }),
+      _currentValue: defaultValue,
+    }),
+    useState(initial) {
+      const i = cursor++;
+      if (!(i in slots)) {
+        slots[i] = typeof initial === "function" ? initial() : initial;
+      }
+      return [
+        slots[i],
+        (value) => {
+          slots[i] = typeof value === "function" ? value(slots[i]) : value;
+        },
+      ];
+    },
+    useRef(initial) {
+      const i = cursor++;
+      return slots[i] ?? (slots[i] = { current: initial });
+    },
+    useMemo(create, deps) {
+      const i = cursor++;
+      if (!same(slots[i]?.deps, deps)) slots[i] = { deps, value: create() };
+      return slots[i].value;
+    },
+    useCallback(callback, deps) {
+      return react.useMemo(() => callback, deps);
+    },
+    useEffect(effect, deps) {
+      const i = cursor++;
+      if (!same(slots[i], deps)) {
+        slots[i] = deps;
+        effects.push(() => {
+          cleanups[i]?.();
+          cleanups[i] = effect();
+        });
+      }
+    },
+  };
+  const exports = {};
+  vm.runInNewContext(
+    ts.transpileModule(fs.readFileSync(path.join(__dirname, file), "utf8"), {
+      compilerOptions: {
+        module: ts.ModuleKind.CommonJS,
+        target: ts.ScriptTarget.ES2022,
+        jsx: ts.JsxEmit.ReactJSX,
+      },
+    }).outputText,
+    {
+      exports,
+      Error,
+      setTimeout,
+      clearTimeout,
+      require(name) {
+        if (name === "react") return { ...react, default: react };
+        if (name === "react/jsx-runtime") {
+          return {
+            jsx: (type, props) => ({ type, props }),
+            jsxs: (type, props) => ({ type, props }),
+            Fragment: "Fragment",
+          };
+        }
+        if (!(name in dependencies)) {
+          throw Error("Unexpected dependency: " + name);
+        }
+        return dependencies[name];
+      },
+    },
+  );
+  return {
+    render(fn) {
+      cursor = 0;
+      const value = fn(exports);
+      const pending = effects;
+      effects = [];
+      pending.forEach((run) => run());
+      return value;
+    },
+    unmount() {
+      cleanups.forEach((cleanup) => cleanup?.());
+    },
+  };
+}
+
+function findAll(tree, predicate, results = []) {
+  if (!tree || typeof tree !== "object") return results;
+  if (predicate(tree)) results.push(tree);
+  const children = tree.props?.children;
+  for (const child of Array.isArray(children) ? children : [children]) {
+    findAll(child, predicate, results);
+  }
+  return results;
+}
+
+// Migrated-SQLite setup for production currency mutation & preference rollback tests
+let sqlite;
+let database;
+const originalResolve = Module._resolveFilename;
+const originalLoad = Module._load;
+
+const createMock = () => {
+  const fn = () => createMock();
+  return new Proxy(fn, {
+    get: (_target, property) => {
+      if (property === Symbol.toPrimitive) return () => "";
+      return createMock();
+    },
+  });
+};
+
+Module._resolveFilename = function (request, parent, ...rest) {
+  return originalResolve.call(
+    this,
+    request.startsWith("@/") ? path.join(root, request.slice(2)) : request,
+    parent,
+    ...rest,
+  );
+};
+
+Module._load = function (request, parent, ...rest) {
+  if (
+    request.startsWith("expo") ||
+    request.startsWith("@expo") ||
+    request.startsWith("react-native") ||
+    request === "lucide-react-native"
+  ) {
+    return createMock();
+  }
+  if (request.endsWith("database-provider") || request.endsWith("drizzle/migrations")) {
+    return { DatabaseProvider: () => null, default: {} };
+  }
+  if (request === "@/infrastructure/database/client") {
+    return {
+      get db() {
+        return database;
+      },
+    };
+  }
+  if (request === "@/infrastructure/sync" || request.startsWith("@/infrastructure/sync/")) {
+    return { queueDebouncedQuickSync() {} };
+  }
+  return originalLoad.call(this, request, parent, ...rest);
+};
+
+require.extensions[".ts"] = require.extensions[".tsx"] = (module, filename) => {
+  const code = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2022,
+      esModuleInterop: true,
+      jsx: ts.JsxEmit.ReactJSX,
+    },
+    fileName: filename,
+  }).outputText;
+  module._compile(code, filename);
+};
+
+const { drizzle } = require("drizzle-orm/expo-sqlite");
+const schema = require("@/infrastructure/database/schema");
+const { seedCurrenciesIfEmpty } = require("@/modules/currencies/services/seed-currencies.service");
+const { createCurrency } = require("@/modules/currencies/services/create-currency.service");
+const { updateCurrency } = require("@/modules/currencies/services/update-currency.service");
+const { deleteCurrency } = require("@/modules/currencies/services/delete-currency.service");
+const { getCurrencyByCode } = require("@/modules/currencies/repositories/currencies.repository");
+const {
+  getCurrencyPreferences,
+  saveCurrencyPreferences,
+} = require("@/modules/currencies/services/currency-preferences.service");
+
+const journal = JSON.parse(
+  fs.readFileSync(path.join(root, "../drizzle/meta/_journal.json"), "utf8"),
+);
+const migrations = journal.entries.map((entry) => ({
+  sql: fs
+    .readFileSync(path.join(root, "../drizzle", `${entry.tag}.sql`), "utf8")
+    .split("--> statement-breakpoint"),
+  folderMillis: entry.when,
+  hash: "",
+  bps: true,
+}));
+
+function aliasSelectColumns(query) {
+  const selectMatch = /^\s*select\s+(distinct\s+)?/i.exec(query);
+  if (!selectMatch) return query;
+  const selectStart = selectMatch[0].length;
+  let depth = 0;
+  let quote = null;
+  let fromStart = -1;
+  for (let index = selectStart; index < query.length; index += 1) {
+    const char = query[index];
+    if (quote) {
+      if (char === quote && query[index - 1] !== "\\") quote = null;
+      continue;
+    }
+    if (char === '"' || char === "'" || char === "`") quote = char;
+    else if (char === "(") depth += 1;
+    else if (char === ")") depth -= 1;
+    else if (depth === 0 && /^\sfrom\s/i.test(query.slice(index))) {
+      fromStart = index;
+      break;
+    }
+  }
+  if (fromStart < 0) return query;
+  const selectList = query.slice(selectStart, fromStart);
+  const columns = [];
+  let columnStart = 0;
+  depth = 0;
+  quote = null;
+  for (let index = 0; index <= selectList.length; index += 1) {
+    const char = selectList[index];
+    if (quote) {
+      if (char === quote && selectList[index - 1] !== "\\") quote = null;
+      continue;
+    }
+    if (char === '"' || char === "'" || char === "`") quote = char;
+    else if (char === "(") depth += 1;
+    else if (char === ")") depth -= 1;
+    else if ((char === "," && depth === 0) || index === selectList.length) {
+      columns.push(selectList.slice(columnStart, index).trim());
+      columnStart = index + 1;
+    }
+  }
+  return `${query.slice(0, selectStart)}${columns
+    .map(
+      (column, index) =>
+        `${column.replace(/\s+as\s+"[^"]+"\s*$/i, "")} AS "__raw_${index}"`,
+    )
+    .join(", ")}${query.slice(fromStart)}`;
+}
+
+function connect() {
+  sqlite = new DatabaseSync(":memory:");
+  sqlite.exec("PRAGMA foreign_keys=ON");
+  database = drizzle(
+    {
+      execSync(query) {
+        sqlite.exec(query);
+      },
+      prepareSync(query) {
+        return {
+          executeSync(params) {
+            const statement = sqlite.prepare(query);
+            if (/^\s*(select|pragma|with)\b/i.test(query) || /\breturning\b/i.test(query)) {
+              const rows = statement.all(...params);
+              return {
+                getAllSync: () => rows,
+                getFirstSync: () => rows[0] ?? null,
+              };
+            }
+            const result = statement.run(...params);
+            return {
+              changes: Number(result.changes),
+              lastInsertRowId: Number(result.lastInsertRowid),
+            };
+          },
+          executeForRawResultSync(params) {
+            const rows = sqlite.prepare(aliasSelectColumns(query)).all(...params);
+            return { getAllSync: () => rows.map((row) => Object.values(row)) };
+          },
+        };
+      },
+    },
+    { schema },
+  );
+  database.dialect.migrate(migrations, database.session);
+  seedCurrenciesIfEmpty(database);
+}
+
+beforeEach(connect);
+afterEach(() => sqlite.close());
+
+test("CUR-F05: useCurrencyMutations reports committed create as true even when post-save refresh throws, and distinguishes write errors", () => {
+  let shouldThrowRefresh = true;
+  let refreshCalls = 0;
+
+  const h = harness("../hooks/use-currency-mutations.ts", {
+    "../services/create-currency.service": { createCurrency },
+    "../services/update-currency.service": { updateCurrency },
+    "../services/delete-currency.service": { deleteCurrency },
+  });
+
+  const onSuccess = () => {
+    refreshCalls += 1;
+    if (shouldThrowRefresh) {
+      throw new Error("simulated post-save refresh failure");
+    }
+  };
+
+  let mutations = h.render((exports) => exports.useCurrencyMutations(onSuccess));
+  const ok = mutations.create({
+    code: "XTS",
+    name: "Test Coin",
+    symbol: "T$",
+    minorUnitExponent: 2,
+  });
+
+  assert.equal(ok, true, "Committed creation must return true even if refresh throws");
+  assert.ok(getCurrencyByCode("XTS", database), "XTS must be persisted in SQLite");
+  assert.equal(refreshCalls, 1);
+
+  mutations = h.render((exports) => exports.useCurrencyMutations(onSuccess));
+  assert.equal(mutations.error, null, "Write error must stay null when commit succeeded");
+  assert.match(mutations.refreshError ?? "", /simulated post-save refresh failure/);
+
+  // Genuine write error (duplicate code) returns false, sets write error, and skips onSuccess
+  shouldThrowRefresh = false;
+  const dupOk = mutations.create({
+    code: "XTS",
+    name: "Duplicate",
+    symbol: "D$",
+    minorUnitExponent: 2,
+  });
+  assert.equal(dupOk, false);
+  assert.equal(refreshCalls, 1, "Failed write must not invoke onSuccess");
+
+  mutations = h.render((exports) => exports.useCurrencyMutations(onSuccess));
+  assert.ok(mutations.error, "Write error must be populated on rejected write");
+  assert.equal(mutations.refreshError, null);
+
+  h.unmount();
+});
+
+test("CUR-F05: useCurrencies and useCurrencyOptions recover from initial/second-stage SELECT failures while preserving valid snapshots", () => {
+  const scheduled = [];
+  let listener = null;
+  let shouldFail = true;
+  let rows = [{ code: "PHP", name: "Philippine Peso", symbol: "₱", isActive: true }];
+
+  const runDeferredSyncQuery = (options, query) => {
+    if (!options.hasCachedResult) options.setLoading(true);
+    let cancelled = false;
+    scheduled.push(() => {
+      if (cancelled) return;
+      try {
+        query();
+        if (!cancelled) options.onMarkLoaded?.();
+      } finally {
+        if (!cancelled) options.setLoading(false);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  };
+
+  for (const spec of [
+    {
+      file: "../hooks/use-currencies.ts",
+      exportName: "useCurrencies",
+      repoDep: "../services/list-currencies-with-usage.service",
+      repoFn: "listCurrenciesWithUsage",
+    },
+    {
+      file: "../hooks/use-currency-options.ts",
+      exportName: "useCurrencyOptions",
+      repoDep: "../repositories/currencies.repository",
+      repoFn: "listCurrencies",
+    },
+  ]) {
+    scheduled.length = 0;
+    shouldFail = true;
+    const h = harness(spec.file, {
+      "@/infrastructure/database/database-replacement": {
+        subscribeToDatabaseReplacement: (fn) => {
+          listener = fn;
+          return () => {
+            listener = null;
+          };
+        },
+      },
+      "@/utils/run-deferred-sync-query": { runDeferredSyncQuery },
+      [spec.repoDep]: {
+        [spec.repoFn]: () => {
+          if (shouldFail) throw new Error("injected SELECT failure");
+          return rows;
+        },
+      },
+    });
+
+    // 1. Initial load fails cleanly without uncaught exception
+    h.render((exports) => exports[spec.exportName]());
+    while (scheduled.length) scheduled.shift()();
+    let state = h.render((exports) => exports[spec.exportName]());
+    assert.equal(state.loading, false);
+    assert.deepEqual(Array.from(state.currencies), []);
+    assert.match(state.error ?? "", /injected SELECT failure/);
+
+    // 2. Retry succeeds and clears error
+    shouldFail = false;
+    state.refresh();
+    // Because initial load failed, retry must still show loading state
+    assert.equal(h.render((exports) => exports[spec.exportName]()).loading, true);
+    while (scheduled.length) scheduled.shift()();
+    state = h.render((exports) => exports[spec.exportName]());
+    assert.equal(state.loading, false);
+    assert.equal(state.error, null);
+    assert.equal(state.currencies.length, 1);
+
+    // 3. Second-stage refresh failure preserves the previous valid snapshot
+    shouldFail = true;
+    state.refresh();
+    while (scheduled.length) scheduled.shift()();
+    state = h.render((exports) => exports[spec.exportName]());
+    assert.equal(state.currencies.length, 1, "Valid snapshot must survive refresh failure");
+    assert.match(state.error ?? "", /injected SELECT failure/);
+
+    // 4. Database replacement clears old-workspace snapshot and handles failure safely
+    listener();
+    while (scheduled.length) scheduled.shift()();
+    state = h.render((exports) => exports[spec.exportName]());
+    assert.deepEqual(
+      Array.from(state.currencies),
+      [],
+      "Replacement failure must not leak prior workspace rows",
+    );
+    assert.match(state.error ?? "", /injected SELECT failure/);
+
+    h.unmount();
+  }
+});
+
+test("CUR-F05: CurrencyCatalogModal and CurrencyPickerModal show Retry on initial error and preserve list on refresh error", () => {
+  const styles = new Proxy({}, { get: (_, key) => key });
+  const native = Object.fromEntries(
+    ["FlatList", "Modal", "Pressable", "ScrollView", "Text", "TextInput", "View"].map((k) => [k, k]),
+  );
+  native.Keyboard = { dismiss: () => {} };
+  native.StyleSheet = { create: (v) => v, hairlineWidth: 1, absoluteFill: {} };
+
+  let pickerState = { currencies: [], loading: false, error: "read failed", refresh: () => { pickerRetries += 1; } };
+  let pickerRetries = 0;
+  const pickerHarness = harness("../components/currency-picker-modal.tsx", {
+    "react-native": native,
+    "react-native-keyboard-controller": { KeyboardAvoidingView: "KeyboardAvoidingView" },
+    "react-native-safe-area-context": { useSafeAreaInsets: () => ({ bottom: 0 }) },
+    "lucide-react-native": { X: "X" },
+    "@/hooks/use-app-theme": { useAppTheme: () => ({ spacing: { xl: 20 }, colors: {} }), useThemeStyles: () => styles },
+    "@/modules/accounts": { AccountSearchBox: "Search" },
+    "@/components/page-container": { PageLoadingState: "Skeleton" },
+    "@/utils/schedule-after-paint": { scheduleAfterPaint: (fn) => { fn(); return () => {}; } },
+    "../hooks/use-currency-options": { useCurrencyOptions: () => pickerState },
+  });
+
+  const renderPicker = () =>
+    pickerHarness.render((exports) => {
+      const outer = exports.CurrencyPickerModal({
+        visible: true,
+        selectedCode: "PHP",
+        onClose: () => {},
+        onSelect: () => {},
+      });
+      return outer ? outer.type(outer.props) : outer;
+    });
+
+  // Initial error renders Retry button, not FlatList
+  let tree = renderPicker();
+  assert.equal(findAll(tree, (n) => n.type === "FlatList").length, 0);
+  const retryBtns = findAll(tree, (n) => n.type === "Pressable" && n.props?.accessibilityLabel === "Retry");
+  assert.equal(retryBtns.length, 1);
+  retryBtns[0].props.onPress();
+  assert.equal(pickerRetries, 1);
+
+  // Refresh error with cached data keeps FlatList AND shows Retry banner
+  pickerState = {
+    ...pickerState,
+    currencies: [{ code: "PHP", name: "Philippine Peso", symbol: "₱", isActive: true }],
+  };
+  tree = renderPicker();
+  assert.equal(findAll(tree, (n) => n.type === "FlatList").length, 1);
+  assert.equal(
+    findAll(tree, (n) => n.type === "Pressable" && n.props?.accessibilityLabel === "Retry").length,
+    1,
+  );
+  pickerHarness.unmount();
+
+  // Catalog modal: initial error and post-save refreshError both expose Retry
+  let catalogState = { currencies: [], loading: false, error: "load failed", refresh: () => { catalogRetries += 1; } };
+  let catalogRetries = 0;
+  let clearedRefresh = 0;
+  let catalogMutations = {
+    pending: false,
+    error: null,
+    refreshError: null,
+    clearError: () => {},
+    clearRefreshError: () => { clearedRefresh += 1; },
+    create: () => true,
+    update: () => true,
+    remove: () => true,
+  };
+  const catalogHarness = harness("../components/currency-catalog-modal.tsx", {
+    "lucide-react-native": { ChevronRight: "ChevronRight", Plus: "Plus" },
+    "react-native": native,
+    "@/components": {
+      ConfirmModal: "ConfirmModal",
+      FullScreenFormModal: "FullScreenFormModal",
+      InfoModal: "InfoModal",
+      NotificationModal: "NotificationModal",
+      ScreenTitleWithHelp: "ScreenTitleWithHelp",
+    },
+    "@/components/page-container": { PageLoadingState: "PageLoadingState" },
+    "@/modules/accounts": { AccountSearchBox: "AccountSearchBox" },
+    "@/hooks/use-app-theme": { useAppTheme: () => ({ colors: { primary: "#000", textMuted: "#666" } }), useThemeStyles: () => styles },
+    "@/infrastructure/localization": { useLocalization: () => ({ t: (k) => k }) },
+    "../hooks/use-currencies": { useCurrencies: () => catalogState },
+    "../hooks/use-currency-mutations": { useCurrencyMutations: () => catalogMutations },
+    "../services/currency-usage.service": { getCurrencyUsageReasons: () => [] },
+    "../services/currency-catalog.service": { isCurrencyCodeInUse: () => false },
+    "../utils/format-currency-usage-message": { formatCurrencyUsageMessage: () => "" },
+  });
+
+  const renderCatalog = () =>
+    catalogHarness.render((exports) => {
+      const outer = exports.CurrencyCatalogModal({ visible: true, onClose: () => {} });
+      return outer ? outer.type(outer.props) : outer;
+    });
+
+  let catTree = renderCatalog();
+  assert.equal(findAll(catTree, (n) => n.type === "FlatList").length, 0);
+  const catRetry = findAll(catTree, (n) => n.type === "Pressable" && n.props?.accessibilityLabel === "common.retry");
+  assert.equal(catRetry.length, 1);
+  catRetry[0].props.onPress();
+  assert.equal(catalogRetries, 1);
+  assert.equal(clearedRefresh, 1);
+
+  // Post-save refreshError keeps existing FlatList visible with inline Retry banner
+  catalogState = {
+    ...catalogState,
+    error: null,
+    currencies: [{ code: "PHP", name: "Philippine Peso", symbol: "₱", minorUnitExponent: 2, isUsed: true, isLocked: true, isCustom: false }],
+  };
+  catalogMutations = { ...catalogMutations, refreshError: "refresh failed" };
+  catTree = renderCatalog();
+  assert.equal(findAll(catTree, (n) => n.type === "FlatList").length, 1);
+  assert.equal(
+    findAll(catTree, (n) => n.type === "Pressable" && n.props?.accessibilityLabel === "common.retry").length,
+    1,
+  );
+  catalogHarness.unmount();
+});
+
+test("CUR-F05: CurrencyPreferencesProvider catches rolled-back preference writes and CurrencySetupScreen preserves draft until retry succeeds", () => {
+  // Seed initial persisted preferences
+  saveCurrencyPreferences(
+    {
+      defaultCurrency: "PHP",
+      displayCurrency: true,
+      colorAmounts: true,
+      negativeFormat: "minus",
+      decimalFormat: "comma-dot",
+    },
+    database,
+  );
+
+  // Inject failure on the 4th setting write (matches Probe F)
+  sqlite.exec(`
+    CREATE TRIGGER fail_pref_write
+    BEFORE UPDATE ON settings
+    WHEN NEW.key = 'currency_negative_format'
+    BEGIN
+      SELECT RAISE(ABORT, 'injected preference write failure');
+    END;
+  `);
+
+  const providerHarness = harness("../providers/currency-preferences-provider.tsx", {
+    "expo-localization": { useLocales: () => [{ languageTag: "en-PH" }] },
+    "@/infrastructure/database/database-replacement": {
+      subscribeToDatabaseReplacement: () => () => {},
+    },
+    "@/utils/currency": {
+      DEFAULT_CURRENCY_PREFERENCES: {
+        defaultCurrency: "PHP",
+        displayCurrency: true,
+        colorAmounts: true,
+        negativeFormat: "minus",
+        decimalFormat: "comma-dot",
+      },
+      setActiveCurrencyFormattingPreferences: () => {},
+    },
+    "../services/currency-preferences.service": {
+      getCurrencyPreferences: () => getCurrencyPreferences(database),
+      saveCurrencyPreferences: (next) => saveCurrencyPreferences(next, database),
+      subscribeToCurrencyPreferences: () => () => {},
+    },
+    "../services/seed-currencies.service": {
+      ensureCurrenciesSeededForCurrentWorkspace: () => {},
+    },
+  });
+
+  const getCtx = () =>
+    providerHarness.render((exports) =>
+      exports.CurrencyPreferencesProvider({ children: null }),
+    ).props.value;
+
+  // 1. Failing write returns { ok: false }, leaves SQLite and provider state unchanged
+  let ctx = getCtx();
+  const failedResult = ctx.updatePreferences({
+    defaultCurrency: "USD",
+    negativeFormat: "parentheses",
+  });
+  assert.equal(failedResult.ok, false);
+  assert.match(failedResult.error, /injected preference write failure/);
+  assert.equal(getCtx().preferences.defaultCurrency, "PHP");
+  assert.equal(getCurrencyPreferences(database).defaultCurrency, "PHP");
+  assert.equal(getCurrencyPreferences(database).negativeFormat, "minus");
+
+  // 2. Wire CurrencySetupScreen to this provider context: failed confirm keeps sheet & draft open + shows NotificationModal
+  const styles = new Proxy({}, { get: (_, key) => key });
+  const native = Object.fromEntries(["Pressable", "Text", "View"].map((k) => [k, k]));
+  native.StyleSheet = { create: (v) => v };
+  const setupHarness = harness("../screens/currency-setup-screen.tsx", {
+    "react-native": native,
+    "lucide-react-native": {
+      BadgeDollarSign: "Icon",
+      Eye: "Icon",
+      Hash: "Icon",
+      ListOrdered: "Icon",
+      Minus: "Icon",
+      Palette: "Icon",
+    },
+    "@/components": {
+      InfoModal: "InfoModal",
+      ModalScreenHeader: "ModalScreenHeader",
+      NotificationModal: "NotificationModal",
+      PageContainer: "PageContainer",
+      ThemedSwitch: "ThemedSwitch",
+    },
+    "@/hooks/use-app-theme": {
+      useAppTheme: () => ({ colors: { primary: "#000" } }),
+      useThemeStyles: () => styles,
+    },
+    "@/infrastructure/localization": {
+      useLocalization: () => ({ t: (k) => k }),
+    },
+    "@/utils/currency": { CURRENCY_SYMBOLS: { PHP: "₱", USD: "$" } },
+    "../constants/currency-preferences.constants": {
+      CURRENCY_NAMES: { PHP: "Philippine Peso", USD: "US Dollar" },
+      SUPPORTED_CURRENCY_CODES: ["PHP", "USD"],
+    },
+    "../components/currency-catalog-modal": { CurrencyCatalogModal: "CurrencyCatalogModal" },
+    "../components/currency-option-sheet": { CurrencyOptionSheet: "CurrencyOptionSheet" },
+    "../hooks/use-active-currency-count": {
+      useActiveCurrencyCount: () => ({ count: 153, loading: false, error: null, refresh: () => {} }),
+    },
+    "../hooks/use-currency-preferences": {
+      useCurrencyPreferences: () => getCtx(),
+    },
+  });
+
+  const renderSetup = () => setupHarness.render((exports) => exports.CurrencySetupScreen());
+
+  // Open Default Currency sheet, choose USD, confirm while trigger fails
+  let setupTree = renderSetup();
+  const sheets = findAll(setupTree, (n) => n.type === "CurrencyOptionSheet");
+  const defaultSheet = sheets.find((s) => s.props.title === "currency.chooseCurrency");
+  const rows = findAll(setupTree, (n) => n.type === "SettingRow");
+  // Trigger openSheet("currency") via first SettingRow onPress
+  const openCurrencyRow = findAll(setupTree, (n) => n.props?.label === "currency.defaultCurrency")[0];
+  openCurrencyRow.props.onPress();
+  setupTree = renderSetup();
+  let activeSheet = findAll(setupTree, (n) => n.type === "CurrencyOptionSheet" && n.props.visible)[0];
+  assert.ok(activeSheet, "Default currency sheet must open");
+  activeSheet.props.onChange("USD");
+  setupTree = renderSetup();
+  activeSheet = findAll(setupTree, (n) => n.type === "CurrencyOptionSheet" && n.props.visible)[0];
+  activeSheet.props.onConfirm();
+
+  // Sheet stays open with USD draft preserved, and NotificationModal shows error
+  setupTree = renderSetup();
+  activeSheet = findAll(setupTree, (n) => n.type === "CurrencyOptionSheet" && n.props.visible)[0];
+  assert.ok(activeSheet, "Sheet must stay open when save fails");
+  assert.equal(activeSheet.props.selectedValue, "USD", "User draft must be preserved for retry");
+  const errorModal = findAll(setupTree, (n) => n.type === "NotificationModal")[0];
+  assert.equal(errorModal.props.visible, true, "Error NotificationModal must be shown");
+
+  // Drop trigger and retry OK with preserved draft -> succeeds and closes sheet
+  sqlite.exec("DROP TRIGGER fail_pref_write");
+  activeSheet.props.onConfirm();
+  setupTree = renderSetup();
+  assert.equal(
+    findAll(setupTree, (n) => n.type === "CurrencyOptionSheet" && n.props.visible).length,
+    0,
+    "Sheet must close after retry succeeds",
+  );
+  assert.equal(getCurrencyPreferences(database).defaultCurrency, "USD");
+
+  setupHarness.unmount();
+  providerHarness.unmount();
+});

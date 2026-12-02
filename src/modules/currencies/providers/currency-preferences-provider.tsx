@@ -20,17 +20,24 @@ import {
 } from "../services/currency-preferences.service";
 import { ensureCurrenciesSeededForCurrentWorkspace } from "../services/seed-currencies.service";
 
+export type CurrencyPreferencesUpdateResult =
+  | { ok: true; preferences: CurrencyPreferences }
+  | { ok: false; error: string };
+
 interface CurrencyPreferencesContextValue {
   preferences: CurrencyPreferences;
   updatePreferences: (
     update: Partial<CurrencyPreferences> | CurrencyPreferences,
-  ) => void;
+  ) => CurrencyPreferencesUpdateResult;
 }
 
 export const CurrencyPreferencesContext =
   createContext<CurrencyPreferencesContextValue>({
     preferences: DEFAULT_CURRENCY_PREFERENCES,
-    updatePreferences: () => {},
+    updatePreferences: () => ({
+      ok: true,
+      preferences: DEFAULT_CURRENCY_PREFERENCES,
+    }),
   });
 
 export function CurrencyPreferencesProvider({ children }: PropsWithChildren) {
@@ -76,9 +83,23 @@ export function CurrencyPreferencesProvider({ children }: PropsWithChildren) {
   );
 
   const updatePreferences = useCallback(
-    (update: Partial<CurrencyPreferences> | CurrencyPreferences) => {
+    (
+      update: Partial<CurrencyPreferences> | CurrencyPreferences,
+    ): CurrencyPreferencesUpdateResult => {
       const next = { ...preferences, ...update };
-      setPreferences(saveCurrencyPreferences(next));
+      try {
+        const saved = saveCurrencyPreferences(next);
+        setPreferences(saved);
+        return { ok: true, preferences: saved };
+      } catch (cause) {
+        return {
+          ok: false,
+          error:
+            cause instanceof Error
+              ? cause.message
+              : "Could not save currency preferences.",
+        };
+      }
     },
     [preferences],
   );

@@ -1134,6 +1134,13 @@ export const es = {
     deleteConfirm:
       "¿Eliminar %{code}? Se quitarán los ajustes de tipo de cambio de esta moneda. No se puede deshacer.",
     errorTitle: "No se pudo guardar",
+    loadError: "No se pudieron cargar las monedas. Inténtalo de nuevo.",
+    refreshError:
+      "No se pudo actualizar la lista de monedas. Pulsa Reintentar.",
+    refreshAfterSaveError:
+      "Guardado, pero no se pudo actualizar la lista. Pulsa Reintentar.",
+    savePreferenceError:
+      "No se pudo guardar tu preferencia de moneda. Inténtalo de nuevo.",
     decimalFormat: "Formato decimal",
     automaticFormat: "Automático · Según la región del dispositivo",
     chooseCurrency: "Moneda predeterminada",

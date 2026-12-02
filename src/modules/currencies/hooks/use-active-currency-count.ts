@@ -7,27 +7,40 @@ import { countActiveCurrencies } from "../repositories/currencies.repository";
 export function useActiveCurrencyCount(): {
   count: number;
   loading: boolean;
+  error: string | null;
   refresh: () => void;
 } {
   const [count, setCount] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const hasLoadedRef = useRef(false);
   const cancelPendingRef = useRef<(() => void) | null>(null);
 
   const scheduleRefresh = useCallback((resetCache: boolean) => {
     if (resetCache) {
       hasLoadedRef.current = false;
+      setCount(0);
     }
     cancelPendingRef.current?.();
     cancelPendingRef.current = runDeferredSyncQuery(
       {
         hasCachedResult: hasLoadedRef.current,
         setLoading,
-        onMarkLoaded: () => {
-          hasLoadedRef.current = true;
-        },
       },
-      () => setCount(countActiveCurrencies()),
+      () => {
+        try {
+          const next = countActiveCurrencies();
+          hasLoadedRef.current = true;
+          setCount(next);
+          setError(null);
+        } catch (cause) {
+          setError(
+            cause instanceof Error
+              ? cause.message
+              : "Could not load currencies.",
+          );
+        }
+      },
     );
   }, []);
 
@@ -47,5 +60,5 @@ export function useActiveCurrencyCount(): {
     };
   }, [scheduleRefresh]);
 
-  return { count, loading, refresh };
+  return { count, loading, error, refresh };
 }

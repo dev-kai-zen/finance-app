@@ -68,13 +68,26 @@ function CurrencyCatalogModalContent({
   const theme = useAppTheme();
   const styles = useThemeStyles(createStyles);
   const { t } = useLocalization();
-  const { currencies, loading, refresh } = useCurrencies();
+  const {
+    currencies,
+    loading,
+    error: loadError,
+    refresh,
+  } = useCurrencies();
   const handleMutationSuccess = useCallback(() => {
     refresh();
     onCatalogChanged?.();
   }, [refresh, onCatalogChanged]);
   const mutations = useCurrencyMutations(handleMutationSuccess);
-  const { clearError: clearMutationError } = mutations;
+  const {
+    clearError: clearMutationError,
+    clearRefreshError: clearMutationRefreshError,
+  } = mutations;
+  const handleRetryList = useCallback(() => {
+    clearMutationRefreshError();
+    refresh();
+  }, [clearMutationRefreshError, refresh]);
+  const listError = loadError || mutations.refreshError;
   const [searchQuery, setSearchQuery] = useState("");
   const [editor, setEditor] = useState<EditorState | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -419,24 +432,69 @@ function CurrencyCatalogModalContent({
 
             {loading ? (
               <PageLoadingState variant="list" />
+            ) : listError && currencies.length === 0 ? (
+              <View style={styles.errorState}>
+                <Text style={styles.errorStateText}>
+                  {t("currency.loadError")}
+                </Text>
+                <Pressable
+                  accessibilityLabel={t("common.retry")}
+                  accessibilityRole="button"
+                  onPress={handleRetryList}
+                  style={({ pressed }) => [
+                    styles.retryBtn,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <Text style={styles.retryBtnText}>{t("common.retry")}</Text>
+                </Pressable>
+              </View>
             ) : (
-              <FlatList
-                data={filtered}
-                renderItem={renderCurrencyItem}
-                keyExtractor={currencyKeyExtractor}
-                initialNumToRender={15}
-                maxToRenderPerBatch={15}
-                windowSize={5}
-                keyboardShouldPersistTaps="handled"
-                showsVerticalScrollIndicator={false}
-                contentContainerStyle={
-                  filtered.length === 0 ? styles.emptyListContent : styles.listContent
-                }
-                ListEmptyComponent={
-                  <Text style={styles.empty}>{t("currency.noCurrenciesFound")}</Text>
-                }
-                style={styles.listScroll}
-              />
+              <>
+                {listError ? (
+                  <View style={styles.errorBanner}>
+                    <Text style={styles.errorBannerText}>
+                      {mutations.refreshError
+                        ? t("currency.refreshAfterSaveError")
+                        : t("currency.refreshError")}
+                    </Text>
+                    <Pressable
+                      accessibilityLabel={t("common.retry")}
+                      accessibilityRole="button"
+                      onPress={handleRetryList}
+                      style={({ pressed }) => [
+                        styles.retryInlineBtn,
+                        pressed && styles.pressed,
+                      ]}
+                    >
+                      <Text style={styles.retryInlineBtnText}>
+                        {t("common.retry")}
+                      </Text>
+                    </Pressable>
+                  </View>
+                ) : null}
+                <FlatList
+                  data={filtered}
+                  renderItem={renderCurrencyItem}
+                  keyExtractor={currencyKeyExtractor}
+                  initialNumToRender={15}
+                  maxToRenderPerBatch={15}
+                  windowSize={5}
+                  keyboardShouldPersistTaps="handled"
+                  showsVerticalScrollIndicator={false}
+                  contentContainerStyle={
+                    filtered.length === 0
+                      ? styles.emptyListContent
+                      : styles.listContent
+                  }
+                  ListEmptyComponent={
+                    <Text style={styles.empty}>
+                      {t("currency.noCurrenciesFound")}
+                    </Text>
+                  }
+                  style={styles.listScroll}
+                />
+              </>
             )}
           </View>
         )}
@@ -559,6 +617,56 @@ function createStyles(theme: AppTheme) {
       fontSize: theme.typography.fontSize.sm,
       marginTop: theme.spacing.lg,
       textAlign: "center",
+    },
+    errorState: {
+      alignItems: "center",
+      gap: theme.spacing.md,
+      marginTop: theme.spacing.xl,
+      paddingHorizontal: theme.spacing.md,
+    },
+    errorStateText: {
+      color: theme.colors.danger,
+      fontSize: theme.typography.fontSize.sm,
+      textAlign: "center",
+    },
+    retryBtn: {
+      backgroundColor: theme.colors.primary,
+      borderRadius: theme.borderRadius.medium,
+      minHeight: 44,
+      justifyContent: "center",
+      paddingHorizontal: theme.spacing.lg,
+      paddingVertical: theme.spacing.sm,
+    },
+    retryBtnText: {
+      color: theme.colors.surface,
+      fontSize: theme.typography.fontSize.sm,
+      fontWeight: theme.typography.fontWeight.semibold,
+    },
+    errorBanner: {
+      alignItems: "center",
+      backgroundColor: `${theme.colors.danger}12`,
+      borderColor: `${theme.colors.danger}40`,
+      borderRadius: theme.borderRadius.medium,
+      borderWidth: 1,
+      flexDirection: "row",
+      gap: theme.spacing.sm,
+      justifyContent: "space-between",
+      paddingHorizontal: theme.spacing.md,
+      paddingVertical: theme.spacing.sm,
+    },
+    errorBannerText: {
+      color: theme.colors.danger,
+      flex: 1,
+      fontSize: theme.typography.fontSize.xs,
+    },
+    retryInlineBtn: {
+      paddingHorizontal: theme.spacing.sm,
+      paddingVertical: theme.spacing.xs,
+    },
+    retryInlineBtnText: {
+      color: theme.colors.primary,
+      fontSize: theme.typography.fontSize.xs,
+      fontWeight: theme.typography.fontWeight.semibold,
     },
     list: {
       backgroundColor: theme.colors.surface,

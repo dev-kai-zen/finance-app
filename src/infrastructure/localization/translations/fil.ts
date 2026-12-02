@@ -1145,6 +1145,13 @@ export const fil = {
     deleteConfirm:
       "Burahin ang %{code}? Aalisin ang mga conversion rate para sa currency na ito. Hindi na ito maibabalik.",
     errorTitle: "Hindi ma-save",
+    loadError: "Hindi ma-load ang mga currency. Pakisubukan muli.",
+    refreshError:
+      "Hindi ma-refresh ang listahan ng currency. Pindutin ang Subukan Muli.",
+    refreshAfterSaveError:
+      "Nai-save na, ngunit hindi ma-refresh ang listahan. Pindutin ang Subukan Muli.",
+    savePreferenceError:
+      "Hindi ma-save ang setting ng currency. Pakisubukan muli.",
     decimalFormat: "Format ng Decimal",
     automaticFormat: "Awtomatiko · Batay sa rehiyon ng device",
     chooseCurrency: "Default na Currency",

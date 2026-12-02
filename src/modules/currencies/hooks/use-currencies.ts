@@ -7,27 +7,43 @@ import type { CurrencyListItem } from "../types/currency.types";
 export function useCurrencies(): {
   currencies: CurrencyListItem[];
   loading: boolean;
+  error: string | null;
+  clearError: () => void;
   refresh: () => void;
 } {
   const [currencies, setCurrencies] = useState<CurrencyListItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const hasLoadedRef = useRef(false);
   const cancelPendingRef = useRef<(() => void) | null>(null);
+
+  const clearError = useCallback(() => setError(null), []);
 
   const scheduleRefresh = useCallback((resetCache: boolean) => {
     if (resetCache) {
       hasLoadedRef.current = false;
+      setCurrencies([]);
     }
     cancelPendingRef.current?.();
     cancelPendingRef.current = runDeferredSyncQuery(
       {
         hasCachedResult: hasLoadedRef.current,
         setLoading,
-        onMarkLoaded: () => {
-          hasLoadedRef.current = true;
-        },
       },
-      () => setCurrencies(listCurrenciesWithUsage()),
+      () => {
+        try {
+          const next = listCurrenciesWithUsage();
+          hasLoadedRef.current = true;
+          setCurrencies(next);
+          setError(null);
+        } catch (cause) {
+          setError(
+            cause instanceof Error
+              ? cause.message
+              : "Could not load currencies.",
+          );
+        }
+      },
     );
   }, []);
 
@@ -47,5 +63,5 @@ export function useCurrencies(): {
     };
   }, [scheduleRefresh]);
 
-  return { currencies, loading, refresh };
+  return { currencies, loading, error, clearError, refresh };
 }

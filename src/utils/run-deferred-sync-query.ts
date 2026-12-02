@@ -21,9 +21,11 @@ export function runDeferredSyncQuery(
     if (cancelled) return;
     try {
       query();
-    } finally {
       if (!cancelled) {
         options.onMarkLoaded?.();
+      }
+    } finally {
+      if (!cancelled) {
         options.setLoading(false);
       }
     }

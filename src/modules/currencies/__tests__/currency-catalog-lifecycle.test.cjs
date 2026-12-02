@@ -156,7 +156,9 @@ test("CUR-F02: closed CurrencyCatalogModal mounts no hooks; open modal shows loa
       useCurrencyMutations: () => ({
         pending: false,
         error: null,
+        refreshError: null,
         clearError: stableClearError,
+        clearRefreshError: stableClearError,
         create: () => true,
         update: () => true,
         remove: () => true,
@@ -287,7 +289,9 @@ test("CUR-F03: CurrencyCatalogModal hides Delete for unlocked built-ins and lock
       useCurrencyMutations: () => ({
         pending: false,
         error: null,
+        refreshError: null,
         clearError: stableClearError,
+        clearRefreshError: stableClearError,
         create: () => true,
         update: () => true,
         remove: () => true,
