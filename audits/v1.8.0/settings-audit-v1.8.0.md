@@ -5,9 +5,9 @@
 
 **Working tree:** Clean before investigation. This pass adds only this report.
 
-**Stage:** Remediation in progress (`SET-F01`–`SET-F09` fixed and `Q-SET01` settled with migrated-SQLite/host regressions; `SET-F10` remains open for remediation, with physical-device §7/profiling acceptance pending).
+**Stage:** Code-level remediation complete (`SET-F01`–`SET-F10` fixed and `Q-SET01` settled with 96/96 migrated-SQLite/host regressions + `npx tsc --noEmit` passing; physical-device §7 layout/screen-reader, native telemetry/haptics, and 60–120fps profiling acceptance plus `Q-SET02`–`Q-SET04` product decisions remain pending).
 
-**Result:** **NOT READY FOR FEATURE SIGN-OFF.** Ten findings cover workspace isolation, preference persistence/recovery, reset re-entry, render-time reads, modal lifecycle, localization and accessibility/layout. No ledger arithmetic defect was demonstrated. Existing regression suites pass, but do not cover the newly reproduced failures.
+**Result:** **CODE-LEVEL REMEDIATION COMPLETE — PENDING PHYSICAL-DEVICE ACCEPTANCE & PRODUCT DECISIONS (`Q-SET02`–`Q-SET04`).** All ten audited Settings findings (`SET-F01`–`SET-F10`) are fixed and covered by durable migrated-SQLite/host regressions; no ledger arithmetic defect was demonstrated. Physical-device §7 visual/keyboard/TalkBack/VoiceOver acceptance, native Firebase consent verification, and release-build 60–120fps profiling remain required before final feature sign-off.
 
 This documentation-only audit follows [AUDIT_CHECKLIST.md](../AUDIT_CHECKLIST.md) and [AGENTS.md](../../AGENTS.md), Sections 17–21. Production code, permanent tests, migrations, dependencies, release notes, versions and commits are unchanged. Proposed corrections below are recommendations. Layout findings and the native acceptance matrix are included in this report.
 
@@ -263,7 +263,7 @@ Performance: O(1) local presentation state and translation lookup; no per-keystr
 
 Performance: native flex/min-height/scroll primitives should preserve frame budgets. Measure resulting layout/scroll behavior; do not infer 60–120fps from styles.
 
-### SET-F10 — P1 — Telemetry read errors turn stored opt-outs into enabled preferences
+### SET-F10 — P1 [FIXED] — Telemetry read errors turn stored opt-outs into enabled preferences
 
 **Evidence: executed migrated-SQLite/error-injection reproduction, probe J; native collection not exercised.** Telemetry service lines 44–82 → `initializeTelemetrySettings` → infrastructure `syncTelemetryConsent`.
 
@@ -271,6 +271,11 @@ Performance: native flex/min-height/scroll primitives should preserve frame budg
 2. **Cause/path:** Catch branch returns the same enabled defaults as a genuinely absent setting and exposes no read error. The native adapter updates its in-memory consent flags before awaiting platform APIs. Actual native collection/transmission after this failure was not measured.
 3. **Smallest fix:** Distinguish failed reads from successful reads with missing settings. Preserve known consent or temporarily keep collection disabled until a successful reload; retry through the established initialization lifecycle. Settle first-install defaults separately rather than changing them implicitly in a bug fix.
 4. **Regression proof:** With stored opt-outs, inject cold-start/replacement read failure and assert neither usage nor crash/performance collection is enabled. Recover the read, verify the exact stored choices, and cover independent switches plus rapid toggles. Test native consent application on the release artifact.
+5. **Resolution (FIXED — December 2, 2026; native Firebase SDK release-artifact verification remains part of physical-device acceptance):**
+   - Updated [telemetry-privacy.service.ts](../../src/infrastructure/telemetry/telemetry-privacy.service.ts) so pre-initialization in-memory consent flags (`currentUsageAnalytics`, `currentCrashReports`) default fail-closed (`false`) until `initializeTelemetrySettings()` succeeds.
+   - Added structured `readTelemetryPrivacySettings(context?)` in [telemetry-settings.service.ts](../../src/modules/settings/services/telemetry-settings.service.ts) separating successful reads (preserving existing absent-key first-install defaults pending `Q-SET03`) from failed SQLite reads (returning fail-closed `{ usageAnalyticsEnabled: false, crashReportsEnabled: false }` with `ok: false` and leaving the cache unprimed for reload), updated `initializeTelemetrySettings()` to return `boolean` and actively sync fail-closed consent on read error, and hardened `setUsageAnalyticsSetting` / `setCrashReportsSetting` so a failed pre-read never enables an opted-out sibling toggle.
+   - Updated [telemetry-processor.tsx](../../src/modules/settings/components/telemetry-processor.tsx) to suppress `"app_launched"` when `initializeTelemetrySettings()` fails and retry via a cancellable staggered timer + `AppState` `"active"` listener until storage recovers.
+   - Added durable migrated-SQLite regression suite [telemetry-read-failure.test.cjs](../../src/modules/settings/__tests__/telemetry-read-failure.test.cjs) (4/4 passing; 96/96 passing across Settings, Telemetry, Walkthrough, Security, Currencies, Localization, and Replacement Workflows suites; `npx tsc --noEmit` exit 0). Release notes intentionally skipped per user instruction.
 
 Performance: constant-size consent state and one bounded retryable settings read. No network dependency for the preference save or frame-by-frame polling.
 

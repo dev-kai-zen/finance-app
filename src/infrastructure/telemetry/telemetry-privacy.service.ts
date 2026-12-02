@@ -5,8 +5,8 @@ import {
 } from "./firebase-app";
 import type { TelemetryPrivacyPreferences } from "./types";
 
-let currentUsageAnalytics = true;
-let currentCrashReports = true;
+let currentUsageAnalytics = false;
+let currentCrashReports = false;
 
 export function isUsageAnalyticsEnabled(): boolean {
   return currentUsageAnalytics;

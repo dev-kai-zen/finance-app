@@ -16,6 +16,17 @@ import { persistSettingsEntries } from "./persist-settings.service";
 type TelemetrySettingsListener = (prefs: TelemetryPrivacyPreferences) => void;
 const listeners = new Set<TelemetrySettingsListener>();
 
+export interface TelemetrySettingsReadResult {
+  preferences: TelemetryPrivacyPreferences;
+  ok: boolean;
+  error: Error | null;
+}
+
+const FAIL_CLOSED_TELEMETRY_PREFERENCES: TelemetryPrivacyPreferences = {
+  usageAnalyticsEnabled: false,
+  crashReportsEnabled: false,
+};
+
 let cachedPreferencesDb: unknown = null;
 let cachedPreferences: TelemetryPrivacyPreferences | null = null;
 
@@ -45,11 +56,15 @@ function notifyListeners(prefs: TelemetryPrivacyPreferences): void {
   });
 }
 
-export function getTelemetryPrivacySettings(
+export function readTelemetryPrivacySettings(
   context?: DbContext,
-): TelemetryPrivacyPreferences {
+): TelemetrySettingsReadResult {
   if (!context && cachedPreferences !== null && cachedPreferencesDb === db) {
-    return cachedPreferences;
+    return {
+      preferences: cachedPreferences,
+      ok: true,
+      error: null,
+    };
   }
 
   try {
@@ -62,7 +77,7 @@ export function getTelemetryPrivacySettings(
     const crashVal = entries[CRASH_REPORTS_SETTING_KEY];
 
     const preferences: TelemetryPrivacyPreferences = {
-      // Default to true if not explicitly set
+      // Preserve existing first-install defaults when keys are genuinely absent (Q-SET03)
       usageAnalyticsEnabled: usageVal !== undefined ? usageVal === "true" : true,
       crashReportsEnabled: crashVal !== undefined ? crashVal === "true" : true,
     };
@@ -72,19 +87,84 @@ export function getTelemetryPrivacySettings(
       cachedPreferences = preferences;
     }
 
-    return preferences;
-  } catch {
-    // Return default preferences safely if database is not migrated yet or query fails
     return {
-      usageAnalyticsEnabled: true,
-      crashReportsEnabled: true,
+      preferences,
+      ok: true,
+      error: null,
+    };
+  } catch (cause) {
+    // Fail closed on read errors without caching so subsequent retries reload SQLite
+    return {
+      preferences: { ...FAIL_CLOSED_TELEMETRY_PREFERENCES },
+      ok: false,
+      error: cause instanceof Error ? cause : new Error(String(cause)),
     };
   }
 }
 
-export function initializeTelemetrySettings(context?: DbContext): void {
-  const prefs = getTelemetryPrivacySettings(context);
-  void syncTelemetryConsent(prefs);
+export function getTelemetryPrivacySettings(
+  context?: DbContext,
+): TelemetryPrivacyPreferences {
+  return readTelemetryPrivacySettings(context).preferences;
+}
+
+export function initializeTelemetrySettings(context?: DbContext): boolean {
+  const result = readTelemetryPrivacySettings(context);
+  void syncTelemetryConsent(result.preferences);
+  if (result.ok) {
+    notifyListeners(result.preferences);
+  }
+  return result.ok;
+}
+
+function updateSingleTelemetrySetting(
+  field: keyof TelemetryPrivacyPreferences,
+  key: string,
+  enabled: boolean,
+  context?: DbContext,
+  now = new Date(),
+): void {
+  const preRead = readTelemetryPrivacySettings(context);
+
+  persistSettingsEntries(
+    { [key]: enabled ? "true" : "false" },
+    context,
+    now,
+  );
+
+  let updated: TelemetryPrivacyPreferences;
+  let canCache = false;
+
+  if (preRead.ok) {
+    updated = {
+      ...preRead.preferences,
+      [field]: enabled,
+    };
+    canCache = true;
+  } else {
+    const postRead = readTelemetryPrivacySettings(context);
+    if (postRead.ok) {
+      updated = {
+        ...postRead.preferences,
+        [field]: enabled,
+      };
+      canCache = true;
+    } else {
+      updated = {
+        ...FAIL_CLOSED_TELEMETRY_PREFERENCES,
+        [field]: enabled,
+      };
+    }
+  }
+
+  if (!context && canCache) {
+    cachedPreferencesDb = db;
+    cachedPreferences = updated;
+  } else {
+    invalidateTelemetrySettingsCache();
+  }
+  void syncTelemetryConsent(updated);
+  notifyListeners(updated);
 }
 
 export function setUsageAnalyticsSetting(
@@ -92,25 +172,13 @@ export function setUsageAnalyticsSetting(
   context?: DbContext,
   now = new Date(),
 ): void {
-  const current = getTelemetryPrivacySettings(context);
-  const updated: TelemetryPrivacyPreferences = {
-    ...current,
-    usageAnalyticsEnabled: enabled,
-  };
-
-  persistSettingsEntries(
-    { [USAGE_ANALYTICS_SETTING_KEY]: enabled ? "true" : "false" },
+  updateSingleTelemetrySetting(
+    "usageAnalyticsEnabled",
+    USAGE_ANALYTICS_SETTING_KEY,
+    enabled,
     context,
     now,
   );
-  if (!context) {
-    cachedPreferencesDb = db;
-    cachedPreferences = updated;
-  } else {
-    invalidateTelemetrySettingsCache();
-  }
-  void syncTelemetryConsent(updated);
-  notifyListeners(updated);
 }
 
 export function setCrashReportsSetting(
@@ -118,23 +186,11 @@ export function setCrashReportsSetting(
   context?: DbContext,
   now = new Date(),
 ): void {
-  const current = getTelemetryPrivacySettings(context);
-  const updated: TelemetryPrivacyPreferences = {
-    ...current,
-    crashReportsEnabled: enabled,
-  };
-
-  persistSettingsEntries(
-    { [CRASH_REPORTS_SETTING_KEY]: enabled ? "true" : "false" },
+  updateSingleTelemetrySetting(
+    "crashReportsEnabled",
+    CRASH_REPORTS_SETTING_KEY,
+    enabled,
     context,
     now,
   );
-  if (!context) {
-    cachedPreferencesDb = db;
-    cachedPreferences = updated;
-  } else {
-    invalidateTelemetrySettingsCache();
-  }
-  void syncTelemetryConsent(updated);
-  notifyListeners(updated);
 }
