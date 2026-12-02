@@ -35,7 +35,7 @@ export function HelpIconButton({
       accessibilityHint={accessibilityHint}
       accessibilityLabel={accessibilityLabel}
       accessibilityRole="button"
-      hitSlop={8}
+      hitSlop={10}
       onPress={onPress}
       style={({ pressed }) => [
         styles.helpIconButton,
@@ -81,6 +81,7 @@ function createHelpIconStyles() {
   return StyleSheet.create({
     helpIconButton: {
       alignItems: "center",
+      flexShrink: 0,
       justifyContent: "center",
       padding: 4,
     },
@@ -95,10 +96,13 @@ function createTitleStyles(theme: AppTheme) {
     headerTitleContainer: {
       alignItems: "center",
       flexDirection: "row",
+      flexShrink: 1,
       gap: 6,
+      minWidth: 0,
     },
     headerTitleText: {
       color: theme.colors.textPrimary,
+      flexShrink: 1,
       fontSize: theme.typography.fontSize.lg,
       fontWeight: theme.typography.fontWeight.bold,
     },

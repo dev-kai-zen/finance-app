@@ -284,7 +284,7 @@ function SettingRow({
 
   return onPress ? (
     <Pressable
-      accessibilityLabel={`${label}, ${value ?? ""}`}
+      accessibilityLabel={value ? `${label}, ${value}` : label}
       accessibilityRole="button"
       onPress={onPress}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
@@ -329,6 +329,7 @@ function createStyles(theme: AppTheme) {
       alignItems: "center",
       backgroundColor: `${theme.colors.primary}14`,
       borderRadius: theme.borderRadius.round,
+      flexShrink: 0,
       height: 42,
       justifyContent: "center",
       width: 42,

@@ -348,6 +348,7 @@ function CurrencyCatalogModalContent({
                 <Pressable
                   accessibilityLabel={t("currency.usageChipAccessibility")}
                   accessibilityRole="button"
+                  hitSlop={6}
                   onPress={() => openUsageDetails(editor.value.code)}
                   style={({ pressed }) => [
                     styles.usedChipRow,
@@ -501,6 +502,7 @@ function CurrencyCatalogModalContent({
                     <Pressable
                       accessibilityLabel={t("common.retry")}
                       accessibilityRole="button"
+                      hitSlop={8}
                       onPress={handleRetryList}
                       style={({ pressed }) => [
                         styles.retryInlineBtn,
@@ -651,9 +653,10 @@ function createStyles(theme: AppTheme) {
     headerAddBtn: {
       alignItems: "center",
       borderRadius: theme.borderRadius.round,
-      height: 40,
+      flexShrink: 0,
+      height: 44,
       justifyContent: "center",
-      width: 40,
+      width: 44,
     },
     loader: { marginTop: theme.spacing.xl },
     empty: {
@@ -693,6 +696,7 @@ function createStyles(theme: AppTheme) {
       borderRadius: theme.borderRadius.medium,
       borderWidth: 1,
       flexDirection: "row",
+      flexWrap: "wrap",
       gap: theme.spacing.sm,
       justifyContent: "space-between",
       paddingHorizontal: theme.spacing.md,
@@ -702,8 +706,12 @@ function createStyles(theme: AppTheme) {
       color: theme.colors.danger,
       flex: 1,
       fontSize: theme.typography.fontSize.xs,
+      minWidth: 0,
     },
     retryInlineBtn: {
+      flexShrink: 0,
+      justifyContent: "center",
+      minHeight: 44,
       paddingHorizontal: theme.spacing.sm,
       paddingVertical: theme.spacing.xs,
     },
@@ -735,15 +743,19 @@ function createStyles(theme: AppTheme) {
       alignItems: "center",
       backgroundColor: theme.colors.surfaceMuted,
       borderRadius: theme.borderRadius.medium,
-      height: 44,
+      flexShrink: 1,
       justifyContent: "center",
+      maxWidth: "36%",
+      minHeight: 44,
       minWidth: 44,
       paddingHorizontal: theme.spacing.sm,
+      paddingVertical: theme.spacing.xs,
     },
     symbolText: {
       color: theme.colors.textPrimary,
       fontSize: theme.typography.fontSize.base,
       fontWeight: theme.typography.fontWeight.semibold,
+      textAlign: "center",
     },
     copy: { flex: 1, gap: 2, minWidth: 0 },
     codeName: {
@@ -761,6 +773,8 @@ function createStyles(theme: AppTheme) {
       flexDirection: "row",
       flexWrap: "wrap",
       gap: theme.spacing.sm,
+      minHeight: 44,
+      paddingVertical: theme.spacing.xs,
     },
     usedChip: {
       backgroundColor: `${theme.colors.danger}10`,
@@ -778,6 +792,7 @@ function createStyles(theme: AppTheme) {
     },
     usedChipHint: {
       color: theme.colors.textSecondary,
+      flexShrink: 1,
       fontSize: theme.typography.fontSize.sm,
       fontWeight: theme.typography.fontWeight.medium,
     },

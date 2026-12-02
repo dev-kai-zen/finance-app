@@ -149,6 +149,7 @@ function CurrencyPickerModalContent({
               accessibilityRole="button"
               hitSlop={12}
               onPress={handleClose}
+              style={styles.closeBtn}
             >
               <X color={theme.colors.textSecondary} size={22} />
             </Pressable>
@@ -191,6 +192,7 @@ function CurrencyPickerModalContent({
                   <Pressable
                     accessibilityLabel={t("common.retry")}
                     accessibilityRole="button"
+                    hitSlop={8}
                     onPress={refresh}
                     style={({ pressed }) => [
                       styles.retryInlineBtn,
@@ -254,8 +256,14 @@ const CurrencyRow = memo(function CurrencyRow({
   const styles = useThemeStyles(createStyles);
   const handlePress = useCallback(() => onSelect(currency.code), [onSelect, currency.code]);
 
+  const trimmedSymbol = currency.symbol.trim();
+  const rowAccessibilityLabel = selected
+    ? `${currency.code}, ${currency.name}, ${trimmedSymbol}, ${selectedLabel}`
+    : `${currency.code}, ${currency.name}, ${trimmedSymbol}`;
+
   return (
     <Pressable
+      accessibilityLabel={rowAccessibilityLabel}
       accessibilityRole="button"
       accessibilityState={{ selected, disabled }}
       disabled={disabled}
@@ -267,13 +275,15 @@ const CurrencyRow = memo(function CurrencyRow({
       ]}
     >
       <View style={styles.symbolBadge}>
-        <Text style={styles.symbolText}>{currency.symbol.trim()}</Text>
+        <Text style={styles.symbolText}>{trimmedSymbol}</Text>
       </View>
       <View style={styles.copy}>
-        <Text style={styles.code}>{currency.code}</Text>
-        <Text style={styles.name} numberOfLines={1}>{currency.name}</Text>
+        <View style={styles.codeRow}>
+          <Text style={styles.code}>{currency.code}</Text>
+          {selected ? <Text style={styles.check}>{selectedLabel}</Text> : null}
+        </View>
+        <Text style={styles.name}>{currency.name}</Text>
       </View>
-      {selected ? <Text style={styles.check}>{selectedLabel}</Text> : null}
     </Pressable>
   );
 });
@@ -303,12 +313,22 @@ function createStyles(theme: AppTheme) {
     header: {
       alignItems: "center",
       flexDirection: "row",
+      gap: theme.spacing.sm,
       justifyContent: "space-between",
     },
     title: {
       color: theme.colors.textPrimary,
+      flex: 1,
       fontSize: theme.typography.fontSize.lg,
       fontWeight: theme.typography.fontWeight.semibold,
+      minWidth: 0,
+    },
+    closeBtn: {
+      alignItems: "center",
+      flexShrink: 0,
+      justifyContent: "center",
+      minHeight: 44,
+      minWidth: 44,
     },
     subtitle: {
       color: theme.colors.textSecondary,
@@ -337,16 +357,28 @@ function createStyles(theme: AppTheme) {
       alignItems: "center",
       backgroundColor: theme.colors.surfaceMuted,
       borderRadius: theme.borderRadius.medium,
-      height: 40,
+      flexShrink: 1,
       justifyContent: "center",
+      maxWidth: "36%",
+      minHeight: 40,
       minWidth: 40,
+      paddingHorizontal: theme.spacing.sm,
+      paddingVertical: theme.spacing.xs,
     },
     symbolText: {
       color: theme.colors.textPrimary,
       fontSize: theme.typography.fontSize.base,
       fontWeight: theme.typography.fontWeight.semibold,
+      textAlign: "center",
     },
-    copy: { flex: 1, minWidth: 0 },
+    copy: { flex: 1, gap: 2, minWidth: 0 },
+    codeRow: {
+      alignItems: "center",
+      columnGap: theme.spacing.sm,
+      flexDirection: "row",
+      flexWrap: "wrap",
+      rowGap: 2,
+    },
     code: {
       color: theme.colors.textPrimary,
       fontSize: theme.typography.fontSize.base,
@@ -358,6 +390,7 @@ function createStyles(theme: AppTheme) {
     },
     check: {
       color: theme.colors.primary,
+      flexShrink: 1,
       fontSize: theme.typography.fontSize.xs,
       fontWeight: theme.typography.fontWeight.semibold,
     },
@@ -397,6 +430,7 @@ function createStyles(theme: AppTheme) {
       borderRadius: theme.borderRadius.medium,
       borderWidth: 1,
       flexDirection: "row",
+      flexWrap: "wrap",
       gap: theme.spacing.sm,
       justifyContent: "space-between",
       paddingHorizontal: theme.spacing.md,
@@ -406,8 +440,12 @@ function createStyles(theme: AppTheme) {
       color: theme.colors.danger,
       flex: 1,
       fontSize: theme.typography.fontSize.xs,
+      minWidth: 0,
     },
     retryInlineBtn: {
+      flexShrink: 0,
+      justifyContent: "center",
+      minHeight: 44,
       paddingHorizontal: theme.spacing.sm,
       paddingVertical: theme.spacing.xs,
     },

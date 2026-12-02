@@ -891,3 +891,262 @@ test("CUR-F08: CurrencyPickerModal, CurrencyOptionSheet help accessibility, and 
     sheetHarness.unmount();
   }
 });
+
+test("CUR-F09: touch targets >= 44dp, flexible badge/header/action containment, and no disabled font scaling", () => {
+  const theme = {
+    colors: {
+      background: "#fff",
+      border: "#ddd",
+      danger: "#d00",
+      onPrimary: "#fff",
+      overlay: "rgba(0,0,0,0.4)",
+      primary: "#0066cc",
+      surface: "#fff",
+      surfaceMuted: "#f5f5f5",
+      textMuted: "#777",
+      textPrimary: "#111",
+      textSecondary: "#555",
+    },
+    spacing: { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 24 },
+    borderRadius: { medium: 12, large: 16, round: 999 },
+    typography: {
+      fontSize: { xs: 12, sm: 14, base: 16, md: 16, lg: 18 },
+      fontWeight: { medium: "500", semibold: "600", bold: "700" },
+      lineHeight: { sm: 20 },
+    },
+    shadows: { card: {}, modal: {} },
+  };
+  const useThemeStyles = (creator) => creator(theme);
+  const useAppTheme = () => theme;
+  const native = Object.fromEntries(
+    ["FlatList", "KeyboardAvoidingView", "Modal", "Pressable", "ScrollView", "Text", "TextInput", "View"].map((k) => [k, k]),
+  );
+  native.Keyboard = { dismiss: () => {} };
+  native.StyleSheet = { create: (v) => v, hairlineWidth: 1, absoluteFill: {} };
+  native.useWindowDimensions = () => ({ width: 320, height: 568 });
+  const t = (key) => key;
+
+  const assertNoDisabledFontScaling = (tree, label) => {
+    const disabled = findAll(tree, (n) => n.props?.allowFontScaling === false);
+    assert.equal(disabled.length, 0, `${label} must never disable allowFontScaling`);
+  };
+
+  // 1. CurrencyCatalogModal styles & targets
+  const catalogFixture = {
+    code: "XTS12345",
+    name: "A".repeat(80),
+    symbol: "ABCDEFGHIJKL",
+    minorUnitExponent: 2,
+    isCustom: true,
+    isActive: true,
+    isUsed: true,
+    isLocked: true,
+    sortOrder: 999,
+  };
+  let capturedCatalogStyles = null;
+  const catalogHarness = harness("../components/currency-catalog-modal.tsx", {
+    "react-native": native,
+    "lucide-react-native": { ChevronRight: "ChevronRight", Plus: "Plus" },
+    "@/components": {
+      ConfirmModal: "ConfirmModal",
+      FullScreenFormModal: "FullScreenFormModal",
+      InfoModal: "InfoModal",
+      NotificationModal: "NotificationModal",
+      ScreenTitleWithHelp: "ScreenTitleWithHelp",
+    },
+    "@/components/page-container": { PageLoadingState: "PageLoadingState" },
+    "@/modules/accounts": { AccountSearchBox: "AccountSearchBox" },
+    "@/hooks/use-app-theme": {
+      useAppTheme,
+      useThemeStyles: (creator) => {
+        capturedCatalogStyles = creator(theme);
+        return capturedCatalogStyles;
+      },
+    },
+    "@/infrastructure/database/database-replacement": { subscribeToDatabaseReplacement: () => () => {} },
+    "@/infrastructure/localization": { useLocalization: () => ({ t }) },
+    "../hooks/use-currencies": {
+      useCurrencies: () => ({
+        currencies: [catalogFixture],
+        loading: false,
+        error: "refresh failed",
+        refresh: () => {},
+      }),
+    },
+    "../hooks/use-currency-mutations": {
+      useCurrencyMutations: () => ({
+        create: () => true,
+        update: () => true,
+        remove: () => true,
+        pending: false,
+        error: null,
+        errorPayload: null,
+        refreshError: null,
+        clearError: () => {},
+        clearRefreshError: () => {},
+      }),
+    },
+    "../hooks/use-currency-usage": {
+      useCurrencyUsage: () => ({ reasons: null, loading: false, error: null }),
+    },
+    "../services/currency-catalog.service": {
+      isCurrencyCodeInUse: () => false,
+      isKnownCurrencyCode: () => false,
+    },
+    "../utils/currency-errors": { formatCurrencyError: () => "" },
+    "../utils/format-currency-usage-message": { formatCurrencyUsageMessage: () => "" },
+  });
+
+  const catalogTree = catalogHarness.render((exports) => {
+    const outer = exports.CurrencyCatalogModal({ visible: true, onClose: () => {} });
+    return outer.type(outer.props);
+  });
+  assertNoDisabledFontScaling(catalogTree, "CurrencyCatalogModal");
+  assert.ok(capturedCatalogStyles.headerAddBtn.width >= 44, "headerAddBtn width must be >= 44");
+  assert.ok(capturedCatalogStyles.headerAddBtn.height >= 44, "headerAddBtn height must be >= 44");
+  assert.equal(capturedCatalogStyles.symbolBadge.height, undefined, "catalog symbolBadge must not use fixed height");
+  assert.ok(capturedCatalogStyles.symbolBadge.minHeight >= 44, "catalog symbolBadge must use minHeight >= 44");
+  assert.ok(capturedCatalogStyles.symbolBadge.maxWidth, "catalog symbolBadge must cap maxWidth");
+  assert.equal(capturedCatalogStyles.symbolBadge.flexShrink, 1);
+  assert.ok(capturedCatalogStyles.usedChipRow.minHeight >= 44, "usedChipRow must have >= 44 minHeight");
+  assert.ok(capturedCatalogStyles.retryInlineBtn.minHeight >= 44, "catalog retryInlineBtn must have >= 44 minHeight");
+  assert.equal(capturedCatalogStyles.errorBanner.flexWrap, "wrap");
+  catalogHarness.unmount();
+
+  // 2. CurrencyPickerModal styles, header shrink, 12-char symbol & full wrapping name
+  let capturedPickerStyles = null;
+  const pickerHarness = harness("../components/currency-picker-modal.tsx", {
+    "react-native": native,
+    "react-native-keyboard-controller": { KeyboardAvoidingView: "KeyboardAvoidingView" },
+    "react-native-safe-area-context": { useSafeAreaInsets: () => ({ bottom: 0 }) },
+    "lucide-react-native": { X: "X" },
+    "@/hooks/use-app-theme": {
+      useAppTheme,
+      useThemeStyles: (creator) => {
+        capturedPickerStyles = creator(theme);
+        return capturedPickerStyles;
+      },
+    },
+    "@/infrastructure/database/database-replacement": {
+      getDatabaseReplacementGeneration: () => 0,
+      subscribeToDatabaseReplacement: () => () => {},
+    },
+    "@/infrastructure/localization": { useLocalization: () => ({ t }) },
+    "@/modules/accounts": { AccountSearchBox: "AccountSearchBox" },
+    "@/components/page-container": { PageLoadingState: "PageLoadingState" },
+    "@/utils/schedule-after-paint": { scheduleAfterPaint: (fn) => { fn(); return () => {}; } },
+    "../hooks/use-currency-options": {
+      useCurrencyOptions: () => ({
+        currencies: [catalogFixture],
+        loading: false,
+        error: null,
+        refresh: () => {},
+      }),
+    },
+  });
+
+  const pickerTree = pickerHarness.render((exports) => {
+    const outer = exports.CurrencyPickerModal({
+      visible: true,
+      selectedCode: "XTS12345",
+      title: "Seleccionar moneda de transaccion muy larga",
+      onClose: () => {},
+      onSelect: () => {},
+    });
+    return outer.type(outer.props);
+  });
+  assertNoDisabledFontScaling(pickerTree, "CurrencyPickerModal");
+  assert.equal(capturedPickerStyles.title.flex, 1);
+  assert.equal(capturedPickerStyles.title.minWidth, 0);
+  assert.ok(capturedPickerStyles.header.gap > 0);
+  assert.ok(capturedPickerStyles.closeBtn.minHeight >= 44 && capturedPickerStyles.closeBtn.minWidth >= 44);
+  assert.equal(capturedPickerStyles.symbolBadge.height, undefined, "picker symbolBadge must not use fixed height");
+  assert.ok(capturedPickerStyles.symbolBadge.minHeight >= 40);
+  assert.ok(capturedPickerStyles.symbolBadge.paddingHorizontal > 0);
+  assert.ok(capturedPickerStyles.symbolBadge.maxWidth);
+  assert.equal(capturedPickerStyles.codeRow.flexWrap, "wrap");
+
+  const pickerList = findAll(pickerTree, (n) => n.type === "FlatList")[0];
+  const rowEl = pickerList.props.renderItem({ item: catalogFixture });
+  const rowTree = rowEl.type(rowEl.props);
+  assertNoDisabledFontScaling(rowTree, "CurrencyPickerModal row");
+  const nameText = findAll(rowTree, (n) => n.type === "Text" && n.props?.children === catalogFixture.name)[0];
+  assert.ok(nameText, "Picker row must render full currency name");
+  assert.equal(nameText.props.numberOfLines, undefined, "Picker row name must wrap instead of truncating to 1 line");
+  assert.ok(
+    rowTree.props.accessibilityLabel.includes(catalogFixture.name) &&
+      rowTree.props.accessibilityLabel.includes(catalogFixture.symbol),
+    "Picker row accessibilityLabel must expose full name and symbol",
+  );
+  pickerHarness.unmount();
+
+  // 3. CurrencyOptionSheet title shrink, list flexShrink, and wrapping footer actions
+  let capturedSheetStyles = null;
+  const sheetHarness = harness("../components/currency-option-sheet.tsx", {
+    "react-native": native,
+    "lucide-react-native": { Search: "SearchIcon", X: "X" },
+    "react-native-safe-area-context": { useSafeAreaInsets: () => ({ bottom: 0 }) },
+    "@/components": { HelpIconButton: "HelpIconButton", InfoModal: "InfoModal" },
+    "@/constants/layout": { isTabletOrDesktop: () => false },
+    "@/hooks/use-app-theme": {
+      useAppTheme,
+      useThemeStyles: (creator) => {
+        capturedSheetStyles = creator(theme);
+        return capturedSheetStyles;
+      },
+    },
+    "@/infrastructure/localization": { useLocalization: () => ({ t }) },
+  });
+  const sheetTree = sheetHarness.render((exports) =>
+    exports.CurrencyOptionSheet({
+      title: "Formato decimal y de miles con titulo largo",
+      options: [{ label: "Automatico (segun la configuracion regional del dispositivo)", value: "automatic" }],
+      selectedValue: "automatic",
+      visible: true,
+      searchable: true,
+      cancelLabel: "Cancelar",
+      confirmLabel: "Aceptar",
+      helpMessage: "Help body",
+      onChange: () => {},
+      onClose: () => {},
+      onConfirm: () => {},
+    }),
+  );
+  assertNoDisabledFontScaling(sheetTree, "CurrencyOptionSheet");
+  assert.equal(capturedSheetStyles.modalTitle.flexShrink, 1);
+  assert.equal(capturedSheetStyles.modalTitleCopy.minWidth, 0);
+  assert.equal(capturedSheetStyles.modalTitleRow.minWidth, 0);
+  assert.equal(capturedSheetStyles.modalClose.flexShrink, 0);
+  assert.equal(capturedSheetStyles.optionsList.flexShrink, 1, "optionsList must shrink when keyboard opens");
+  assert.equal(capturedSheetStyles.actions.flexWrap, "wrap", "footer actions must wrap cleanly at narrow width / 200% text");
+  assert.ok(capturedSheetStyles.action.minHeight >= 44);
+  assert.ok(capturedSheetStyles.action.paddingVertical > 0);
+  sheetHarness.unmount();
+
+  // 4. HelpIconButton & ScreenTitleWithHelp touch target >= 44 and header shrink
+  let capturedTitleStyles = null;
+  const titleHarness = harness("../../../components/screen-title-with-help.tsx", {
+    "react-native": native,
+    "lucide-react-native": { CircleHelp: "CircleHelp" },
+    "@/hooks/use-app-theme": {
+      useAppTheme,
+      useThemeStyles: (creator) => {
+        const created = creator(theme);
+        if (created.headerTitleContainer) capturedTitleStyles = created;
+        return created;
+      },
+    },
+  });
+  const helpTree = titleHarness.render((exports) =>
+    exports.HelpIconButton({ accessibilityLabel: "Help", onPress: () => {} }),
+  );
+  const helpPressable = findAll(helpTree, (n) => n.type === "Pressable")[0];
+  assert.ok(18 + 8 + 2 * helpPressable.props.hitSlop >= 44, "HelpIconButton effective touch target must be >= 44");
+  titleHarness.render((exports) =>
+    exports.ScreenTitleWithHelp({ accessibilityLabel: "Help", onPressHelp: () => {}, title: "Currencies" }),
+  );
+  assert.equal(capturedTitleStyles.headerTitleContainer.flexShrink, 1);
+  assert.equal(capturedTitleStyles.headerTitleContainer.minWidth, 0);
+  assert.equal(capturedTitleStyles.headerTitleText.flexShrink, 1);
+  titleHarness.unmount();
+});

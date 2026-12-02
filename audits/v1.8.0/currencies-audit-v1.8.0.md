@@ -6,9 +6,9 @@
 
 **Working tree:** Clean before investigation. This audit adds only this report.
 
-**Stage:** Remediation in progress (`CUR-F01`–`CUR-F08` fixed and `Q-CUR01`/`Q-CUR05` settled on host SQLite/harness; `CUR-F09`–`CUR-F10`, `CUR-V01`, `Q-CUR02`–`Q-CUR04`, and native acceptance remain open).
+**Stage:** Remediation in progress (`CUR-F01`–`CUR-F09` fixed at code level and `Q-CUR01`/`Q-CUR05` settled on host SQLite/harness; `CUR-F10`, `CUR-V01`, `Q-CUR02`–`Q-CUR04`, and native §7 acceptance remain open).
 
-**Result:** **NOT READY FOR FEATURE SIGN-OFF.** `CUR-F01`–`CUR-F08` (denomination protection, closed-catalog/Setup query bounds & `FlatList`, permanent built-ins, custom symbol display, error/retry recovery & commit-vs-refresh separation, pure render validation + deferred usage + public module boundaries, catalog-change invalidation + replacement-safe picker selection, and tri-locale localization of pickers, option-sheet help labels, and coded service errors) are now fixed at the code level. `CUR-F09`–`CUR-F10`, `Q-CUR02`–`Q-CUR04`, `CUR-V01`, and native acceptance gaps remain open below.
+**Result:** **NOT READY FOR FEATURE SIGN-OFF.** `CUR-F01`–`CUR-F09` (denomination protection, closed-catalog/Setup query bounds & `FlatList`, permanent built-ins, custom symbol display, error/retry recovery & commit-vs-refresh separation, pure render validation + deferred usage + public module boundaries, catalog-change invalidation + replacement-safe picker selection, tri-locale localization of pickers/help/coded errors, and touch-target + flex/min-height/wrap layout hardening) are now fixed at the code level. `CUR-F10`, `Q-CUR02`–`Q-CUR04`, `CUR-V01`, and native §7 acceptance gaps remain open below.
 
 This documentation-only audit follows [AUDIT_CHECKLIST.md](../AUDIT_CHECKLIST.md) and [AGENTS.md](../../AGENTS.md), Sections 17–21. No production code, permanent tests, migrations, dependencies, release notes or application versions changed. No commit was created. Each proposed production correction includes the four required pre-change answers; none is represented as implemented.
 
@@ -122,7 +122,7 @@ adb devices -l
 
 ## 5. Prioritized findings and four-question gates
 
-P1 = financial meaning/data safety; P2 = performance, recovery or materially incomplete behavior; P3 = interaction/engineering follow-up. **`CUR-F01`–`CUR-F08` are fixed; `CUR-F09`–`CUR-F10` remain open.** Source risks are not native-reproduced failures.
+P1 = financial meaning/data safety; P2 = performance, recovery or materially incomplete behavior; P3 = interaction/engineering follow-up. **`CUR-F01`–`CUR-F09` are fixed at the code level; `CUR-F10` and §7 native acceptance remain open.** Source risks are not native-reproduced failures.
 
 | ID | Priority / evidence | Finding |
 | --- | --- | --- |
@@ -134,7 +134,7 @@ P1 = financial meaning/data safety; P2 = performance, recovery or materially inc
 | CUR-F06 | **P2 [FIXED] — source-confirmed** | Render-time SQL bypasses code debounce and UI boundaries. |
 | CUR-F07 | **P2 [FIXED] — source-confirmed** | Independent catalog snapshots do not invalidate after ordinary catalog writes. |
 | CUR-F08 | **P2 [FIXED] — source-confirmed** | Shared picker, validation errors and help accessibility retain English copy. |
-| CUR-F09 | **P2/P3 — layout source risk; target size source-confirmed** | Long symbols/header text and large text lack native acceptance; Add target is 40×40. |
+| CUR-F09 | **P2/P3 [FIXED — code level; §7 native verification pending]** | Long symbols/header text and large text lack native acceptance; Add target is 40×40. |
 | CUR-F10 | **P3 — source-confirmed engineering risk** | Global formatting provider combines state/dispatch and mutates global formatting during render. |
 
 ### CUR-F01 — P1 [FIXED] — incomplete denomination protection
@@ -234,12 +234,17 @@ P1 = financial meaning/data safety; P2 = performance, recovery or materially inc
    - Localized [currency-picker-modal.tsx](../../src/modules/currencies/components/currency-picker-modal.tsx) via `useLocalization()` (default title, both close backdrop & X button accessibility labels, search placeholder & clear label, loading message, selected badge, empty state, and error/retry copy), localized consumer picker titles/subtitles in [transaction-currency-picker-modal.tsx](../../src/modules/transactions/components/transaction-currency-picker-modal.tsx) and [account-form-modal.tsx](../../src/modules/accounts/components/account-form-modal.tsx), and localized [currency-option-sheet.tsx](../../src/modules/currencies/components/currency-option-sheet.tsx) help accessibility (`currency.optionHelpAccessibility`) and fallback labels while preserving device-region-based automatic number formatting.
    - Added matching tri-locale strings across `en.ts`, `fil.ts`, and `es.ts`, and added durable tri-locale regressions in [currency-error-recovery.test.cjs](../../src/modules/currencies/__tests__/currency-error-recovery.test.cjs) (64/64 passing across currency, utility, localization, and seed-defaults suites; `npx tsc --noEmit` exit 0) covering actual rejected service calls, interpolation, picker states, close/clear labels, and option-sheet help accessibility across English, Filipino, and Spanish. Native language-quality and layout acceptance remain part of physical-device verification. Release notes intentionally skipped per user instruction.
 
-### CUR-F09 — unified layout and touch-target finding
+### CUR-F09 — P2/P3 [FIXED — code level; §7 native verification pending] — unified layout and touch-target finding
 
 1. **Actual problem:** Source risk: valid 12-character custom symbols compete with names, selected markers and controls; fixed 40/44px symbol badge heights may clip large text. Sheet/picker title rows lack explicit shrinking/reflow for long titles. Source-confirmed target gap: manager Add is 40×40 without hit slop. No overlap or clipping is claimed as device-reproduced.
 2. **Cause/path:** Catalog `headerAddBtn` at [line 485](../../src/modules/currencies/components/currency-catalog-modal.tsx#L485); catalog/picker `symbolBadge`; picker header title and selected suffix; option-sheet `modalTitleRow`/`modalTitle` and horizontal action row. Existing `copy.flex: 1/minWidth: 0` and single-line picker name are useful but do not prove sibling containment.
 3. **Smallest reasonable fix:** First reproduce the matrix in §7. Make only demonstrated native flex/min-height/wrap adjustments; provide at least 44×44 effective Add target. Ensure full essential values/actions remain readable. Do not solve collisions by disabling system scaling, clipping content or adding per-keystroke measurement loops.
 4. **Regression proof:** Same device/data/language/settings before and after; whole-surface screenshots, keyboard open/closed, screen-reader navigation and large amounts in consumers. Automated style checks can support, not replace, native evidence.
+5. **Resolution (FIXED at code level — December 2, 2026; §7 native physical-device verification still required):**
+   - Increased touch targets to ≥ 44×44 effective area: [currency-catalog-modal.tsx](../../src/modules/currencies/components/currency-catalog-modal.tsx) (`headerAddBtn` 44×44 with `flexShrink: 0`, `usedChipRow` `minHeight: 44` + `hitSlop={6}`, `retryInlineBtn` `minHeight: 44` + `hitSlop={8}`), [currency-picker-modal.tsx](../../src/modules/currencies/components/currency-picker-modal.tsx) (`closeBtn` `minHeight: 44` / `minWidth: 44` + `hitSlop={12}`, `retryInlineBtn` `minHeight: 44` + `hitSlop={8}`), and [screen-title-with-help.tsx](../../src/components/screen-title-with-help.tsx) (`HelpIconButton` `hitSlop={10}` for 46×46 effective target, plus `flexShrink: 1`/`minWidth: 0` on title container/text).
+   - Replaced fixed `height: 44` / `height: 40` on `symbolBadge` in [currency-catalog-modal.tsx](../../src/modules/currencies/components/currency-catalog-modal.tsx) and [currency-picker-modal.tsx](../../src/modules/currencies/components/currency-picker-modal.tsx) with `minHeight`, `maxWidth: "36%"`, `flexShrink: 1`, `paddingHorizontal`, `paddingVertical`, and centered text so valid 12-character symbols grow/wrap cleanly at 130%–200% system text without clipping or crushing siblings.
+   - Added explicit header shrink/wrap and row reflow containment: [currency-picker-modal.tsx](../../src/modules/currencies/components/currency-picker-modal.tsx) (`header` gap, `title` `flex: 1`/`minWidth: 0`, wrapping `codeRow` for code + selected badge, removed single-line `numberOfLines={1}` on `name`, added full `accessibilityLabel`, wrapping `errorBanner`); [currency-option-sheet.tsx](../../src/modules/currencies/components/currency-option-sheet.tsx) (`modalTitle` `flexShrink: 1`, `modalTitleCopy`/`modalTitleRow`/`optionLabel`/`searchInput` `minWidth: 0`, `optionsList` `flexShrink: 1` for keyboard compression, `actions` `flexWrap: "wrap"` + `flexShrink: 0`, `action` `paddingVertical` + `flexShrink: 1`); [currency-setup-screen.tsx](../../src/modules/currencies/screens/currency-setup-screen.tsx) (`icon` `flexShrink: 0` and clean `accessibilityLabel` when `value` is absent). Preserved `allowFontScaling` everywhere and added zero `onLayout` measurement loops.
+   - Added style/accessibility regression checks in [currency-error-recovery.test.cjs](../../src/modules/currencies/__tests__/currency-error-recovery.test.cjs) (65/65 passing across currency, utility, localization, and seed-defaults suites; `npx tsc --noEmit` exit 0). Whole-surface physical-device screenshots across the §7 width/text-scale/locale/keyboard matrix remain required for native acceptance. Release notes intentionally skipped per user instruction.
 
 ### CUR-F10 — provider render and subscription scope
 
