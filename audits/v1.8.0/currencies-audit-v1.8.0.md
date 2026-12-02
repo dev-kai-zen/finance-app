@@ -6,9 +6,9 @@
 
 **Working tree:** Clean before investigation. This audit adds only this report.
 
-**Stage:** Remediation in progress (`CUR-F01`–`CUR-F06` fixed and `Q-CUR01`/`Q-CUR05` settled on host SQLite/harness; `CUR-F07`–`CUR-F10`, `CUR-V01`, `Q-CUR02`–`Q-CUR04`, and native acceptance remain open).
+**Stage:** Remediation in progress (`CUR-F01`–`CUR-F07` fixed and `Q-CUR01`/`Q-CUR05` settled on host SQLite/harness; `CUR-F08`–`CUR-F10`, `CUR-V01`, `Q-CUR02`–`Q-CUR04`, and native acceptance remain open).
 
-**Result:** **NOT READY FOR FEATURE SIGN-OFF.** `CUR-F01`–`CUR-F06` (denomination protection, closed-catalog/Setup query bounds & `FlatList`, permanent built-ins, custom symbol display, error/retry recovery & commit-vs-refresh separation, and pure render validation + deferred usage + public module boundaries) are now fixed at the code level. `CUR-F07`–`CUR-F10`, `Q-CUR02`–`Q-CUR04`, `CUR-V01`, and native acceptance gaps remain open below.
+**Result:** **NOT READY FOR FEATURE SIGN-OFF.** `CUR-F01`–`CUR-F07` (denomination protection, closed-catalog/Setup query bounds & `FlatList`, permanent built-ins, custom symbol display, error/retry recovery & commit-vs-refresh separation, pure render validation + deferred usage + public module boundaries, and catalog-change invalidation + replacement-safe picker selection) are now fixed at the code level. `CUR-F08`–`CUR-F10`, `Q-CUR02`–`Q-CUR04`, `CUR-V01`, and native acceptance gaps remain open below.
 
 This documentation-only audit follows [AUDIT_CHECKLIST.md](../AUDIT_CHECKLIST.md) and [AGENTS.md](../../AGENTS.md), Sections 17–21. No production code, permanent tests, migrations, dependencies, release notes or application versions changed. No commit was created. Each proposed production correction includes the four required pre-change answers; none is represented as implemented.
 
@@ -122,7 +122,7 @@ adb devices -l
 
 ## 5. Prioritized findings and four-question gates
 
-P1 = financial meaning/data safety; P2 = performance, recovery or materially incomplete behavior; P3 = interaction/engineering follow-up. **`CUR-F01`–`CUR-F06` are fixed; `CUR-F07`–`CUR-F10` remain open.** Source risks are not native-reproduced failures.
+P1 = financial meaning/data safety; P2 = performance, recovery or materially incomplete behavior; P3 = interaction/engineering follow-up. **`CUR-F01`–`CUR-F07` are fixed; `CUR-F08`–`CUR-F10` remain open.** Source risks are not native-reproduced failures.
 
 | ID | Priority / evidence | Finding |
 | --- | --- | --- |
@@ -132,7 +132,7 @@ P1 = financial meaning/data safety; P2 = performance, recovery or materially inc
 | CUR-F04 | **P2 [FIXED] — executed services/formatter** | Custom symbols are stored but not used for money formatting. |
 | CUR-F05 | **P2 [FIXED] — executed callback + source paths** | Read/refresh failures lack truthful recovery and can misreport committed writes. |
 | CUR-F06 | **P2 [FIXED] — source-confirmed** | Render-time SQL bypasses code debounce and UI boundaries. |
-| CUR-F07 | **P2 — source-confirmed** | Independent catalog snapshots do not invalidate after ordinary catalog writes. |
+| CUR-F07 | **P2 [FIXED] — source-confirmed** | Independent catalog snapshots do not invalidate after ordinary catalog writes. |
 | CUR-F08 | **P2 — source-confirmed** | Shared picker, validation errors and help accessibility retain English copy. |
 | CUR-F09 | **P2/P3 — layout source risk; target size source-confirmed** | Long symbols/header text and large text lack native acceptance; Add target is 40×40. |
 | CUR-F10 | **P3 — source-confirmed engineering risk** | Global formatting provider combines state/dispatch and mutates global formatting during render. |
@@ -211,12 +211,17 @@ P1 = financial meaning/data safety; P2 = performance, recovery or materially inc
    - Eliminated all remaining cross-module deep imports into `@/modules/currencies/` by updating [transaction-currency-picker-modal.tsx](../../src/modules/transactions/components/transaction-currency-picker-modal.tsx) and [workspace.service.ts](../../src/modules/onboarding/services/workspace.service.ts) to import from public `@/modules/currencies` (complementing the public `@/modules/accounts` and owning-domain usage service fixes from `CUR-F01`/`CUR-F02`).
    - Added durable regressions in [currency-catalog-lifecycle.test.cjs](../../src/modules/currencies/__tests__/currency-catalog-lifecycle.test.cjs) (62/62 passing across currency, utility, localization, and seed-defaults suites; `npx tsc --noEmit` exit 0; zero deep `@/modules/currencies/` imports found across `src/`) verifying zero render-time SQL while typing `XTS12345`, replacement cancellation, authoritative duplicate save rejection, and deferred/cancellable/error-safe `useCurrencyUsage`. Release notes intentionally skipped per user instruction.
 
-### CUR-F07 — snapshots stay stale after catalog writes
+### CUR-F07 — P2 [FIXED] — snapshots stay stale after catalog writes
 
 1. **Actual problem:** Manager refresh updates its own list, but the Setup count and any separately mounted selector snapshot are not invalidated by ordinary create/update/delete. This is source-confirmed; no native stale-screen capture was taken.
 2. **Cause/path:** [useCurrencies](../../src/modules/currencies/hooks/use-currencies.ts) and [useCurrencyOptions](../../src/modules/currencies/hooks/use-currency-options.ts) subscribe only to database replacement. Mutation success refreshes one hook instance. Updating the active exponent map is not a React catalog-change notification.
 3. **Smallest reasonable fix:** Publish one catalog-change signal after successful writes and refresh active lightweight consumers, or pass the parent a targeted refresh where sufficient. Coalesce/cancel deferred reads and avoid a full database-replacement broadcast or new root context for catalog edits.
 4. **Regression proof:** Mount independent count/manager/picker consumers; create, edit, delete and restore; assert one invalidation per successful mutation, no notification after rollback, no hidden management reads, and no stale selection overwriting a replaced workspace.
+5. **Resolution (FIXED — December 2, 2026):**
+   - Added lightweight module-scoped `subscribeToCurrencyCatalogChanges` / `notifyCurrencyCatalogChanged` in [currency-catalog.service.ts](../../src/modules/currencies/services/currency-catalog.service.ts) (exported via `@/modules/currencies`, without adding a root Context or broadcasting database replacement) and emitted one notification strictly after committed writes + `refreshActiveCurrencyCatalog` in [create-currency.service.ts](../../src/modules/currencies/services/create-currency.service.ts) (now wrapped in `context.transaction`), [update-currency.service.ts](../../src/modules/currencies/services/update-currency.service.ts), and [delete-currency.service.ts](../../src/modules/currencies/services/delete-currency.service.ts).
+   - Subscribed active consumers with coalesced/cancellable `runDeferredSyncQuery` refreshes: [use-active-currency-count.ts](../../src/modules/currencies/hooks/use-active-currency-count.ts), [use-currency-options.ts](../../src/modules/currencies/hooks/use-currency-options.ts), [use-currencies.ts](../../src/modules/currencies/hooks/use-currencies.ts) (also subscribed to `subscribeToCurrencyPreferences`), and [use-currency-usage.ts](../../src/modules/currencies/hooks/use-currency-usage.ts) (also subscribed to `subscribeToCurrencyPreferences`). Closed modals remain unmounted and execute zero hidden reads.
+   - Guarded pending deferred selections in [currency-picker-modal.tsx](../../src/modules/currencies/components/currency-picker-modal.tsx) with `getDatabaseReplacementGeneration()` and `subscribeToDatabaseReplacement(...)` so a replacement cancels any in-flight selection before `onSelect` can fire.
+   - Added durable regressions in [currency-catalog-lifecycle.test.cjs](../../src/modules/currencies/__tests__/currency-catalog-lifecycle.test.cjs) and [currency-picker.test.cjs](../../src/modules/currencies/__tests__/currency-picker.test.cjs) (63/63 passing across currency, utility, localization, and seed-defaults suites; `npx tsc --noEmit` exit 0) verifying one invalidation per committed create/update/delete across independent count/manager/picker consumers, zero notifications on rollback, zero hidden management reads when closed, and cancellation of pending picker selections on database replacement. Release notes intentionally skipped per user instruction.
 
 ### CUR-F08 — localized surface remains incomplete
 
@@ -310,7 +315,7 @@ Positive boundaries retained: preference upserts roll back together; rate/catalo
 1. ~~Protect all stored money denominations (CUR-F01) before allowing further exponent/deletion changes.~~ **[FIXED — December 2, 2026]**
 2. ~~Settle built-in/custom support policies; correct delete (`CUR-F03` / `Q-CUR01`) and symbol behavior (`CUR-F04` / `Q-CUR05`).~~ **[FIXED — December 2, 2026]**
 3. ~~Remove closed/duplicate management work (`CUR-F02`) and render-time SQL; use owning public capabilities (`CUR-F06`).~~ **[FIXED — December 2, 2026]**
-4. Make refresh/error (`CUR-F05` **[FIXED — December 2, 2026]**) and invalidation (`CUR-F07`) truthful and cancellable; repair `CUR-V01` without weakening assertions.
+4. Make refresh/error (`CUR-F05` **[FIXED — December 2, 2026]**) and invalidation (`CUR-F07` **[FIXED — December 2, 2026]**) truthful and cancellable; repair `CUR-V01` without weakening assertions.
 5. Complete localized UI/accessibility, source target gaps and provider discipline (CUR-F08–F10); validate §7 and release-device performance.
 
 Required regression expansion: actual owning services for protected references; preference atomicity and no ledger mutation; default/display changes preserve exports, refunds, splits, fees, transfers and saved FX snapshots; complete custom metadata/rates/preferences round trip through backup/reset/restore; repeated save/delete/selection and failure recovery; workspace replacement cancels stale jobs. Use independent expected money, not copied production calculations. Query tests must assert bounded statement counts, plans and parity at scale.

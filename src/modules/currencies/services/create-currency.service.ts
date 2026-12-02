@@ -3,6 +3,7 @@ import { insertCurrency } from "../repositories/currencies.repository";
 import type { CreateCurrencyInput, Currency } from "../types/currency.types";
 import {
   isCurrencyCodeInUse,
+  notifyCurrencyCatalogChanged,
   refreshActiveCurrencyCatalog,
 } from "./currency-catalog.service";
 
@@ -33,23 +34,26 @@ export function createCurrency(
     throw new Error("Decimal places must be a whole number from 0 to 3.");
   }
 
-  if (isCurrencyCodeInUse(code, [], context)) {
-    throw new Error(`Currency ${code} already exists.`);
-  }
+  const created = context.transaction((tx) => {
+    if (isCurrencyCodeInUse(code, [], tx)) {
+      throw new Error(`Currency ${code} already exists.`);
+    }
 
-  const created = insertCurrency(
-    {
-      code,
-      name,
-      symbol,
-      minorUnitExponent: input.minorUnitExponent,
-      sortOrder: 9000,
-      isActive: true,
-      isCustom: true,
-    },
-    context,
-  );
+    return insertCurrency(
+      {
+        code,
+        name,
+        symbol,
+        minorUnitExponent: input.minorUnitExponent,
+        sortOrder: 9000,
+        isActive: true,
+        isCustom: true,
+      },
+      tx,
+    );
+  });
 
   refreshActiveCurrencyCatalog(context);
+  notifyCurrencyCatalogChanged();
   return created;
 }

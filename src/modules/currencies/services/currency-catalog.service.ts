@@ -12,6 +12,24 @@ import {
 import { getCurrencyByCode, listCurrencies } from "../repositories/currencies.repository";
 import type { CurrencyListItem } from "../types/currency.types";
 
+type CurrencyCatalogListener = () => void;
+const catalogListeners = new Set<CurrencyCatalogListener>();
+
+export function subscribeToCurrencyCatalogChanges(
+  listener: CurrencyCatalogListener,
+): () => void {
+  catalogListeners.add(listener);
+  return () => {
+    catalogListeners.delete(listener);
+  };
+}
+
+export function notifyCurrencyCatalogChanged(): void {
+  for (const listener of [...catalogListeners]) {
+    listener();
+  }
+}
+
 function resolveCatalogDisplaySymbol(
   code: string,
   rawSymbol: string,

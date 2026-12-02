@@ -5,7 +5,10 @@ import {
 } from "../repositories/currencies.repository";
 import { isCurrencyReferencedInLedger } from "./currency-usage.service";
 import type { Currency, UpdateCurrencyInput } from "../types/currency.types";
-import { refreshActiveCurrencyCatalog } from "./currency-catalog.service";
+import {
+  notifyCurrencyCatalogChanged,
+  refreshActiveCurrencyCatalog,
+} from "./currency-catalog.service";
 
 export function updateCurrency(
   input: UpdateCurrencyInput,
@@ -61,5 +64,6 @@ export function updateCurrency(
   });
 
   refreshActiveCurrencyCatalog(context);
+  notifyCurrencyCatalogChanged();
   return updated;
 }

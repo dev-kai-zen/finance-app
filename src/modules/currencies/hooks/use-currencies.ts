@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { subscribeToDatabaseReplacement } from "@/infrastructure/database/database-replacement";
 import { runDeferredSyncQuery } from "@/utils/run-deferred-sync-query";
+import { subscribeToCurrencyCatalogChanges } from "../services/currency-catalog.service";
+import { subscribeToCurrencyPreferences } from "../services/currency-preferences.service";
 import { listCurrenciesWithUsage } from "../services/list-currencies-with-usage.service";
 import type { CurrencyListItem } from "../types/currency.types";
 
@@ -53,11 +55,19 @@ export function useCurrencies(): {
 
   useEffect(() => {
     scheduleRefresh(false);
-    const unsubscribe = subscribeToDatabaseReplacement(() => {
+    const unsubscribeCatalog = subscribeToCurrencyCatalogChanges(() => {
+      scheduleRefresh(false);
+    });
+    const unsubscribePreferences = subscribeToCurrencyPreferences(() => {
+      scheduleRefresh(false);
+    });
+    const unsubscribeReplacement = subscribeToDatabaseReplacement(() => {
       scheduleRefresh(true);
     });
     return () => {
-      unsubscribe();
+      unsubscribeCatalog();
+      unsubscribePreferences();
+      unsubscribeReplacement();
       cancelPendingRef.current?.();
       cancelPendingRef.current = null;
     };

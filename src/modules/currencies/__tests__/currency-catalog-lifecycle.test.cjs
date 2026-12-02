@@ -572,6 +572,12 @@ test("CUR-F06: useCurrencyUsage defers queries after paint, cancels on close/unm
       },
     },
     "@/utils/run-deferred-sync-query": { runDeferredSyncQuery },
+    "../services/currency-catalog.service": {
+      subscribeToCurrencyCatalogChanges: () => () => {},
+    },
+    "../services/currency-preferences.service": {
+      subscribeToCurrencyPreferences: () => () => {},
+    },
     "../services/currency-usage.service": {
       getCurrencyUsageReasons: (code) => {
         calls.push(code);
@@ -655,6 +661,12 @@ test("CUR-F02: useCurrencies defers management reads after paint, skips seeding,
       },
     },
     "@/utils/run-deferred-sync-query": { runDeferredSyncQuery },
+    "../services/currency-catalog.service": {
+      subscribeToCurrencyCatalogChanges: () => () => {},
+    },
+    "../services/currency-preferences.service": {
+      subscribeToCurrencyPreferences: () => () => {},
+    },
     "../services/list-currencies-with-usage.service": {
       listCurrenciesWithUsage: () => {
         queryCalls += 1;
@@ -733,6 +745,9 @@ test("CUR-F02: useActiveCurrencyCount defers count query, coalesces replacements
         countCalls += 1;
         return currentCount;
       },
+    },
+    "../services/currency-catalog.service": {
+      subscribeToCurrencyCatalogChanges: () => () => {},
     },
   });
 
@@ -822,8 +837,16 @@ require.extensions[".ts"] = require.extensions[".tsx"] = (module, filename) => {
 const { drizzle } = require("drizzle-orm/expo-sqlite");
 const schema = require("@/infrastructure/database/schema");
 const { announceDatabaseReplacement } = require("@/infrastructure/database/database-replacement");
-const { countActiveCurrencies } = require("@/modules/currencies/repositories/currencies.repository");
-const { ensureCurrenciesSeededForCurrentWorkspace } = require("@/modules/currencies/services/seed-currencies.service");
+const { countActiveCurrencies, listCurrencies } = require("@/modules/currencies/repositories/currencies.repository");
+const { subscribeToCurrencyCatalogChanges } = require("@/modules/currencies/services/currency-catalog.service");
+const { createCurrency } = require("@/modules/currencies/services/create-currency.service");
+const { updateCurrency } = require("@/modules/currencies/services/update-currency.service");
+const { deleteCurrency } = require("@/modules/currencies/services/delete-currency.service");
+const { listCurrenciesWithUsage } = require("@/modules/currencies/services/list-currencies-with-usage.service");
+const {
+  ensureCurrenciesSeededForCurrentWorkspace,
+  seedCurrenciesIfEmpty,
+} = require("@/modules/currencies/services/seed-currencies.service");
 
 const journal = JSON.parse(
   fs.readFileSync(path.join(root, "../drizzle/meta/_journal.json"), "utf8"),
@@ -962,4 +985,113 @@ test("CUR-F02: countActiveCurrencies executes 1 covering-index SELECT and worksp
   ensureCurrenciesSeededForCurrentWorkspace();
   sqlite.prepare = originalPrepare;
   assert.ok(queries.length > 0, "Replacement generation must trigger workspace seed check once");
+});
+
+test("CUR-F07: create/update/delete notify independent count/manager/picker consumers once per committed write, skip rollbacks, and never run hidden manager reads", () => {
+  seedCurrenciesIfEmpty(database);
+
+  const scheduled = [];
+  const runDeferredSyncQuery = (options, query) => {
+    if (!options.hasCachedResult) options.setLoading(true);
+    let cancelled = false;
+    scheduled.push(() => {
+      if (cancelled) return;
+      try {
+        query();
+      } finally {
+        if (!cancelled) options.setLoading(false);
+      }
+    });
+    return () => { cancelled = true; };
+  };
+  const flush = () => { while (scheduled.length) scheduled.shift()(); };
+
+  let notifications = 0;
+  const unsubCounter = subscribeToCurrencyCatalogChanges(() => {
+    notifications += 1;
+  });
+
+  let managerReads = 0;
+  const countHarness = harness("../hooks/use-active-currency-count.ts", {
+    "@/infrastructure/database/database-replacement": { subscribeToDatabaseReplacement: () => () => {} },
+    "@/utils/run-deferred-sync-query": { runDeferredSyncQuery },
+    "../repositories/currencies.repository": { countActiveCurrencies: () => countActiveCurrencies(database) },
+    "../services/currency-catalog.service": { subscribeToCurrencyCatalogChanges },
+  });
+  const managerHarness = harness("../hooks/use-currencies.ts", {
+    "@/infrastructure/database/database-replacement": { subscribeToDatabaseReplacement: () => () => {} },
+    "@/utils/run-deferred-sync-query": { runDeferredSyncQuery },
+    "../services/currency-catalog.service": { subscribeToCurrencyCatalogChanges },
+    "../services/currency-preferences.service": { subscribeToCurrencyPreferences: () => () => {} },
+    "../services/list-currencies-with-usage.service": {
+      listCurrenciesWithUsage: () => {
+        managerReads += 1;
+        return listCurrenciesWithUsage(database);
+      },
+    },
+  });
+  const pickerHarness = harness("../hooks/use-currency-options.ts", {
+    "@/infrastructure/database/database-replacement": { subscribeToDatabaseReplacement: () => () => {} },
+    "@/utils/run-deferred-sync-query": { runDeferredSyncQuery },
+    "../repositories/currencies.repository": { listCurrencies: () => listCurrencies(database) },
+    "../services/currency-catalog.service": { subscribeToCurrencyCatalogChanges },
+  });
+
+  // Initial mount & flush
+  countHarness.render((e) => e.useActiveCurrencyCount());
+  managerHarness.render((e) => e.useCurrencies());
+  pickerHarness.render((e) => e.useCurrencyOptions());
+  flush();
+
+  const initialCount = countHarness.render((e) => e.useActiveCurrencyCount()).count;
+  assert.ok(initialCount >= 150);
+  assert.equal(notifications, 0);
+  assert.equal(managerReads, 1);
+
+  // 1. Create emits exactly 1 notification and updates all 3 independent consumers
+  createCurrency({ code: "XINV", name: "Invalidation Coin", symbol: "I$", minorUnitExponent: 2 }, database);
+  assert.equal(notifications, 1);
+  flush();
+  assert.equal(countHarness.render((e) => e.useActiveCurrencyCount()).count, initialCount + 1);
+  assert.ok(managerHarness.render((e) => e.useCurrencies()).currencies.some((c) => c.code === "XINV"));
+  assert.ok(pickerHarness.render((e) => e.useCurrencyOptions()).currencies.some((c) => c.code === "XINV"));
+  assert.equal(managerReads, 2);
+
+  // 2. Update emits exactly 1 notification and updates symbol across manager & picker
+  updateCurrency({ code: "XINV", symbol: "★" }, database);
+  assert.equal(notifications, 2);
+  flush();
+  assert.equal(
+    pickerHarness.render((e) => e.useCurrencyOptions()).currencies.find((c) => c.code === "XINV").symbol,
+    "★",
+  );
+
+  // 3. Failed/rolled-back writes emit ZERO notifications
+  assert.throws(() => createCurrency({ code: "XINV", name: "Dup", symbol: "D$", minorUnitExponent: 2 }, database));
+  assert.throws(() => deleteCurrency("EUR", database));
+  sqlite.exec(`
+    CREATE TRIGGER fail_xinv_delete
+    BEFORE DELETE ON currencies
+    WHEN OLD.code = 'XINV'
+    BEGIN
+      SELECT RAISE(ABORT, 'rollback delete');
+    END;
+  `);
+  assert.throws(() => deleteCurrency("XINV", database), /rollback delete/);
+  sqlite.exec("DROP TRIGGER fail_xinv_delete");
+  assert.equal(notifications, 2, "Failed/rolled-back writes must emit zero notifications");
+
+  // 4. Closing manager (unmounting) stops hidden management reads while active count/picker stay fresh
+  const readsBeforeClose = managerReads;
+  managerHarness.unmount();
+  deleteCurrency("XINV", database);
+  assert.equal(notifications, 3);
+  flush();
+  assert.equal(managerReads, readsBeforeClose, "Closed manager must execute zero hidden management reads");
+  assert.equal(countHarness.render((e) => e.useActiveCurrencyCount()).count, initialCount);
+  assert.equal(pickerHarness.render((e) => e.useCurrencyOptions()).currencies.some((c) => c.code === "XINV"), false);
+
+  countHarness.unmount();
+  pickerHarness.unmount();
+  unsubCounter();
 });

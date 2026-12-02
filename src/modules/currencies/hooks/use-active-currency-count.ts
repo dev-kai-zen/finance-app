@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { subscribeToDatabaseReplacement } from "@/infrastructure/database/database-replacement";
 import { runDeferredSyncQuery } from "@/utils/run-deferred-sync-query";
 import { countActiveCurrencies } from "../repositories/currencies.repository";
+import { subscribeToCurrencyCatalogChanges } from "../services/currency-catalog.service";
 
 /** Lightweight count-only hook for Currency Setup (avoids hydrating catalog rows or usage). */
 export function useActiveCurrencyCount(): {
@@ -50,11 +51,15 @@ export function useActiveCurrencyCount(): {
 
   useEffect(() => {
     scheduleRefresh(false);
-    const unsubscribe = subscribeToDatabaseReplacement(() => {
+    const unsubscribeCatalog = subscribeToCurrencyCatalogChanges(() => {
+      scheduleRefresh(false);
+    });
+    const unsubscribeReplacement = subscribeToDatabaseReplacement(() => {
       scheduleRefresh(true);
     });
     return () => {
-      unsubscribe();
+      unsubscribeCatalog();
+      unsubscribeReplacement();
       cancelPendingRef.current?.();
       cancelPendingRef.current = null;
     };

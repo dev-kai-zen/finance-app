@@ -27,6 +27,7 @@ export { seedCurrenciesIfEmpty } from "./services/seed-currencies.service";
 export {
   refreshActiveCurrencyCatalog,
   isCurrencyCodeInUse,
+  subscribeToCurrencyCatalogChanges,
 } from "./services/currency-catalog.service";
 export { createCurrency } from "./services/create-currency.service";
 export { updateCurrency } from "./services/update-currency.service";

@@ -389,6 +389,12 @@ test("CUR-F05: useCurrencies and useCurrencyOptions recover from initial/second-
         },
       },
       "@/utils/run-deferred-sync-query": { runDeferredSyncQuery },
+      "../services/currency-catalog.service": {
+        subscribeToCurrencyCatalogChanges: () => () => {},
+      },
+      "../services/currency-preferences.service": {
+        subscribeToCurrencyPreferences: () => () => {},
+      },
       [spec.repoDep]: {
         [spec.repoFn]: () => {
           if (shouldFail) throw new Error("injected SELECT failure");
@@ -455,6 +461,10 @@ test("CUR-F05: CurrencyCatalogModal and CurrencyPickerModal show Retry on initia
     "react-native-safe-area-context": { useSafeAreaInsets: () => ({ bottom: 0 }) },
     "lucide-react-native": { X: "X" },
     "@/hooks/use-app-theme": { useAppTheme: () => ({ spacing: { xl: 20 }, colors: {} }), useThemeStyles: () => styles },
+    "@/infrastructure/database/database-replacement": {
+      getDatabaseReplacementGeneration: () => 0,
+      subscribeToDatabaseReplacement: () => () => {},
+    },
     "@/modules/accounts": { AccountSearchBox: "Search" },
     "@/components/page-container": { PageLoadingState: "Skeleton" },
     "@/utils/schedule-after-paint": { scheduleAfterPaint: (fn) => { fn(); return () => {}; } },

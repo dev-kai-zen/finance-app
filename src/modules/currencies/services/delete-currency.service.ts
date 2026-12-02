@@ -5,7 +5,10 @@ import {
 } from "../repositories/currencies.repository";
 import { deleteExchangeRatesForCurrency } from "../repositories/exchange-rates.repository";
 import { isCurrencyReferencedInLedger } from "./currency-usage.service";
-import { refreshActiveCurrencyCatalog } from "./currency-catalog.service";
+import {
+  notifyCurrencyCatalogChanged,
+  refreshActiveCurrencyCatalog,
+} from "./currency-catalog.service";
 
 export function deleteCurrency(code: string, context: DbContext = db): void {
   const normalized = code.trim().toUpperCase();
@@ -29,4 +32,5 @@ export function deleteCurrency(code: string, context: DbContext = db): void {
   });
 
   refreshActiveCurrencyCatalog(context);
+  notifyCurrencyCatalogChanged();
 }

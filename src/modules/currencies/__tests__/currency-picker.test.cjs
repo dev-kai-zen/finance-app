@@ -78,22 +78,37 @@ function picker() {
   const native = Object.fromEntries(["FlatList", "Modal", "Pressable", "Text", "View"].map(key => [key, key]));
   native.Keyboard = { dismiss: () => dismissed++ };
   native.StyleSheet = { create: value => value };
+  let replacementGeneration = 0;
+  let replacementListener = null;
   const h = harness("../components/currency-picker-modal.tsx", {
     "react-native": native,
     "react-native-keyboard-controller": { KeyboardAvoidingView: "KeyboardAvoidingView" },
     "react-native-safe-area-context": { useSafeAreaInsets: () => ({ bottom: 0 }) },
     "lucide-react-native": { X: "X" },
     "@/hooks/use-app-theme": { useAppTheme: () => ({ spacing: { xl: 20 }, colors: {} }), useThemeStyles: () => styles },
+    "@/infrastructure/database/database-replacement": {
+      getDatabaseReplacementGeneration: () => replacementGeneration,
+      subscribeToDatabaseReplacement: (fn) => {
+        replacementListener = fn;
+        return () => {
+          replacementListener = null;
+        };
+      },
+    },
     "@/modules/accounts": { AccountSearchBox: "Search" },
     "@/components/page-container": { PageLoadingState: "Skeleton" },
     "@/utils/schedule-after-paint": { scheduleAfterPaint: callback => { queued.add(callback); return () => queued.delete(callback); } },
-    "../hooks/use-currency-options": { useCurrencyOptions: () => { hookCalls++; return { currencies, loading: false }; } },
+    "../hooks/use-currency-options": { useCurrencyOptions: () => { hookCalls++; return { currencies, loading: false, error: null, refresh: () => {} }; } },
   });
   const render = () => h.render(exports => {
     const outer = exports.CurrencyPickerModal(props);
     return outer ? outer.type(outer.props) : outer;
   });
-  return { ...h, render, props, selected, queued, get closed() { return closed; }, get dismissed() { return dismissed; }, get hookCalls() { return hookCalls; } };
+  const triggerReplacement = () => {
+    replacementGeneration += 1;
+    replacementListener?.();
+  };
+  return { ...h, render, props, selected, queued, triggerReplacement, get closed() { return closed; }, get dismissed() { return dismissed; }, get hookCalls() { return hookCalls; } };
 }
 
 test("closed picker mounts no currency hook; open picker leaves rows to FlatList", () => {
@@ -148,13 +163,14 @@ test("selection is deferred once, disables rows and dismisses the keyboard; clos
   assert.ok(h.dismissed > 0);
   h.unmount();
 
-  for (const cancel of ["close", "unmount"]) {
+  for (const cancel of ["close", "unmount", "replacement"]) {
     const next = picker();
     const tree = next.render();
     const list = find(tree, "FlatList");
     const row = list.props.renderItem({ item: list.props.data[0] });
     row.type(row.props).props.onPress();
     if (cancel === "close") find(tree, "Modal").props.onRequestClose();
+    else if (cancel === "replacement") next.triggerReplacement();
     else next.unmount();
     assert.equal(next.queued.size, 0);
     assert.deepEqual(next.selected, []);
@@ -177,6 +193,7 @@ test("picker reads only a deferred currency snapshot and coalesces replacement e
       return () => pending.delete(callback);
     } },
     "../repositories/currencies.repository": { listCurrencies: () => { reads++; return rows; } },
+    "../services/currency-catalog.service": { subscribeToCurrencyCatalogChanges: () => () => {} },
   });
   const render = () => h.render(exports => exports.useCurrencyOptions());
   assert.equal(render().loading, true);

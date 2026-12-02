@@ -14,6 +14,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { X } from "lucide-react-native";
 import type { AppTheme } from "@/constants/theme";
 import { useAppTheme, useThemeStyles } from "@/hooks/use-app-theme";
+import {
+  getDatabaseReplacementGeneration,
+  subscribeToDatabaseReplacement,
+} from "@/infrastructure/database/database-replacement";
 import { AccountSearchBox } from "@/modules/accounts";
 import { PageLoadingState } from "@/components/page-container";
 import { scheduleAfterPaint } from "@/utils/schedule-after-paint";
@@ -52,10 +56,24 @@ function CurrencyPickerModalContent({
   const selectionPendingRef = useRef(false);
   const cancelSelectionRef = useRef<(() => void) | null>(null);
 
-  useEffect(() => () => cancelSelectionRef.current?.(), []);
+  useEffect(() => {
+    const unsubscribe = subscribeToDatabaseReplacement(() => {
+      cancelSelectionRef.current?.();
+      cancelSelectionRef.current = null;
+      selectionPendingRef.current = false;
+      setPendingCode(null);
+    });
+    return () => {
+      unsubscribe();
+      cancelSelectionRef.current?.();
+      cancelSelectionRef.current = null;
+    };
+  }, []);
 
   const handleClose = useCallback(() => {
     cancelSelectionRef.current?.();
+    cancelSelectionRef.current = null;
+    selectionPendingRef.current = false;
     Keyboard.dismiss();
     onClose();
   }, [onClose]);
@@ -65,8 +83,14 @@ function CurrencyPickerModalContent({
     selectionPendingRef.current = true;
     setPendingCode(code);
     Keyboard.dismiss();
+    const originGeneration = getDatabaseReplacementGeneration();
     cancelSelectionRef.current = scheduleAfterPaint(() => {
       cancelSelectionRef.current = null;
+      if (getDatabaseReplacementGeneration() !== originGeneration) {
+        selectionPendingRef.current = false;
+        setPendingCode(null);
+        return;
+      }
       onSelect(code);
       handleClose();
     });
