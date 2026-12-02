@@ -1670,6 +1670,7 @@ function SettingsScreenContent() {
         pending={resetData.pending}
         visible={isResetDataOpen}
         onCancel={() => {
+          if (resetData.pending) return;
           resetData.clearError();
           setIsResetDataOpen(false);
         }}

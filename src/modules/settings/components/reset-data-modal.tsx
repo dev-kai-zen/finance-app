@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
+  Keyboard,
   Modal,
   Pressable,
   ScrollView,
@@ -51,12 +52,22 @@ export function ResetDataModal({
     if (!visible) setConfirmation("");
   }, [visible]);
 
+  const handleCancel = () => {
+    if (pending) return;
+    Keyboard.dismiss();
+    onCancel();
+  };
+
+  const handleConfirm = () => {
+    if (pending || !isConfirmed) return;
+    Keyboard.dismiss();
+    onConfirm();
+  };
+
   return (
     <Modal
       animationType="fade"
-      onRequestClose={() => {
-        if (!pending) onCancel();
-      }}
+      onRequestClose={handleCancel}
       onShow={() => inputRef.current?.focus()}
       transparent
       visible={visible}
@@ -70,7 +81,7 @@ export function ResetDataModal({
           accessibilityLabel={t("resetData.dismissAccessibility")}
           accessibilityRole="button"
           disabled={pending}
-          onPress={onCancel}
+          onPress={handleCancel}
           style={styles.backdrop}
         />
 
@@ -125,15 +136,15 @@ export function ResetDataModal({
               <AppButton
                 disabled={pending}
                 label={t("common.cancel")}
-                onPress={onCancel}
+                onPress={handleCancel}
                 style={styles.action}
                 variant="secondary"
               />
               <AppButton
-                disabled={!isConfirmed}
+                disabled={!isConfirmed || pending}
                 label={t("resetData.deleteAll")}
                 loading={pending}
-                onPress={onConfirm}
+                onPress={handleConfirm}
                 style={styles.action}
                 variant="destructive"
               />

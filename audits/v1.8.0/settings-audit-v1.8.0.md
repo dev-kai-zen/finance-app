@@ -5,7 +5,7 @@
 
 **Working tree:** Clean before investigation. This pass adds only this report.
 
-**Stage:** Remediation in progress (`SET-F01`–`SET-F04` fixed and `Q-SET01` settled with migrated-SQLite regressions; `SET-F05`–`SET-F10` remain open for remediation).
+**Stage:** Remediation in progress (`SET-F01`–`SET-F05` fixed and `Q-SET01` settled with migrated-SQLite/host regressions; `SET-F06`–`SET-F10` remain open for remediation).
 
 **Result:** **NOT READY FOR FEATURE SIGN-OFF.** Ten findings cover workspace isolation, preference persistence/recovery, reset re-entry, render-time reads, modal lifecycle, localization and accessibility/layout. No ledger arithmetic defect was demonstrated. Existing regression suites pass, but do not cover the newly reproduced failures.
 
@@ -186,7 +186,7 @@ Performance: ordering/error changes are O(1) and add no routine reads. Native co
 
 Performance: cancellation/generation checks are O(1); eliminate duplicate scheduled writes and broad refreshes. Do not introduce a root route subscription or block navigation with full-domain reads.
 
-### SET-F05 — P2 — Reset callback permits concurrent submissions
+### SET-F05 — P2 [FIXED] — Reset callback permits concurrent submissions
 
 **Evidence: actual hook callback with stubbed reset service, probe F.** [useResetData](../../src/modules/settings/hooks/use-reset-data.ts), lines 9–30; Settings confirm callback lines 1676–1680.
 
@@ -194,6 +194,10 @@ Performance: cancellation/generation checks are O(1); eliminate duplicate schedu
 2. **Cause/path:** Hook sets React `pending` but does not check an immediate ref/promise guard. Disabled modal controls update only after a render. Existing replacement locks serialize operations, rather than deduplicating the user's logical reset request.
 3. **Smallest fix:** Add synchronous in-flight ownership in the hook, release it in `finally`, and keep the existing service locks. Defer the heavy operation until its busy state has painted where necessary. Do not weaken the phrase guard or replace the reset coordinator.
 4. **Regression proof:** Double invoke before render and while the first operation waits; expect one service call and one replacement announcement. Inject failure, verify retry, and test keyboard/back/dismiss controls while pending. Retain existing reset/restore coordination regressions.
+5. **Resolution (FIXED — December 2, 2026):**
+   - Added synchronous `inFlightPromiseRef` ownership and `isMountedRef` guard in [use-reset-data.ts](../../src/modules/settings/hooks/use-reset-data.ts), deduplicating concurrent calls (returning the active promise), yielding one paint frame via `scheduleAfterPaint` before executing `resetAppData()`, releasing ownership in `finally` for clean retry on failure, and stabilizing `clearError` as a no-op while in flight.
+   - Kept existing `withQuickSyncReplacement` and `withDatabaseSnapshotLock` locks intact in [reset-app-data.service.ts](../../src/modules/settings/services/reset-app-data.service.ts), added `if (resetData.pending) return;` to `onCancel` in [settings-screen.tsx](../../src/modules/settings/screens/settings-screen.tsx), and strengthened [reset-data-modal.tsx](../../src/modules/settings/components/reset-data-modal.tsx) with explicit `disabled={!isConfirmed || pending}` plus `Keyboard.dismiss()` on cancel/confirm while preserving the `RESET` phrase guard.
+   - Added durable regression suite [reset-data-reentry.test.cjs](../../src/modules/settings/__tests__/reset-data-reentry.test.cjs) (4/4 passing; 46/46 passing across Settings and Replacement Workflows suites; `npx tsc --noEmit` exit 0). Release notes intentionally skipped per user instruction.
 
 Performance: O(1) guard prevents repeated destructive scans/file cleanup. It does not make the remaining synchronous reset transaction frame-safe; measure that separately.
 
