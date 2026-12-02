@@ -414,6 +414,7 @@ export const CURRENCY_DECIMALS: Record<string, number> = {
 };
 
 let activeMinorUnitExponents: Record<string, number> = { ...CURRENCY_DECIMALS };
+let activeCurrencySymbols: Record<string, string> = { ...CURRENCY_SYMBOLS };
 
 export function setActiveCurrencyMinorUnitExponents(
   exponents: Record<string, number>,
@@ -422,10 +423,26 @@ export function setActiveCurrencyMinorUnitExponents(
 }
 
 export function getCurrencyMinorUnitExponent(currencyCode: string): number {
+  const normalized = currencyCode.trim().toUpperCase();
   return (
-    activeMinorUnitExponents[currencyCode] ??
-    CURRENCY_DECIMALS[currencyCode] ??
+    activeMinorUnitExponents[normalized] ??
+    CURRENCY_DECIMALS[normalized] ??
     2
+  );
+}
+
+export function setActiveCurrencySymbols(
+  symbols: Record<string, string>,
+): void {
+  activeCurrencySymbols = { ...symbols };
+}
+
+export function getCurrencySymbol(currencyCode: string): string {
+  const normalized = currencyCode.trim().toUpperCase();
+  return (
+    activeCurrencySymbols[normalized] ??
+    CURRENCY_SYMBOLS[normalized] ??
+    `${normalized} `
   );
 }
 
@@ -689,7 +706,7 @@ export function formatCurrency(
     ? ""
     : options?.useCode
       ? `${currencyCode} `
-      : CURRENCY_SYMBOLS[currencyCode] ?? `${currencyCode} `;
+      : getCurrencySymbol(currencyCode);
   const unsigned = `${symbol}${baseNumber}`;
 
   if (isNegative) {

@@ -95,10 +95,15 @@ const { getCurrencyByCode } = require("@/modules/currencies/repositories/currenc
 const { formatCurrencyUsageMessage } = require("@/modules/currencies/utils/format-currency-usage-message");
 const { saveCategoryBudget } = require("@/modules/budgets");
 const {
+  CURRENCY_SYMBOLS,
   formatCurrency,
   getCurrencyMinorUnitExponent,
+  getCurrencySymbol,
   setActiveCurrencyFormattingPreferences,
 } = require("@/utils/currency");
+const {
+  refreshActiveCurrencyCatalog,
+} = require("@/modules/currencies/services/currency-catalog.service");
 const { en } = require("@/infrastructure/localization/translations/en");
 const { fil } = require("@/infrastructure/localization/translations/fil");
 const { es } = require("@/infrastructure/localization/translations/es");
@@ -324,7 +329,8 @@ test("CUR-F01: unlinked and archived subscriptions protect custom currency from 
   }, /cannot be deleted/i);
 
   assert.equal(getCurrencyByCode("XTS", database).minorUnitExponent, 2);
-  assert.equal(formatCurrency(12345, "XTS"), "XTS 123.45");
+  assert.equal(formatCurrency(12345, "XTS"), "T$123.45");
+  assert.equal(formatCurrency(12345, "XTS", false, { useCode: true }), "XTS 123.45");
 
   // Archiving the subscription must keep XTS protected for recovery.
   sqlite
@@ -569,6 +575,103 @@ test("CUR-F03: built-in currency deletion is rejected and preserves both catalog
       .get().total,
     0,
   );
+});
+
+test("CUR-F04: custom currency symbols flow to formatCurrency/getCurrencySymbol across 0/2/3 decimals, edits, modes, and replacement with zero SQL per format", () => {
+  createCurrency(
+    { code: "XTS", name: "Test Dollar", symbol: "T$", minorUnitExponent: 2 },
+    database,
+  );
+  createCurrency(
+    { code: "XZERO", name: "Star Token", symbol: "★", minorUnitExponent: 0 },
+    database,
+  );
+  createCurrency(
+    { code: "XPTS", name: "Reward Points", symbol: "PTS", minorUnitExponent: 3 },
+    database,
+  );
+
+  // Static built-in map must never be mutated
+  assert.equal(Object.prototype.hasOwnProperty.call(CURRENCY_SYMBOLS, "XTS"), false);
+
+  // Positive, negative (minus & parentheses), zero across 0/2/3 decimals
+  assert.equal(getCurrencySymbol("XTS"), "T$");
+  assert.equal(formatCurrency(12345, "XTS"), "T$123.45");
+  assert.equal(formatCurrency(-12345, "XTS"), "-T$123.45");
+  assert.equal(formatCurrency(0, "XTS"), "T$0.00");
+  assert.equal(
+    formatCurrency(-12345, "XTS", false, {
+      preferences: {
+        defaultCurrency: "PHP",
+        displayCurrency: true,
+        colorAmounts: true,
+        negativeFormat: "parentheses",
+        decimalFormat: "comma-dot",
+      },
+    }),
+    "(T$123.45)",
+  );
+
+  // 0-decimal symbol-ending and 3-decimal alphanumeric-ending spacing
+  assert.equal(formatCurrency(1000, "XZERO"), "★1,000");
+  assert.equal(formatCurrency(-1000, "XZERO"), "-★1,000");
+  assert.equal(formatCurrency(12345, "XPTS"), "PTS 12.345");
+  assert.equal(formatCurrency(-12345, "XPTS"), "-PTS 12.345");
+  assert.equal(formatCurrency(0, "XPTS"), "PTS 0.000");
+
+  // Explicit code mode and hidden-symbol options remain authoritative
+  assert.equal(formatCurrency(12345, "XTS", false, { useCode: true }), "XTS 123.45");
+  assert.equal(formatCurrency(12345, "XTS", false, { hideCurrency: true }), "123.45");
+  assert.equal(
+    formatCurrency(12345, "XTS", false, {
+      preferences: {
+        defaultCurrency: "PHP",
+        displayCurrency: false,
+        colorAmounts: true,
+        negativeFormat: "minus",
+        decimalFormat: "comma-dot",
+      },
+    }),
+    "123.45",
+  );
+
+  // Built-in symbols retain exact parity
+  assert.equal(formatCurrency(12345, "PHP"), "₱123.45");
+  assert.equal(formatCurrency(12345, "USD"), "$123.45");
+  assert.equal(formatCurrency(12345, "AED"), "AED 123.45");
+  assert.equal(formatCurrency(12345, "CHF"), "CHF 123.45");
+  assert.equal(formatCurrency(1000, "JPY"), "¥1,000");
+
+  // Editing custom symbol updates active snapshot immediately
+  updateCurrency({ code: "XTS", symbol: "₿" }, database);
+  assert.equal(formatCurrency(12345, "XTS"), "₿123.45");
+
+  // Zero SQLite queries executed during formatting
+  let formatQueries = 0;
+  const originalPrepare = sqlite.prepare.bind(sqlite);
+  sqlite.prepare = (query) => {
+    formatQueries += 1;
+    return originalPrepare(query);
+  };
+  try {
+    for (let i = 0; i < 20; i += 1) {
+      assert.equal(formatCurrency(12345, "XTS"), "₿123.45");
+      assert.equal(formatCurrency(12345, "XPTS"), "PTS 12.345");
+    }
+  } finally {
+    sqlite.prepare = originalPrepare;
+  }
+  assert.equal(formatQueries, 0, "formatCurrency must never query SQLite");
+
+  // Deleting custom currency clears its symbol from memory
+  deleteCurrency("XTS", database);
+  assert.equal(formatCurrency(12345, "XTS"), "XTS 123.45");
+
+  // Database replacement / empty workspace reload clears stale custom symbols
+  sqlite.exec("DELETE FROM currencies;");
+  refreshActiveCurrencyCatalog(database);
+  assert.equal(formatCurrency(12345, "XPTS"), "XPTS 123.45");
+  assert.equal(formatCurrency(12345, "PHP"), "₱123.45");
 });
 
 test("CUR-F01: formatCurrencyUsageMessage renders all new durable-money reasons in en, fil, and es", () => {

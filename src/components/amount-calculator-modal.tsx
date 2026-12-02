@@ -13,7 +13,7 @@ import { isTabletOrDesktop } from "@/constants/layout";
 import type { AppTheme } from "@/constants/theme";
 import { useThemeStyles } from "@/hooks/use-app-theme";
 import { triggerHaptic, triggerSound } from "@/modules/settings";
-import { CURRENCY_SYMBOLS, getCurrencyMinorUnitExponent } from "@/utils/currency";
+import { getCurrencyMinorUnitExponent, getCurrencySymbol } from "@/utils/currency";
 
 export interface AmountCalculatorModalProps {
   visible: boolean;
@@ -305,7 +305,7 @@ function AmountCalculatorModalContent({
     onClose();
   };
 
-  const displayCurrency = CURRENCY_SYMBOLS[currencyCode] ?? `${currencyCode} `;
+  const displayCurrency = getCurrencySymbol(currencyCode);
   const isMathExpr = isMathExpression(expression);
   const isNegative =
     (!isMathExpr && expression.startsWith("-")) ||

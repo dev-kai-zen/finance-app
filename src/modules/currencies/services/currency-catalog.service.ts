@@ -1,5 +1,10 @@
 import { db, type DbContext } from "@/infrastructure/database/client";
-import { CURRENCY_DECIMALS, setActiveCurrencyMinorUnitExponents } from "@/utils/currency";
+import {
+  CURRENCY_DECIMALS,
+  CURRENCY_SYMBOLS,
+  setActiveCurrencyMinorUnitExponents,
+  setActiveCurrencySymbols,
+} from "@/utils/currency";
 import {
   CURRENCY_NAMES,
   SUPPORTED_CURRENCY_CODES,
@@ -7,18 +12,42 @@ import {
 import { getCurrencyByCode, listCurrencies } from "../repositories/currencies.repository";
 import type { CurrencyListItem } from "../types/currency.types";
 
+function resolveCatalogDisplaySymbol(
+  code: string,
+  rawSymbol: string,
+  isCustom: boolean,
+): string {
+  if (!isCustom) {
+    return CURRENCY_SYMBOLS[code] ?? rawSymbol;
+  }
+  const sanitized = rawSymbol.replace(/[\u0000-\u001F\u007F]/g, "").trim();
+  if (!sanitized) {
+    return `${code} `;
+  }
+  return /[A-Za-z0-9]$/.test(sanitized) ? `${sanitized} ` : sanitized;
+}
+
 export function refreshActiveCurrencyCatalog(context: DbContext): void {
   const rows = listCurrencies(context);
   if (rows.length === 0) {
     setActiveCurrencyMinorUnitExponents(CURRENCY_DECIMALS);
+    setActiveCurrencySymbols(CURRENCY_SYMBOLS);
     return;
   }
 
-  const map: Record<string, number> = { ...CURRENCY_DECIMALS };
+  const exponentsMap: Record<string, number> = { ...CURRENCY_DECIMALS };
+  const symbolsMap: Record<string, string> = { ...CURRENCY_SYMBOLS };
   for (const row of rows) {
-    map[row.code] = row.minorUnitExponent;
+    const code = row.code.trim().toUpperCase();
+    exponentsMap[code] = row.minorUnitExponent;
+    symbolsMap[code] = resolveCatalogDisplaySymbol(
+      code,
+      row.symbol,
+      row.isCustom,
+    );
   }
-  setActiveCurrencyMinorUnitExponents(map);
+  setActiveCurrencyMinorUnitExponents(exponentsMap);
+  setActiveCurrencySymbols(symbolsMap);
 }
 
 export function isCurrencyCodeInUse(

@@ -6,9 +6,9 @@
 
 **Working tree:** Clean before investigation. This audit adds only this report.
 
-**Stage:** Remediation in progress (`CUR-F01`–`CUR-F03` fixed and `Q-CUR01` settled on host SQLite/harness; `CUR-F04`–`CUR-F10`, `CUR-V01`, `Q-CUR02`–`Q-CUR05`, and native acceptance remain open).
+**Stage:** Remediation in progress (`CUR-F01`–`CUR-F04` fixed and `Q-CUR01`/`Q-CUR05` settled on host SQLite/harness; `CUR-F05`–`CUR-F10`, `CUR-V01`, `Q-CUR02`–`Q-CUR04`, and native acceptance remain open).
 
-**Result:** **NOT READY FOR FEATURE SIGN-OFF.** `CUR-F01` (denomination protection), `CUR-F02` (closed-catalog gating, Setup count-only query, deferred/cancellable management reads, seed gating, and catalog `FlatList` virtualization), and `CUR-F03` / `Q-CUR01` (built-in currencies are permanent and cannot be deleted) are now fixed at the code level. `CUR-F04`–`CUR-F10`, `Q-CUR02`–`Q-CUR05`, `CUR-V01`, and native acceptance gaps remain open below.
+**Result:** **NOT READY FOR FEATURE SIGN-OFF.** `CUR-F01` (denomination protection), `CUR-F02` (closed-catalog gating, Setup count-only query, deferred/cancellable management reads, seed gating, and catalog `FlatList` virtualization), `CUR-F03` / `Q-CUR01` (permanent built-in currencies), and `CUR-F04` / `Q-CUR05` (in-memory active custom symbol snapshot for formatting & calculator) are now fixed at the code level. `CUR-F05`–`CUR-F10`, `Q-CUR02`–`Q-CUR04`, `CUR-V01`, and native acceptance gaps remain open below.
 
 This documentation-only audit follows [AUDIT_CHECKLIST.md](../AUDIT_CHECKLIST.md) and [AGENTS.md](../../AGENTS.md), Sections 17–21. No production code, permanent tests, migrations, dependencies, release notes or application versions changed. No commit was created. Each proposed production correction includes the four required pre-change answers; none is represented as implemented.
 
@@ -122,14 +122,14 @@ adb devices -l
 
 ## 5. Prioritized findings and four-question gates
 
-P1 = financial meaning/data safety; P2 = performance, recovery or materially incomplete behavior; P3 = interaction/engineering follow-up. **`CUR-F01`–`CUR-F03` are fixed; `CUR-F04`–`CUR-F10` remain open.** Source risks are not native-reproduced failures.
+P1 = financial meaning/data safety; P2 = performance, recovery or materially incomplete behavior; P3 = interaction/engineering follow-up. **`CUR-F01`–`CUR-F04` are fixed; `CUR-F05`–`CUR-F10` remain open.** Source risks are not native-reproduced failures.
 
 | ID | Priority / evidence | Finding |
 | --- | --- | --- |
 | CUR-F01 | **P1 [FIXED] — executed services + migrated SQLite** | Usage protection misses stored budget/subscription/preset denominations. |
 | CUR-F02 | **P2 [FIXED] — executed query counts + source path** | Closed catalog and Setup duplicate 1,533-query refreshes. |
 | CUR-F03 | **P2 [FIXED] — executed services + source callback** | Deleting a built-in currency immediately reseeds it. |
-| CUR-F04 | **P2 — executed services/formatter** | Custom symbols are stored but not used for money formatting. |
+| CUR-F04 | **P2 [FIXED] — executed services/formatter** | Custom symbols are stored but not used for money formatting. |
 | CUR-F05 | **P2 — executed callback + source paths** | Read/refresh failures lack truthful recovery and can misreport committed writes. |
 | CUR-F06 | **P2 — source-confirmed** | Render-time SQL bypasses code debounce and UI boundaries. |
 | CUR-F07 | **P2 — source-confirmed** | Independent catalog snapshots do not invalidate after ordinary catalog writes. |
@@ -175,12 +175,16 @@ P1 = financial meaning/data safety; P2 = performance, recovery or materially inc
    - Updated `currency.builtinEditHint` across `en.ts`, `fil.ts`, and `es.ts` to state that built-in currencies cannot be renamed or deleted (and decimal places can only be changed before use).
    - Added durable regressions in [currency-denomination-protection.test.cjs](../../src/modules/currencies/__tests__/currency-denomination-protection.test.cjs) and [currency-catalog-lifecycle.test.cjs](../../src/modules/currencies/__tests__/currency-catalog-lifecycle.test.cjs) (55/55 passing across currency, utility, localization, and seed-defaults suites; `npx tsc --noEmit` exit 0) verifying built-in delete rejection, persisted `exchange_rates` preservation across refresh/reseed, atomic custom deletion + rollback on trigger failure, and modal `onDelete` visibility across built-in / unlocked-custom / locked-custom states. Release notes intentionally skipped per user instruction.
 
-### CUR-F04 — saved symbol is not used for amounts
+### CUR-F04 — P2 [FIXED] — saved symbol is not used for amounts
 
 1. **Actual problem:** Probe E saves XTS symbol `T$`, but amount formatting uses `XTS ` instead. Picker badges and financial displays disagree.
 2. **Cause/path:** [refreshActiveCurrencyCatalog](../../src/modules/currencies/services/currency-catalog.service.ts#L10) publishes exponents only. [formatCurrency](../../src/utils/currency.ts#L668) reads static `CURRENCY_SYMBOLS`, falling back to code; saved custom symbols never reach it.
 3. **Smallest reasonable fix:** Publish a validated symbol snapshot with the existing active catalog and use it consistently in formatting, keeping code-display and hidden-symbol options authoritative. Do not query SQLite from the formatter or mutate static built-in constants. If custom symbols are intentionally badge-only, explicitly settle and document that alternative.
 4. **Regression proof:** Create/edit custom symbols, reopen/replace database and format positive/negative/zero values at 0/2/3 decimals; assert symbol/code/hidden modes and no extra SQL per amount. Check exports and built-in symbols for parity.
+5. **Resolution (FIXED — December 2, 2026; `Q-CUR05` settled — display saved custom symbols consistently):**
+   - Added an in-memory `activeCurrencySymbols` snapshot with `setActiveCurrencySymbols` and `getCurrencySymbol` in [src/utils/currency.ts](../../src/utils/currency.ts) (never mutating static `CURRENCY_SYMBOLS` and never querying SQLite during formatting), and wired [formatCurrency](../../src/utils/currency.ts) and [amount-calculator-modal.tsx](../../src/components/amount-calculator-modal.tsx) to use `getCurrencySymbol(currencyCode)` while keeping `options.useCode`, `options.hideCurrency`, and `preferences.displayCurrency === false` authoritative.
+   - Updated [refreshActiveCurrencyCatalog](../../src/modules/currencies/services/currency-catalog.service.ts) to build and publish both exponents and validated display symbols from its single existing `listCurrencies(context)` read (preserving exact built-in parity from `CURRENCY_SYMBOLS`, stripping control characters on custom symbols, spacing alphanumeric-ending custom symbols such as `PTS ` so they never collide with digits, and resetting to static defaults when the catalog is empty or replaced).
+   - Added migrated-SQLite regressions in [currency-denomination-protection.test.cjs](../../src/modules/currencies/__tests__/currency-denomination-protection.test.cjs) (56/56 passing across currency, utility, localization, and seed-defaults suites; `npx tsc --noEmit` exit 0) verifying 0/2/3 decimal positive/negative/zero formatting, symbol edits, `useCode`/`hideCurrency`/`displayCurrency: false` authority, built-in parity, zero SQLite queries during formatting, and custom symbol cleanup on deletion/database replacement. Release notes intentionally skipped per user instruction.
 
 ### CUR-F05 — read errors and committed-write outcomes
 
@@ -286,14 +290,14 @@ Privacy: currency names/rates are not themselves account balances. Usage details
 | Q-CUR02 | Are rate-only references intended to lock decimal edits/deletion? Current guard deliberately excludes them, but catalog help includes rates. Preserve existing behavior until policy is settled, then align help and tests. |
 | Q-CUR03 | May custom currencies be defaults or used in combined totals? Current defaults only accept static built-ins; no Currency Setup UI supplies custom rates. Recommend clearly state support and require a valid quote before offering cross-currency totals. Do not introduce 1:1 fallback. Probe E's rejection is a policy boundary, not a conversion bug. |
 | Q-CUR04 | Is Back allowed to discard a modified catalog editor without confirmation? Decide consistently with other forms and validate keyboard/system-back behavior. |
-| Q-CUR05 | Are custom symbols intended for all financial displays or just catalog badges? Recommend consistent money display, with explicit code mode retained for unambiguous exports/details. |
+| Q-CUR05 | **[SETTLED — December 2, 2026]** Saved custom symbols are displayed consistently across financial formatting and calculator inputs via the active catalog snapshot (implemented in `CUR-F04`), while `useCode`, `hideCurrency`, and `displayCurrency: false` remain authoritative for explicit code displays and exports. |
 
 Positive boundaries retained: preference upserts roll back together; rate/catalog deletion uses a transaction; unsupported quotes fail explicitly; saved transaction rates are separate from current catalog rates; active picker reads are lightweight/deferred; backup registry includes currency data; native/table change watchers queue background Quick Sync without a UI network await. Provider replacement reloads formatting/exponents. These source/host observations do not replace full encrypted/unencrypted restore and native lifecycle acceptance.
 
 ## 9. Remediation order and sign-off
 
 1. ~~Protect all stored money denominations (CUR-F01) before allowing further exponent/deletion changes.~~ **[FIXED — December 2, 2026]**
-2. Settle built-in/custom support policies; correct delete (`CUR-F03` / `Q-CUR01` **[FIXED — December 2, 2026]**) and symbol behavior (`CUR-F04`).
+2. ~~Settle built-in/custom support policies; correct delete (`CUR-F03` / `Q-CUR01`) and symbol behavior (`CUR-F04` / `Q-CUR05`).~~ **[FIXED — December 2, 2026]**
 3. Remove closed/duplicate management work (`CUR-F02` **[FIXED — December 2, 2026]**) and render-time SQL; use owning public capabilities (`CUR-F06`).
 4. Make refresh/error/invalidation truthful and cancellable (CUR-F05/F07); repair CUR-V01 without weakening assertions.
 5. Complete localized UI/accessibility, source target gaps and provider discipline (CUR-F08–F10); validate §7 and release-device performance.
