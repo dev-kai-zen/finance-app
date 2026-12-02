@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { scheduleAfterPaint } from "@/utils/schedule-after-paint";
 import {
   getTelemetryPrivacySettings,
   setCrashReportsSetting,
   setUsageAnalyticsSetting,
   subscribeToTelemetrySettings,
 } from "../services/telemetry-settings.service";
+import { scheduleDeferredPreferenceWrite } from "../utils/deferred-preference-write";
 import type { TelemetryPrivacyPreferences } from "@/infrastructure/telemetry";
+
+const USAGE_ANALYTICS_WRITE_KEY = "telemetry.usageAnalytics";
+const CRASH_REPORTS_WRITE_KEY = "telemetry.crashReports";
 
 export function useTelemetryPrivacy() {
   const [preferences, setPreferences] = useState<TelemetryPrivacyPreferences>(() =>
@@ -15,13 +18,20 @@ export function useTelemetryPrivacy() {
   const [error, setError] = useState<Error | null>(null);
   const preferencesRef = useRef(preferences);
   preferencesRef.current = preferences;
+  const isMountedRef = useRef(true);
 
   useEffect(() => {
-    return subscribeToTelemetrySettings((nextPrefs) => {
+    isMountedRef.current = true;
+    const unsubscribe = subscribeToTelemetrySettings((nextPrefs) => {
+      if (!isMountedRef.current) return;
       preferencesRef.current = nextPrefs;
       setPreferences(nextPrefs);
       setError(null);
     });
+    return () => {
+      isMountedRef.current = false;
+      unsubscribe();
+    };
   }, []);
 
   const setUsageAnalytics = useCallback(
@@ -34,10 +44,17 @@ export function useTelemetryPrivacy() {
       preferencesRef.current = optimistic;
       setPreferences(optimistic);
       setError(null);
-      scheduleAfterPaint(() => {
-        try {
+      scheduleDeferredPreferenceWrite({
+        key: USAGE_ANALYTICS_WRITE_KEY,
+        write: () => {
           setUsageAnalyticsSetting(enabled);
-        } catch (cause) {
+        },
+        onSuccess: () => {
+          if (!isMountedRef.current) return;
+          setError(null);
+        },
+        onError: (cause) => {
+          if (!isMountedRef.current) return;
           let fallback = previous;
           try {
             fallback = getTelemetryPrivacySettings();
@@ -46,12 +63,9 @@ export function useTelemetryPrivacy() {
           }
           preferencesRef.current = fallback;
           setPreferences(fallback);
-          setError(cause instanceof Error ? cause : new Error(String(cause)));
-        } finally {
-          requestAnimationFrame(() => {
-            onComplete?.();
-          });
-        }
+          setError(cause);
+        },
+        onSettled: onComplete,
       });
     },
     [],
@@ -67,10 +81,17 @@ export function useTelemetryPrivacy() {
       preferencesRef.current = optimistic;
       setPreferences(optimistic);
       setError(null);
-      scheduleAfterPaint(() => {
-        try {
+      scheduleDeferredPreferenceWrite({
+        key: CRASH_REPORTS_WRITE_KEY,
+        write: () => {
           setCrashReportsSetting(enabled);
-        } catch (cause) {
+        },
+        onSuccess: () => {
+          if (!isMountedRef.current) return;
+          setError(null);
+        },
+        onError: (cause) => {
+          if (!isMountedRef.current) return;
           let fallback = previous;
           try {
             fallback = getTelemetryPrivacySettings();
@@ -79,12 +100,9 @@ export function useTelemetryPrivacy() {
           }
           preferencesRef.current = fallback;
           setPreferences(fallback);
-          setError(cause instanceof Error ? cause : new Error(String(cause)));
-        } finally {
-          requestAnimationFrame(() => {
-            onComplete?.();
-          });
-        }
+          setError(cause);
+        },
+        onSettled: onComplete,
       });
     },
     [],

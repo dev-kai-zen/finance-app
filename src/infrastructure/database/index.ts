@@ -5,6 +5,7 @@ export { runSafeMigrations, useAppMigrations } from './migrator';
 export type { MigrationsConfig, MigrationState } from './migrator';
 export {
   announceDatabaseReplacement,
+  getDatabaseReplacementGeneration,
   subscribeToDatabaseReplacement,
 } from './database-replacement';
 export {

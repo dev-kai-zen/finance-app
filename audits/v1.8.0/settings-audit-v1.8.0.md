@@ -5,7 +5,7 @@
 
 **Working tree:** Clean before investigation. This pass adds only this report.
 
-**Stage:** Remediation in progress (`SET-F01`–`SET-F03` fixed with migrated-SQLite regressions; `SET-F04`–`SET-F10` remain open for remediation).
+**Stage:** Remediation in progress (`SET-F01`–`SET-F04` fixed and `Q-SET01` settled with migrated-SQLite regressions; `SET-F05`–`SET-F10` remain open for remediation).
 
 **Result:** **NOT READY FOR FEATURE SIGN-OFF.** Ten findings cover workspace isolation, preference persistence/recovery, reset re-entry, render-time reads, modal lifecycle, localization and accessibility/layout. No ledger arithmetic defect was demonstrated. Existing regression suites pass, but do not cover the newly reproduced failures.
 
@@ -170,7 +170,7 @@ Performance: two bounded writes remain two bounded writes, with one transaction 
 
 Performance: ordering/error changes are O(1) and add no routine reads. Native consent must remain separate from the local financial write path.
 
-### SET-F04 — P1 — Deferred preference mutations can write into a new workspace
+### SET-F04 — P1 [FIXED] — Deferred preference mutations can write into a new workspace
 
 **Evidence: controlled production-hook/SQLite reproduction, probe E.** [Experience hook](../../src/modules/settings/hooks/use-experience-preferences.ts), lines 65–322; [privacy](../../src/modules/settings/hooks/use-privacy-mode.ts) and [telemetry](../../src/modules/settings/hooks/use-telemetry-privacy.ts) hooks share uncaptured after-paint scheduling.
 
@@ -178,6 +178,11 @@ Performance: ordering/error changes are O(1) and add no routine reads. Native co
 2. **Cause/path:** Cancel handles are ignored and callbacks have no workspace/replacement generation check. Several layout/privacy actions also schedule side effects inside functional React state updaters; React replay can repeat those effects. Replay duplication is a source risk, not measured by this minimal host shim.
 3. **Smallest fix:** Bind queued changes to their originating workspace/session and invalidate them on replacement. Decide the ordinary-navigation save policy first: preserve an intended same-workspace save or flush it before unmount; do not blindly cancel every user mutation on blur. Keep state updaters pure, handle persistence failure, and reuse existing cancellation/replacement primitives.
 4. **Regression proof:** Queue a switch/layout edit, then restore/reset/switch workspace before execution; assert zero old-session writes, notifications or sync marks in the replacement. Verify rapid toggles, ordinary navigate-away persistence, hook replay, pending errors/retry and coalescing retain the final intended value.
+5. **Resolution (FIXED — December 2, 2026; `Q-SET01` settled):**
+   - Added monotonic `replacementGeneration` + `getDatabaseReplacementGeneration()` in [database-replacement.ts](../../src/infrastructure/database/database-replacement.ts) (re-exported via [src/infrastructure/database/index.ts](../../src/infrastructure/database/index.ts)), incremented synchronously before replacement listeners execute.
+   - Added focused Settings coordinator [deferred-preference-write.ts](../../src/modules/settings/utils/deferred-preference-write.ts) that binds every queued `scheduleAfterPaint` write to its originating `replacementGeneration`, cancels all pending handles immediately on `subscribeToDatabaseReplacement`, coalesces rapid bursts per logical preference key (settling superseded `onSettled` callbacks), and preserves intended same-workspace writes on ordinary navigation (`Q-SET01`).
+   - Updated [use-experience-preferences.ts](../../src/modules/settings/hooks/use-experience-preferences.ts), [use-privacy-mode.ts](../../src/modules/settings/hooks/use-privacy-mode.ts), and [use-telemetry-privacy.ts](../../src/modules/settings/hooks/use-telemetry-privacy.ts) to route deferred writes through `scheduleDeferredPreferenceWrite`, remove all side effects from functional React state updaters, guard post-write `setState` behind `isMountedRef`, remove redundant post-write `refresh()` calls, and expose rollback + `error` / `clearError` recovery.
+   - Added durable migrated-SQLite regression suite [deferred-preference-writes.test.cjs](../../src/modules/settings/__tests__/deferred-preference-writes.test.cjs) (5/5 passing; 98/98 passing across Settings, Walkthrough, Security, Currencies, Localization, Replacement Workflows, Telemetry, and Database Snapshot suites; `npx tsc --noEmit` exit 0). Release notes intentionally skipped per user instruction.
 
 Performance: cancellation/generation checks are O(1); eliminate duplicate scheduled writes and broad refreshes. Do not introduce a root route subscription or block navigation with full-domain reads.
 
@@ -288,7 +293,7 @@ English/Filipino/Spanish literal key parity passed; dynamic interpolation, date/
 
 | ID | Question / current evidence | Recommended decision boundary |
 | --- | --- | --- |
-| Q-SET01 | Should ordinary navigation preserve a queued preference change? Current hooks imply yes by deferring persistence; cancellation must not silently discard a real user's edit. | Preserve intended same-workspace saves; discard old-workspace work on replacement. Confirm before SET-F04 remediation. |
+| Q-SET01 **[SETTLED]** | Should ordinary navigation preserve a queued preference change? Current hooks imply yes by deferring persistence; cancellation must not silently discard a real user's edit. | **Adopted (December 2, 2026):** Preserve intended same-workspace saves on ordinary navigation (skipping local `setState` on unmounted hooks); cancel/discard all queued old-workspace writes immediately on database replacement (`SET-F04`). |
 | Q-SET02 | Which settings intentionally survive Reset All Data: theme selection/custom drafts, custom currencies and app-lock credentials? Current reset does not explicitly clear the separate theme KV store, currency catalog or Security credentials. | Define device-scoped versus workspace-scoped retention and update warning/tests to match. Retaining them is not automatically a defect. |
 | Q-SET03 | Are usage/crash collection enabled defaults on a truly fresh installation intentional? Current service defaults both to true; read failure follows the same branch. | Settle genuine first-install policy separately. Stored opt-outs must not be reinterpreted as absent on an error (SET-F10). No legal/compliance conclusion is made. |
 | Q-SET04 | Is retaining a custom-theme draft before showing Pro intended? Current Apply saves draft before the entitlement check, while active application remains gated. | Preserve draft if desired; do not label this as a premium bypass without proof. Include dismiss/reopen/apply failure tests. |

@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { scheduleAfterPaint } from "@/utils/schedule-after-paint";
 import {
   formatPrivacyAmount,
   getPrivacyModeSetting,
   setPrivacyModeSetting,
   subscribeToPrivacyModeSetting,
 } from "../services/privacy-mode.service";
+import { scheduleDeferredPreferenceWrite } from "../utils/deferred-preference-write";
+
+const PRIVACY_MODE_WRITE_KEY = "privacy.stealthMode";
 
 export function usePrivacyMode() {
   const [isPrivate, setIsPrivate] = useState<boolean>(() =>
@@ -14,13 +16,20 @@ export function usePrivacyMode() {
   const [error, setError] = useState<Error | null>(null);
   const isPrivateRef = useRef(isPrivate);
   isPrivateRef.current = isPrivate;
+  const isMountedRef = useRef(true);
 
   useEffect(() => {
-    return subscribeToPrivacyModeSetting((nextValue) => {
+    isMountedRef.current = true;
+    const unsubscribe = subscribeToPrivacyModeSetting((nextValue) => {
+      if (!isMountedRef.current) return;
       isPrivateRef.current = nextValue;
       setIsPrivate(nextValue);
       setError(null);
     });
+    return () => {
+      isMountedRef.current = false;
+      unsubscribe();
+    };
   }, []);
 
   const persistPrivacyMode = useCallback(
@@ -29,10 +38,17 @@ export function usePrivacyMode() {
       isPrivateRef.current = next;
       setIsPrivate(next);
       setError(null);
-      scheduleAfterPaint(() => {
-        try {
+      scheduleDeferredPreferenceWrite({
+        key: PRIVACY_MODE_WRITE_KEY,
+        write: () => {
           setPrivacyModeSetting(next);
-        } catch (cause) {
+        },
+        onSuccess: () => {
+          if (!isMountedRef.current) return;
+          setError(null);
+        },
+        onError: (cause) => {
+          if (!isMountedRef.current) return;
           let fallback = previous;
           try {
             fallback = getPrivacyModeSetting();
@@ -41,12 +57,9 @@ export function usePrivacyMode() {
           }
           isPrivateRef.current = fallback;
           setIsPrivate(fallback);
-          setError(cause instanceof Error ? cause : new Error(String(cause)));
-        } finally {
-          requestAnimationFrame(() => {
-            onComplete?.();
-          });
-        }
+          setError(cause);
+        },
+        onSettled: onComplete,
       });
     },
     [],
