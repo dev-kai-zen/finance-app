@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -22,10 +22,11 @@ import type {
 } from "@/infrastructure/localization";
 import {
   filterLanguages,
+  LANGUAGE_PREFERENCE_SETTING_KEY,
   SUPPORTED_LANGUAGES,
   useLocalization,
 } from "@/infrastructure/localization";
-import { scheduleAfterPaint } from "@/utils/schedule-after-paint";
+import { scheduleDeferredPreferenceWrite } from "@/utils/deferred-preference-write";
 import { triggerHaptic } from "@/modules/settings/services/sound-and-haptics.service";
 
 type LanguageListItem =
@@ -75,20 +76,56 @@ export function LanguageScreen({
       : languages;
   }, [query, t]);
 
+  const isMountedRef = useRef(true);
+  const pendingLanguageRef = useRef<LanguagePreference | null>(null);
+  const pendingWriteIdRef = useRef(0);
+  const cancelPendingWriteRef = useRef<(() => void) | null>(null);
   const [pendingLanguage, setPendingLanguage] =
     useState<LanguagePreference | null>(null);
 
-  const selectLanguage = (next: LanguagePreference) => {
-    if (next === preference || pendingLanguage !== null) return;
-    setPendingLanguage(next);
-    triggerHaptic();
-    scheduleAfterPaint(() => {
-      setLanguagePreference(next);
-      scheduleAfterPaint(() => {
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  const selectLanguage = useCallback(
+    (next: LanguagePreference) => {
+      const effectiveTarget = pendingLanguageRef.current ?? preference;
+      if (next === effectiveTarget) return;
+
+      if (next === preference) {
+        cancelPendingWriteRef.current?.();
+        cancelPendingWriteRef.current = null;
+        pendingWriteIdRef.current += 1;
+        pendingLanguageRef.current = null;
         setPendingLanguage(null);
+        return;
+      }
+
+      const writeId = pendingWriteIdRef.current + 1;
+      pendingWriteIdRef.current = writeId;
+      pendingLanguageRef.current = next;
+      setPendingLanguage(next);
+      triggerHaptic();
+
+      cancelPendingWriteRef.current = scheduleDeferredPreferenceWrite({
+        key: LANGUAGE_PREFERENCE_SETTING_KEY,
+        write: () => {
+          setLanguagePreference(next);
+        },
+        onSettled: () => {
+          if (pendingWriteIdRef.current !== writeId) return;
+          cancelPendingWriteRef.current = null;
+          pendingLanguageRef.current = null;
+          if (!isMountedRef.current) return;
+          setPendingLanguage(null);
+        },
       });
-    });
-  };
+    },
+    [preference, setLanguagePreference],
+  );
 
   return (
     <View style={styles.screen}>

@@ -1,0 +1,803 @@
+const { test, beforeEach, afterEach } = require("node:test");
+const assert = require("node:assert/strict");
+const { DatabaseSync } = require("node:sqlite");
+const fs = require("node:fs");
+const path = require("node:path");
+const Module = require("node:module");
+const ts = require("typescript");
+
+global.__DEV__ = true;
+
+let rafQueue = [];
+global.requestAnimationFrame = (fn) => {
+  const id = rafQueue.length + 1;
+  rafQueue.push({ id, fn, cancelled: false });
+  return id;
+};
+global.cancelAnimationFrame = (id) => {
+  const entry = rafQueue.find((item) => item.id === id);
+  if (entry) entry.cancelled = true;
+};
+
+function flushAnimationFrames() {
+  while (rafQueue.length > 0) {
+    const batch = rafQueue.splice(0);
+    for (const item of batch) {
+      if (!item.cancelled) item.fn();
+    }
+  }
+}
+
+const root = path.resolve(__dirname, "../../..");
+let sqlite;
+let database;
+let queryLog = [];
+let syncCalls = [];
+let hapticCount = 0;
+let scheduledJobs = [];
+let activeReact = null;
+let currentProviderState = {
+  preference: "en",
+  locale: "en",
+  setPreferenceCalls: [],
+};
+
+const originalResolve = Module._resolveFilename;
+const originalLoad = Module._load;
+
+function createElement(type, props, ...children) {
+  return {
+    type,
+    props: {
+      ...(props || {}),
+      children:
+        children.length === 0
+          ? props?.children
+          : children.length === 1
+            ? children[0]
+            : children,
+    },
+  };
+}
+
+function createScreenHarness(Component) {
+  let states = [];
+  let refs = [];
+  let memos = [];
+  let callbacks = [];
+  let effects = [];
+  let mounted = false;
+  let unmounted = false;
+  let setStateAfterUnmountCount = 0;
+  let stateIndex = 0;
+  let refIndex = 0;
+  let memoIndex = 0;
+  let callbackIndex = 0;
+  let currentTree = null;
+
+  const depsChanged = (prev, next) => {
+    if (!prev || !next || prev.length !== next.length) return true;
+    for (let i = 0; i < prev.length; i += 1) {
+      if (!Object.is(prev[i], next[i])) return true;
+    }
+    return false;
+  };
+
+  const reactShim = {
+    createElement,
+    Fragment: Symbol.for("react.fragment"),
+    useState(initial) {
+      const idx = stateIndex++;
+      if (!mounted) {
+        states[idx] = typeof initial === "function" ? initial() : initial;
+      }
+      const setState = (next) => {
+        if (unmounted) {
+          setStateAfterUnmountCount += 1;
+          return;
+        }
+        const prev = states[idx];
+        const value = typeof next === "function" ? next(prev) : next;
+        if (!Object.is(prev, value)) {
+          states[idx] = value;
+          render();
+        }
+      };
+      return [states[idx], setState];
+    },
+    useRef(initial) {
+      const idx = refIndex++;
+      if (!mounted) {
+        refs[idx] = { current: initial };
+      }
+      return refs[idx];
+    },
+    useMemo(factory, deps) {
+      const idx = memoIndex++;
+      if (!mounted || depsChanged(memos[idx]?.deps, deps)) {
+        memos[idx] = { deps, value: factory() };
+      }
+      return memos[idx].value;
+    },
+    useCallback(fn, deps) {
+      const idx = callbackIndex++;
+      if (!mounted || depsChanged(callbacks[idx]?.deps, deps)) {
+        callbacks[idx] = { deps, value: fn };
+      }
+      return callbacks[idx].value;
+    },
+    useEffect(fn) {
+      if (!mounted) {
+        const cleanup = fn();
+        if (typeof cleanup === "function") {
+          effects.push(cleanup);
+        }
+      }
+    },
+  };
+
+  function render() {
+    stateIndex = 0;
+    refIndex = 0;
+    memoIndex = 0;
+    callbackIndex = 0;
+    activeReact = reactShim;
+    currentTree = Component({});
+    mounted = true;
+    return currentTree;
+  }
+
+  render();
+
+  function findFlatList(node) {
+    if (!node || typeof node !== "object") return null;
+    if (node.type === "FlatList") return node;
+    const children = node.props?.children;
+    if (Array.isArray(children)) {
+      for (const child of children) {
+        const found = findFlatList(child);
+        if (found) return found;
+      }
+    } else if (children && typeof children === "object") {
+      return findFlatList(children);
+    }
+    return null;
+  }
+
+  function getRows() {
+    const flatList = findFlatList(currentTree);
+    assert.ok(flatList, "Expected FlatList in LanguageScreen tree");
+    return flatList.props.data.map((item) => {
+      const element = flatList.props.renderItem({ item });
+      return {
+        key: item.key,
+        props: element.props,
+      };
+    });
+  }
+
+  return {
+    render,
+    getRows,
+    getRow(key) {
+      const row = getRows().find((entry) => entry.key === key);
+      assert.ok(row, `Expected row for key "${key}"`);
+      return row;
+    },
+    get setStateAfterUnmountCount() {
+      return setStateAfterUnmountCount;
+    },
+    unmount() {
+      unmounted = true;
+      effects.splice(0).forEach((cleanup) => cleanup());
+    },
+  };
+}
+
+const reactProxy = new Proxy(
+  {},
+  {
+    get(_target, prop) {
+      if (prop === "__esModule") return true;
+      if (prop === "default") return reactProxy;
+      if (prop === "createElement") return createElement;
+      if (prop === "Fragment") return Symbol.for("react.fragment");
+      if (!activeReact) {
+        throw new Error(`React hook ${String(prop)} called outside harness`);
+      }
+      return activeReact[prop];
+    },
+  },
+);
+
+function flushScheduledJobs({ ignoreCancelled = false } = {}) {
+  const pending = scheduledJobs.splice(0);
+  for (const job of pending) {
+    if (ignoreCancelled || !job.cancelled) {
+      job.fn();
+    }
+  }
+}
+
+Module._resolveFilename = function (request, parent, ...rest) {
+  return originalResolve.call(
+    this,
+    request.startsWith("@/") ? path.join(root, request.slice(2)) : request,
+    parent,
+    ...rest,
+  );
+};
+
+const jsxRuntimeShim = {
+  jsx: (type, props) => createElement(type, props),
+  jsxs: (type, props) => createElement(type, props),
+  Fragment: Symbol.for("react.fragment"),
+};
+
+const rnShim = {
+  ActivityIndicator: "ActivityIndicator",
+  FlatList: "FlatList",
+  Pressable: "Pressable",
+  Text: "Text",
+  TextInput: "TextInput",
+  View: "View",
+  StyleSheet: {
+    create: (styles) => styles,
+    hairlineWidth: 1,
+  },
+  useWindowDimensions: () => ({ width: 390, height: 844 }),
+};
+
+const iconShim = new Proxy(
+  {},
+  {
+    get: (_target, prop) => String(prop),
+  },
+);
+
+Module._load = function (request, parent, ...rest) {
+  if (request === "react") return reactProxy;
+  if (request === "react/jsx-runtime") return jsxRuntimeShim;
+  if (request === "react-native") return rnShim;
+  if (request === "expo-sqlite") return {};
+  if (request === "lucide-react-native") return iconShim;
+  if (request === "react-native-safe-area-context") {
+    return {
+      useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
+    };
+  }
+  if (request === "@/components") {
+    return {
+      InfoModal: "InfoModal",
+      ModalScreenHeader: "ModalScreenHeader",
+    };
+  }
+  if (request === "@/hooks/use-app-theme") {
+    const theme = {
+      colors: {
+        background: "#fff",
+        surface: "#fff",
+        surfaceElevated: "#f5f5f5",
+        border: "#ddd",
+        borderStrong: "#bbb",
+        primary: "#007aff",
+        onPrimary: "#fff",
+        textPrimary: "#111",
+        textMuted: "#666",
+      },
+      spacing: { xxs: 2, xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxxl: 48 },
+      borderRadius: { medium: 8, large: 12, round: 999 },
+      typography: {
+        fontSize: { xs: 12, sm: 14, base: 16 },
+        fontWeight: { semibold: "600", bold: "700" },
+      },
+    };
+    return {
+      useAppTheme: () => theme,
+      useThemeStyles: (factory) => factory(theme),
+    };
+  }
+  if (request === "@/modules/settings/services/sound-and-haptics.service") {
+    return {
+      triggerHaptic: () => {
+        hapticCount += 1;
+      },
+    };
+  }
+  if (request === "@/infrastructure/database/client") {
+    return {
+      get db() {
+        return database;
+      },
+      openDatabase: () => database,
+      closeDatabase: () => {},
+    };
+  }
+  if (request === "@/infrastructure/sync") {
+    return {
+      queueDebouncedQuickSync: (keys) => {
+        syncCalls.push(keys);
+      },
+    };
+  }
+  if (request === "@/utils/schedule-after-paint") {
+    return {
+      scheduleAfterPaint: (fn) => {
+        const job = { fn, cancelled: false };
+        scheduledJobs.push(job);
+        return () => {
+          job.cancelled = true;
+        };
+      },
+    };
+  }
+  if (request === "@/infrastructure/localization") {
+    const constants = originalLoad.call(
+      this,
+      "@/infrastructure/localization/constants/localization.constants",
+      parent,
+      ...rest,
+    );
+    const filter = originalLoad.call(
+      this,
+      "@/infrastructure/localization/utils/filter-languages",
+      parent,
+      ...rest,
+    );
+    const service = originalLoad.call(
+      this,
+      "@/infrastructure/localization/services/language-preference.service",
+      parent,
+      ...rest,
+    );
+    return {
+      ...constants,
+      ...filter,
+      ...service,
+      useLocalization: () => ({
+        activeLanguage: constants.getSupportedLanguage(
+          currentProviderState.locale,
+        ),
+        locale: currentProviderState.locale,
+        preference: currentProviderState.preference,
+        setLanguagePreference: (next) => {
+          service.setLanguagePreference(next);
+          currentProviderState.preference = next;
+          currentProviderState.locale = service.resolveSupportedLocale(
+            next,
+            "en",
+          );
+          currentProviderState.setPreferenceCalls.push(next);
+        },
+        t: (key) => key,
+      }),
+    };
+  }
+  return originalLoad.call(this, request, parent, ...rest);
+};
+
+require.extensions[".ts"] = require.extensions[".tsx"] = (module, filename) => {
+  const code = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2022,
+      esModuleInterop: true,
+      jsx: ts.JsxEmit.ReactJSX,
+    },
+    fileName: filename,
+  }).outputText;
+  module._compile(code, filename);
+};
+
+const { drizzle } = require("drizzle-orm/expo-sqlite");
+const schema = require("@/infrastructure/database/schema");
+const {
+  announceDatabaseReplacement,
+} = require("@/infrastructure/database/database-replacement");
+const {
+  getLanguagePreference,
+  setLanguagePreference,
+  subscribeToLanguagePreference,
+} = require("@/infrastructure/localization/services/language-preference.service");
+const {
+  cancelAllPendingPreferenceWrites,
+} = require("@/utils/deferred-preference-write");
+const {
+  LanguageScreen,
+} = require("@/modules/localization/screens/language-screen");
+
+const journal = require(path.join(root, "../drizzle/meta/_journal.json"));
+const migrations = journal.entries.map((entry) => ({
+  sql: fs
+    .readFileSync(path.join(root, "../drizzle", `${entry.tag}.sql`), "utf8")
+    .split("--> statement-breakpoint"),
+  folderMillis: entry.when,
+  hash: "",
+  bps: true,
+}));
+
+function aliasSelectColumns(query) {
+  const selectMatch = /^\s*select\s+/i.exec(query);
+  if (!selectMatch) return query;
+  const selectStart = selectMatch[0].length;
+  let depth = 0;
+  let quote = null;
+  let fromStart = -1;
+
+  for (let index = selectStart; index < query.length; index += 1) {
+    const char = query[index];
+    if (quote) {
+      if (char === quote && query[index - 1] !== "\\") quote = null;
+      continue;
+    }
+    if (char === '"' || char === "'" || char === "`") quote = char;
+    else if (char === "(") depth += 1;
+    else if (char === ")") depth -= 1;
+    else if (depth === 0 && /^\sfrom\s/i.test(query.slice(index))) {
+      fromStart = index;
+      break;
+    }
+  }
+
+  if (fromStart < 0) return query;
+  const selectList = query.slice(selectStart, fromStart);
+  const columns = [];
+  let columnStart = 0;
+  depth = 0;
+  quote = null;
+  for (let index = 0; index <= selectList.length; index += 1) {
+    const char = selectList[index];
+    if (quote) {
+      if (char === quote && selectList[index - 1] !== "\\") quote = null;
+      continue;
+    }
+    if (char === '"' || char === "'" || char === "`") quote = char;
+    else if (char === "(") depth += 1;
+    else if (char === ")") depth -= 1;
+    else if ((char === "," && depth === 0) || index === selectList.length) {
+      columns.push(selectList.slice(columnStart, index).trim());
+      columnStart = index + 1;
+    }
+  }
+
+  return `${query.slice(0, selectStart)}${columns
+    .map(
+      (column, index) =>
+        `${column.replace(/\s+as\s+"[^"]+"\s*$/i, "")} AS "__raw_${index}"`,
+    )
+    .join(", ")}${query.slice(fromStart)}`;
+}
+
+function connect() {
+  sqlite = new DatabaseSync(":memory:");
+  sqlite.exec("PRAGMA foreign_keys=ON");
+  database = drizzle(
+    {
+      execSync: (query) => sqlite.exec(query),
+      prepareSync(query) {
+        return {
+          executeSync(params) {
+            queryLog.push(query);
+            const args = Array.isArray(params) ? params : [];
+            const statement = sqlite.prepare(query);
+            if (
+              /^\s*(select|pragma|with)\b/i.test(query) ||
+              /\breturning\b/i.test(query)
+            ) {
+              const rows = statement.all(...args);
+              return {
+                getAllSync: () => rows,
+                getFirstSync: () => rows[0] ?? null,
+              };
+            }
+            const result = statement.run(...args);
+            return {
+              changes: Number(result.changes ?? 0),
+              lastInsertRowId: Number(result.lastInsertRowid ?? 0),
+            };
+          },
+          executeForRawResultSync(params) {
+            queryLog.push(query);
+            const args = Array.isArray(params) ? params : [];
+            const rows = sqlite
+              .prepare(aliasSelectColumns(query))
+              .all(...args);
+            return {
+              getAllSync: () => rows.map((row) => Object.values(row)),
+              getFirstSync: () => (rows[0] ? Object.values(rows[0]) : null),
+            };
+          },
+          finalizeSync: () => {},
+        };
+      },
+      withTransactionSync: (fn) => {
+        sqlite.exec("BEGIN");
+        try {
+          fn();
+          sqlite.exec("COMMIT");
+        } catch (error) {
+          sqlite.exec("ROLLBACK");
+          throw error;
+        }
+      },
+    },
+    { schema },
+  );
+
+  for (const migration of migrations) {
+    for (const statement of migration.sql) {
+      const trimmed = statement.trim();
+      if (trimmed) sqlite.exec(trimmed);
+    }
+  }
+}
+
+function countLanguageUpserts() {
+  return queryLog.filter((q) => /^\s*insert\s+into\s+"settings"/i.test(q))
+    .length;
+}
+
+beforeEach(() => {
+  cancelAllPendingPreferenceWrites();
+  scheduledJobs = [];
+  rafQueue = [];
+  queryLog = [];
+  syncCalls = [];
+  hapticCount = 0;
+  currentProviderState = {
+    preference: "en",
+    locale: "en",
+    setPreferenceCalls: [],
+  };
+  connect();
+  setLanguagePreference("en");
+  queryLog = [];
+  syncCalls = [];
+});
+
+afterEach(() => {
+  cancelAllPendingPreferenceWrites();
+  scheduledJobs = [];
+  rafQueue = [];
+  if (sqlite) sqlite.close();
+});
+
+test("LOC-F01: database replacement (restore / Quick Sync apply) cancels and blocks queued language write", () => {
+  const notified = [];
+  const unsubscribe = subscribeToLanguagePreference((value) =>
+    notified.push(value),
+  );
+
+  try {
+    const screen = createScreenHarness(LanguageScreen);
+    screen.getRow("es").props.onPress();
+
+    assert.equal(scheduledJobs.length, 1);
+    assert.equal(scheduledJobs[0].cancelled, false);
+
+    // Unmount old screen, swap in replacement DB containing Filipino, announce replacement
+    screen.unmount();
+    sqlite.close();
+    connect();
+    setLanguagePreference("fil");
+    queryLog = [];
+    syncCalls = [];
+    notified.length = 0;
+
+    announceDatabaseReplacement();
+
+    // Cancel handle must have been invoked synchronously on replacement
+    assert.equal(scheduledJobs[0].cancelled, true);
+
+    // Even if a runtime ignores cancellation and invokes the callback, generation check blocks it
+    flushScheduledJobs({ ignoreCancelled: true });
+    flushAnimationFrames();
+
+    assert.equal(getLanguagePreference(), "fil");
+    assert.equal(countLanguageUpserts(), 0);
+    assert.equal(syncCalls.length, 0);
+    assert.deepEqual(notified, []);
+    assert.deepEqual(currentProviderState.setPreferenceCalls, []);
+    assert.equal(screen.setStateAfterUnmountCount, 0);
+  } finally {
+    unsubscribe();
+  }
+});
+
+test("LOC-F01: database replacement (Reset App Data) discards queued language write", () => {
+  const notified = [];
+  const unsubscribe = subscribeToLanguagePreference((value) =>
+    notified.push(value),
+  );
+
+  try {
+    const screen = createScreenHarness(LanguageScreen);
+    screen.getRow("es").props.onPress();
+    screen.unmount();
+
+    // Simulate Reset wiping settings table
+    sqlite.exec('DELETE FROM "settings";');
+    queryLog = [];
+    syncCalls = [];
+    announceDatabaseReplacement();
+
+    flushScheduledJobs({ ignoreCancelled: true });
+    flushAnimationFrames();
+
+    assert.equal(getLanguagePreference(), "system");
+    assert.equal(countLanguageUpserts(), 0);
+    assert.equal(syncCalls.length, 0);
+    assert.deepEqual(notified, []);
+    assert.equal(screen.setStateAfterUnmountCount, 0);
+  } finally {
+    unsubscribe();
+  }
+});
+
+test("LOC-F01 / Q-SET01: ordinary same-workspace navigation preserves queued save without post-unmount state updates", () => {
+  const notified = [];
+  const unsubscribe = subscribeToLanguagePreference((value) =>
+    notified.push(value),
+  );
+
+  try {
+    const screen = createScreenHarness(LanguageScreen);
+    screen.getRow("es").props.onPress();
+
+    // User immediately taps Back in the same workspace (no replacement)
+    screen.unmount();
+
+    flushScheduledJobs();
+    flushAnimationFrames();
+
+    assert.equal(getLanguagePreference(), "es");
+    assert.equal(countLanguageUpserts(), 1);
+    assert.deepEqual(syncCalls, [["app_language_preference"]]);
+    assert.deepEqual(notified, ["es"]);
+    assert.deepEqual(currentProviderState.setPreferenceCalls, ["es"]);
+    assert.equal(screen.setStateAfterUnmountCount, 0);
+  } finally {
+    unsubscribe();
+  }
+});
+
+test("LOC-F01: unmounting after write commits but before pending-reset rAF skips post-unmount setState", () => {
+  const screen = createScreenHarness(LanguageScreen);
+  screen.getRow("es").props.onPress();
+
+  // Execute the deferred write; onSettled is now queued on requestAnimationFrame
+  flushScheduledJobs();
+  assert.equal(getLanguagePreference(), "es");
+
+  // Unmount before the pending cleanup frame runs
+  screen.unmount();
+  flushAnimationFrames();
+
+  assert.equal(screen.setStateAfterUnmountCount, 0);
+});
+
+test("LOC-F01: same-render repeated taps on the same language execute only one upsert and one haptic", () => {
+  const notified = [];
+  const unsubscribe = subscribeToLanguagePreference((value) =>
+    notified.push(value),
+  );
+
+  try {
+    const screen = createScreenHarness(LanguageScreen);
+    const spanishOnPress = screen.getRow("es").props.onPress;
+
+    // Invoke the same pre-render handler closure twice
+    spanishOnPress();
+    spanishOnPress();
+
+    assert.equal(hapticCount, 1);
+    assert.equal(scheduledJobs.length, 1);
+
+    flushScheduledJobs();
+    flushAnimationFrames();
+
+    assert.equal(getLanguagePreference(), "es");
+    assert.equal(countLanguageUpserts(), 1);
+    assert.equal(syncCalls.length, 1);
+    assert.deepEqual(notified, ["es"]);
+  } finally {
+    unsubscribe();
+  }
+});
+
+test("LOC-F01: rapid different choices in the same render coalesce to the final choice", () => {
+  const notified = [];
+  const unsubscribe = subscribeToLanguagePreference((value) =>
+    notified.push(value),
+  );
+
+  try {
+    const screen = createScreenHarness(LanguageScreen);
+    const spanishOnPress = screen.getRow("es").props.onPress;
+    const filipinoOnPress = screen.getRow("fil").props.onPress;
+
+    spanishOnPress();
+    filipinoOnPress();
+
+    assert.equal(scheduledJobs.length, 2);
+    assert.equal(scheduledJobs[0].cancelled, true);
+    assert.equal(scheduledJobs[1].cancelled, false);
+
+    // Flushing rAF from the cancelled first write must NOT clear the second write's pending state
+    flushAnimationFrames();
+    assert.equal(screen.getRow("fil").props.disabled, true);
+
+    flushScheduledJobs();
+    flushAnimationFrames();
+
+    assert.equal(getLanguagePreference(), "fil");
+    assert.equal(countLanguageUpserts(), 1);
+    assert.equal(syncCalls.length, 1);
+    assert.deepEqual(notified, ["fil"]);
+    assert.equal(screen.getRow("fil").props.disabled, false);
+  } finally {
+    unsubscribe();
+  }
+});
+
+test("LOC-F01: tapping a new language then reverting to the current preference before paint cancels with zero writes", () => {
+  const notified = [];
+  const unsubscribe = subscribeToLanguagePreference((value) =>
+    notified.push(value),
+  );
+
+  try {
+    const screen = createScreenHarness(LanguageScreen);
+    const spanishOnPress = screen.getRow("es").props.onPress;
+    const englishOnPress = screen.getRow("en").props.onPress;
+
+    spanishOnPress();
+    assert.equal(scheduledJobs.length, 1);
+    assert.equal(scheduledJobs[0].cancelled, false);
+
+    englishOnPress();
+    assert.equal(scheduledJobs[0].cancelled, true);
+
+    flushScheduledJobs();
+    flushAnimationFrames();
+
+    assert.equal(getLanguagePreference(), "en");
+    assert.equal(countLanguageUpserts(), 0);
+    assert.equal(syncCalls.length, 0);
+    assert.deepEqual(notified, []);
+    assert.equal(screen.getRow("en").props.disabled, false);
+  } finally {
+    unsubscribe();
+  }
+});
+
+test("LOC-F01: closing and reopening LanguageScreen before paint coalesces to the latest selection", () => {
+  const notified = [];
+  const unsubscribe = subscribeToLanguagePreference((value) =>
+    notified.push(value),
+  );
+
+  try {
+    const firstScreen = createScreenHarness(LanguageScreen);
+    firstScreen.getRow("es").props.onPress();
+    firstScreen.unmount();
+
+    const secondScreen = createScreenHarness(LanguageScreen);
+    secondScreen.getRow("fil").props.onPress();
+
+    assert.equal(scheduledJobs.length, 2);
+    assert.equal(scheduledJobs[0].cancelled, true);
+    assert.equal(scheduledJobs[1].cancelled, false);
+
+    flushScheduledJobs();
+    flushAnimationFrames();
+
+    assert.equal(getLanguagePreference(), "fil");
+    assert.equal(countLanguageUpserts(), 1);
+    assert.deepEqual(notified, ["fil"]);
+    assert.equal(firstScreen.setStateAfterUnmountCount, 0);
+    assert.equal(secondScreen.setStateAfterUnmountCount, 0);
+  } finally {
+    unsubscribe();
+  }
+});

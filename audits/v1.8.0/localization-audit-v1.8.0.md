@@ -6,9 +6,9 @@
 
 **Working tree:** Clean before investigation. This pass adds only this report.
 
-**Stage:** Investigation complete; initial host validation complete with an Onboarding test-loader gap. Findings and policy questions await review and remediation.
+**Stage:** Remediation in progress (`LOC-F01` fixed on December 2, 2026); `LOC-F02`–`LOC-F08`, `LOC-V01`, and policy questions (`Q-LOC01`–`Q-LOC04`) remain open.
 
-**Result:** **NOT READY FOR FEATURE SIGN-OFF.** Seven actionable findings (`LOC-F01`–`LOC-F07`), one source layout risk requiring native validation (`LOC-F08`), and one validation gap (`LOC-V01`) are recorded below. Catalog structural parity passes. No stored-money change was demonstrated by the independent fixture. No native rendering, screen-reader, or release-build frame-rate certification is claimed.
+**Result:** **NOT READY FOR FEATURE SIGN-OFF.** `LOC-F01` is **FIXED** with durable migrated-SQLite regressions; six actionable findings (`LOC-F02`–`LOC-F07`), one source layout risk requiring native validation (`LOC-F08`), and one validation gap (`LOC-V01`) remain open below. Catalog structural parity passes. No stored-money change was demonstrated by the independent fixture. No native rendering, screen-reader, or release-build frame-rate certification is claimed.
 
 This documentation-only audit follows [AUDIT_CHECKLIST.md](../AUDIT_CHECKLIST.md) and [AGENTS.md](../../AGENTS.md), Sections 17–21. No production code, permanent tests, dependencies, migrations, release notes, application versions, or commits changed. The four pre-change answers below describe proposed corrections; none has been implemented or accepted by this report. Layout and accessibility checks remain in this unified document.
 
@@ -119,7 +119,7 @@ Catalog equality with English occurred for 138 Filipino and 31 Spanish keys, inc
 
 | ID | Priority / evidence | Finding |
 | --- | --- | --- |
-| LOC-F01 | **P1 — executed callback/service probe + source** | Deferred language writes outlive their workspace; same-render repeated callbacks are not coalesced. |
+| LOC-F01 | **P1 [FIXED] — executed callback/service probe + source** | Deferred language writes outlive their workspace; same-render repeated callbacks are not coalesced. |
 | LOC-F02 | **P2 — executed callback/service probe** | A failed language save permanently disables selection in the current screen session. |
 | LOC-F03 | **P2 — migrated SQLite + injected real sync-config failure** | A committed local selection is reported as failed and not published if background queue preparation throws. |
 | LOC-F04 | **P2 — executed JSX/data probe** | System default previews the explicit app language rather than the language it would select. |
@@ -128,12 +128,16 @@ Catalog equality with English occurred for 138 Filipino and 31 Spanish keys, inc
 | LOC-F07 | **P3 — source-confirmed architecture violation** | LanguageScreen deep-imports the Settings haptic service despite its existing public export. |
 | LOC-F08 | **P2 candidate — source risk / needs native validation** | Large localized title, language rows, and non-scrolling Help dialog need containment/keyboard verification. |
 
-### LOC-F01 — Queued selection can overwrite a replacement workspace
+### LOC-F01 — P1 [FIXED] — Queued selection can overwrite a replacement workspace
 
 1. **Actual problem:** Probe I queues Spanish in the old screen, then unmounts it and publishes a Filipino replacement preference. The old callback still writes Spanish. Probe H also produces two upserts from one pre-render handler closure.
 2. **Cause/path:** [LanguageScreen](../../src/modules/localization/screens/language-screen.tsx), lines 81–90, discards both `scheduleAfterPaint` cancel handles, captures no database replacement generation, and uses rendered `pendingLanguage` as the only submission guard. Provider setter writes through the currently active database when the job finally executes. Root remounting does not cancel a JavaScript callback owned by the unmounted screen.
 3. **Smallest reasonable fix:** Bind the write to its originating replacement generation, invalidate it on replacement, and use a synchronous submission guard/coalescing rule. Preserve the existing Settings decision Q-SET01 that ordinary same-workspace navigation should retain an intended preference save, while suppressing state updates after unmount. Prefer a small localization-owned coordinator or a deliberately shared generic utility; do not deep-import Settings' internal coordinator or move unrelated preference systems. No new layer is needed merely for the diagram.
 4. **Regression proof:** Queue before local/Drive restore, Quick Sync apply, and Reset; announce replacement and assert zero old-job writes/notifications. Exercise rapid same/different choices, normal navigation, unmount before pending cleanup, and final-choice ordering. Retain the existing Settings generation/coalescing tests and add language-specific actual callback/service coverage.
+5. **Resolution (FIXED — December 2, 2026):**
+   - Promoted the generic replacement-aware deferred write coordinator (`scheduleDeferredPreferenceWrite` / `cancelAllPendingPreferenceWrites`) to shared [deferred-preference-write.ts](../../src/utils/deferred-preference-write.ts) and converted Settings' [deferred-preference-write.ts](../../src/modules/settings/utils/deferred-preference-write.ts) into a thin re-export so both modules share a single `subscribeToDatabaseReplacement` cancellation registry without crossing module boundaries.
+   - Updated [language-screen.tsx](../../src/modules/localization/screens/language-screen.tsx) to coordinate deferred language persistence through `scheduleDeferredPreferenceWrite` keyed by `LANGUAGE_PREFERENCE_SETTING_KEY`, with a synchronous `pendingLanguageRef` guard, request-token (`pendingWriteIdRef`) coalescing for rapid same/different/revert-to-current taps, cancellation handle retention for same-render revert-to-current, and an `isMountedRef` guard that suppresses post-unmount `setPendingLanguage(null)` while preserving ordinary same-workspace navigation saves (Q-SET01).
+   - Added durable migrated-SQLite regression suite [language-deferred-write.test.cjs](../../src/modules/localization/__tests__/language-deferred-write.test.cjs) (8/8 passing; 27/27 passing across localization, notifications localization, and Settings replacement/deferred suites; 60/60 passing across all Settings suites; `npx tsc --noEmit` exit 0) verifying restore/Quick Sync replacement invalidation, Reset invalidation, same-workspace navigation persistence (Q-SET01), unmount before pending-reset `rAF`, same-render repeat deduplication, rapid different-choice coalescing, revert-to-current cancellation, and close/reopen coalescing. Release notes intentionally skipped per user instruction.
 
 ### LOC-F02 — Write failure leaves the screen stuck
 
@@ -238,7 +242,7 @@ Positive boundaries: one-row writes preserve the previous value on SQL failure; 
 
 ## 9. Remediation order and sign-off record
 
-1. Protect queued writes across replacement/re-entry (LOC-F01).
+1. **[FIXED]** Protect queued writes across replacement/re-entry (LOC-F01).
 2. Make save/error/sync outcomes and pending state truthful across Language and its Onboarding consumer (LOC-F02/F03/F06).
 3. Correct System default description and public import boundary (LOC-F04/F07); settle Q-LOC01–Q-LOC04.
 4. Profile and bound translator construction/render fan-out (LOC-F05); avoid moving expensive work blindly to startup.
