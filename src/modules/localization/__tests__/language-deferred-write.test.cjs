@@ -374,7 +374,7 @@ Module._load = function (request, parent, ...rest) {
       useThemeStyles: (factory) => factory(theme),
     };
   }
-  if (request === "@/modules/settings/services/sound-and-haptics.service") {
+  if (request === "@/modules/settings") {
     return {
       triggerHaptic: () => {
         hapticCount += 1;
@@ -1405,4 +1405,35 @@ test("LOC-F06: LanguageScreen dismisses keyboard on Help open/close and selectio
   } finally {
     removeLanguageWriteAbortTrigger();
   }
+});
+
+test("LOC-F07: LanguageScreen imports triggerHaptic via public @/modules/settings boundary without deep cross-module imports or cycles", () => {
+  const screenSource = fs.readFileSync(
+    path.join(root, "modules/localization/screens/language-screen.tsx"),
+    "utf8",
+  );
+  const settingsBarrelSource = fs.readFileSync(
+    path.join(root, "modules/settings/index.ts"),
+    "utf8",
+  );
+
+  // Must use public Settings entry point
+  assert.match(
+    screenSource,
+    /import\s*\{\s*triggerHaptic\s*\}\s*from\s*["']@\/modules\/settings["']/,
+  );
+
+  // Must not deep-import into any other feature module's internal files
+  const deepCrossModuleImports = [
+    ...screenSource.matchAll(/from\s+["']@\/modules\/([^/"']+)\/[^"']+["']/g),
+  ].filter((match) => match[1] !== "localization");
+  assert.deepEqual(
+    deepCrossModuleImports.map((m) => m[0]),
+    [],
+    "LanguageScreen must not deep-import internal files of another feature module",
+  );
+
+  // Settings barrel must export triggerHaptic and never import @/modules/localization (no cycle)
+  assert.match(settingsBarrelSource, /\btriggerHaptic\b/);
+  assert.doesNotMatch(settingsBarrelSource, /@\/modules\/localization/);
 });

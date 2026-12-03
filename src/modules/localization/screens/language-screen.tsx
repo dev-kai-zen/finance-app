@@ -38,7 +38,7 @@ import {
   useLanguageSelection,
   useLocalization,
 } from "@/infrastructure/localization";
-import { triggerHaptic } from "@/modules/settings/services/sound-and-haptics.service";
+import { triggerHaptic } from "@/modules/settings";
 
 type LanguageListItem =
   | { kind: "system"; key: "system" }
