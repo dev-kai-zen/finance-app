@@ -149,6 +149,7 @@ beforeEach(() => {
   mockBiometricsHardware = true;
   mockBiometricsEnrolled = true;
   mockBiometricPromptSuccess = true;
+  appLockLifecycle.resetSuspension();
   appLockLifecycle.unlock();
 });
 

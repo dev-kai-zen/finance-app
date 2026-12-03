@@ -74,6 +74,22 @@ export async function getBiometricCapabilities(): Promise<BiometricCapabilities>
   }
 }
 
+export type BiometricPromptGuard = <T>(
+  action: () => Promise<T>,
+) => Promise<T>;
+
+let biometricPromptGuard: BiometricPromptGuard | null = null;
+
+/**
+ * Registers an optional lifecycle wrapper around native biometric prompts
+ * (used by AppLockLifecycleService to suspend Android auto-lock while unlocked).
+ */
+export function setBiometricPromptGuard(
+  guard: BiometricPromptGuard | null,
+): void {
+  biometricPromptGuard = guard;
+}
+
 /**
  * Prompts the user with native biometric authentication.
  * Uses disableDeviceFallback: true so failure delegates to in-app password instead of OS passcode.
@@ -90,13 +106,18 @@ export async function authenticateWithBiometrics(
     };
   }
 
-  try {
-    const result = await LocalAuthentication.authenticateAsync({
+  const runAuth = () =>
+    LocalAuthentication.authenticateAsync({
       promptMessage,
       fallbackLabel,
       cancelLabel: "Cancel",
       disableDeviceFallback: true,
     });
+
+  try {
+    const result = biometricPromptGuard
+      ? await biometricPromptGuard(runAuth)
+      : await runAuth();
 
     if (result.success) {
       return { success: true };

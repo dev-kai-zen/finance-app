@@ -1,15 +1,23 @@
 import { AppState, Platform, type AppStateStatus } from "react-native";
-import { getSecurityConfig } from "./security-state.service";
+import type { SecurityConfig } from "../types/security.types";
+import {
+  getSecurityConfig,
+  registerBiometricPromptGuard,
+  subscribeSecurityConfigChanged,
+} from "./security-state.service";
 
 type LockStateListener = (isLocked: boolean) => void;
 
 class AppLockLifecycleService {
   private isLocked = true;
   private storageError = false;
+  private cachedConfig: SecurityConfig | null = null;
   private lastBackgroundTime: number | null = null;
   private listeners = new Set<LockStateListener>();
   private appStateSubscription: { remove: () => void } | null = null;
+  private configSubscription: (() => void) | null = null;
   private initialized = false;
+  private initializePromise: Promise<boolean> | null = null;
 
   private suspensionCount = 0;
   private suspendedUntilTimestamp = 0;
@@ -17,26 +25,53 @@ class AppLockLifecycleService {
   private static readonly MAX_SUSPENSION_MS = 3 * 60 * 1000; // 3 min fallback if intent crashes
   private static readonly POST_SUSPENSION_GRACE_MS = 2500; // 2.5s post-dialog grace window
 
-  public async initialize(): Promise<boolean> {
-    if (this.initialized && !this.storageError) return this.isLocked;
-
-    try {
-      const config = await getSecurityConfig();
-      this.storageError = false;
-      this.isLocked = config.isPasswordSet;
-      this.initialized = true;
-
-      this.setupAppStateListener();
-      this.notify();
-      return this.isLocked;
-    } catch (error) {
-      // Fail closed on native SecureStore read errors; keep uninitialized so Retry can re-attempt
-      this.storageError = true;
-      this.isLocked = true;
-      this.setupAppStateListener();
-      this.notify();
-      throw error;
+  constructor() {
+    // Suspend auto-lock automatically when an in-app biometric prompt runs while unlocked
+    // (prevents Android BiometricPrompt inactive -> active transitions from self-locking).
+    if (typeof registerBiometricPromptGuard === "function") {
+      registerBiometricPromptGuard((action) =>
+        this.isLocked ? action() : this.withLockSuspended(action),
+      );
     }
+  }
+
+  public initialize(): Promise<boolean> {
+    if (this.initialized && !this.storageError) {
+      return Promise.resolve(this.isLocked);
+    }
+    if (this.initializePromise) {
+      return this.initializePromise;
+    }
+
+    const run = (async (): Promise<boolean> => {
+      try {
+        const config = await getSecurityConfig();
+        this.cachedConfig = config;
+        this.storageError = false;
+        this.isLocked = config.isPasswordSet;
+        this.initialized = true;
+
+        this.setupConfigSubscription();
+        this.setupAppStateListener();
+        this.notify();
+        return this.isLocked;
+      } catch (error) {
+        // Fail closed on native SecureStore read errors; keep uninitialized so Retry can re-attempt
+        this.storageError = true;
+        this.isLocked = true;
+        this.setupConfigSubscription();
+        this.setupAppStateListener();
+        this.notify();
+        throw error;
+      }
+    })().finally(() => {
+      if (this.initializePromise === run) {
+        this.initializePromise = null;
+      }
+    });
+
+    this.initializePromise = run;
+    return run;
   }
 
   public getIsLocked(): boolean {
@@ -139,6 +174,39 @@ class AppLockLifecycleService {
     }
   }
 
+  private setupConfigSubscription(): void {
+    if (
+      this.configSubscription ||
+      typeof subscribeSecurityConfigChanged !== "function"
+    ) {
+      return;
+    }
+
+    this.configSubscription = subscribeSecurityConfigChanged((patch) => {
+      if (!patch) return;
+      this.cachedConfig = {
+        isPasswordSet:
+          patch.isPasswordSet ?? this.cachedConfig?.isPasswordSet ?? false,
+        isBiometricsEnabled:
+          patch.isBiometricsEnabled ??
+          this.cachedConfig?.isBiometricsEnabled ??
+          false,
+        autoLockTimeoutMs:
+          patch.autoLockTimeoutMs ??
+          this.cachedConfig?.autoLockTimeoutMs ??
+          0,
+      };
+      if (
+        !this.cachedConfig.isPasswordSet &&
+        this.isLocked &&
+        !this.storageError
+      ) {
+        this.isLocked = false;
+        this.notify();
+      }
+    });
+  }
+
   private setupAppStateListener(): void {
     if (this.appStateSubscription) return;
 
@@ -152,6 +220,15 @@ class AppLockLifecycleService {
           if (this.suspensionCount === 0) {
             this.suspendedUntilTimestamp = 0;
           }
+          // Lock synchronously when immediate auto-lock is active and not suspended,
+          // preventing unlocked background snapshots and foreground resume flash frames.
+          if (
+            !this.isSuspended() &&
+            this.cachedConfig?.isPasswordSet &&
+            this.cachedConfig.autoLockTimeoutMs === 0
+          ) {
+            this.lock();
+          }
         } else if (nextAppState === "inactive") {
           // On Android, backgrounding / multi-window transitions through inactive first.
           // On iOS, inactive represents temporary interruptions (share sheets, alerts,
@@ -161,14 +238,28 @@ class AppLockLifecycleService {
             this.lastBackgroundTime = Date.now();
           }
         } else if (nextAppState === "active") {
-          // If returning from an authorized system picker / share sheet, suppress locking
+          // If returning from an authorized system picker / share sheet / biometric prompt, suppress locking
           if (this.isSuspended()) {
             this.lastBackgroundTime = null;
             return;
           }
 
+          const backgroundTime = this.lastBackgroundTime;
+          this.lastBackgroundTime = null;
+
+          // Lock synchronously from cached config before awaiting SecureStore so
+          // private financial UI never flashes on frame 0 of foreground resume.
+          if (
+            backgroundTime !== null &&
+            this.cachedConfig?.isPasswordSet &&
+            Date.now() - backgroundTime >= this.cachedConfig.autoLockTimeoutMs
+          ) {
+            this.lock();
+          }
+
           try {
             const config = await getSecurityConfig();
+            this.cachedConfig = config;
             const clearedStorageError = this.storageError;
             this.storageError = false;
 
@@ -177,17 +268,15 @@ class AppLockLifecycleService {
                 this.isLocked = false;
                 this.notify();
               }
-              this.lastBackgroundTime = null;
               return;
             }
 
-            if (this.lastBackgroundTime !== null) {
-              const elapsed = Date.now() - this.lastBackgroundTime;
+            if (backgroundTime !== null) {
+              const elapsed = Date.now() - backgroundTime;
               // If autoLockTimeout is 0 (immediate) or elapsed exceeds timeout, lock
               if (elapsed >= config.autoLockTimeoutMs) {
                 this.lock();
               }
-              this.lastBackgroundTime = null;
             } else if (clearedStorageError) {
               this.notify();
             }
@@ -199,7 +288,6 @@ class AppLockLifecycleService {
             );
             this.storageError = true;
             this.isLocked = true;
-            this.lastBackgroundTime = null;
             this.notify();
           }
         }

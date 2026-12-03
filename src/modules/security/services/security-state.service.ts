@@ -13,7 +13,9 @@ import {
 import {
   authenticateWithBiometrics,
   getBiometricCapabilities,
+  setBiometricPromptGuard,
 } from "./biometrics.service";
+export { setBiometricPromptGuard as registerBiometricPromptGuard };
 import type {
   PasswordVerificationResult,
   SecurityConfig,
@@ -70,7 +72,7 @@ function isStorageError(error: unknown): boolean {
   return error instanceof SecureStorageError;
 }
 
-type SecurityConfigListener = () => void;
+type SecurityConfigListener = (patch?: Partial<SecurityConfig>) => void;
 const securityConfigListeners = new Set<SecurityConfigListener>();
 
 export function subscribeSecurityConfigChanged(listener: SecurityConfigListener): () => void {
@@ -80,9 +82,9 @@ export function subscribeSecurityConfigChanged(listener: SecurityConfigListener)
   };
 }
 
-function notifySecurityConfigChanged(): void {
+function notifySecurityConfigChanged(patch?: Partial<SecurityConfig>): void {
   for (const listener of securityConfigListeners) {
-    listener();
+    listener(patch);
   }
 }
 
@@ -187,7 +189,7 @@ export async function setPassword(
       // Harmless: v1 bundled credential is self-contained
     }
 
-    notifySecurityConfigChanged();
+    notifySecurityConfigChanged({ isPasswordSet: true });
 
     return { success: true };
   } catch (error) {
@@ -235,7 +237,10 @@ export async function removePassword(
     deleteSecureItem(SECURE_STORAGE_KEYS.PASSWORD_SALT),
     deleteSecureItem(SECURE_STORAGE_KEYS.BIOMETRICS_ENABLED),
   ]);
-  notifySecurityConfigChanged();
+  notifySecurityConfigChanged({
+    isPasswordSet: false,
+    isBiometricsEnabled: false,
+  });
 
   return { success: true };
 }
@@ -250,7 +255,7 @@ export async function setBiometricsEnabled(
   try {
     if (!enabled) {
       await setSecureItem(SECURE_STORAGE_KEYS.BIOMETRICS_ENABLED, "false");
-      notifySecurityConfigChanged();
+      notifySecurityConfigChanged({ isBiometricsEnabled: false });
       return { success: true };
     }
 
@@ -292,7 +297,10 @@ export async function setBiometricsEnabled(
     }
 
     await setSecureItem(SECURE_STORAGE_KEYS.BIOMETRICS_ENABLED, "true");
-    notifySecurityConfigChanged();
+    notifySecurityConfigChanged({
+      isPasswordSet: true,
+      isBiometricsEnabled: true,
+    });
     return { success: true };
   } catch (error) {
     if (isStorageError(error)) {
@@ -411,7 +419,10 @@ export async function removePasswordWithBiometrics(): Promise<{
     deleteSecureItem(SECURE_STORAGE_KEYS.PASSWORD_SALT),
     deleteSecureItem(SECURE_STORAGE_KEYS.BIOMETRICS_ENABLED),
   ]);
-  notifySecurityConfigChanged();
+  notifySecurityConfigChanged({
+    isPasswordSet: false,
+    isBiometricsEnabled: false,
+  });
 
   return { success: true };
 }
@@ -428,5 +439,9 @@ export async function clearAllSecurityCredentials(): Promise<void> {
     deleteSecureItem(SECURE_STORAGE_KEYS.BIOMETRICS_ENABLED),
     deleteSecureItem(SECURE_STORAGE_KEYS.AUTO_LOCK_TIMEOUT_MS),
   ]);
-  notifySecurityConfigChanged();
+  notifySecurityConfigChanged({
+    isPasswordSet: false,
+    isBiometricsEnabled: false,
+    autoLockTimeoutMs: 0,
+  });
 }
