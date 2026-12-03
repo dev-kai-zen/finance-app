@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Keyboard, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ChevronLeft } from "lucide-react-native";
 import { router } from "expo-router";
@@ -31,7 +31,14 @@ export function ModalScreenHeader({
   const theme = useAppTheme();
   const styles = useThemeStyles(createStyles);
 
-  const handleBack = onPressBack ?? (() => router.back());
+  const handleBack = () => {
+    Keyboard.dismiss();
+    if (onPressBack) {
+      onPressBack();
+    } else {
+      router.back();
+    }
+  };
 
   return (
     <View style={[styles.headerContainer, { paddingTop: insets.top }]}>

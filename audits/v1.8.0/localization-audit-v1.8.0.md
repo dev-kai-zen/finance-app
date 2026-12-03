@@ -6,9 +6,9 @@
 
 **Working tree:** Clean before investigation. This pass adds only this report.
 
-**Stage:** Remediation in progress (`LOC-F01` and `LOC-F02` fixed on December 2, 2026; `LOC-F03`–`LOC-F05` fixed on December 3, 2026); `LOC-F06`–`LOC-F08`, `LOC-V01`, and policy questions (`Q-LOC02`–`Q-LOC04`) remain open.
+**Stage:** Remediation in progress (`LOC-F01` and `LOC-F02` fixed on December 2, 2026; `LOC-F03`–`LOC-F06` fixed on December 3, 2026); `LOC-F07`–`LOC-F08`, `LOC-V01`, and policy questions (`Q-LOC02`–`Q-LOC04`) remain open.
 
-**Result:** **NOT READY FOR FEATURE SIGN-OFF.** `LOC-F01`–`LOC-F05` are **FIXED** with durable regressions; two actionable findings (`LOC-F06`–`LOC-F07`), one source layout risk requiring native validation (`LOC-F08`), and one validation gap (`LOC-V01`) remain open below. Catalog structural parity passes. No stored-money change was demonstrated by the independent fixture. No native rendering, screen-reader, or release-build frame-rate certification is claimed.
+**Result:** **NOT READY FOR FEATURE SIGN-OFF.** `LOC-F01`–`LOC-F06` are **FIXED** with durable regressions; one actionable finding (`LOC-F07`), one source layout risk requiring native validation (`LOC-F08`), and one validation gap (`LOC-V01`) remain open below. Catalog structural parity passes. No stored-money change was demonstrated by the independent fixture. No native rendering, screen-reader, or release-build frame-rate certification is claimed.
 
 This documentation-only audit follows [AUDIT_CHECKLIST.md](../AUDIT_CHECKLIST.md) and [AGENTS.md](../../AGENTS.md), Sections 17–21. No production code, permanent tests, dependencies, migrations, release notes, application versions, or commits changed. The four pre-change answers below describe proposed corrections; none has been implemented or accepted by this report. Layout and accessibility checks remain in this unified document.
 
@@ -124,7 +124,7 @@ Catalog equality with English occurred for 138 Filipino and 31 Spanish keys, inc
 | LOC-F03 | **P2 [FIXED] — migrated SQLite + injected real sync-config failure** | A committed local selection is reported as failed and not published if background queue preparation throws. |
 | LOC-F04 | **P2 [FIXED] — executed JSX/data probe** | System default previews the explicit app language rather than the language it would select. |
 | LOC-F05 | **P2 [FIXED] — source + host timing; native FPS release-build check remains in §9** | Whole-catalog translator construction happens synchronously during root provider render on language changes. |
-| LOC-F06 | **P2 — source + callback accessibility props; native speech unmeasured** | Pending/failed choices announce saved selection; shared Help dismissal remains English and lacks explicit keyboard dismissal. |
+| LOC-F06 | **P2 [FIXED] — source + callback/modal accessibility regressions; native speech/focus check remains in §7** | Pending/failed choices announce saved selection; shared Help dismissal remains English and lacks explicit keyboard dismissal. |
 | LOC-F07 | **P3 — source-confirmed architecture violation** | LanguageScreen deep-imports the Settings haptic service despite its existing public export. |
 | LOC-F08 | **P2 candidate — source risk / needs native validation** | Large localized title, language rows, and non-scrolling Help dialog need containment/keyboard verification. |
 
@@ -185,12 +185,17 @@ Catalog equality with English occurred for 138 Filipino and 31 Spanish keys, inc
    - Updated [localization-provider.tsx](../../src/infrastructure/localization/localization-provider.tsx) and [background-localization.service.ts](../../src/infrastructure/localization/services/background-localization.service.ts) to share `getI18nForLocale(locale)`, removing both repeated synchronous provider reconstructions and duplicate background catalog clones.
    - Added durable regression suite [translator-cache.test.cjs](../../src/infrastructure/localization/__tests__/translator-cache.test.cjs) (and wired `translator-cache.ts` into [localization-delivery.test.cjs](../../src/modules/notifications/__tests__/localization-delivery.test.cjs); 30/30 passing across translator cache, localization, sync isolation, deferred writes, and notifications localization; `npx tsc --noEmit` exit 0) confirming 3 total zero-arg constructions across 40+ transitions (0 on revisits), shared immutable `translations` reference, preserved stale-closure locale semantics, and interpolation/month output across `en`/`fil`/`es`. Host timing probe dropped per-locale construction from `2.01–8.01ms` (median `3.10ms`) to `0.002–0.026ms` cold (median `0.002ms`) and `0.000–0.001ms` on cached revisits. Native release-build FPS profiling of full mounted `<Stack>` consumer renders remains part of §9 acceptance. Release notes intentionally skipped per user instruction.
 
-### LOC-F06 — Accessibility state and dismissal are incomplete
+### LOC-F06 — P2 [FIXED] — Accessibility state and dismissal are incomplete
 
 1. **Actual problem:** In Probe G, Filipino has `accessibilityState: { checked: true }` while SQLite still contains English; disabled/pending state is not included. Shared [NotificationModal](../../src/components/notification-modal.tsx), line 70, always labels the Help backdrop “Dismiss notification,” including Filipino/Spanish. Close/Back paths contain no explicit `Keyboard.dismiss()`.
 2. **Cause/path:** LanguageScreen derives `selected` from pending intent and only supplies `checked`; InfoModal delegates to the shared modal's literal backdrop label. Screen `handleCloseHelp` and shared header fallback only change visibility/navigate. Native first-tap keyboard behavior is unmeasured and is not reported as reproduced.
 3. **Smallest reasonable fix:** Distinguish persisted selection from pending/busy/disabled state and announce errors/success truthfully. Pass a localized dismissal label through a small shared modal prop or another consistent existing localization path; retain compatibility for other consumers. Dismiss the keyboard on actual language-screen/help exits. Do not introduce feature dependencies into shared components.
 4. **Regression proof:** Check checked/busy/disabled props before/during/after save and failure in all three languages; verify shared modal consumers remain compatible. On device, test TalkBack/VoiceOver focus, error announcements, modal close/backdrop/system Back, and first-tap keyboard dismissal.
+5. **Resolution (FIXED — December 3, 2026):**
+   - Updated [notification-modal.tsx](../../src/components/notification-modal.tsx) to gate hooks behind an outer `if (!props.visible) return null` wrapper, add optional `dismissAccessibilityLabel`, default `buttonLabel` to `t("common.ok")` (`OK` / `OK` / `Aceptar`) and backdrop label to `t("common.close")` (`Close` / `Isara` / `Cerrar`) via infrastructure `useLocalization()` (no feature-module dependencies), and add `accessibilityViewIsModal` on the modal overlay while preserving explicit consumer overrides.
+   - Updated [modal-screen-header.tsx](../../src/components/modal-screen-header.tsx) to call `Keyboard.dismiss()` on Back navigation (`handleBack`) before invoking `onPressBack` or `router.back()`.
+   - Updated [language-screen.tsx](../../src/modules/localization/screens/language-screen.tsx) to call `Keyboard.dismiss()` on Help open, Help close, and language row press, and updated both `LanguageScreen` and `GuidedLanguageStep` ([guided-onboarding-steps.tsx](../../src/modules/onboarding/components/guided-onboarding-steps.tsx)) to call `AccessibilityInfo.announceForAccessibility(...)` with the confirmed selection in the newly saved locale strictly inside `onSuccess` (never on failure or cancellation), building on the truthful `checked`/`selected`, `busy`, and `disabled` row states and error alert banner added in `LOC-F02`.
+   - Added [notification-modal.test.cjs](../../src/components/__tests__/notification-modal.test.cjs) (4/4 passing) and extended [language-deferred-write.test.cjs](../../src/modules/localization/__tests__/language-deferred-write.test.cjs) (16/16 passing; 37/37 passing across component modal, translator cache, localization, sync isolation, deferred writes, and notifications localization suites; `npx tsc --noEmit` exit 0). Native TalkBack/VoiceOver focus-return and physical keyboard checks remain in §7/§9 device acceptance. Release notes intentionally skipped per user instruction.
 
 ### LOC-F07 — Existing public Settings boundary is bypassed
 
@@ -261,7 +266,7 @@ Positive boundaries: one-row writes preserve the previous value on SQL failure; 
 ## 9. Remediation order and sign-off record
 
 1. **[FIXED]** Protect queued writes across replacement/re-entry (LOC-F01).
-2. **[LOC-F02/LOC-F03 FIXED; LOC-F06 open]** Make save/error/sync outcomes and pending state truthful across Language and its Onboarding consumer (LOC-F02/F03/F06).
+2. **[FIXED]** Make save/error/sync outcomes and pending state truthful across Language and its Onboarding consumer (LOC-F02/F03/F06).
 3. **[LOC-F04 / Q-LOC01 FIXED; LOC-F07 / Q-LOC02–Q-LOC04 open]** Correct System default description and public import boundary (LOC-F04/F07); settle Q-LOC01–Q-LOC04.
 4. **[FIXED at code level; release-build native FPS check in step 6]** Profile and bound translator construction/render fan-out (LOC-F05); avoid moving expensive work blindly to startup.
 5. Repair LOC-V01's test harness and run its assertions; promote reproduced language defects to durable, narrowly scoped tests.

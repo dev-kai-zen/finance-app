@@ -35,6 +35,8 @@ let queryLog = [];
 let syncCalls = [];
 let syncQueueError = null;
 let hapticCount = 0;
+let keyboardDismissCount = 0;
+let announcedMessages = [];
 let scheduledJobs = [];
 let activeReact = null;
 let currentDeviceLanguageCode = "en";
@@ -273,8 +275,18 @@ const jsxRuntimeShim = {
 };
 
 const rnShim = {
+  AccessibilityInfo: {
+    announceForAccessibility: (message) => {
+      announcedMessages.push(message);
+    },
+  },
   ActivityIndicator: "ActivityIndicator",
   FlatList: "FlatList",
+  Keyboard: {
+    dismiss: () => {
+      keyboardDismissCount += 1;
+    },
+  },
   Pressable: "Pressable",
   Text: "Text",
   TextInput: "TextInput",
@@ -475,12 +487,19 @@ Module._load = function (request, parent, ...rest) {
       parent,
       ...rest,
     );
+    const backgroundService = originalLoad.call(
+      this,
+      "@/infrastructure/localization/services/background-localization.service",
+      parent,
+      ...rest,
+    );
     return {
       ...constants,
       ...filter,
       ...service,
       ...provider,
       ...selectionHook,
+      ...backgroundService,
     };
   }
   return originalLoad.call(this, request, parent, ...rest);
@@ -694,6 +713,8 @@ beforeEach(() => {
   syncCalls = [];
   syncQueueError = null;
   hapticCount = 0;
+  keyboardDismissCount = 0;
+  announcedMessages = [];
   currentDeviceLanguageCode = "en";
   currentProviderState = {
     preference: "en",
@@ -1327,4 +1348,61 @@ test("LOC-F04: System default subtitle previews device-resolved language across 
   screen.render();
   assert.match(collectText(screen.getRow("system")), /Currently Español/);
   assert.equal(queryLog.length, 0);
+});
+
+test("LOC-F06: LanguageScreen dismisses keyboard on Help open/close and selection, and announces confirmed saves truthfully without announcing failures", () => {
+  try {
+    installLanguageWriteAbortTrigger();
+    const screen = createScreenHarness(LanguageScreen);
+
+    // Help open and close must dismiss keyboard
+    const header = screen.findOne((node) => node.type === "ModalScreenHeader");
+    const infoModal = screen.findOne((node) => node.type === "InfoModal");
+    assert.ok(header && infoModal);
+
+    header.props.onPressHelp();
+    assert.equal(keyboardDismissCount, 1);
+
+    const openInfoModal = screen.findOne((node) => node.type === "InfoModal");
+    assert.equal(openInfoModal.props.visible, true);
+    openInfoModal.props.onClose();
+    assert.equal(keyboardDismissCount, 2);
+
+    // Failed language save must dismiss keyboard on tap, emit ZERO success announcements
+    screen.getRow("fil").props.onPress();
+    assert.equal(keyboardDismissCount, 3);
+    assert.deepEqual(announcedMessages, []);
+
+    flushScheduledJobs();
+    flushAnimationFrames();
+    assert.deepEqual(announcedMessages, []);
+
+    // After recovery, confirmed save announces localized selection once
+    removeLanguageWriteAbortTrigger();
+    screen.getRow("fil").props.onPress();
+    assert.equal(keyboardDismissCount, 4);
+    flushScheduledJobs();
+    flushAnimationFrames();
+
+    assert.deepEqual(announcedMessages, ["Filipino, napili"]);
+
+    // Confirm Spanish announcement in GuidedLanguageStep as well
+    announcedMessages = [];
+    const step = createScreenHarness(GuidedLanguageStep, {
+      onContinue: () => {},
+    });
+    const spanishButton = step.findOne(
+      (node) =>
+        node.type === "Pressable" &&
+        node.props?.accessibilityRole === "button" &&
+        collectText(node).includes("Español"),
+    );
+    spanishButton.props.onPress();
+    flushScheduledJobs();
+    flushAnimationFrames();
+
+    assert.deepEqual(announcedMessages, ["Español, seleccionado"]);
+  } finally {
+    removeLanguageWriteAbortTrigger();
+  }
 });

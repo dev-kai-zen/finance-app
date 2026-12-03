@@ -1,7 +1,9 @@
 import { useMemo, useState } from "react";
 import {
+  AccessibilityInfo,
   ActivityIndicator,
   FlatList,
+  Keyboard,
   Pressable,
   StyleSheet,
   Text,
@@ -32,6 +34,7 @@ import {
   getSupportedLanguage,
   resolveSupportedLocale,
   SUPPORTED_LANGUAGES,
+  translateForLocale,
   useLanguageSelection,
   useLocalization,
 } from "@/infrastructure/localization";
@@ -64,11 +67,43 @@ export function LanguageScreen({
     [deviceLanguageCode],
   );
   const { pendingLanguage, saveError, selectLanguage, retrySave } =
-    useLanguageSelection({ onSuccess: () => triggerHaptic() });
+    useLanguageSelection({
+      onSuccess: (savedPreference) => {
+        triggerHaptic();
+        const savedLocale = resolveSupportedLocale(
+          savedPreference,
+          deviceLanguageCode,
+        );
+        const savedLabel =
+          savedPreference === "system"
+            ? translateForLocale(savedLocale, "language.systemDefault")
+            : getSupportedLanguage(savedLocale).nativeName;
+        AccessibilityInfo?.announceForAccessibility?.(
+          translateForLocale(savedLocale, "language.selectedAccessibility", {
+            language: savedLabel,
+          }),
+        );
+      },
+    });
   const horizontalPadding = getResponsiveGutter(width, theme.spacing);
 
   const isHelpVisible = helpVisible ?? internalHelpVisible;
-  const handleCloseHelp = onCloseHelp ?? (() => setInternalHelpVisible(false));
+  const handleOpenHelp = () => {
+    Keyboard.dismiss();
+    setInternalHelpVisible(true);
+  };
+  const handleCloseHelp = () => {
+    Keyboard.dismiss();
+    if (onCloseHelp) {
+      onCloseHelp();
+    } else {
+      setInternalHelpVisible(false);
+    }
+  };
+  const handleSelectLanguage = (next: LanguagePreference) => {
+    Keyboard.dismiss();
+    selectLanguage(next);
+  };
 
   const data = useMemo<LanguageListItem[]>(() => {
     const languages = filterLanguages(SUPPORTED_LANGUAGES, query).map(
@@ -95,7 +130,7 @@ export function LanguageScreen({
         backAccessibilityLabel={t("common.goBack")}
         helpAccessibilityHint={t("language.helpTitle")}
         helpAccessibilityLabel={t("language.helpTitle")}
-        onPressHelp={() => setInternalHelpVisible(true)}
+        onPressHelp={handleOpenHelp}
         title={t("navigation.language")}
       />
       <InfoModal
@@ -212,7 +247,7 @@ export function LanguageScreen({
               }}
               disabled={pendingLanguage !== null}
               onPress={() =>
-                selectLanguage(itemPref)
+                handleSelectLanguage(itemPref)
               }
               style={({ pressed }) => [
                 styles.languageRow,

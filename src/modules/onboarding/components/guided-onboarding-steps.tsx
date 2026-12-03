@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import {
+  AccessibilityInfo,
   ActivityIndicator,
   Pressable,
   StyleSheet,
@@ -7,6 +8,7 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { useLocales } from "expo-localization";
 import { AlertCircle, Check, Clock, FileSpreadsheet, Layers, Search, Sparkles, Wallet, X } from "lucide-react-native";
 import { CURRENCY_SYMBOLS } from "@/utils/currency";
 
@@ -22,7 +24,10 @@ import {
   SUPPORTED_CURRENCY_CODES,
 } from "@/modules/currencies";
 import {
+  getSupportedLanguage,
+  resolveSupportedLocale,
   SUPPORTED_LANGUAGES,
+  translateForLocale,
   useLanguageSelection,
   useLocalization,
   type LanguagePreference,
@@ -156,8 +161,25 @@ export function GuidedLanguageStep({
   const theme = useAppTheme();
   const styles = useThemeStyles(createStyles);
   const { preference, t } = useLocalization();
+  const deviceLanguageCode = useLocales()[0]?.languageCode;
   const { pendingLanguage, saveError, selectLanguage, retrySave } =
-    useLanguageSelection();
+    useLanguageSelection({
+      onSuccess: (savedPreference) => {
+        const savedLocale = resolveSupportedLocale(
+          savedPreference,
+          deviceLanguageCode,
+        );
+        const savedLabel =
+          savedPreference === "system"
+            ? translateForLocale(savedLocale, "language.systemDefault")
+            : getSupportedLanguage(savedLocale).nativeName;
+        AccessibilityInfo?.announceForAccessibility?.(
+          translateForLocale(savedLocale, "language.selectedAccessibility", {
+            language: savedLabel,
+          }),
+        );
+      },
+    });
 
   const title = nickname?.trim()
     ? t("onboarding.languageTitleAssisted", { name: nickname.trim() })

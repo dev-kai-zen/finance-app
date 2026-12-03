@@ -15,6 +15,7 @@ import {
 import { isTabletOrDesktop } from "@/constants/layout";
 import type { AppTheme } from "@/constants/theme";
 import { useAppTheme, useThemeStyles } from "@/hooks/use-app-theme";
+import { useLocalization } from "@/infrastructure/localization";
 
 export type NotificationModalVariant =
   | "success"
@@ -27,15 +28,22 @@ export interface NotificationModalProps {
   title: string;
   message: string;
   buttonLabel?: string;
+  dismissAccessibilityLabel?: string;
   variant: NotificationModalVariant;
   onClose: () => void;
 }
 
-export function NotificationModal({
+export function NotificationModal(props: NotificationModalProps) {
+  if (!props.visible) return null;
+  return <NotificationModalContent {...props} />;
+}
+
+function NotificationModalContent({
   visible,
   title,
   message,
-  buttonLabel = "OK",
+  buttonLabel,
+  dismissAccessibilityLabel,
   variant,
   onClose,
 }: NotificationModalProps) {
@@ -43,8 +51,9 @@ export function NotificationModal({
   const isDesktop = isTabletOrDesktop(width);
   const theme = useAppTheme();
   const styles = useThemeStyles(createStyles);
-
-  if (!visible) return null;
+  const { t } = useLocalization();
+  const resolvedButtonLabel = buttonLabel ?? t("common.ok");
+  const resolvedDismissLabel = dismissAccessibilityLabel ?? t("common.close");
   const accentColor =
     variant === "success"
       ? theme.colors.success
@@ -64,10 +73,11 @@ export function NotificationModal({
       <View
         accessibilityLiveRegion="assertive"
         accessibilityRole="alert"
+        accessibilityViewIsModal
         style={styles.overlay}
       >
         <Pressable
-          accessibilityLabel="Dismiss notification"
+          accessibilityLabel={resolvedDismissLabel}
           accessibilityRole="button"
           onPress={onClose}
           style={styles.backdrop}
@@ -98,12 +108,12 @@ export function NotificationModal({
           <Text style={styles.message}>{message}</Text>
 
           <Pressable
-            accessibilityLabel={buttonLabel}
+            accessibilityLabel={resolvedButtonLabel}
             accessibilityRole="button"
             onPress={onClose}
             style={[styles.confirmButton, { backgroundColor: accentColor }]}
           >
-            <Text style={styles.confirmButtonText}>{buttonLabel}</Text>
+            <Text style={styles.confirmButtonText}>{resolvedButtonLabel}</Text>
           </Pressable>
         </View>
       </View>
