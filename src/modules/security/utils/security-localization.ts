@@ -109,6 +109,8 @@ export function resolveSecurityErrorKey(
       return "security.biometricFailedFallback";
     case "reset_failed":
       return "security.emergencyResetFailed";
+    case "too_many_attempts":
+      return "security.tooManyAttemptsGeneric";
     default:
       if (errorCode) {
         return resolveBiometricErrorKey(errorCode);

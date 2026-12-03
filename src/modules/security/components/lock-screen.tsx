@@ -15,6 +15,7 @@ import type { AppTheme } from "@/constants/theme";
 import { useAppTheme, useThemeStyles } from "@/hooks/use-app-theme";
 import { useLocalization } from "@/infrastructure/localization";
 import { useAppLock } from "../hooks/use-app-lock";
+import { getPasswordLockoutStatus } from "../services/security-state.service";
 import {
   resolveBiometricErrorKey,
   resolveBiometricLabelKey,
@@ -39,6 +40,7 @@ export function LockScreen() {
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [biometricBusy, setBiometricBusy] = useState(false);
+  const [lockoutSeconds, setLockoutSeconds] = useState(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [forgotPasswordVisible, setForgotPasswordVisible] = useState(false);
 
@@ -48,10 +50,25 @@ export function LockScreen() {
 
   useEffect(() => {
     isMountedRef.current = true;
+    void getPasswordLockoutStatus().then((status) => {
+      if (isMountedRef.current && status.retryAfterSeconds > 0) {
+        setLockoutSeconds(status.retryAfterSeconds);
+      }
+    });
     return () => {
       isMountedRef.current = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (lockoutSeconds <= 0) return;
+    const timer = setInterval(() => {
+      setLockoutSeconds((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => {
+      clearInterval(timer);
+    };
+  }, [lockoutSeconds > 0]);
 
   const localizedBiometricLabel = t(resolveBiometricLabelKey(biometrics));
 
@@ -109,7 +126,7 @@ export function LockScreen() {
   ]);
 
   const handlePasswordSubmit = async () => {
-    if (submittingRef.current) return;
+    if (submittingRef.current || lockoutSeconds > 0) return;
     if (!password) {
       setErrorMessage(t("security.enterPassword"));
       return;
@@ -123,14 +140,22 @@ export function LockScreen() {
       const result = await unlockWithPassword(password);
       if (!isMountedRef.current) return;
       if (!result.success) {
-        setErrorMessage(
-          t(
-            resolveSecurityErrorKey(
-              result.errorCode,
-              "security.incorrectPassword",
+        if (
+          result.errorCode === "too_many_attempts" &&
+          result.retryAfterSeconds
+        ) {
+          setLockoutSeconds(result.retryAfterSeconds);
+          setErrorMessage(null);
+        } else {
+          setErrorMessage(
+            t(
+              resolveSecurityErrorKey(
+                result.errorCode,
+                "security.incorrectPassword",
+              ),
             ),
-          ),
-        );
+          );
+        }
       }
     } finally {
       submittingRef.current = false;
@@ -264,19 +289,24 @@ export function LockScreen() {
               </Pressable>
             </View>
 
-            {errorMessage ? (
+            {lockoutSeconds > 0 ? (
+              <Text style={styles.errorText}>
+                {t("security.tooManyAttempts", { seconds: lockoutSeconds })}
+              </Text>
+            ) : errorMessage ? (
               <Text style={styles.errorText}>{errorMessage}</Text>
             ) : null}
 
             <Pressable
               accessibilityLabel={t("security.unlockButton")}
               accessibilityRole="button"
-              disabled={submitting}
+              disabled={submitting || lockoutSeconds > 0}
               onPress={handlePasswordSubmit}
               style={({ pressed }) => [
                 styles.unlockButton,
                 pressed && styles.unlockButtonPressed,
-                submitting && styles.unlockButtonDisabled,
+                (submitting || lockoutSeconds > 0) &&
+                  styles.unlockButtonDisabled,
               ]}
             >
               {submitting ? (

@@ -6,6 +6,8 @@ export { useAppLock } from "./hooks/use-app-lock";
 export { useSecuritySettings } from "./hooks/use-security-settings";
 export {
   getSecurityConfig,
+  getPasswordLockoutStatus,
+  clearPasswordLockout,
   verifyCurrentPassword,
   setPassword,
   resetPasswordWithBiometrics,

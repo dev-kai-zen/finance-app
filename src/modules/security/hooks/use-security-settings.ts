@@ -116,12 +116,17 @@ export function useSecuritySettings(options?: UseSecuritySettingsOptions) {
         if (!mountedRef.current) return result.success;
         if (!result.success) {
           setError(
-            t(
-              resolveSecurityErrorKey(
-                result.errorCode,
-                "security.passwordSaveFailed",
-              ),
-            ),
+            result.errorCode === "too_many_attempts" &&
+              result.retryAfterSeconds
+              ? t("security.tooManyAttempts", {
+                  seconds: result.retryAfterSeconds,
+                })
+              : t(
+                  resolveSecurityErrorKey(
+                    result.errorCode,
+                    "security.passwordSaveFailed",
+                  ),
+                ),
           );
           return false;
         }
@@ -153,12 +158,17 @@ export function useSecuritySettings(options?: UseSecuritySettingsOptions) {
         if (!mountedRef.current) return result.success;
         if (!result.success) {
           setError(
-            t(
-              resolveSecurityErrorKey(
-                result.errorCode,
-                "security.passwordSaveFailed",
-              ),
-            ),
+            result.errorCode === "too_many_attempts" &&
+              result.retryAfterSeconds
+              ? t("security.tooManyAttempts", {
+                  seconds: result.retryAfterSeconds,
+                })
+              : t(
+                  resolveSecurityErrorKey(
+                    result.errorCode,
+                    "security.passwordSaveFailed",
+                  ),
+                ),
           );
           return false;
         }
@@ -187,12 +197,17 @@ export function useSecuritySettings(options?: UseSecuritySettingsOptions) {
         if (!mountedRef.current) return result.success;
         if (!result.success) {
           setError(
-            t(
-              resolveSecurityErrorKey(
-                result.errorCode,
-                "security.passwordRemoveFailed",
-              ),
-            ),
+            result.errorCode === "too_many_attempts" &&
+              result.retryAfterSeconds
+              ? t("security.tooManyAttempts", {
+                  seconds: result.retryAfterSeconds,
+                })
+              : t(
+                  resolveSecurityErrorKey(
+                    result.errorCode,
+                    "security.passwordRemoveFailed",
+                  ),
+                ),
           );
           return false;
         }

@@ -111,4 +111,8 @@ export const security = {
   biometricsNotEnabled: "El desbloqueo biométrico no está activado.",
   emergencyResetFailed:
     "Error al realizar el restablecimiento de emergencia. Inténtalo de nuevo.",
+  tooManyAttempts:
+    "Demasiados intentos incorrectos. Inténtalo de nuevo en %{seconds}s.",
+  tooManyAttemptsGeneric:
+    "Demasiados intentos incorrectos. Espera un momento e inténtalo de nuevo.",
 } satisfies TranslationCatalogShape<TranslationCatalog["security"]>;

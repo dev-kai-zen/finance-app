@@ -110,4 +110,8 @@ export const security = {
     "Hindi na-update ang biometric settings. Pakisubukang muli.",
   biometricsNotEnabled: "Hindi naka-enable ang biometric unlock.",
   emergencyResetFailed: "Nabigo ang emergency reset. Pakisubukang muli.",
+  tooManyAttempts:
+    "Masyadong maraming maling pagsubok. Subukan muli sa loob ng %{seconds}s.",
+  tooManyAttemptsGeneric:
+    "Masyadong maraming maling pagsubok. Maghintay muna at subukang muli.",
 } satisfies TranslationCatalogShape<TranslationCatalog["security"]>;

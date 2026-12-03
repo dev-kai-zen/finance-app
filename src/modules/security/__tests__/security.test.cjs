@@ -453,7 +453,7 @@ test("security: successful mutations notify after writes; rejected mutations do 
     await setPassword("");
     assert.equal(snapshots.length, 0);
     await setPassword("secret");
-    assert.match(snapshots[0].hash, /^v1:[a-f0-9]+:[a-f0-9]+$/);
+    assert.match(snapshots[0].hash, /^v2:\d+:[a-f0-9]+:[a-f0-9]+$/);
     assert.equal(snapshots[0].salt, undefined);
     await setPassword("changed", "wrong");
     await removePassword("wrong");
@@ -615,20 +615,28 @@ test("SEC-F01: legacy split-key credentials verify cleanly and migrate to atomic
   const verifyLegacy = await verifyCurrentPassword("legacyPass!");
   assert.equal(verifyLegacy.success, true);
 
-  // Changing password migrates to single bundled v1 record and cleans up legacy salt
+  // Changing password migrates to single bundled v2 record and cleans up legacy salt
   const migrateRes = await setPassword("upgradedPass!", "legacyPass!");
   assert.equal(migrateRes.success, true);
   assert.match(
     secureStorageMock.get(SECURE_STORAGE_KEYS.PASSWORD_HASH),
-    /^v1:[a-f0-9]+:[a-f0-9]+$/,
+    /^v2:\d+:[a-f0-9]+:[a-f0-9]+$/,
   );
   assert.equal(secureStorageMock.get(SECURE_STORAGE_KEYS.PASSWORD_SALT), undefined);
 
-  // Verifying upgraded bundled credential performs only 1 SecureStore.getItemAsync read
+  // Verifying upgraded bundled credential reads PASSWORD_HASH without touching legacy PASSWORD_SALT
   secureGetCalls = [];
   const verifyUpgraded = await verifyCurrentPassword("upgradedPass!");
   assert.equal(verifyUpgraded.success, true);
-  assert.deepEqual(secureGetCalls, [SECURE_STORAGE_KEYS.PASSWORD_HASH]);
+  assert.equal(
+    secureGetCalls.includes(SECURE_STORAGE_KEYS.PASSWORD_SALT),
+    false,
+    "Upgraded v2 credential must never read legacy PASSWORD_SALT",
+  );
+  assert.equal(
+    secureGetCalls.filter((k) => k === SECURE_STORAGE_KEYS.PASSWORD_HASH).length,
+    1,
+  );
 });
 
 test("SEC-F01: delete failure on PASSWORD_HASH reports error, prevents zombie/half-deleted lockout, and preserves legacy salt", async () => {

@@ -26,7 +26,8 @@ export type SecurityErrorCode =
   | "biometric_cancelled"
   | "biometric_lockout"
   | "biometric_failed"
-  | "reset_failed";
+  | "reset_failed"
+  | "too_many_attempts";
 
 export interface BiometricCapabilities {
   hasHardware: boolean;
@@ -45,13 +46,20 @@ export interface SecurityConfig {
 export interface PasswordVerificationResult {
   success: boolean;
   errorCode?: SecurityErrorCode;
+  retryAfterSeconds?: number;
   error?: string;
 }
 
 export interface SecurityMutationResult {
   success: boolean;
   errorCode?: SecurityErrorCode;
+  retryAfterSeconds?: number;
   error?: string;
+}
+
+export interface PasswordLockoutStatus {
+  failedAttempts: number;
+  retryAfterSeconds: number;
 }
 
 export interface SetPasswordInput {

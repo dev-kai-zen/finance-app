@@ -6,6 +6,7 @@ export const SECURE_STORAGE_KEYS = {
   PASSWORD_SALT: "kaizen_security_password_salt",
   BIOMETRICS_ENABLED: "kaizen_security_biometrics_enabled",
   AUTO_LOCK_TIMEOUT_MS: "kaizen_security_auto_lock_timeout_ms",
+  LOCKOUT_STATE: "kaizen_security_lockout_state",
 } as const;
 
 export type SecureStorageOperation = "read" | "write" | "delete";
@@ -65,7 +66,9 @@ export async function setSecureItem(key: string, value: string): Promise<void> {
 
   try {
     await SecureStore.setItemAsync(key, value, {
-      keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK,
+      keychainAccessible:
+        SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY ??
+        SecureStore.AFTER_FIRST_UNLOCK,
     });
   } catch (error) {
     console.warn(`[SecureStorage] Error writing key "${key}":`, error);

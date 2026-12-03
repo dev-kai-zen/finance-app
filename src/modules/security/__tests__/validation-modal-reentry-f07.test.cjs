@@ -172,8 +172,15 @@ Module._load = function (request, parent, ...rest) {
   if (request === "expo-secure-store") {
     return {
       AFTER_FIRST_UNLOCK: "AFTER_FIRST_UNLOCK",
+      AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY: "AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY",
       isAvailableAsync: async () => true,
-      getItemAsync: async (key) => secureStorageMock.get(key) ?? null,
+      getItemAsync: async (key) => {
+        if (key === "kaizen_security_password_hash" && pendingDigestGate) {
+          cryptoDigestCalls += 1;
+          await pendingDigestGate.promise;
+        }
+        return secureStorageMock.get(key) ?? null;
+      },
       setItemAsync: async (key, value) => {
         secureStorageMock.set(key, String(value));
       },
@@ -186,11 +193,8 @@ Module._load = function (request, parent, ...rest) {
     return {
       getRandomBytesAsync: async (count) => nodeCrypto.randomBytes(count),
       randomUUID: () => nodeCrypto.randomUUID(),
-      digestStringAsync: async (_algo, str) => {
-        cryptoDigestCalls += 1;
-        if (pendingDigestGate) await pendingDigestGate.promise;
-        return nodeCrypto.createHash("sha256").update(str).digest("hex");
-      },
+      digestStringAsync: async (_algo, str) =>
+        nodeCrypto.createHash("sha256").update(str).digest("hex"),
       CryptoDigestAlgorithm: { SHA256: "SHA-256" },
     };
   }

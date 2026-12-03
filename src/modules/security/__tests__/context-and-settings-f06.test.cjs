@@ -374,49 +374,67 @@ test("SEC-F06: 5 useAppLock consumers under AppLockGate share one controller wit
   const consumer2 = createHookRunner(() => useAppLock(), ctxMap);
   const consumer3 = createHookRunner(() => useAppLock(), ctxMap);
   const consumer4 = createHookRunner(() => useAppLock(), ctxMap);
-  const lockScreen = createHookRunner(() => LockScreen(), ctxMap);
 
-  // Assert frame-1 synchronous paint of biometric button on LockScreen (zero pop-in!)
-  const bioBtnFrame1 = findNodes(
-    lockScreen.current,
-    (n) =>
-      n.type === "Pressable" &&
-      typeof n.props?.accessibilityLabel === "string" &&
-      n.props.accessibilityLabel.startsWith("security.unlockWithBiometric"),
-  );
-  assert.equal(
-    bioBtnFrame1.length,
-    1,
-    "LockScreen must render biometric scan card on frame 1 from AppLockGate context",
-  );
+  try {
+    await flush();
+    assert.equal(
+      secureGetCount,
+      countsBeforeConsumers.secureGetCount,
+      "useAppLock consumers under AppLockGate must execute 0 extra SecureStore reads",
+    );
+    assert.equal(
+      bioCapCount,
+      countsBeforeConsumers.bioCapCount,
+      "useAppLock consumers under AppLockGate must execute 0 extra LocalAuthentication calls",
+    );
 
-  await flush();
-  assert.equal(
-    secureGetCount,
-    countsBeforeConsumers.secureGetCount,
-    "Consumers under AppLockGate must execute 0 extra SecureStore reads",
-  );
-  assert.equal(
-    bioCapCount,
-    countsBeforeConsumers.bioCapCount,
-    "Consumers under AppLockGate must execute 0 extra LocalAuthentication calls",
-  );
+    const secureBeforeLockScreen = secureGetCount;
+    const lockScreen = createHookRunner(() => LockScreen(), ctxMap);
+    try {
+      // Assert frame-1 synchronous paint of biometric button on LockScreen (zero pop-in!)
+      const bioBtnFrame1 = findNodes(
+        lockScreen.current,
+        (n) =>
+          n.type === "Pressable" &&
+          typeof n.props?.accessibilityLabel === "string" &&
+          n.props.accessibilityLabel.startsWith("security.unlockWithBiometric"),
+      );
+      assert.equal(
+        bioBtnFrame1.length,
+        1,
+        "LockScreen must render biometric scan card on frame 1 from AppLockGate context",
+      );
 
-  // 3. Config mutation triggers only ONE refreshState (3 SecureStore + 3 LocalAuth), not 5x fan-out
-  secureGetCount = 0;
-  bioCapCount = 0;
-  await setBiometricsEnabled(false);
-  await flush();
-  await flush();
-  assert.equal(secureGetCount, 3, "Single controller refresh = 3 SecureStore reads");
-  assert.equal(bioCapCount, 3, "Single controller refresh = 3 LocalAuthentication calls");
+      await flush();
+      // LockScreen executes at most 1 SecureStore read (persisted lockout state) and 0 LocalAuthentication calls
+      assert.ok(
+        secureGetCount - secureBeforeLockScreen <= 1,
+        `LockScreen should not re-read security config (delta=${secureGetCount - secureBeforeLockScreen})`,
+      );
+      assert.equal(
+        bioCapCount,
+        countsBeforeConsumers.bioCapCount,
+        "LockScreen under AppLockGate must execute 0 extra LocalAuthentication calls",
+      );
 
-  consumer1.unmount();
-  consumer2.unmount();
-  consumer3.unmount();
-  consumer4.unmount();
-  lockScreen.unmount();
-  controller.unmount();
+      // 3. Config mutation triggers only ONE refreshState (3 SecureStore + 3 LocalAuth), not 5x fan-out
+      secureGetCount = 0;
+      bioCapCount = 0;
+      await setBiometricsEnabled(false);
+      await flush();
+      await flush();
+      assert.equal(secureGetCount, 3, "Single controller refresh = 3 SecureStore reads");
+      assert.equal(bioCapCount, 3, "Single controller refresh = 3 LocalAuthentication calls");
+    } finally {
+      lockScreen.unmount();
+    }
+  } finally {
+    consumer1.unmount();
+    consumer2.unmount();
+    consumer3.unmount();
+    consumer4.unmount();
+    controller.unmount();
+  }
 });
 
 test("SEC-F06: useSecuritySettings({ includeBiometrics: false }) skips LocalAuthentication, syncs on external config changes, ignores stale reads, and suppresses post-unmount writes", async () => {

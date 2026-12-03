@@ -102,4 +102,7 @@ export const security = {
     "Failed to update biometric settings. Please try again.",
   biometricsNotEnabled: "Biometric unlock is not enabled.",
   emergencyResetFailed: "Emergency reset failed. Please try again.",
+  tooManyAttempts: "Too many incorrect attempts. Try again in %{seconds}s.",
+  tooManyAttemptsGeneric:
+    "Too many incorrect attempts. Please wait a moment and try again.",
 } as const;

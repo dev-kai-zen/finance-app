@@ -13,6 +13,7 @@ import {
   getBiometricCapabilities,
 } from "../services/biometrics.service";
 import {
+  clearPasswordLockout,
   getSecurityConfig,
   subscribeSecurityConfigChanged,
   verifyCurrentPassword,
@@ -50,6 +51,7 @@ export interface AppLockActionsValue {
   unlockWithPassword: (password: string) => Promise<{
     success: boolean;
     errorCode?: SecurityErrorCode;
+    retryAfterSeconds?: number;
     error?: string;
   }>;
   unlockWithBiometrics: (promptOptions?: BiometricPromptOptions) => Promise<{
@@ -204,6 +206,7 @@ export function useAppLockController(options?: { enabled?: boolean }): {
     return {
       success: false,
       errorCode: verification.errorCode,
+      retryAfterSeconds: verification.retryAfterSeconds,
       error: verification.error ?? "Incorrect password",
     };
   }, []);
@@ -231,6 +234,7 @@ export function useAppLockController(options?: { enabled?: boolean }): {
       );
 
       if (auth.success) {
+        void clearPasswordLockout();
         appLockLifecycle.unlock();
         return { success: true };
       }
