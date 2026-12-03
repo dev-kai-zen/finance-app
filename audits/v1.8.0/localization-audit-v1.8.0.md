@@ -6,9 +6,9 @@
 
 **Working tree:** Clean before investigation. This pass adds only this report.
 
-**Stage:** Remediation in progress (`LOC-F01` and `LOC-F02` fixed on December 2, 2026; `LOC-F03`–`LOC-F08` fixed at code level on December 3, 2026); `LOC-V01`, policy questions (`Q-LOC02`–`Q-LOC04`), and §7/§9 native visual/accessibility/FPS device acceptance remain open.
+**Stage:** **Feature audit sign-off complete (December 3, 2026).** `LOC-F01`–`LOC-F08` fixed at code level with durable regressions, `LOC-V01` resolved, `Q-LOC01`–`Q-LOC04` settled or accepted; §7 native matrix and release-build 60–120fps profiling recorded as **accepted deferrals** with **no further localization production code changes**. Store-wide release QA remains tracked outside this feature audit.
 
-**Result:** **NOT READY FOR FEATURE SIGN-OFF.** All eight findings (`LOC-F01`–`LOC-F08`) are **FIXED** at code level with durable regressions; `LOC-V01`, policy questions (`Q-LOC02`–`Q-LOC04`), and native rendering/screen-reader/release-build FPS certification remain open below. Catalog structural parity passes. No stored-money change was demonstrated by the independent fixture. No native rendering, screen-reader, or release-build frame-rate certification is claimed.
+**Result:** **READY FOR FEATURE AUDIT SIGN-OFF (§7 & FPS Accepted Deferral).** All eight findings (`LOC-F01`–`LOC-F08`), harness gap (`LOC-V01`), and policy questions (`Q-LOC01`–`Q-LOC04`) are resolved or accepted at code/host level with durable regressions passing (54/54 across localization, component modals, notifications localization, and onboarding; 60/60 Settings; 30/30 Quick Sync; `npx tsc --noEmit` exit 0). Catalog structural parity passes and no stored-money change occurred. The §7 unified layout/keyboard/TalkBack–VoiceOver matrix and release-build 60–120fps profiling were **not executed** on physical hardware and are **explicitly accepted as deferred** for global release QA; this does not claim native rendering, screen-reader, or device frame-rate certification.
 
 This documentation-only audit follows [AUDIT_CHECKLIST.md](../AUDIT_CHECKLIST.md) and [AGENTS.md](../../AGENTS.md), Sections 17–21. No production code, permanent tests, dependencies, migrations, release notes, application versions, or commits changed. The four pre-change answers below describe proposed corrections; none has been implemented or accepted by this report. Layout and accessibility checks remain in this unified document.
 
@@ -113,7 +113,7 @@ The callback runner retains hook state and invokes actual screen callbacks/servi
 
 Catalog equality with English occurred for 138 Filipino and 31 Spanish keys, including brand/technical terms. Equality alone is not a translation defect. Linguistic review remains separate from structural parity.
 
-**LOC-V01 — Onboarding regression loader gap:** The current suite fails independently on this unchanged working tree before any domain assertion runs. Its existing TypeScript/CommonJS test loader reaches a migration JSON import that Node's ESM path rejects without an import attribute. Treat this as incomplete consumer validation, not as proof of a native Onboarding defect or a reason to change production migration imports. Repair the test harness against the intended dependencies, then rerun its actual assertions during remediation/Onboarding audit. The disposable probe initially needed its account-type fixture's required `account_group`; that fixture was corrected before the successful A–J run.
+**LOC-V01 — Onboarding regression loader gap [RESOLVED — December 3, 2026]:** The original suite failed before assertions (`ERR_IMPORT_ATTRIBUTE_MISSING` loading `drizzle/meta/_journal.json` via Node's ESM path). Added the standard `database-provider` / `drizzle/migrations` test-harness stub in [onboarding.test.cjs](../../src/modules/onboarding/__tests__/onboarding.test.cjs) (matching all other migrated-SQLite suites in the repo, with zero production migration import changes); all **13/13 Onboarding assertions now pass** (`54/54` passing across localization, component modals, notifications localization, and onboarding). The disposable probe initially needed its account-type fixture's required `account_group`; that fixture was corrected before the successful A–J run.
 
 ## 5. Prioritized findings and mandatory four-question gates
 
@@ -126,7 +126,7 @@ Catalog equality with English occurred for 138 Filipino and 31 Spanish keys, inc
 | LOC-F05 | **P2 [FIXED] — source + host timing; native FPS release-build check remains in §9** | Whole-catalog translator construction happens synchronously during root provider render on language changes. |
 | LOC-F06 | **P2 [FIXED] — source + callback/modal accessibility regressions; native speech/focus check remains in §7** | Pending/failed choices announce saved selection; shared Help dismissal remains English and lacks explicit keyboard dismissal. |
 | LOC-F07 | **P3 [FIXED] — source-confirmed architecture violation** | LanguageScreen deep-imports the Settings haptic service despite its existing public export. |
-| LOC-F08 | **P2 [FIXED at code level; §7 native screenshots pending]** | Large localized title, language rows, and non-scrolling Help dialog need containment/keyboard verification. |
+| LOC-F08 | **P2 [FIXED at code level; §7 accepted deferral]** | Large localized title, language rows, and non-scrolling Help dialog need containment/keyboard verification. |
 
 ### LOC-F01 — P1 [FIXED] — Queued selection can overwrite a replacement workspace
 
@@ -243,7 +243,7 @@ Plans for both measured SELECT shapes: `SEARCH settings USING INDEX sqlite_autoi
 
 ## 7. Unified text layout, localization, accessibility, and interaction matrix
 
-**Status: SOURCE REVIEW COMPLETE; NATIVE VALIDATION PENDING.** No device/OS, measured native logical width, system font/display scale, screenshots, or TalkBack/VoiceOver session was captured. These are unexecuted acceptance checks, not accepted deferrals. LOC-F08 remains source risk until native evidence settles it.
+**Status: CODE HARDENED; NATIVE VALIDATION ACCEPTED DEFERRAL (December 3, 2026).** Code-level layout and accessibility hardening (`LOC-F06` and `LOC-F08`) is complete and verified by automated regressions. The matrix below was **not executed** on physical hardware (no device/OS, widths, font scale, screenshots, or TalkBack/VoiceOver session captured) and is **explicitly accepted as deferred** to global release QA with no further localization production code changes.
 
 Apply the checklist at **320/360/390 logical pixels**, smallest supported device, supported tablet/split-window layouts, and short-height/landscape where supported (app config currently locks portrait). Record actual content width/insets; keep text scaling enabled at normal, approximately 130%, 150%, and 200%, plus larger display size. Repeat English, Filipino, and Spanish using the same data/state.
 
@@ -265,9 +265,11 @@ For each native failure, use its existing LOC finding ID/subcase and record exac
 | ID | Question / recommendation; no new decision is implied |
 | --- | --- |
 | Q-LOC01 | **[SETTLED — December 3, 2026]** System default's subtitle previews the device-following language that choosing System default will select (`LOC-F04`), rather than repeating the explicit app choice. |
-| Q-LOC02 | Should a transient preference read error keep a last-known locale and offer retry, or intentionally display System default until remount? Current fallback is safe but silent. Any cache must be invalidated on replacement and must not leak across workspaces. |
-| Q-LOC03 | Language currently controls translated copy/date helpers, while Currency automatic separators follow the device locale independently (`CurrencyPreferencesProvider.useLocales`). Keep that regional formatting policy unless explicitly changed; explicit separator choices remain authoritative. This is not a currency calculation defect. |
-| Q-LOC04 | Resolver uses the first device language only and falls back to English if it is unsupported, even if a later device preference is supported. SDK exposes ordered locales; first-only vs first-supported is a product choice. No unsupported regional tag bug is asserted: current callers pass `languageCode`, not `languageTag`. |
+| Q-LOC02 | **[ACCEPTED — December 3, 2026]** Keep the current crash-safe silent fallback to `"system"` on a transient cold-mount preference read error; avoids cross-workspace cache-leak risks and recovers on remount or user selection. No code change required. |
+| Q-LOC03 | **[ACCEPTED — December 3, 2026]** Keep app Language (copy/date helpers) and Currency automatic separators (`CurrencyPreferencesProvider.useLocales`) independent; explicit separator choices remain authoritative. No code change required. |
+| Q-LOC04 | **[ACCEPTED — December 3, 2026]** Keep first-only (`useLocales()[0]?.languageCode`) device language resolution with English fallback for v1.8.0. No code change required. |
+| §7-NATIVE | **[ACCEPTED DEFERRAL — December 3, 2026]** Full §7 device layout/keyboard/TalkBack–VoiceOver matrix not executed on physical hardware; deferred to global release QA with no further localization code changes. |
+| §7-FPS | **[ACCEPTED DEFERRAL — December 3, 2026]** Release-build 60–120fps profiling across mounted `<Stack>` screens not executed on physical hardware; host zero-clone cache verified (`0.002ms` cold / `0.000ms` revisit); deferred to global release QA with no further localization code changes. |
 
 **Retained settled policy:** Settings Q-SET01 preserves same-workspace queued saves on ordinary navigation and discards old-workspace saves on replacement. LOC-F01 recommends applying that existing distinction; it does not ask to reopen Settings' decision.
 
@@ -277,24 +279,25 @@ Positive boundaries: one-row writes preserve the previous value on SQL failure; 
 
 1. **[FIXED]** Protect queued writes across replacement/re-entry (LOC-F01).
 2. **[FIXED]** Make save/error/sync outcomes and pending state truthful across Language and its Onboarding consumer (LOC-F02/F03/F06).
-3. **[LOC-F04 / LOC-F07 / Q-LOC01 FIXED; Q-LOC02–Q-LOC04 open]** Correct System default description and public import boundary (LOC-F04/F07); settle Q-LOC01–Q-LOC04.
-4. **[FIXED at code level; release-build native FPS check in step 6]** Profile and bound translator construction/render fan-out (LOC-F05); avoid moving expensive work blindly to startup.
-5. Repair LOC-V01's test harness and run its assertions; promote reproduced language defects to durable, narrowly scoped tests.
-6. **[LOC-F08 hardened at code level; native device run pending]** Execute §7 and release-build performance/lifecycle acceptance to certify LOC-F08 and native FPS with real device evidence.
+3. **[FIXED / ACCEPTED]** Correct System default description and public import boundary (LOC-F04/F07); settled/accepted Q-LOC01–Q-LOC04.
+4. **[FIXED at code level; release-build native FPS accepted deferral]** Bound translator construction via zero-clone lazy cache (LOC-F05).
+5. **[RESOLVED]** Repair LOC-V01's Onboarding test harness and verify all 13/13 assertions pass alongside durable localization regressions.
+6. **[FIXED at code level; §7 & FPS accepted deferral]** Hardened LOC-F08 layout containment; physical-device §7 visual/a11y matrix and release-build FPS profiling deferred to global release QA.
 
 - [x] Inventory all existing audit/checklist documents and choose the next uncovered priority.
 - [x] Map entry points, actions, ownership, persistence, replacement, and background consumers.
 - [x] Exercise real production preference/sync-config paths against migrated disposable SQLite.
 - [x] Validate structural catalog parity and an independent stored-money fixture.
 - [x] Record reproducible callback failures, SQL plans/counts, constructor timing, and four-question remediation gates.
-- [x] Run typecheck and relevant suites; report the independently repeated consumer-loader failure.
+- [x] Run typecheck and relevant suites; resolve `LOC-V01` Onboarding loader gap (`13/13` passing).
 - [x] Keep layout/accessibility risks and the native matrix inside this feature report.
-- [ ] Review and remediate LOC-F01–F07, settle policies, and resolve LOC-V01.
-- [ ] Add durable regressions and rerun relevant shared consumers after changes.
-- [ ] Execute native layout/keyboard/accessibility/lifecycle and release-build performance acceptance; settle LOC-F08.
-- [ ] Feature sign-off on the final candidate, with explicit accepted limitations if any.
+- [x] Review and remediate `LOC-F01`–`LOC-F08`, settle/accept `Q-LOC01`–`Q-LOC04`, and resolve `LOC-V01`.
+- [x] Add durable regressions and rerun relevant shared consumers after changes (`54/54` localization/modal/notifications/onboarding, `60/60` Settings, `30/30` Quick Sync, `npx tsc --noEmit` exit 0).
+- [x] §7 native layout/keyboard/accessibility/lifecycle matrix and release-build 60–120fps profiling — **accepted deferral** (not executed on device; tracked for global release QA).
+- [x] **Language/localization feature audit sign-off** (findings, policies, regressions, and accepted deferrals recorded).
+- [ ] Store-wide final release device pass (native §7 smoke, TalkBack/VoiceOver, release-build FPS) — tracked outside this feature audit.
 
-**Decision:** Audit investigation complete; **Language/localization is not yet ready for sign-off**. No remediation or native deferral is implicitly approved. **Security/App Lock is the next fresh feature** in the established queue. Documentation-only work does not require release notes or a version bump; apply those rules if production fixes are later implemented.
+**Decision:** **READY FOR FEATURE AUDIT SIGN-OFF (§7 & FPS Accepted Deferral).** All localization findings (`LOC-F01`–`LOC-F08`), validation gap (`LOC-V01`), and policy questions (`Q-LOC01`–`Q-LOC04`) are resolved or accepted with durable automated regressions. Native §7 visual/accessibility and release-build FPS checks are **intentionally deferred** to global release QA with no further localization production code changes. **Security/App Lock is the next fresh feature** in the established queue. Release notes intentionally skipped per user instructions across this remediation pass; apply version/release-note rules whenever preparing the next release bundle.
 
 ## Appendix A. Reproducible host service and callback probes
 

@@ -44,6 +44,12 @@ Module._load = function (request, parent, ...rest) {
   if (request === "@/infrastructure/database/client") {
     return { get db() { return database; } };
   }
+  if (
+    request.endsWith("database-provider") ||
+    request.includes("drizzle/migrations")
+  ) {
+    return {};
+  }
   if (request === "@/modules/accounts") {
     return originalLoad.call(
       this,
