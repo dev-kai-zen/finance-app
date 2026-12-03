@@ -51,12 +51,17 @@ The disposable probes use the existing Onboarding test harness, which applies th
 
 P1 covers incorrect or duplicated financial setup. P2 covers recovery, UX, accessibility, performance or maintainability. Findings distinguish executed proof from source evidence. Each set of four answers describes a possible fix and its regression proof for later review.
 
-### ONB-F01 · P1 · Setup reports failure after commit, and retry duplicates an account
+### ONB-F01 · P1 [FIXED] · Setup reports failure after commit, and retry duplicates an account
 
 1. **Problem.** Probe B produced one durable USD 12.34 opening balance after the rejected promise and two after retry. The user can see failed setup on Ready while the store already says setup is complete.
 2. **Cause.** `completeGuidedSetup` commits the first transaction, then calls `saveCurrencyPreferences(getCurrencyPreferences())`. That operation starts a second settings transaction and publishes to listeners. An exception reaches `WorkspaceProvider.run`, which leaves the prior state in memory and presents the error. Custom setup has no operation guard against a second call. [Workspace service](../../src/modules/onboarding/services/workspace.service.ts#L123) · [Currency service](../../src/modules/currencies/services/currency-preferences.service.ts#L84) · [Provider](../../src/modules/onboarding/providers/workspace-provider.tsx#L46)
 3. **Smallest fix.** Persist the authoritative currency once in the setup transaction and use a post-commit publication path that cannot report a failed setup. Guard duplicate submissions synchronously at the provider boundary before the first await.
 4. **Regression proof.** Inject pre-commit and post-commit faults separately using the real migrated store. Assert rollback on pre-commit failure, one USD 12.34 account and completed UI on post-commit failure, preserved defaults, and one side effect on paired finish presses. Repeat with recommended, manual, import and sample conversion.
+5. **Resolution (FIXED — December 3, 2026).**
+   - Added write-free, fault-isolated `publishCurrencyPreferences(preferences, options?)` in [currency-preferences.service.ts](../../src/modules/currencies/services/currency-preferences.service.ts) (exported via [currencies/index.ts](../../src/modules/currencies/index.ts)) and added optional `{ queueSync?: boolean }` to `saveDefaultCurrencyCode`, reusing `publishCurrencyPreferences` in `saveCurrencyPreferences` so subscriber errors cannot fail committed writes or block remaining listeners.
+   - Updated [workspace.service.ts](../../src/modules/onboarding/services/workspace.service.ts) so `completeGuidedSetup` persists the default currency once inside the single setup transaction, captures the committed `CurrencyPreferences` snapshot inside that transaction, and calls `publishCurrencyPreferences(...)` plus non-fatal post-commit side effects (`invalidateExperiencePreferencesCache`, `logTelemetryEvent`, `queueDebouncedQuickSync`) only after commit. Added transaction-level idempotency guards in `completeGuidedSetup`, `completeManualSetup`, and `completeRecommendedSetup` so repeated calls after personal completion return the committed `WorkspaceState` without duplicating accounts or colliding on fixed recommended IDs.
+   - Added a synchronous `operationInFlightRef` guard in [WorkspaceProvider.run](../../src/modules/onboarding/providers/workspace-provider.tsx) before the first `await` so paired finish presses execute at most one workspace transition.
+   - Added migrated-SQLite and provider regressions in [onboarding.test.cjs](../../src/modules/onboarding/__tests__/onboarding.test.cjs) and [workspace-provider-f01.test.cjs](../../src/modules/onboarding/__tests__/workspace-provider-f01.test.cjs) covering pre-commit rollback, Probe B trigger + throwing listener isolation, paired finish presses, and repeated calls across custom, recommended, manual, import, and sample conversion. Validated with `npx tsc --noEmit` (exit 0) and **431/431 passed, 0 failed** across Onboarding, Currencies, Data Import, Localization, Settings, Security, Google Drive Backup, and Local Backup suites. Release notes intentionally skipped per user instruction.
 
 ### ONB-F02 · P1 · An interrupted USD import resumes with a PHP form default
 
@@ -148,7 +153,7 @@ Complete the matrix at 320/360/390 logical dp, normal and approximately 130/150/
 - [x] Trace entry, state, ownership, cross-feature actions, persistence and recovery paths.
 - [x] Exercise migrated SQLite setup, fault/retry, currency and recovery probes, host consumer suites, catalog parity and TypeScript.
 - [ ] Settle the interrupted-import resume and sample-created record retention policies before remediation.
-- [ ] Fix and retest ONB-F01 and ONB-F02 before feature sign-off. Review ONB-F03 through ONB-F08 with the owning modules.
+- [ ] Fix and retest ONB-F02 before feature sign-off (`ONB-F01` fixed and retested Dec 3, 2026). Review ONB-F03 through ONB-F08 with the owning modules.
 - [ ] Complete release-candidate layout, keyboard/system Back, TalkBack/VoiceOver, offline/native providers, restore, and release-device frame profiling. Native performance acceptance is open.
 
 ## Appendix. Repeating the host checks

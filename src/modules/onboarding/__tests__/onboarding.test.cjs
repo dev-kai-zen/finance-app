@@ -493,3 +493,213 @@ test("P3-01: setup failure after category seeding restores the entire sample wor
   sqlite.exec("DROP TRIGGER fail_setup");
   assert.equal((await workspace.completeRecommendedSetup()).mode, "personal");
 });
+
+test("ONB-F01: pre-commit failure rolls back guided setup completely and retry creates one account", async () => {
+  const {
+    getActiveCurrencyFormattingPreferences,
+    setActiveCurrencyFormattingPreferences,
+    DEFAULT_CURRENCY_PREFERENCES,
+  } = require("@/utils/currency");
+  setActiveCurrencyFormattingPreferences(DEFAULT_CURRENCY_PREFERENCES, "en-PH");
+
+  sqlite.exec(
+    "CREATE TRIGGER fail_guided_account BEFORE INSERT ON accounts BEGIN SELECT RAISE(ABORT, 'pre-commit failure'); END;",
+  );
+
+  await assert.rejects(
+    workspace.completeGuidedSetup({
+      currencyCode: "USD",
+      account: { name: "Audit wallet", template: "cash", openingAmount: "12.34" },
+    }),
+    /pre-commit failure/,
+  );
+
+  assert.equal(sqlite.prepare("SELECT count(*) AS count FROM accounts").get().count, 0);
+  assert.equal(workspace.initializeWorkspaceState().status, "pending");
+  assert.equal(getActiveCurrencyFormattingPreferences().defaultCurrency, "PHP");
+
+  sqlite.exec("DROP TRIGGER fail_guided_account");
+
+  const state = await workspace.completeGuidedSetup({
+    currencyCode: "USD",
+    account: { name: "Audit wallet", template: "cash", openingAmount: "12.34" },
+  });
+
+  assert.deepEqual(state, {
+    status: "completed",
+    mode: "personal",
+    primaryCurrency: "USD",
+    setupStrategy: "guided",
+  });
+  const rows = sqlite
+    .prepare("SELECT id, name, currency_code, opening_balance_minor_units FROM accounts")
+    .all();
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].currency_code, "USD");
+  assert.equal(rows[0].opening_balance_minor_units, 1234);
+  assert.equal(
+    sqlite.prepare("SELECT value FROM settings WHERE key = 'default_expense_account_id'").get().value,
+    rows[0].id,
+  );
+  assert.equal(
+    sqlite.prepare("SELECT value FROM settings WHERE key = 'default_income_account_id'").get().value,
+    rows[0].id,
+  );
+  assert.equal(getActiveCurrencyFormattingPreferences().defaultCurrency, "USD");
+  assert.deepEqual(sqlite.prepare("PRAGMA foreign_key_check").all(), []);
+});
+
+test("ONB-F01: guided setup commits currency once without a second transaction, isolates listener errors, and retry does not duplicate accounts", async () => {
+  const { subscribeToCurrencyPreferences } = require("@/modules/currencies");
+  const {
+    getActiveCurrencyFormattingPreferences,
+    setActiveCurrencyFormattingPreferences,
+    DEFAULT_CURRENCY_PREFERENCES,
+  } = require("@/utils/currency");
+  setActiveCurrencyFormattingPreferences(DEFAULT_CURRENCY_PREFERENCES, "en-PH");
+
+  // Probe B fault: abort if a redundant second currency settings write runs after onboarding completes.
+  sqlite.exec(`
+    CREATE TRIGGER fail_second_currency_write
+    BEFORE INSERT ON settings
+    WHEN NEW.key = 'currency_display_symbol'
+      AND EXISTS (SELECT 1 FROM settings WHERE key = 'onboarding.status' AND value = 'completed')
+    BEGIN
+      SELECT RAISE(ABORT, 'redundant post-commit currency write');
+    END;
+  `);
+
+  const observedCurrencies = [];
+  const unsubscribeThrowing = subscribeToCurrencyPreferences(() => {
+    throw new Error("simulated post-commit subscriber failure");
+  });
+  const unsubscribeHealthy = subscribeToCurrencyPreferences((prefs) => {
+    observedCurrencies.push(prefs.defaultCurrency);
+  });
+
+  try {
+    const draft = {
+      currencyCode: "USD",
+      account: { name: "Audit wallet", template: "cash", openingAmount: "12.34" },
+    };
+
+    const first = await workspace.completeGuidedSetup(draft);
+    assert.deepEqual(first, {
+      status: "completed",
+      mode: "personal",
+      primaryCurrency: "USD",
+      setupStrategy: "guided",
+    });
+
+    const rowsAfterFirst = sqlite
+      .prepare("SELECT id, currency_code, opening_balance_minor_units FROM accounts")
+      .all();
+    assert.equal(rowsAfterFirst.length, 1);
+    assert.equal(rowsAfterFirst[0].currency_code, "USD");
+    assert.equal(rowsAfterFirst[0].opening_balance_minor_units, 1234);
+    assert.deepEqual(observedCurrencies, ["USD"]);
+    assert.equal(getActiveCurrencyFormattingPreferences().defaultCurrency, "USD");
+
+    const second = await workspace.completeGuidedSetup(draft);
+    assert.deepEqual(second, first);
+
+    const rowsAfterRetry = sqlite
+      .prepare("SELECT id, currency_code, opening_balance_minor_units FROM accounts")
+      .all();
+    assert.equal(rowsAfterRetry.length, 1);
+    assert.equal(rowsAfterRetry[0].id, rowsAfterFirst[0].id);
+    assert.equal(rowsAfterRetry[0].opening_balance_minor_units, 1234);
+    assert.equal(
+      sqlite.prepare("SELECT value FROM settings WHERE key = 'default_expense_account_id'").get().value,
+      rowsAfterFirst[0].id,
+    );
+    assert.equal(
+      sqlite.prepare("SELECT value FROM settings WHERE key = 'default_income_account_id'").get().value,
+      rowsAfterFirst[0].id,
+    );
+    assert.deepEqual(sqlite.prepare("PRAGMA foreign_key_check").all(), []);
+  } finally {
+    unsubscribeThrowing();
+    unsubscribeHealthy();
+  }
+});
+
+test("ONB-F01: repeated setup completion stays idempotent across recommended, manual, import, and sample conversion", async () => {
+  // 1. Sample -> guided recommended + repeat call
+  await workspace.loadSampleWorkspace();
+  const recFirst = await workspace.completeGuidedSetup({
+    currencyCode: "USD",
+    accountStrategy: "recommended",
+  });
+  const recSecond = await workspace.completeGuidedSetup({
+    currencyCode: "USD",
+    accountStrategy: "recommended",
+  });
+  assert.deepEqual(recSecond, recFirst);
+  assert.equal(sqlite.prepare("SELECT count(*) AS count FROM accounts").get().count, 4);
+  assert.equal(sqlite.prepare("SELECT count(*) AS count FROM pockets").get().count, 2);
+  assert.equal(
+    sqlite.prepare("SELECT value FROM settings WHERE key = 'default_expense_account_id'").get().value,
+    "recommended:account:cash",
+  );
+  assert.equal(
+    sqlite.prepare("SELECT value FROM settings WHERE key = 'default_income_account_id'").get().value,
+    "recommended:account:bank",
+  );
+  assert.deepEqual(sqlite.prepare("PRAGMA foreign_key_check").all(), []);
+
+  // 2. Sample -> guided manual + repeat call
+  sqlite.close();
+  connect();
+  await workspace.loadSampleWorkspace();
+  const manualFirst = await workspace.completeGuidedSetup({
+    currencyCode: "PHP",
+    accountStrategy: "manual",
+  });
+  const manualSecond = await workspace.completeGuidedSetup({
+    currencyCode: "PHP",
+    accountStrategy: "manual",
+  });
+  assert.deepEqual(manualSecond, manualFirst);
+  assert.equal(sqlite.prepare("SELECT count(*) AS count FROM accounts").get().count, 0);
+  assert.equal(sqlite.prepare("SELECT count(*) AS count FROM categories").get().count, 2);
+
+  // 3. Guided import + repeat call preserves imported account and defaults
+  sqlite.close();
+  connect();
+  workspace.markOnboardingPendingInContext(database, "USD");
+  const importedId = accountWorkspace.createInitialAccount(
+    { name: "Imported Wallet", openingAmount: "25.50", template: "cash" },
+    database,
+    new Date(),
+    "USD",
+  );
+  const importFirst = await workspace.completeGuidedSetup({
+    currencyCode: "USD",
+    accountStrategy: "import",
+  });
+  const importSecond = await workspace.completeGuidedSetup({
+    currencyCode: "USD",
+    accountStrategy: "import",
+  });
+  assert.deepEqual(importSecond, importFirst);
+  assert.equal(sqlite.prepare("SELECT count(*) AS count FROM accounts").get().count, 1);
+  assert.equal(
+    sqlite.prepare("SELECT value FROM settings WHERE key = 'default_expense_account_id'").get().value,
+    importedId,
+  );
+  assert.equal(
+    sqlite.prepare("SELECT value FROM settings WHERE key = 'default_income_account_id'").get().value,
+    importedId,
+  );
+
+  // 4. Direct completeRecommendedSetup / completeManualSetup repeat calls
+  sqlite.close();
+  connect();
+  await workspace.loadSampleWorkspace();
+  await workspace.completeRecommendedSetup();
+  const directRecRepeat = await workspace.completeRecommendedSetup();
+  assert.equal(directRecRepeat.mode, "personal");
+  assert.equal(directRecRepeat.setupStrategy, "recommended");
+  assert.equal(sqlite.prepare("SELECT count(*) AS count FROM accounts").get().count, 4);
+});

@@ -17,6 +17,7 @@ export {
 } from "./hooks/use-currency-preferences";
 export {
   getCurrencyPreferences,
+  publishCurrencyPreferences,
   saveCurrencyPreferences,
   saveDefaultCurrencyCode,
   subscribeToCurrencyPreferences,

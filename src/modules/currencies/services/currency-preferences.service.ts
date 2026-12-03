@@ -67,6 +67,7 @@ export function saveDefaultCurrencyCode(
   currencyCode: string,
   context: DbContext = db,
   now = new Date(),
+  options?: { queueSync?: boolean },
 ): void {
   if (!SUPPORTED_CURRENCY_CODES.includes(currencyCode)) {
     throw new CurrencyServiceError(
@@ -78,7 +79,35 @@ export function saveDefaultCurrencyCode(
     [CURRENCY_PREFERENCE_KEYS.defaultCurrency]: currencyCode,
   };
   saveCurrencyPreferenceEntries(entries, context, now);
-  queueDebouncedQuickSync(Object.keys(entries));
+  if (options?.queueSync !== false) {
+    queueDebouncedQuickSync(Object.keys(entries));
+  }
+}
+
+export function publishCurrencyPreferences(
+  preferences: CurrencyPreferences,
+  options?: { queueSyncKeys?: readonly string[] },
+): void {
+  if (options?.queueSyncKeys && options.queueSyncKeys.length > 0) {
+    try {
+      queueDebouncedQuickSync(options.queueSyncKeys);
+    } catch {
+      // Non-fatal: local currency persistence already committed.
+    }
+  }
+  try {
+    setActiveCurrencyFormattingPreferences(preferences);
+  } catch {
+    // Non-fatal: keep committed currency settings authoritative.
+  }
+  listeners.forEach((listener) => {
+    try {
+      listener(preferences);
+    } catch {
+      // Post-commit listener failures must not reject already-committed writes
+      // or prevent remaining currency subscribers from updating.
+    }
+  });
 }
 
 export function saveCurrencyPreferences(
@@ -99,9 +128,7 @@ export function saveCurrencyPreferences(
     saveCurrencyPreferenceEntries(entries, tx);
   });
 
-  queueDebouncedQuickSync(Object.keys(entries));
-  setActiveCurrencyFormattingPreferences(validated);
-  listeners.forEach((listener) => listener(validated));
+  publishCurrencyPreferences(validated, { queueSyncKeys: Object.keys(entries) });
   return validated;
 }
 

@@ -36,6 +36,7 @@ export function WorkspaceProvider({ children }: React.PropsWithChildren) {
   const [error, setError] = React.useState<string | null>(null);
   const [personalSetupRequested, setPersonalSetupRequested] =
     React.useState(false);
+  const operationInFlightRef = React.useRef(false);
 
   React.useEffect(() => {
     return subscribeToDatabaseReplacement(() => {
@@ -47,6 +48,10 @@ export function WorkspaceProvider({ children }: React.PropsWithChildren) {
 
   const run = React.useCallback(
     async (operation: () => Promise<WorkspaceState>): Promise<boolean> => {
+      if (operationInFlightRef.current) {
+        return false;
+      }
+      operationInFlightRef.current = true;
       setBusy(true);
       setError(null);
       try {
@@ -61,6 +66,7 @@ export function WorkspaceProvider({ children }: React.PropsWithChildren) {
         );
         return false;
       } finally {
+        operationInFlightRef.current = false;
         setBusy(false);
       }
     },

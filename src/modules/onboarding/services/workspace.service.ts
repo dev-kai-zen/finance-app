@@ -10,10 +10,12 @@ import {
   type InitialAccountInput,
 } from "@/modules/accounts";
 import {
+  CURRENCY_PREFERENCE_KEYS,
   getCurrencyPreferences,
-  saveCurrencyPreferences,
+  publishCurrencyPreferences,
   saveDefaultCurrencyCode,
 } from "@/modules/currencies";
+import type { CurrencyPreferences } from "@/utils/currency";
 import {
   applyGuidedWorkspaceSimpleDefaults,
   invalidateExperiencePreferencesCache,
@@ -105,14 +107,32 @@ function readWorkspaceStateFromDatabase(context: DbContext = db): WorkspaceState
 
 export async function completeManualSetup(): Promise<WorkspaceState> {
   const now = new Date();
+  let resultState: WorkspaceState | null = null;
+  let didCommitNewSetup = false;
 
   await db.transaction((tx) => {
-    clearSampleWorkspaceIfNeeded(tx);
+    const existingSettings = getOnboardingSettings(tx);
+    const existingPersonal =
+      readCompletedPersonalStateFromSettings(existingSettings);
+    if (existingPersonal) {
+      resultState = existingPersonal;
+      return;
+    }
+
+    if (existingSettings[ONBOARDING_SETTING_KEYS.workspaceMode] === "sample") {
+      clearSampleWorkspaceRecords(tx);
+    }
     prepareWorkspaceCategories("manual", tx, now);
-    saveCompletedSettings("personal", "manual", tx, now);
+    saveCompletedSettingsRecord("personal", "manual", tx, now);
+    resultState = completedState("personal", "manual");
+    didCommitNewSetup = true;
   });
 
-  return completedState("personal", "manual");
+  if (didCommitNewSetup) {
+    notifyCompletedWorkspaceEffects("personal", "manual");
+  }
+
+  return resultState ?? completedState("personal", "manual");
 }
 
 export type GuidedAccountStrategy = "custom" | "recommended" | "manual" | "import";
@@ -130,10 +150,26 @@ export async function completeGuidedSetup(
   const now = new Date();
   const strategy =
     input.accountStrategy ?? (input.account ? "custom" : "recommended");
+  const resolvedStrategy: WorkspaceSetupStrategy =
+    strategy === "custom" ? "guided" : strategy;
   let accountId = "";
+  let resultState: WorkspaceState | null = null;
+  let committedCurrencyPreferences: CurrencyPreferences | null = null;
+  let didCommitNewSetup = false;
 
   await db.transaction((tx) => {
-    clearSampleWorkspaceIfNeeded(tx);
+    const existingSettings = getOnboardingSettings(tx);
+    const existingPersonal =
+      readCompletedPersonalStateFromSettings(existingSettings);
+    if (existingPersonal) {
+      resultState = existingPersonal;
+      committedCurrencyPreferences = getCurrencyPreferences(tx);
+      return;
+    }
+
+    if (existingSettings[ONBOARDING_SETTING_KEYS.workspaceMode] === "sample") {
+      clearSampleWorkspaceRecords(tx);
+    }
 
     if (strategy === "recommended") {
       prepareWorkspaceCategories("recommended", tx, now);
@@ -163,42 +199,76 @@ export async function completeGuidedSetup(
       }
     }
 
-    saveDefaultCurrencyCode(input.currencyCode, tx, now);
+    saveDefaultCurrencyCode(input.currencyCode, tx, now, { queueSync: false });
     applyGuidedWorkspaceSimpleDefaults(tx);
     if (input.nickname && input.nickname.trim()) {
       setUserNickname(input.nickname.trim(), tx, now);
     }
-    saveCompletedSettings(
+    saveCompletedSettingsRecord(
       "personal",
-      strategy === "custom" ? "guided" : strategy,
+      resolvedStrategy,
       tx,
       now,
       input.currencyCode,
     );
+    committedCurrencyPreferences = getCurrencyPreferences(tx);
+    resultState = completedState(
+      "personal",
+      resolvedStrategy,
+      input.currencyCode,
+    );
+    didCommitNewSetup = true;
   });
 
-  saveCurrencyPreferences(getCurrencyPreferences());
+  if (didCommitNewSetup) {
+    notifyCompletedWorkspaceEffects("personal", resolvedStrategy);
+  }
+  if (committedCurrencyPreferences) {
+    publishCurrencyPreferences(
+      committedCurrencyPreferences,
+      didCommitNewSetup
+        ? { queueSyncKeys: [CURRENCY_PREFERENCE_KEYS.defaultCurrency] }
+        : undefined,
+    );
+  }
 
-  return completedState(
-    "personal",
-    strategy === "custom" ? "guided" : strategy,
-    input.currencyCode,
+  return (
+    resultState ??
+    completedState("personal", resolvedStrategy, input.currencyCode)
   );
 }
 
 export async function completeRecommendedSetup(): Promise<WorkspaceState> {
   const now = new Date();
+  let resultState: WorkspaceState | null = null;
+  let didCommitNewSetup = false;
 
   await db.transaction((tx) => {
-    clearSampleWorkspaceIfNeeded(tx);
+    const existingSettings = getOnboardingSettings(tx);
+    const existingPersonal =
+      readCompletedPersonalStateFromSettings(existingSettings);
+    if (existingPersonal) {
+      resultState = existingPersonal;
+      return;
+    }
+
+    if (existingSettings[ONBOARDING_SETTING_KEYS.workspaceMode] === "sample") {
+      clearSampleWorkspaceRecords(tx);
+    }
     prepareWorkspaceCategories("recommended", tx, now);
     createRecommendedAccounts(tx, now);
     setDefaultExpenseAccount(RECOMMENDED_ACCOUNT_IDS.cash, null, tx);
     setDefaultIncomeAccount(RECOMMENDED_ACCOUNT_IDS.bank, null, tx);
-    saveCompletedSettings("personal", "recommended", tx, now);
+    saveCompletedSettingsRecord("personal", "recommended", tx, now);
+    resultState = completedState("personal", "recommended");
+    didCommitNewSetup = true;
   });
 
-  return completedState("personal", "recommended");
+  if (didCommitNewSetup) {
+    notifyCompletedWorkspaceEffects("personal", "recommended");
+  }
+
+  return resultState ?? completedState("personal", "recommended");
 }
 
 export async function loadSampleWorkspace(): Promise<WorkspaceState> {
@@ -217,19 +287,17 @@ export async function loadSampleWorkspace(): Promise<WorkspaceState> {
     prepareWorkspaceCategories("recommended", tx, now);
     const accountIds = createSampleAccounts(tx, now);
     createSampleTransactions(accountIds, tx, now);
-    saveCompletedSettings("sample", null, tx, now);
+    saveCompletedSettingsRecord("sample", null, tx, now);
   });
 
+  notifyCompletedWorkspaceEffects("sample", null);
   return completedState("sample", null);
 }
 
-export function clearSampleWorkspaceIfNeeded(
+function clearSampleWorkspaceRecords(
   context: DbContext,
   options?: { preserveAccountTypes?: boolean },
 ): void {
-  const values = getOnboardingSettings(context);
-  if (values[ONBOARDING_SETTING_KEYS.workspaceMode] !== "sample") return;
-
   clearScheduledTransactionWorkspace(context);
   clearTransactionWorkspace(context);
   clearGoalWorkspace(context);
@@ -245,7 +313,32 @@ export function clearSampleWorkspaceIfNeeded(
   );
 }
 
-function saveCompletedSettings(
+export function clearSampleWorkspaceIfNeeded(
+  context: DbContext,
+  options?: { preserveAccountTypes?: boolean },
+): void {
+  const values = getOnboardingSettings(context);
+  if (values[ONBOARDING_SETTING_KEYS.workspaceMode] !== "sample") return;
+  clearSampleWorkspaceRecords(context, options);
+}
+
+function readCompletedPersonalStateFromSettings(
+  values: ReturnType<typeof getOnboardingSettings>,
+): WorkspaceState | null {
+  if (
+    values[ONBOARDING_SETTING_KEYS.status] === "completed" &&
+    values[ONBOARDING_SETTING_KEYS.workspaceMode] === "personal"
+  ) {
+    return completedState(
+      "personal",
+      parseSetupStrategy(values[ONBOARDING_SETTING_KEYS.setupStrategy]),
+      values[ONBOARDING_SETTING_KEYS.primaryCurrency],
+    );
+  }
+  return null;
+}
+
+function saveCompletedSettingsRecord(
   mode: WorkspaceMode,
   setupStrategy: WorkspaceSetupStrategy | null,
   context: DbContext = db,
@@ -264,12 +357,37 @@ function saveCompletedSettings(
     context,
     now,
   );
-  invalidateExperiencePreferencesCache();
-  if (mode === "personal") {
-    logTelemetryEvent("onboarding_completed", {
-      setup_strategy: setupStrategy ?? "personal",
-    });
+}
+
+function notifyCompletedWorkspaceEffects(
+  mode: WorkspaceMode,
+  setupStrategy: WorkspaceSetupStrategy | null,
+): void {
+  try {
+    invalidateExperiencePreferencesCache();
+  } catch {
+    // Non-fatal: local workspace transition already committed.
   }
+  if (mode === "personal") {
+    try {
+      logTelemetryEvent("onboarding_completed", {
+        setup_strategy: setupStrategy ?? "personal",
+      });
+    } catch {
+      // Non-fatal: analytics failure must never reject completed setup.
+    }
+  }
+}
+
+function saveCompletedSettings(
+  mode: WorkspaceMode,
+  setupStrategy: WorkspaceSetupStrategy | null,
+  context: DbContext = db,
+  now = new Date(),
+  primaryCurrency = "PHP",
+): void {
+  saveCompletedSettingsRecord(mode, setupStrategy, context, now, primaryCurrency);
+  notifyCompletedWorkspaceEffects(mode, setupStrategy);
 }
 
 function completedState(
