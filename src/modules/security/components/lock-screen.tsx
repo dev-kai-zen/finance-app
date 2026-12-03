@@ -15,6 +15,11 @@ import type { AppTheme } from "@/constants/theme";
 import { useAppTheme, useThemeStyles } from "@/hooks/use-app-theme";
 import { useLocalization } from "@/infrastructure/localization";
 import { useAppLock } from "../hooks/use-app-lock";
+import {
+  resolveBiometricErrorKey,
+  resolveBiometricLabelKey,
+  resolveSecurityErrorKey,
+} from "../utils/security-localization";
 import { ForgotPasswordModal } from "./forgot-password-modal";
 
 export function LockScreen() {
@@ -36,27 +41,7 @@ export function LockScreen() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [forgotPasswordVisible, setForgotPasswordVisible] = useState(false);
 
-  const resolveBiometricErrorMessage = (
-    errorCode?: string,
-    rawError?: string,
-  ): string => {
-    const code = (errorCode || rawError || "").toLowerCase();
-    if (
-      code === "user_cancel" ||
-      code === "user_fallback" ||
-      code === "system_cancel" ||
-      code === "app_cancel" ||
-      code === "cancel" ||
-      code.includes("cancel") ||
-      code.includes("fallback")
-    ) {
-      return t("security.biometricCancelledFallback");
-    }
-    if (code === "lockout" || code.includes("lockout")) {
-      return t("security.biometricLockoutFallback");
-    }
-    return t("security.biometricFailedFallback");
-  };
+  const localizedBiometricLabel = t(resolveBiometricLabelKey(biometrics));
 
   // Automatically trigger biometric unlock when lock screen appears
   useEffect(() => {
@@ -68,11 +53,15 @@ export function LockScreen() {
         biometrics.hasHardware &&
         biometrics.isEnrolled
       ) {
-        const result = await unlockWithBiometrics();
+        const result = await unlockWithBiometrics({
+          promptMessage: t("security.unlockPromptTitle"),
+          fallbackLabel: t("security.usePasswordFallback"),
+          cancelLabel: t("common.cancel"),
+        });
         if (!active) return;
         if (!result.success) {
           setErrorMessage(
-            resolveBiometricErrorMessage(result.errorCode, result.error),
+            t(resolveBiometricErrorKey(result.errorCode, result.error)),
           );
         }
       }
@@ -92,6 +81,7 @@ export function LockScreen() {
     biometrics.hasHardware,
     biometrics.isEnrolled,
     unlockWithBiometrics,
+    t,
   ]);
 
   const handlePasswordSubmit = async () => {
@@ -107,9 +97,12 @@ export function LockScreen() {
       const result = await unlockWithPassword(password);
       if (!result.success) {
         setErrorMessage(
-          result.errorCode === "storage_error"
-            ? t("security.secureStorageError")
-            : (result.error ?? t("security.incorrectPassword")),
+          t(
+            resolveSecurityErrorKey(
+              result.errorCode,
+              "security.incorrectPassword",
+            ),
+          ),
         );
       }
     } finally {
@@ -119,10 +112,14 @@ export function LockScreen() {
 
   const handleBiometricPress = async () => {
     setErrorMessage(null);
-    const result = await unlockWithBiometrics();
+    const result = await unlockWithBiometrics({
+      promptMessage: t("security.unlockPromptTitle"),
+      fallbackLabel: t("security.usePasswordFallback"),
+      cancelLabel: t("common.cancel"),
+    });
     if (!result.success) {
       setErrorMessage(
-        resolveBiometricErrorMessage(result.errorCode, result.error),
+        t(resolveBiometricErrorKey(result.errorCode, result.error)),
       );
     }
   };
@@ -155,7 +152,7 @@ export function LockScreen() {
             <Text style={styles.subtitle}>
               {canUseBiometrics
                 ? t("security.enterPasswordOrBiometrics", {
-                    biometric: biometrics.biometricLabel,
+                    biometric: localizedBiometricLabel,
                   })
                 : t("security.enterPasswordToUnlock")}
             </Text>
@@ -165,7 +162,7 @@ export function LockScreen() {
             <View style={styles.biometricSection}>
               <Pressable
                 accessibilityLabel={t("security.unlockWithBiometric", {
-                  biometric: biometrics.biometricLabel,
+                  biometric: localizedBiometricLabel,
                 })}
                 accessibilityRole="button"
                 onPress={handleBiometricPress}
@@ -177,7 +174,7 @@ export function LockScreen() {
                 <Fingerprint color={theme.colors.primary} size={36} />
                 <Text style={styles.biometricButtonText}>
                   {t("security.tapToScan", {
-                    biometric: biometrics.biometricLabel,
+                    biometric: localizedBiometricLabel,
                   })}
                 </Text>
               </Pressable>
@@ -268,7 +265,7 @@ export function LockScreen() {
       </KeyboardAvoidingView>
 
       <ForgotPasswordModal
-        biometricLabel={biometrics.biometricLabel}
+        biometricLabel={localizedBiometricLabel}
         canUseBiometrics={canUseBiometrics}
         onClose={() => setForgotPasswordVisible(false)}
         onUnlockSuccess={() => {

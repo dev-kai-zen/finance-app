@@ -89,4 +89,17 @@ export const security = {
   storageErrorTitle: "Secure Storage Unavailable",
   storageErrorDescription:
     "Kaizen Finance could not verify your lock settings from device secure storage. Tap Retry to check again.",
+  biometricLabelFingerprint: "Fingerprint",
+  biometricLabelFaceId: "Face ID",
+  biometricLabelFaceRecognition: "Face Recognition",
+  unlockPromptTitle: "Unlock Kaizen Finance",
+  usePasswordFallback: "Use Password",
+  verifyBiometricToEnable: "Verify %{biometric} to Enable Unlock",
+  noPasswordSet: "No password has been set.",
+  passwordSaveFailed: "Failed to save password. Please try again.",
+  passwordRemoveFailed: "Failed to remove password. Please try again.",
+  biometricsUpdateFailed:
+    "Failed to update biometric settings. Please try again.",
+  biometricsNotEnabled: "Biometric unlock is not enabled.",
+  emergencyResetFailed: "Emergency reset failed. Please try again.",
 } as const;

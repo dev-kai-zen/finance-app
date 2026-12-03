@@ -11,6 +11,7 @@ import {
 } from "../services/security-state.service";
 import type {
   BiometricCapabilities,
+  BiometricPromptOptions,
   SecurityConfig,
 } from "../types/security.types";
 
@@ -24,6 +25,7 @@ const DEFAULT_BIOMETRICS: BiometricCapabilities = {
   hasHardware: false,
   isEnrolled: false,
   supportedTypes: [],
+  biometricType: "fingerprint",
   biometricLabel: "Fingerprint",
 };
 
@@ -156,23 +158,35 @@ export function useAppLock() {
     };
   }, []);
 
-  const unlockWithBiometrics = useCallback(async () => {
-    if (!config.isBiometricsEnabled || !biometrics.hasHardware || !biometrics.isEnrolled) {
-      return { success: false, error: "Biometrics not available" };
-    }
+  const unlockWithBiometrics = useCallback(
+    async (promptOptions?: BiometricPromptOptions) => {
+      if (
+        !config.isBiometricsEnabled ||
+        !biometrics.hasHardware ||
+        !biometrics.isEnrolled
+      ) {
+        return {
+          success: false,
+          errorCode: "not_available",
+          error: "Biometrics not available",
+        };
+      }
 
-    const auth = await authenticateWithBiometrics(
-      "Unlock Kaizen Finance",
-      "Use Password",
-    );
+      const auth = await authenticateWithBiometrics(
+        promptOptions?.promptMessage ?? "Unlock Kaizen Finance",
+        promptOptions?.fallbackLabel ?? "Use Password",
+        promptOptions?.cancelLabel ?? "Cancel",
+      );
 
-    if (auth.success) {
-      appLockLifecycle.unlock();
-      return { success: true };
-    }
+      if (auth.success) {
+        appLockLifecycle.unlock();
+        return { success: true };
+      }
 
-    return { success: false, errorCode: auth.errorCode, error: auth.error };
-  }, [config.isBiometricsEnabled, biometrics.hasHardware, biometrics.isEnrolled]);
+      return { success: false, errorCode: auth.errorCode, error: auth.error };
+    },
+    [config.isBiometricsEnabled, biometrics.hasHardware, biometrics.isEnrolled],
+  );
 
   const lockNow = useCallback(() => {
     if (config.isPasswordSet) {

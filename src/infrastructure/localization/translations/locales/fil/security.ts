@@ -97,4 +97,17 @@ export const security = {
   storageErrorTitle: "Hindi Magamit ang Secure Storage",
   storageErrorDescription:
     "Hindi ma-verify ng Kaizen Finance ang iyong lock settings mula sa secure storage ng device. I-tap ang Subukan Muli para mag-check ulit.",
+  biometricLabelFingerprint: "Fingerprint",
+  biometricLabelFaceId: "Face ID",
+  biometricLabelFaceRecognition: "Pagkilala sa Mukha",
+  unlockPromptTitle: "I-unlock ang Kaizen Finance",
+  usePasswordFallback: "Gamitin ang Password",
+  verifyBiometricToEnable: "I-verify ang %{biometric} para I-enable ang Unlock",
+  noPasswordSet: "Walang naka-set na password.",
+  passwordSaveFailed: "Hindi nai-save ang password. Pakisubukang muli.",
+  passwordRemoveFailed: "Hindi naalis ang password. Pakisubukang muli.",
+  biometricsUpdateFailed:
+    "Hindi na-update ang biometric settings. Pakisubukang muli.",
+  biometricsNotEnabled: "Hindi naka-enable ang biometric unlock.",
+  emergencyResetFailed: "Nabigo ang emergency reset. Pakisubukang muli.",
 } satisfies TranslationCatalogShape<TranslationCatalog["security"]>;

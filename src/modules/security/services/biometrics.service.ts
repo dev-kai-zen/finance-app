@@ -4,6 +4,7 @@ import type {
   BiometricAuthResult,
   BiometricAuthType,
   BiometricCapabilities,
+  BiometricLabelType,
 } from "../types/security.types";
 
 /**
@@ -15,6 +16,7 @@ export async function getBiometricCapabilities(): Promise<BiometricCapabilities>
       hasHardware: false,
       isEnrolled: false,
       supportedTypes: [],
+      biometricType: "fingerprint",
       biometricLabel: "Fingerprint",
     };
   }
@@ -46,14 +48,19 @@ export async function getBiometricCapabilities(): Promise<BiometricCapabilities>
       }
     }
 
+    let biometricType: BiometricLabelType = "fingerprint";
     let biometricLabel = "Fingerprint";
     if (Platform.OS === "ios" && hasFacial) {
+      biometricType = "face_id";
       biometricLabel = "Face ID";
     } else if (hasFingerprint && hasFacial) {
+      biometricType = "biometrics";
       biometricLabel = "Biometrics";
     } else if (hasFingerprint) {
+      biometricType = "fingerprint";
       biometricLabel = "Fingerprint";
     } else if (hasFacial) {
+      biometricType = "face_recognition";
       biometricLabel = "Face Recognition";
     }
 
@@ -61,6 +68,7 @@ export async function getBiometricCapabilities(): Promise<BiometricCapabilities>
       hasHardware,
       isEnrolled,
       supportedTypes,
+      biometricType,
       biometricLabel,
     };
   } catch (error) {
@@ -69,6 +77,7 @@ export async function getBiometricCapabilities(): Promise<BiometricCapabilities>
       hasHardware: false,
       isEnrolled: false,
       supportedTypes: [],
+      biometricType: "fingerprint",
       biometricLabel: "Fingerprint",
     };
   }
@@ -97,6 +106,7 @@ export function setBiometricPromptGuard(
 export async function authenticateWithBiometrics(
   promptMessage = "Unlock Kaizen Finance",
   fallbackLabel = "Use Password",
+  cancelLabel = "Cancel",
 ): Promise<BiometricAuthResult> {
   if (Platform.OS === "web") {
     return {
@@ -110,7 +120,7 @@ export async function authenticateWithBiometrics(
     LocalAuthentication.authenticateAsync({
       promptMessage,
       fallbackLabel,
-      cancelLabel: "Cancel",
+      cancelLabel,
       disableDeviceFallback: true,
     });
 

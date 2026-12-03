@@ -67,14 +67,21 @@ require.extensions[".ts"] = require.extensions[".tsx"] = (module, filename) => {
   module._compile(code, filename);
 };
 
+const enCommon = require("@/infrastructure/localization/translations/locales/en/common").common;
+const filCommon = require("@/infrastructure/localization/translations/locales/fil/common").common;
+const esCommon = require("@/infrastructure/localization/translations/locales/es/common").common;
 const enSecurity = require("@/infrastructure/localization/translations/locales/en/security").security;
 const filSecurity = require("@/infrastructure/localization/translations/locales/fil/security").security;
 const esSecurity = require("@/infrastructure/localization/translations/locales/es/security").security;
-const catalogs = { en: enSecurity, fil: filSecurity, es: esSecurity };
+const catalogs = {
+  en: { security: enSecurity, common: enCommon },
+  fil: { security: filSecurity, common: filCommon },
+  es: { security: esSecurity, common: esCommon },
+};
 
 function translate(key, params) {
-  const leaf = key.startsWith("security.") ? key.slice("security.".length) : null;
-  let value = (leaf && catalogs[activeLocale]?.[leaf]) || key;
+  const [ns, leaf] = key.split(".");
+  let value = catalogs[activeLocale]?.[ns]?.[leaf] || key;
   if (params) {
     for (const [k, v] of Object.entries(params)) {
       value = value.replaceAll(`%{${k}}`, String(v));
@@ -337,7 +344,7 @@ test("SEC-F04: removing password via biometrics prompts exactly once with locali
       n.type === "Pressable" &&
       n.props?.accessibilityLabel ===
         translate("security.verifyWithBiometricToRemove", {
-          biometric: "Fingerprint",
+          biometric: esSecurity.biometricLabelFingerprint,
         }),
   )[0];
   assert.ok(bioRemoveBtn, "Biometric remove button should be rendered");
@@ -349,8 +356,10 @@ test("SEC-F04: removing password via biometrics prompts exactly once with locali
   assert.equal(bioPrompts.length, 1, `Expected 1 biometric prompt, got ${bioPrompts.length}`);
   assert.equal(
     bioPrompts[0].promptMessage,
-    "Verificar Fingerprint para eliminar la contraseña",
+    "Verificar Huella digital para eliminar la contraseña",
   );
+  assert.equal(bioPrompts[0].fallbackLabel, esSecurity.usePasswordFallback);
+  assert.equal(bioPrompts[0].cancelLabel, esCommon.cancel);
 
   // Password and biometrics are removed, and PasswordFormModal closed
   const cfg = await getSecurityConfig();
@@ -393,7 +402,7 @@ test("SEC-F04: cancelling or locking out the single biometric remove prompt keep
       n.type === "Pressable" &&
       n.props?.accessibilityLabel ===
         translate("security.verifyWithBiometricToRemove", {
-          biometric: "Fingerprint",
+          biometric: esSecurity.biometricLabelFingerprint,
         }),
   )[0];
 
@@ -420,7 +429,7 @@ test("SEC-F04: cancelling or locking out the single biometric remove prompt keep
       n.type === "Pressable" &&
       n.props?.accessibilityLabel ===
         translate("security.verifyWithBiometricToRemove", {
-          biometric: "Fingerprint",
+          biometric: esSecurity.biometricLabelFingerprint,
         }),
   )[0].props.onPress();
   await flush();

@@ -17,9 +17,12 @@ import {
 } from "./biometrics.service";
 export { setBiometricPromptGuard as registerBiometricPromptGuard };
 import type {
+  BiometricPromptOptions,
   PasswordVerificationResult,
   SecurityConfig,
+  SecurityMutationResult,
 } from "../types/security.types";
+import { normalizeBiometricErrorCode } from "../utils/security-localization";
 
 const CREDENTIAL_FORMAT_PREFIX = "v1:";
 const STORAGE_ERROR_MESSAGE =
@@ -119,7 +122,11 @@ export async function verifyCurrentPassword(
   try {
     const stored = await readStoredPasswordCredential();
     if (!stored) {
-      return { success: false, error: "No password has been set." };
+      return {
+        success: false,
+        errorCode: "no_password_set",
+        error: "No password has been set.",
+      };
     }
 
     const isValid = await verifyPasswordHash(
@@ -128,7 +135,11 @@ export async function verifyCurrentPassword(
       stored.hash,
     );
     if (!isValid) {
-      return { success: false, error: "Incorrect password." };
+      return {
+        success: false,
+        errorCode: "incorrect_password",
+        error: "Incorrect password.",
+      };
     }
 
     return { success: true };
@@ -151,9 +162,13 @@ export async function setPassword(
   newPassword: string,
   currentPassword?: string,
   options?: { skipCurrentPasswordVerification?: boolean },
-): Promise<{ success: boolean; errorCode?: "storage_error"; error?: string }> {
+): Promise<SecurityMutationResult> {
   if (!newPassword || newPassword.trim().length === 0) {
-    return { success: false, error: "Password cannot be empty." };
+    return {
+      success: false,
+      errorCode: "password_empty",
+      error: "Password cannot be empty.",
+    };
   }
 
   try {
@@ -162,6 +177,7 @@ export async function setPassword(
       if (!currentPassword) {
         return {
           success: false,
+          errorCode: "current_password_required",
           error: "Current password is required to change password.",
         };
       }
@@ -169,7 +185,7 @@ export async function setPassword(
       if (!verification.success) {
         return {
           success: false,
-          errorCode: verification.errorCode,
+          errorCode: verification.errorCode ?? "incorrect_password",
           error: verification.error ?? "Incorrect current password.",
         };
       }
@@ -209,12 +225,12 @@ export async function setPassword(
  */
 export async function removePassword(
   currentPassword: string,
-): Promise<{ success: boolean; errorCode?: "storage_error"; error?: string }> {
+): Promise<SecurityMutationResult> {
   const verification = await verifyCurrentPassword(currentPassword);
   if (!verification.success) {
     return {
       success: false,
-      errorCode: verification.errorCode,
+      errorCode: verification.errorCode ?? "incorrect_password",
       error: verification.error ?? "Incorrect password.",
     };
   }
@@ -251,7 +267,8 @@ export async function removePassword(
  */
 export async function setBiometricsEnabled(
   enabled: boolean,
-): Promise<{ success: boolean; errorCode?: "storage_error"; error?: string }> {
+  promptOptions?: BiometricPromptOptions,
+): Promise<SecurityMutationResult> {
   try {
     if (!enabled) {
       await setSecureItem(SECURE_STORAGE_KEYS.BIOMETRICS_ENABLED, "false");
@@ -264,6 +281,7 @@ export async function setBiometricsEnabled(
     if (!config.isPasswordSet) {
       return {
         success: false,
+        errorCode: "password_required_for_biometrics",
         error: "You must set a password before enabling fingerprint authentication.",
       };
     }
@@ -272,6 +290,7 @@ export async function setBiometricsEnabled(
     if (!capabilities.hasHardware) {
       return {
         success: false,
+        errorCode: "biometrics_no_hardware",
         error: "This device does not support biometric authentication.",
       };
     }
@@ -279,6 +298,7 @@ export async function setBiometricsEnabled(
     if (!capabilities.isEnrolled) {
       return {
         success: false,
+        errorCode: "biometrics_not_enrolled",
         error:
           "No biometrics enrolled. Please set up a fingerprint in device settings.",
       };
@@ -286,12 +306,16 @@ export async function setBiometricsEnabled(
 
     // Prompt the user to confirm biometric enrollment right now
     const prompt = await authenticateWithBiometrics(
-      "Verify fingerprint to enable biometric unlock",
+      promptOptions?.promptMessage ||
+        "Verify fingerprint to enable biometric unlock",
+      promptOptions?.fallbackLabel,
+      promptOptions?.cancelLabel,
     );
 
     if (!prompt.success) {
       return {
         success: false,
+        errorCode: normalizeBiometricErrorCode(prompt.errorCode, prompt.error),
         error: prompt.error ?? "Biometric verification failed.",
       };
     }
@@ -319,9 +343,14 @@ export async function setBiometricsEnabled(
  */
 export async function resetPasswordWithBiometrics(
   newPassword: string,
-): Promise<{ success: boolean; errorCode?: "storage_error"; error?: string }> {
+  promptOptions?: BiometricPromptOptions,
+): Promise<SecurityMutationResult> {
   if (!newPassword || newPassword.trim().length === 0) {
-    return { success: false, error: "Password cannot be empty." };
+    return {
+      success: false,
+      errorCode: "password_empty",
+      error: "Password cannot be empty.",
+    };
   }
 
   let config: SecurityConfig;
@@ -341,17 +370,21 @@ export async function resetPasswordWithBiometrics(
   if (!config.isBiometricsEnabled) {
     return {
       success: false,
+      errorCode: "biometrics_not_enabled",
       error: "Biometric unlock is not enabled.",
     };
   }
 
   const auth = await authenticateWithBiometrics(
-    "Verify fingerprint to reset password",
+    promptOptions?.promptMessage || "Verify fingerprint to reset password",
+    promptOptions?.fallbackLabel,
+    promptOptions?.cancelLabel,
   );
 
   if (!auth.success) {
     return {
       success: false,
+      errorCode: normalizeBiometricErrorCode(auth.errorCode, auth.error),
       error: auth.error ?? "Biometric authentication failed.",
     };
   }
@@ -365,12 +398,8 @@ export async function resetPasswordWithBiometrics(
  * Removes the configured password using biometric authentication instead of current password.
  */
 export async function removePasswordWithBiometrics(
-  promptMessage?: string,
-): Promise<{
-  success: boolean;
-  errorCode?: "storage_error" | string;
-  error?: string;
-}> {
+  prompt?: string | BiometricPromptOptions,
+): Promise<SecurityMutationResult> {
   let config: SecurityConfig;
   try {
     config = await getSecurityConfig();
@@ -388,18 +417,24 @@ export async function removePasswordWithBiometrics(
   if (!config.isBiometricsEnabled) {
     return {
       success: false,
+      errorCode: "biometrics_not_enabled",
       error: "Biometric unlock is not enabled.",
     };
   }
 
+  const promptOptions: BiometricPromptOptions =
+    typeof prompt === "string" ? { promptMessage: prompt } : (prompt ?? {});
+
   const auth = await authenticateWithBiometrics(
-    promptMessage || "Verify fingerprint to remove password",
+    promptOptions.promptMessage || "Verify fingerprint to remove password",
+    promptOptions.fallbackLabel,
+    promptOptions.cancelLabel,
   );
 
   if (!auth.success) {
     return {
       success: false,
-      errorCode: auth.errorCode ?? "biometric_failed",
+      errorCode: normalizeBiometricErrorCode(auth.errorCode, auth.error),
       error: auth.error ?? "Biometric authentication failed.",
     };
   }

@@ -16,6 +16,7 @@ import type { AppTheme } from "@/constants/theme";
 import { useAppTheme, useThemeStyles } from "@/hooks/use-app-theme";
 import { useLocalization } from "@/infrastructure/localization";
 import { authenticateWithBiometrics } from "../services/biometrics.service";
+import { resolveBiometricErrorKey } from "../utils/security-localization";
 
 export type PasswordModalMode = "set" | "change" | "remove";
 
@@ -81,17 +82,19 @@ export function PasswordFormModal({
       const label = biometricLabel || t("security.defaultBiometricLabel");
       const result = await authenticateWithBiometrics(
         t("security.verifyBiometricToReset", { biometric: label }),
+        t("security.usePasswordFallback"),
+        t("common.cancel"),
       );
       if (result.success) {
         setBiometricsVerified(true);
         setCurrentPassword("");
       } else {
         setLocalError(
-          result.error ?? t("security.biometricFailedFallback"),
+          t(resolveBiometricErrorKey(result.errorCode, result.error)),
         );
       }
-    } catch (err) {
-      setLocalError(err instanceof Error ? err.message : "Biometric error");
+    } catch {
+      setLocalError(t("security.biometricFailedFallback"));
     } finally {
       setVerifyingBiometrics(false);
     }

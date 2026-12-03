@@ -96,4 +96,19 @@ export const security = {
   storageErrorTitle: "Almacenamiento seguro no disponible",
   storageErrorDescription:
     "Kaizen Finance no pudo verificar tu configuración de bloqueo en el almacenamiento seguro del dispositivo. Toca Reintentar para comprobarlo de nuevo.",
+  biometricLabelFingerprint: "Huella digital",
+  biometricLabelFaceId: "Face ID",
+  biometricLabelFaceRecognition: "Reconocimiento facial",
+  unlockPromptTitle: "Desbloquear Kaizen Finance",
+  usePasswordFallback: "Usar contraseña",
+  verifyBiometricToEnable: "Verificar %{biometric} para activar el desbloqueo",
+  noPasswordSet: "No se ha configurado ninguna contraseña.",
+  passwordSaveFailed: "No se pudo guardar la contraseña. Inténtalo de nuevo.",
+  passwordRemoveFailed:
+    "No se pudo eliminar la contraseña. Inténtalo de nuevo.",
+  biometricsUpdateFailed:
+    "No se pudo actualizar la configuración biométrica. Inténtalo de nuevo.",
+  biometricsNotEnabled: "El desbloqueo biométrico no está activado.",
+  emergencyResetFailed:
+    "Error al realizar el restablecimiento de emergencia. Inténtalo de nuevo.",
 } satisfies TranslationCatalogShape<TranslationCatalog["security"]>;

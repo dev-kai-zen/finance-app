@@ -30,6 +30,10 @@ import { appLockLifecycle } from "../services/app-lock-lifecycle.service";
 import { authenticateWithBiometrics } from "../services/biometrics.service";
 import { performEmergencyReset } from "../services/emergency-reset.service";
 import { setPassword } from "../services/security-state.service";
+import {
+  resolveBiometricErrorKey,
+  resolveSecurityErrorKey,
+} from "../utils/security-localization";
 
 const CONFIRMATION_PHRASE = "RESET";
 
@@ -115,6 +119,8 @@ export function ForgotPasswordModal({
         t("security.verifyBiometricToReset", {
           biometric: biometricLabel || t("security.defaultBiometricLabel"),
         }),
+        t("security.usePasswordFallback"),
+        t("common.cancel"),
       );
       if (!isMountedRef.current) return;
 
@@ -122,14 +128,12 @@ export function ForgotPasswordModal({
         setStage("new_password");
       } else {
         setErrorMessage(
-          result.error ?? t("security.biometricFailedFallback"),
+          t(resolveBiometricErrorKey(result.errorCode, result.error)),
         );
       }
-    } catch (err) {
+    } catch {
       if (!isMountedRef.current) return;
-      setErrorMessage(
-        err instanceof Error ? err.message : "Biometric error occurred.",
-      );
+      setErrorMessage(t("security.biometricFailedFallback"));
     } finally {
       inFlightRef.current = false;
       if (isMountedRef.current) {
@@ -163,9 +167,12 @@ export function ForgotPasswordModal({
 
       if (!result.success) {
         setErrorMessage(
-          result.errorCode === "storage_error"
-            ? t("security.secureStorageError")
-            : (result.error ?? "Failed to save password."),
+          t(
+            resolveSecurityErrorKey(
+              result.errorCode,
+              "security.passwordSaveFailed",
+            ),
+          ),
         );
         return;
       }
@@ -173,11 +180,9 @@ export function ForgotPasswordModal({
       appLockLifecycle.unlock();
       onUnlockSuccess();
       onClose();
-    } catch (err) {
+    } catch {
       if (!isMountedRef.current) return;
-      setErrorMessage(
-        err instanceof Error ? err.message : "Failed to update password.",
-      );
+      setErrorMessage(t("security.passwordSaveFailed"));
     } finally {
       inFlightRef.current = false;
       if (isMountedRef.current) {
@@ -206,9 +211,12 @@ export function ForgotPasswordModal({
 
       if (!result.success) {
         setErrorMessage(
-          result.errorCode === "storage_error"
-            ? t("security.secureStorageError")
-            : (result.error ?? "Emergency reset failed."),
+          t(
+            resolveSecurityErrorKey(
+              result.errorCode,
+              "security.emergencyResetFailed",
+            ),
+          ),
         );
         return;
       }

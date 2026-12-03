@@ -23,6 +23,7 @@ import { useAppTheme, useThemeStyles } from "@/hooks/use-app-theme";
 import { useLocalization } from "@/infrastructure/localization";
 import { ProFeatureModal, useProStatus } from "@/modules/pro";
 import { useSecuritySettings } from "../hooks/use-security-settings";
+import { resolveBiometricLabelKey } from "../utils/security-localization";
 import {
   PasswordFormModal,
   type PasswordModalMode,
@@ -90,6 +91,8 @@ function SecuritySettingsModalContent({
     setPasswordModalVisible(true);
   };
 
+  const localizedBiometricLabel = t(resolveBiometricLabelKey(biometrics));
+
   const handlePasswordSubmit = async (data: {
     currentPassword?: string;
     newPassword?: string;
@@ -97,11 +100,13 @@ function SecuritySettingsModalContent({
   }) => {
     if (passwordModalMode === "remove") {
       if (data.biometricsVerified) {
-        const label =
-          biometrics.biometricLabel || t("security.defaultBiometricLabel");
-        return await deletePasswordViaBiometrics(
-          t("security.verifyBiometricToRemove", { biometric: label }),
-        );
+        return await deletePasswordViaBiometrics({
+          promptMessage: t("security.verifyBiometricToRemove", {
+            biometric: localizedBiometricLabel,
+          }),
+          fallbackLabel: t("security.usePasswordFallback"),
+          cancelLabel: t("common.cancel"),
+        });
       }
       if (data.currentPassword) {
         return await deletePassword(data.currentPassword);
@@ -117,7 +122,13 @@ function SecuritySettingsModalContent({
       );
       if (saved && passwordModalMode === "set" && pendingBiometricEnable) {
         setPendingBiometricEnable(false);
-        await toggleBiometrics(true);
+        await toggleBiometrics(true, {
+          promptMessage: t("security.verifyBiometricToEnable", {
+            biometric: localizedBiometricLabel,
+          }),
+          fallbackLabel: t("security.usePasswordFallback"),
+          cancelLabel: t("common.cancel"),
+        });
       }
       return saved;
     }
@@ -138,7 +149,18 @@ function SecuritySettingsModalContent({
       openPasswordModal("set", { enableBiometricsAfter: true });
       return;
     }
-    await toggleBiometrics(value);
+    await toggleBiometrics(
+      value,
+      value
+        ? {
+            promptMessage: t("security.verifyBiometricToEnable", {
+              biometric: localizedBiometricLabel,
+            }),
+            fallbackLabel: t("security.usePasswordFallback"),
+            cancelLabel: t("common.cancel"),
+          }
+        : undefined,
+    );
   };
 
   const isBiometricEligible =
@@ -338,9 +360,7 @@ function SecuritySettingsModalContent({
                       <View style={styles.titleRow}>
                         <Text style={styles.rowTitle}>
                           {t("security.biometricTitle", {
-                            biometric:
-                              biometrics.biometricLabel ||
-                              t("security.defaultBiometricLabel"),
+                            biometric: localizedBiometricLabel,
                           })}
                         </Text>
                         {!isPro && (
@@ -358,9 +378,7 @@ function SecuritySettingsModalContent({
                     </View>
                     <ThemedSwitch
                       accessibilityLabel={t("security.biometricTitle", {
-                        biometric:
-                          biometrics.biometricLabel ||
-                          t("security.defaultBiometricLabel"),
+                        biometric: localizedBiometricLabel,
                       })}
                       disabled={
                         busy ||
@@ -387,7 +405,7 @@ function SecuritySettingsModalContent({
       />
 
       <PasswordFormModal
-        biometricLabel={biometrics.biometricLabel}
+        biometricLabel={localizedBiometricLabel}
         biometricsAvailable={
           config.isBiometricsEnabled &&
           biometrics.hasHardware &&
@@ -406,10 +424,9 @@ function SecuritySettingsModalContent({
 
       <ProFeatureModal
         featureDescription={
-          proMeta?.description ??
-          "Unlock enhanced privacy and security features with Kaizen Pro."
+          proMeta?.description ?? t("pro.locked.securityDesc")
         }
-        featureTitle={proMeta?.title ?? "Security & Privacy"}
+        featureTitle={proMeta?.title ?? t("pro.locked.securityTitle")}
         onClose={() => setProModalVisible(false)}
         visible={proModalVisible}
       />

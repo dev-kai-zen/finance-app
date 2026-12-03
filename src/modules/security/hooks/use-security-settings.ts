@@ -12,8 +12,10 @@ import {
 } from "../services/security-state.service";
 import type {
   BiometricCapabilities,
+  BiometricPromptOptions,
   SecurityConfig,
 } from "../types/security.types";
+import { resolveSecurityErrorKey } from "../utils/security-localization";
 
 export function useSecuritySettings() {
   const { t } = useLocalization();
@@ -26,6 +28,7 @@ export function useSecuritySettings() {
     hasHardware: false,
     isEnrolled: false,
     supportedTypes: [],
+    biometricType: "fingerprint",
     biometricLabel: "Fingerprint",
   });
   const [loading, setLoading] = useState(true);
@@ -66,41 +69,58 @@ export function useSecuritySettings() {
           options,
         );
         if (!result.success) {
-          setError(result.error ?? "Failed to save password.");
+          setError(
+            t(
+              resolveSecurityErrorKey(
+                result.errorCode,
+                "security.passwordSaveFailed",
+              ),
+            ),
+          );
           return false;
         }
         await refresh();
         return true;
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Unexpected error.");
+      } catch {
+        setError(t("security.passwordSaveFailed"));
         return false;
       } finally {
         setBusy(false);
       }
     },
-    [refresh],
+    [refresh, t],
   );
 
   const resetPasswordViaBiometrics = useCallback(
-    async (newPassword: string) => {
+    async (newPassword: string, promptOptions?: BiometricPromptOptions) => {
       setBusy(true);
       setError(null);
       try {
-        const result = await resetPasswordWithBiometrics(newPassword);
+        const result = await resetPasswordWithBiometrics(
+          newPassword,
+          promptOptions,
+        );
         if (!result.success) {
-          setError(result.error ?? "Failed to reset password.");
+          setError(
+            t(
+              resolveSecurityErrorKey(
+                result.errorCode,
+                "security.passwordSaveFailed",
+              ),
+            ),
+          );
           return false;
         }
         await refresh();
         return true;
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Unexpected error.");
+      } catch {
+        setError(t("security.passwordSaveFailed"));
         return false;
       } finally {
         setBusy(false);
       }
     },
-    [refresh],
+    [refresh, t],
   );
 
   const deletePassword = useCallback(
@@ -110,58 +130,51 @@ export function useSecuritySettings() {
       try {
         const result = await removePassword(currentPassword);
         if (!result.success) {
-          setError(result.error ?? "Failed to remove password.");
+          setError(
+            t(
+              resolveSecurityErrorKey(
+                result.errorCode,
+                "security.passwordRemoveFailed",
+              ),
+            ),
+          );
           return false;
         }
         appLockLifecycle.unlock();
         await refresh();
         return true;
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Unexpected error.");
+      } catch {
+        setError(t("security.passwordRemoveFailed"));
         return false;
       } finally {
         setBusy(false);
       }
     },
-    [refresh],
+    [refresh, t],
   );
 
   const deletePasswordViaBiometrics = useCallback(
-    async (promptMessage?: string) => {
+    async (prompt?: string | BiometricPromptOptions) => {
       setBusy(true);
       setError(null);
       try {
-        const result = await removePasswordWithBiometrics(promptMessage);
+        const result = await removePasswordWithBiometrics(prompt);
         if (!result.success) {
-          if (result.errorCode === "storage_error") {
-            setError(t("security.secureStorageError"));
-          } else if (result.errorCode) {
-            const code = result.errorCode.toLowerCase();
-            if (
-              code === "user_cancel" ||
-              code === "user_fallback" ||
-              code === "system_cancel" ||
-              code === "app_cancel" ||
-              code === "cancel" ||
-              code.includes("cancel") ||
-              code.includes("fallback")
-            ) {
-              setError(t("security.biometricCancelledFallback"));
-            } else if (code === "lockout" || code.includes("lockout")) {
-              setError(t("security.biometricLockoutFallback"));
-            } else {
-              setError(t("security.biometricFailedFallback"));
-            }
-          } else {
-            setError(result.error ?? t("security.biometricFailedFallback"));
-          }
+          setError(
+            t(
+              resolveSecurityErrorKey(
+                result.errorCode,
+                "security.biometricFailedFallback",
+              ),
+            ),
+          );
           return false;
         }
         appLockLifecycle.unlock();
         await refresh();
         return true;
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Unexpected error.");
+      } catch {
+        setError(t("security.passwordRemoveFailed"));
         return false;
       } finally {
         setBusy(false);
@@ -171,25 +184,32 @@ export function useSecuritySettings() {
   );
 
   const toggleBiometrics = useCallback(
-    async (enable: boolean) => {
+    async (enable: boolean, promptOptions?: BiometricPromptOptions) => {
       setBusy(true);
       setError(null);
       try {
-        const result = await setBiometricsEnabled(enable);
+        const result = await setBiometricsEnabled(enable, promptOptions);
         if (!result.success) {
-          setError(result.error ?? "Failed to update fingerprint settings.");
+          setError(
+            t(
+              resolveSecurityErrorKey(
+                result.errorCode,
+                "security.biometricsUpdateFailed",
+              ),
+            ),
+          );
           return false;
         }
         await refresh();
         return true;
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Unexpected error.");
+      } catch {
+        setError(t("security.biometricsUpdateFailed"));
         return false;
       } finally {
         setBusy(false);
       }
     },
-    [refresh],
+    [refresh, t],
   );
 
   return {

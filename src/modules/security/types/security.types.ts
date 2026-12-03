@@ -1,9 +1,37 @@
 export type BiometricAuthType = "fingerprint" | "facial" | "iris";
 
+export type BiometricLabelType =
+  | "fingerprint"
+  | "face_id"
+  | "face_recognition"
+  | "biometrics";
+
+export interface BiometricPromptOptions {
+  promptMessage?: string;
+  fallbackLabel?: string;
+  cancelLabel?: string;
+}
+
+export type SecurityErrorCode =
+  | "storage_error"
+  | "no_password_set"
+  | "incorrect_password"
+  | "password_empty"
+  | "current_password_required"
+  | "password_required_for_biometrics"
+  | "biometrics_no_hardware"
+  | "biometrics_not_enrolled"
+  | "biometrics_not_enabled"
+  | "biometric_cancelled"
+  | "biometric_lockout"
+  | "biometric_failed"
+  | "reset_failed";
+
 export interface BiometricCapabilities {
   hasHardware: boolean;
   isEnrolled: boolean;
   supportedTypes: BiometricAuthType[];
+  biometricType?: BiometricLabelType;
   biometricLabel: string;
 }
 
@@ -15,7 +43,13 @@ export interface SecurityConfig {
 
 export interface PasswordVerificationResult {
   success: boolean;
-  errorCode?: "storage_error";
+  errorCode?: SecurityErrorCode;
+  error?: string;
+}
+
+export interface SecurityMutationResult {
+  success: boolean;
+  errorCode?: SecurityErrorCode;
   error?: string;
 }
 
