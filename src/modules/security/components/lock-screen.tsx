@@ -1,14 +1,15 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
+  Keyboard,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from "react-native";
+import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { Eye, EyeOff, Fingerprint, Lock, ShieldCheck } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { AppTheme } from "@/constants/theme";
@@ -22,6 +23,8 @@ import {
   resolveSecurityErrorKey,
 } from "../utils/security-localization";
 import { ForgotPasswordModal } from "./forgot-password-modal";
+
+const ICON_HIT_SLOP = { top: 12, bottom: 12, left: 12, right: 12 } as const;
 
 export function LockScreen() {
   const insets = useSafeAreaInsets();
@@ -132,6 +135,7 @@ export function LockScreen() {
       return;
     }
 
+    Keyboard.dismiss();
     submittingRef.current = true;
     setSubmitting(true);
     setErrorMessage(null);
@@ -167,6 +171,7 @@ export function LockScreen() {
 
   const handleBiometricPress = async () => {
     if (biometricInFlightRef.current || submittingRef.current) return;
+    Keyboard.dismiss();
     biometricInFlightRef.current = true;
     setBiometricBusy(true);
     setErrorMessage(null);
@@ -206,136 +211,158 @@ export function LockScreen() {
         },
       ]}
     >
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-        style={styles.keyboardAvoid}
-      >
-        <View style={styles.content}>
-          <View style={styles.header}>
-            <View style={styles.iconCircle}>
-              <ShieldCheck color={theme.colors.primary} size={40} />
+      <KeyboardAvoidingView behavior="padding" style={styles.keyboardAvoid}>
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          <View style={styles.content}>
+            <View style={styles.header}>
+              <View style={styles.iconCircle}>
+                <ShieldCheck color={theme.colors.primary} size={40} />
+              </View>
+              <Text style={styles.title}>{t("security.appLockedTitle")}</Text>
+              <Text style={styles.subtitle}>
+                {canUseBiometrics
+                  ? t("security.enterPasswordOrBiometrics", {
+                      biometric: localizedBiometricLabel,
+                    })
+                  : t("security.enterPasswordToUnlock")}
+              </Text>
             </View>
-            <Text style={styles.title}>{t("security.appLockedTitle")}</Text>
-            <Text style={styles.subtitle}>
-              {canUseBiometrics
-                ? t("security.enterPasswordOrBiometrics", {
-                    biometric: localizedBiometricLabel,
-                  })
-                : t("security.enterPasswordToUnlock")}
-            </Text>
-          </View>
 
-          {canUseBiometrics ? (
-            <View style={styles.biometricSection}>
-              <Pressable
-                accessibilityLabel={t("security.unlockWithBiometric", {
-                  biometric: localizedBiometricLabel,
-                })}
-                accessibilityRole="button"
-                disabled={biometricBusy || submitting}
-                onPress={handleBiometricPress}
-                style={({ pressed }) => [
-                  styles.biometricButton,
-                  pressed && styles.biometricButtonPressed,
-                  (biometricBusy || submitting) && styles.unlockButtonDisabled,
-                ]}
-              >
-                <Fingerprint color={theme.colors.primary} size={36} />
-                <Text style={styles.biometricButtonText}>
-                  {t("security.tapToScan", {
+            {canUseBiometrics ? (
+              <View style={styles.biometricSection}>
+                <Pressable
+                  accessibilityLabel={t("security.unlockWithBiometric", {
                     biometric: localizedBiometricLabel,
                   })}
-                </Text>
-              </Pressable>
-            </View>
-          ) : null}
-
-          <View style={styles.form}>
-            <View style={styles.inputContainer}>
-              <Lock
-                color={theme.colors.textMuted}
-                size={20}
-                style={styles.inputLeftIcon}
-              />
-              <TextInput
-                autoCapitalize="none"
-                autoCorrect={false}
-                onChangeText={(text) => {
-                  setPassword(text);
-                  if (errorMessage) setErrorMessage(null);
-                }}
-                onSubmitEditing={handlePasswordSubmit}
-                placeholder={t("security.passwordPlaceholder")}
-                placeholderTextColor={theme.colors.textMuted}
-                returnKeyType="done"
-                secureTextEntry={!showPassword}
-                style={styles.input}
-                value={password}
-              />
-              <Pressable
-                accessibilityLabel={
-                  showPassword
-                    ? t("security.hidePassword")
-                    : t("security.showPassword")
-                }
-                onPress={() => setShowPassword(!showPassword)}
-                style={styles.eyeButton}
-              >
-                {showPassword ? (
-                  <EyeOff color={theme.colors.textMuted} size={20} />
-                ) : (
-                  <Eye color={theme.colors.textMuted} size={20} />
-                )}
-              </Pressable>
-            </View>
-
-            {lockoutSeconds > 0 ? (
-              <Text style={styles.errorText}>
-                {t("security.tooManyAttempts", { seconds: lockoutSeconds })}
-              </Text>
-            ) : errorMessage ? (
-              <Text style={styles.errorText}>{errorMessage}</Text>
+                  accessibilityRole="button"
+                  disabled={biometricBusy || submitting}
+                  onPress={handleBiometricPress}
+                  style={({ pressed }) => [
+                    styles.biometricButton,
+                    pressed && styles.biometricButtonPressed,
+                    (biometricBusy || submitting) &&
+                      styles.unlockButtonDisabled,
+                  ]}
+                >
+                  <Fingerprint color={theme.colors.primary} size={36} />
+                  <Text style={styles.biometricButtonText}>
+                    {t("security.tapToScan", {
+                      biometric: localizedBiometricLabel,
+                    })}
+                  </Text>
+                </Pressable>
+              </View>
             ) : null}
 
-            <Pressable
-              accessibilityLabel={t("security.unlockButton")}
-              accessibilityRole="button"
-              disabled={submitting || lockoutSeconds > 0}
-              onPress={handlePasswordSubmit}
-              style={({ pressed }) => [
-                styles.unlockButton,
-                pressed && styles.unlockButtonPressed,
-                (submitting || lockoutSeconds > 0) &&
-                  styles.unlockButtonDisabled,
-              ]}
-            >
-              {submitting ? (
-                <ActivityIndicator color={theme.colors.background} size="small" />
-              ) : (
-                <Text style={styles.unlockButtonText}>
-                  {t("security.unlockButton")}
-                </Text>
-              )}
-            </Pressable>
+            <View style={styles.form}>
+              <View style={styles.inputContainer}>
+                <Lock
+                  color={theme.colors.textMuted}
+                  size={20}
+                  style={styles.inputLeftIcon}
+                />
+                <TextInput
+                  accessibilityLabel={t("security.passwordPlaceholder")}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  onChangeText={(text) => {
+                    setPassword(text);
+                    if (errorMessage) setErrorMessage(null);
+                  }}
+                  onSubmitEditing={handlePasswordSubmit}
+                  placeholder={t("security.passwordPlaceholder")}
+                  placeholderTextColor={theme.colors.textMuted}
+                  returnKeyType="done"
+                  secureTextEntry={!showPassword}
+                  style={styles.input}
+                  value={password}
+                />
+                <Pressable
+                  accessibilityLabel={
+                    showPassword
+                      ? t("security.hidePassword")
+                      : t("security.showPassword")
+                  }
+                  accessibilityRole="button"
+                  hitSlop={ICON_HIT_SLOP}
+                  onPress={() => setShowPassword(!showPassword)}
+                  style={styles.eyeButton}
+                >
+                  {showPassword ? (
+                    <EyeOff color={theme.colors.textMuted} size={20} />
+                  ) : (
+                    <Eye color={theme.colors.textMuted} size={20} />
+                  )}
+                </Pressable>
+              </View>
 
-            <Pressable
-              accessibilityLabel={t("security.forgotPassword")}
-              accessibilityRole="button"
-              onPress={() => {
-                setErrorMessage(null);
-                setForgotPasswordVisible(true);
-              }}
-              style={({ pressed }) => [
-                styles.forgotPasswordButton,
-                pressed && styles.forgotPasswordButtonPressed,
-              ]}
-            >
-              <Text style={styles.forgotPasswordText}>
-                {t("security.forgotPassword")}
-              </Text>
-            </Pressable>
+              {lockoutSeconds > 0 ? (
+                <Text
+                  accessibilityLiveRegion="assertive"
+                  accessibilityRole="alert"
+                  style={styles.errorText}
+                >
+                  {t("security.tooManyAttempts", { seconds: lockoutSeconds })}
+                </Text>
+              ) : errorMessage ? (
+                <Text
+                  accessibilityLiveRegion="assertive"
+                  accessibilityRole="alert"
+                  style={styles.errorText}
+                >
+                  {errorMessage}
+                </Text>
+              ) : null}
+
+              <Pressable
+                accessibilityLabel={t("security.unlockButton")}
+                accessibilityRole="button"
+                disabled={submitting || lockoutSeconds > 0}
+                onPress={handlePasswordSubmit}
+                style={({ pressed }) => [
+                  styles.unlockButton,
+                  pressed && styles.unlockButtonPressed,
+                  (submitting || lockoutSeconds > 0) &&
+                    styles.unlockButtonDisabled,
+                ]}
+              >
+                {submitting ? (
+                  <ActivityIndicator
+                    color={theme.colors.background}
+                    size="small"
+                  />
+                ) : (
+                  <Text style={styles.unlockButtonText}>
+                    {t("security.unlockButton")}
+                  </Text>
+                )}
+              </Pressable>
+
+              <Pressable
+                accessibilityLabel={t("security.forgotPassword")}
+                accessibilityRole="button"
+                hitSlop={ICON_HIT_SLOP}
+                onPress={() => {
+                  Keyboard.dismiss();
+                  setErrorMessage(null);
+                  setForgotPasswordVisible(true);
+                }}
+                style={({ pressed }) => [
+                  styles.forgotPasswordButton,
+                  pressed && styles.forgotPasswordButtonPressed,
+                ]}
+              >
+                <Text style={styles.forgotPasswordText}>
+                  {t("security.forgotPassword")}
+                </Text>
+              </Pressable>
+            </View>
           </View>
-        </View>
+        </ScrollView>
       </KeyboardAvoidingView>
 
       <ForgotPasswordModal
@@ -357,11 +384,13 @@ function createStyles(theme: AppTheme) {
     container: {
       backgroundColor: theme.colors.background,
       flex: 1,
-      justifyContent: "center",
       paddingHorizontal: theme.spacing.xl,
     },
     keyboardAvoid: {
       flex: 1,
+    },
+    scrollContent: {
+      flexGrow: 1,
       justifyContent: "center",
     },
     content: {
@@ -419,6 +448,7 @@ function createStyles(theme: AppTheme) {
       color: theme.colors.textPrimary,
       fontSize: theme.typography.fontSize.sm,
       fontWeight: theme.typography.fontWeight.semibold,
+      textAlign: "center",
     },
     form: {
       gap: theme.spacing.md,
@@ -430,8 +460,9 @@ function createStyles(theme: AppTheme) {
       borderRadius: theme.borderRadius.large,
       borderWidth: 1,
       flexDirection: "row",
-      height: 52,
+      minHeight: 52,
       paddingHorizontal: theme.spacing.md,
+      paddingVertical: theme.spacing.xs,
     },
     inputLeftIcon: {
       marginRight: theme.spacing.sm,
@@ -440,10 +471,16 @@ function createStyles(theme: AppTheme) {
       color: theme.colors.textPrimary,
       flex: 1,
       fontSize: theme.typography.fontSize.base,
-      height: "100%",
+      minHeight: 44,
+      minWidth: 0,
+      paddingVertical: theme.spacing.xs,
     },
     eyeButton: {
-      padding: theme.spacing.xs,
+      alignItems: "center",
+      justifyContent: "center",
+      marginRight: -theme.spacing.xs,
+      minHeight: 44,
+      minWidth: 44,
     },
     errorText: {
       color: theme.colors.danger,
@@ -454,8 +491,10 @@ function createStyles(theme: AppTheme) {
       alignItems: "center",
       backgroundColor: theme.colors.primary,
       borderRadius: theme.borderRadius.large,
-      height: 50,
       justifyContent: "center",
+      minHeight: 50,
+      paddingHorizontal: theme.spacing.lg,
+      paddingVertical: theme.spacing.md,
     },
     unlockButtonPressed: {
       opacity: 0.85,
@@ -467,12 +506,16 @@ function createStyles(theme: AppTheme) {
       color: theme.colors.background,
       fontSize: theme.typography.fontSize.base,
       fontWeight: theme.typography.fontWeight.bold,
+      textAlign: "center",
     },
     forgotPasswordButton: {
       alignItems: "center",
       alignSelf: "center",
+      justifyContent: "center",
       marginTop: theme.spacing.xs,
-      padding: theme.spacing.xs,
+      minHeight: 44,
+      paddingHorizontal: theme.spacing.md,
+      paddingVertical: theme.spacing.xs,
     },
     forgotPasswordButtonPressed: {
       opacity: 0.7,
@@ -481,6 +524,7 @@ function createStyles(theme: AppTheme) {
       color: theme.colors.textSecondary,
       fontSize: theme.typography.fontSize.xs,
       fontWeight: theme.typography.fontWeight.semibold,
+      textAlign: "center",
     },
   });
 }

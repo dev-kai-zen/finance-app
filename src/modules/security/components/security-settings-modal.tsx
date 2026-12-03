@@ -1,5 +1,6 @@
 import { useState } from "react";
 import {
+  Keyboard,
   Modal,
   Pressable,
   ScrollView,
@@ -29,6 +30,8 @@ import {
   PasswordFormModal,
   type PasswordModalMode,
 } from "./password-form-modal";
+
+const ICON_HIT_SLOP = { top: 12, bottom: 12, left: 12, right: 12 } as const;
 
 export interface SecuritySettingsModalProps {
   visible: boolean;
@@ -183,11 +186,16 @@ function SecuritySettingsModalContent({
     return null;
   };
 
+  const handleClose = () => {
+    Keyboard.dismiss();
+    onClose();
+  };
+
   return (
     <>
       <Modal
         animationType="slide"
-        onRequestClose={onClose}
+        onRequestClose={handleClose}
         transparent
         visible={visible}
       >
@@ -195,7 +203,7 @@ function SecuritySettingsModalContent({
           <Pressable
             accessibilityLabel={t("common.close")}
             accessibilityRole="button"
-            onPress={onClose}
+            onPress={handleClose}
             style={styles.backdrop}
           />
           <View
@@ -213,7 +221,7 @@ function SecuritySettingsModalContent({
                   {t("security.menuTitle")}
                 </Text>
                 <HelpIconButton
-                  accessibilityLabel={t("security.menuTitle")}
+                  accessibilityLabel={t("security.securityHelpLabel")}
                   color={theme.colors.textMuted}
                   onPress={() => setInfoModalVisible(true)}
                   size={18}
@@ -222,8 +230,8 @@ function SecuritySettingsModalContent({
               <Pressable
                 accessibilityLabel={t("common.close")}
                 accessibilityRole="button"
-                hitSlop={8}
-                onPress={onClose}
+                hitSlop={ICON_HIT_SLOP}
+                onPress={handleClose}
                 style={styles.closeButton}
               >
                 <X color={theme.colors.textMuted} size={20} />
@@ -236,7 +244,13 @@ function SecuritySettingsModalContent({
             >
               {error ? (
                 <View style={styles.errorBanner}>
-                  <Text style={styles.errorBannerText}>{error}</Text>
+                  <Text
+                    accessibilityLiveRegion="assertive"
+                    accessibilityRole="alert"
+                    style={styles.errorBannerText}
+                  >
+                    {error}
+                  </Text>
                 </View>
               ) : null}
 
@@ -458,6 +472,7 @@ function createStyles(theme: AppTheme) {
     header: {
       alignItems: "center",
       flexDirection: "row",
+      gap: theme.spacing.sm,
       justifyContent: "space-between",
       paddingBottom: theme.spacing.md,
       borderBottomWidth: 1,
@@ -465,9 +480,10 @@ function createStyles(theme: AppTheme) {
     },
     headerTitleRow: {
       alignItems: "center",
+      flex: 1,
       flexDirection: "row",
       gap: theme.spacing.sm,
-      flexShrink: 1,
+      minWidth: 0,
     },
     iconCircle: {
       alignItems: "center",
@@ -479,8 +495,10 @@ function createStyles(theme: AppTheme) {
     },
     headerTitle: {
       color: theme.colors.textPrimary,
+      flexShrink: 1,
       fontSize: theme.typography.fontSize.lg,
       fontWeight: theme.typography.fontWeight.bold,
+      minWidth: 0,
     },
     infoButton: {
       alignItems: "center",
@@ -488,7 +506,10 @@ function createStyles(theme: AppTheme) {
       padding: theme.spacing.xs,
     },
     closeButton: {
-      padding: theme.spacing.xs,
+      alignItems: "center",
+      justifyContent: "center",
+      minHeight: 44,
+      minWidth: 44,
     },
     scrollContent: {
       paddingVertical: theme.spacing.lg,
@@ -539,9 +560,11 @@ function createStyles(theme: AppTheme) {
     rowCopy: {
       flex: 1,
       gap: 2,
+      minWidth: 0,
     },
     rowTitle: {
       color: theme.colors.textPrimary,
+      flexShrink: 1,
       fontSize: theme.typography.fontSize.sm,
       fontWeight: theme.typography.fontWeight.semibold,
     },
@@ -551,6 +574,7 @@ function createStyles(theme: AppTheme) {
       lineHeight: theme.typography.lineHeight.xs,
     },
     badgeContainer: {
+      flexShrink: 0,
       justifyContent: "center",
     },
     statusBadge: {
@@ -580,6 +604,7 @@ function createStyles(theme: AppTheme) {
     },
     buttonActionRow: {
       flexDirection: "row",
+      flexWrap: "wrap",
       gap: theme.spacing.sm,
       padding: theme.spacing.md,
       backgroundColor: theme.colors.surface,
@@ -591,8 +616,11 @@ function createStyles(theme: AppTheme) {
       borderRadius: theme.borderRadius.medium,
       borderWidth: 1,
       flex: 1,
-      height: 40,
       justifyContent: "center",
+      minHeight: 44,
+      minWidth: 110,
+      paddingHorizontal: theme.spacing.md,
+      paddingVertical: theme.spacing.sm,
     },
     actionBtnPressed: {
       opacity: 0.8,
@@ -601,6 +629,7 @@ function createStyles(theme: AppTheme) {
       color: theme.colors.textPrimary,
       fontSize: theme.typography.fontSize.xs,
       fontWeight: theme.typography.fontWeight.semibold,
+      textAlign: "center",
     },
     removeBtn: {
       borderColor: `${theme.colors.danger}40`,
@@ -615,18 +644,24 @@ function createStyles(theme: AppTheme) {
       borderRadius: theme.borderRadius.medium,
       flex: 1,
       flexDirection: "row",
+      flexWrap: "wrap",
       gap: theme.spacing.xs,
-      height: 40,
       justifyContent: "center",
+      minHeight: 44,
+      paddingHorizontal: theme.spacing.md,
+      paddingVertical: theme.spacing.sm,
     },
     actionBtnPrimaryText: {
       color: theme.colors.background,
+      flexShrink: 1,
       fontSize: theme.typography.fontSize.xs,
       fontWeight: theme.typography.fontWeight.bold,
+      textAlign: "center",
     },
     titleRow: {
       alignItems: "center",
       flexDirection: "row",
+      flexWrap: "wrap",
       gap: 6,
     },
     proChip: {

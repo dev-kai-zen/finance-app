@@ -37,6 +37,7 @@ import {
 } from "../utils/security-localization";
 
 const CONFIRMATION_PHRASE = "RESET";
+const ICON_HIT_SLOP = { top: 12, bottom: 12, left: 12, right: 12 } as const;
 
 type ModalStage = "options" | "new_password" | "confirm_reset";
 
@@ -102,6 +103,7 @@ function ForgotPasswordModalContent({
 
   const handleBiometricResetPress = async () => {
     if (busy || inFlightRef.current) return;
+    Keyboard.dismiss();
     setErrorMessage(null);
     inFlightRef.current = true;
     setBusy(true);
@@ -258,6 +260,7 @@ function ForgotPasswordModalContent({
                   accessibilityLabel={t("common.goBack")}
                   accessibilityRole="button"
                   disabled={busy}
+                  hitSlop={ICON_HIT_SLOP}
                   onPress={handleSafeBack}
                   style={[styles.backButton, busy && styles.actionBtnDisabled]}
                 >
@@ -281,6 +284,7 @@ function ForgotPasswordModalContent({
               accessibilityLabel={t("common.close")}
               accessibilityRole="button"
               disabled={busy}
+              hitSlop={ICON_HIT_SLOP}
               onPress={handleSafeClose}
               style={[styles.closeButton, busy && styles.actionBtnDisabled]}
             >
@@ -296,7 +300,13 @@ function ForgotPasswordModalContent({
           >
             {errorMessage ? (
               <View style={styles.errorBanner}>
-                <Text style={styles.errorBannerText}>{errorMessage}</Text>
+                <Text
+                  accessibilityLiveRegion="assertive"
+                  accessibilityRole="alert"
+                  style={styles.errorBannerText}
+                >
+                  {errorMessage}
+                </Text>
               </View>
             ) : null}
 
@@ -434,6 +444,7 @@ function ForgotPasswordModalContent({
                   </Text>
                   <View style={styles.inputContainer}>
                     <TextInput
+                      accessibilityLabel={t("security.newPasswordLabel")}
                       autoCapitalize="none"
                       autoCorrect={false}
                       onChangeText={(text) => {
@@ -447,6 +458,13 @@ function ForgotPasswordModalContent({
                       value={newPassword}
                     />
                     <Pressable
+                      accessibilityLabel={
+                        showNew
+                          ? t("security.hidePassword")
+                          : t("security.showPassword")
+                      }
+                      accessibilityRole="button"
+                      hitSlop={ICON_HIT_SLOP}
                       onPress={() => setShowNew(!showNew)}
                       style={styles.eyeButton}
                     >
@@ -465,6 +483,7 @@ function ForgotPasswordModalContent({
                   </Text>
                   <View style={styles.inputContainer}>
                     <TextInput
+                      accessibilityLabel={t("security.confirmPasswordLabel")}
                       autoCapitalize="none"
                       autoCorrect={false}
                       onChangeText={(text) => {
@@ -478,6 +497,13 @@ function ForgotPasswordModalContent({
                       value={confirmPassword}
                     />
                     <Pressable
+                      accessibilityLabel={
+                        showConfirm
+                          ? t("security.hidePassword")
+                          : t("security.showPassword")
+                      }
+                      accessibilityRole="button"
+                      hitSlop={ICON_HIT_SLOP}
                       onPress={() => setShowConfirm(!showConfirm)}
                       style={styles.eyeButton}
                     >
@@ -510,6 +536,7 @@ function ForgotPasswordModalContent({
                     {t("security.emergencyResetInstruction")}
                   </Text>
                   <TextInput
+                    accessibilityLabel={t("security.emergencyResetInstruction")}
                     autoCapitalize="characters"
                     autoCorrect={false}
                     editable={!busy}
@@ -632,6 +659,7 @@ function createStyles(theme: AppTheme) {
       borderBottomColor: theme.colors.border,
       borderBottomWidth: 1,
       flexDirection: "row",
+      gap: theme.spacing.sm,
       justifyContent: "space-between",
       paddingBottom: theme.spacing.md,
     },
@@ -640,6 +668,7 @@ function createStyles(theme: AppTheme) {
       flexDirection: "row",
       gap: theme.spacing.sm,
       flex: 1,
+      minWidth: 0,
     },
     iconCircle: {
       alignItems: "center",
@@ -650,15 +679,23 @@ function createStyles(theme: AppTheme) {
       width: 36,
     },
     backButton: {
-      padding: theme.spacing.xs,
+      alignItems: "center",
+      justifyContent: "center",
+      minHeight: 44,
+      minWidth: 44,
     },
     headerTitle: {
       color: theme.colors.textPrimary,
+      flexShrink: 1,
       fontSize: theme.typography.fontSize.lg,
       fontWeight: theme.typography.fontWeight.bold,
+      minWidth: 0,
     },
     closeButton: {
-      padding: theme.spacing.xs,
+      alignItems: "center",
+      justifyContent: "center",
+      minHeight: 44,
+      minWidth: 44,
     },
     scrollList: {
       flex: 1,
@@ -716,6 +753,7 @@ function createStyles(theme: AppTheme) {
     cardCopy: {
       flex: 1,
       gap: 4,
+      minWidth: 0,
     },
     cardTitle: {
       color: theme.colors.textPrimary,
@@ -743,8 +781,10 @@ function createStyles(theme: AppTheme) {
       borderRadius: theme.borderRadius.medium,
       flexDirection: "row",
       gap: theme.spacing.xs,
-      height: 44,
       justifyContent: "center",
+      minHeight: 44,
+      paddingHorizontal: theme.spacing.md,
+      paddingVertical: theme.spacing.sm,
       width: "100%",
     },
     primaryActionBtnPressed: {
@@ -752,8 +792,10 @@ function createStyles(theme: AppTheme) {
     },
     primaryActionBtnText: {
       color: theme.colors.background,
+      flexShrink: 1,
       fontSize: theme.typography.fontSize.sm,
       fontWeight: theme.typography.fontWeight.bold,
+      textAlign: "center",
     },
     emergencyActionBtn: {
       alignItems: "center",
@@ -763,8 +805,10 @@ function createStyles(theme: AppTheme) {
       borderWidth: 1,
       flexDirection: "row",
       gap: theme.spacing.xs,
-      height: 42,
       justifyContent: "center",
+      minHeight: 44,
+      paddingHorizontal: theme.spacing.md,
+      paddingVertical: theme.spacing.sm,
       width: "100%",
     },
     emergencyActionBtnPressed: {
@@ -772,8 +816,10 @@ function createStyles(theme: AppTheme) {
     },
     emergencyActionBtnText: {
       color: theme.colors.danger,
+      flexShrink: 1,
       fontSize: theme.typography.fontSize.xs,
       fontWeight: theme.typography.fontWeight.bold,
+      textAlign: "center",
     },
     formContainer: {
       gap: theme.spacing.lg,
@@ -787,11 +833,13 @@ function createStyles(theme: AppTheme) {
       borderWidth: 1,
       flexDirection: "row",
       gap: theme.spacing.xs,
+      maxWidth: "100%",
       paddingHorizontal: theme.spacing.md,
       paddingVertical: theme.spacing.xs,
     },
     verifiedBadgeText: {
       color: theme.colors.success,
+      flexShrink: 1,
       fontSize: theme.typography.fontSize.xs,
       fontWeight: theme.typography.fontWeight.bold,
     },
@@ -812,14 +860,17 @@ function createStyles(theme: AppTheme) {
       borderRadius: theme.borderRadius.medium,
       borderWidth: 1,
       flexDirection: "row",
-      height: 48,
+      minHeight: 48,
       paddingHorizontal: theme.spacing.md,
+      paddingVertical: theme.spacing.xs,
     },
     input: {
       color: theme.colors.textPrimary,
       flex: 1,
       fontSize: theme.typography.fontSize.base,
-      height: "100%",
+      minHeight: 44,
+      minWidth: 0,
+      paddingVertical: theme.spacing.xs,
     },
     confirmationInput: {
       backgroundColor: theme.colors.surfaceMuted,
@@ -829,13 +880,18 @@ function createStyles(theme: AppTheme) {
       color: theme.colors.danger,
       fontSize: theme.typography.fontSize.base,
       fontWeight: theme.typography.fontWeight.bold,
-      height: 48,
       letterSpacing: 1.5,
+      minHeight: 48,
       paddingHorizontal: theme.spacing.md,
+      paddingVertical: theme.spacing.sm,
       textAlign: "center",
     },
     eyeButton: {
-      padding: theme.spacing.xs,
+      alignItems: "center",
+      justifyContent: "center",
+      marginRight: -theme.spacing.xs,
+      minHeight: 44,
+      minWidth: 44,
     },
     emergencyWarningBox: {
       alignItems: "center",
@@ -845,7 +901,6 @@ function createStyles(theme: AppTheme) {
       borderWidth: 1,
       gap: theme.spacing.xs,
       padding: theme.spacing.lg,
-      textAlign: "center",
     },
     emergencyWarningBoxTitle: {
       color: theme.colors.danger,
@@ -865,6 +920,7 @@ function createStyles(theme: AppTheme) {
       borderTopColor: theme.colors.border,
       borderTopWidth: 1,
       flexDirection: "row",
+      flexWrap: "wrap",
       gap: theme.spacing.md,
       paddingTop: theme.spacing.md,
     },
@@ -873,8 +929,11 @@ function createStyles(theme: AppTheme) {
       backgroundColor: theme.colors.surfaceMuted,
       borderRadius: theme.borderRadius.medium,
       flex: 1,
-      height: 48,
       justifyContent: "center",
+      minHeight: 48,
+      minWidth: 100,
+      paddingHorizontal: theme.spacing.md,
+      paddingVertical: theme.spacing.sm,
     },
     cancelBtnPressed: {
       opacity: 0.8,
@@ -883,14 +942,18 @@ function createStyles(theme: AppTheme) {
       color: theme.colors.textSecondary,
       fontSize: theme.typography.fontSize.sm,
       fontWeight: theme.typography.fontWeight.semibold,
+      textAlign: "center",
     },
     submitBtn: {
       alignItems: "center",
       backgroundColor: theme.colors.primary,
       borderRadius: theme.borderRadius.medium,
       flex: 2,
-      height: 48,
       justifyContent: "center",
+      minHeight: 48,
+      minWidth: 140,
+      paddingHorizontal: theme.spacing.md,
+      paddingVertical: theme.spacing.sm,
     },
     dangerBtn: {
       backgroundColor: theme.colors.danger,
@@ -905,6 +968,7 @@ function createStyles(theme: AppTheme) {
       color: theme.colors.background,
       fontSize: theme.typography.fontSize.sm,
       fontWeight: theme.typography.fontWeight.bold,
+      textAlign: "center",
     },
   });
 }

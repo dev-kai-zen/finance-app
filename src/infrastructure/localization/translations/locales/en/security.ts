@@ -105,4 +105,5 @@ export const security = {
   tooManyAttempts: "Too many incorrect attempts. Try again in %{seconds}s.",
   tooManyAttemptsGeneric:
     "Too many incorrect attempts. Please wait a moment and try again.",
+  securityHelpLabel: "About Password & Fingerprint",
 } as const;

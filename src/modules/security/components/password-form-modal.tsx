@@ -1,6 +1,7 @@
 import { useState } from "react";
 import {
   ActivityIndicator,
+  Keyboard,
   Modal,
   Pressable,
   ScrollView,
@@ -22,6 +23,8 @@ import {
   resolveSecurityErrorKey,
   validateNewPassword,
 } from "../utils/security-localization";
+
+const ICON_HIT_SLOP = { top: 12, bottom: 12, left: 12, right: 12 } as const;
 
 export type PasswordModalMode = "set" | "change" | "remove";
 
@@ -83,11 +86,13 @@ function PasswordFormModalContent({
   };
 
   const handleClose = () => {
+    Keyboard.dismiss();
     resetFields();
     onClose();
   };
 
   const handleVerifyBiometrics = async () => {
+    Keyboard.dismiss();
     setLocalError(null);
     setVerifyingBiometrics(true);
     try {
@@ -120,6 +125,7 @@ function PasswordFormModalContent({
         setLocalError(t("security.enterCurrentPassword"));
         return;
       }
+      Keyboard.dismiss();
       const success = await onSubmit({ currentPassword });
       if (success) handleClose();
       return;
@@ -141,6 +147,7 @@ function PasswordFormModalContent({
       return;
     }
 
+    Keyboard.dismiss();
     const success = await onSubmit({
       currentPassword:
         mode === "change" && !biometricsVerified ? currentPassword : undefined,
@@ -201,6 +208,7 @@ function PasswordFormModalContent({
             <Pressable
               accessibilityLabel={t("common.close")}
               accessibilityRole="button"
+              hitSlop={ICON_HIT_SLOP}
               onPress={handleClose}
               style={styles.closeButton}
             >
@@ -240,6 +248,7 @@ function PasswordFormModalContent({
                   <>
                     <View style={styles.inputContainer}>
                       <TextInput
+                        accessibilityLabel={t("security.currentPasswordLabel")}
                         autoCapitalize="none"
                         autoCorrect={false}
                         onChangeText={(text) => {
@@ -253,6 +262,13 @@ function PasswordFormModalContent({
                         value={currentPassword}
                       />
                       <Pressable
+                        accessibilityLabel={
+                          showCurrent
+                            ? t("security.hidePassword")
+                            : t("security.showPassword")
+                        }
+                        accessibilityRole="button"
+                        hitSlop={ICON_HIT_SLOP}
                         onPress={() => setShowCurrent(!showCurrent)}
                         style={styles.eyeButton}
                       >
@@ -316,6 +332,7 @@ function PasswordFormModalContent({
                         accessibilityRole="button"
                         disabled={busy || verifyingBiometrics}
                         onPress={async () => {
+                          Keyboard.dismiss();
                           setLocalError(null);
                           setVerifyingBiometrics(true);
                           try {
@@ -370,6 +387,7 @@ function PasswordFormModalContent({
                   </Text>
                   <View style={styles.inputContainer}>
                     <TextInput
+                      accessibilityLabel={t("security.newPasswordLabel")}
                       autoCapitalize="none"
                       autoCorrect={false}
                       onChangeText={(text) => {
@@ -383,6 +401,13 @@ function PasswordFormModalContent({
                       value={newPassword}
                     />
                     <Pressable
+                      accessibilityLabel={
+                        showNew
+                          ? t("security.hidePassword")
+                          : t("security.showPassword")
+                      }
+                      accessibilityRole="button"
+                      hitSlop={ICON_HIT_SLOP}
                       onPress={() => setShowNew(!showNew)}
                       style={styles.eyeButton}
                     >
@@ -401,6 +426,7 @@ function PasswordFormModalContent({
                   </Text>
                   <View style={styles.inputContainer}>
                     <TextInput
+                      accessibilityLabel={t("security.confirmPasswordLabel")}
                       autoCapitalize="none"
                       autoCorrect={false}
                       onChangeText={(text) => {
@@ -414,6 +440,13 @@ function PasswordFormModalContent({
                       value={confirmPassword}
                     />
                     <Pressable
+                      accessibilityLabel={
+                        showConfirm
+                          ? t("security.hidePassword")
+                          : t("security.showPassword")
+                      }
+                      accessibilityRole="button"
+                      hitSlop={ICON_HIT_SLOP}
                       onPress={() => setShowConfirm(!showConfirm)}
                       style={styles.eyeButton}
                     >
@@ -429,7 +462,13 @@ function PasswordFormModalContent({
             ) : null}
 
             {displayError ? (
-              <Text style={styles.errorText}>{displayError}</Text>
+              <Text
+                accessibilityLiveRegion="assertive"
+                accessibilityRole="alert"
+                style={styles.errorText}
+              >
+                {displayError}
+              </Text>
             ) : null}
           </ScrollView>
 
@@ -506,13 +545,16 @@ function createStyles(theme: AppTheme) {
       borderBottomColor: theme.colors.border,
       borderBottomWidth: 1,
       flexDirection: "row",
+      gap: theme.spacing.sm,
       justifyContent: "space-between",
       paddingBottom: theme.spacing.md,
     },
     headerTitleRow: {
       alignItems: "center",
+      flex: 1,
       flexDirection: "row",
       gap: theme.spacing.sm,
+      minWidth: 0,
     },
     iconCircle: {
       alignItems: "center",
@@ -524,11 +566,16 @@ function createStyles(theme: AppTheme) {
     },
     headerTitle: {
       color: theme.colors.textPrimary,
+      flexShrink: 1,
       fontSize: theme.typography.fontSize.lg,
       fontWeight: theme.typography.fontWeight.bold,
+      minWidth: 0,
     },
     closeButton: {
-      padding: theme.spacing.xs,
+      alignItems: "center",
+      justifyContent: "center",
+      minHeight: 44,
+      minWidth: 44,
     },
     scrollList: {
       flex: 1,
@@ -559,23 +606,32 @@ function createStyles(theme: AppTheme) {
       borderRadius: theme.borderRadius.medium,
       borderWidth: 1,
       flexDirection: "row",
-      height: 48,
+      minHeight: 48,
       paddingHorizontal: theme.spacing.md,
+      paddingVertical: theme.spacing.xs,
     },
     input: {
       color: theme.colors.textPrimary,
       flex: 1,
       fontSize: theme.typography.fontSize.base,
-      height: "100%",
+      minHeight: 44,
+      minWidth: 0,
+      paddingVertical: theme.spacing.xs,
     },
     eyeButton: {
-      padding: theme.spacing.xs,
+      alignItems: "center",
+      justifyContent: "center",
+      marginRight: -theme.spacing.xs,
+      minHeight: 44,
+      minWidth: 44,
     },
     biometricVerifyButton: {
       alignItems: "center",
       alignSelf: "flex-start",
       flexDirection: "row",
       gap: theme.spacing.xs,
+      maxWidth: "100%",
+      minHeight: 44,
       paddingVertical: theme.spacing.xs,
       paddingHorizontal: theme.spacing.xs,
       marginTop: 2,
@@ -585,6 +641,7 @@ function createStyles(theme: AppTheme) {
     },
     biometricVerifyButtonText: {
       color: theme.colors.primary,
+      flexShrink: 1,
       fontSize: theme.typography.fontSize.xs,
       fontWeight: theme.typography.fontWeight.semibold,
     },
@@ -597,12 +654,14 @@ function createStyles(theme: AppTheme) {
       borderWidth: 1,
       flexDirection: "row",
       gap: theme.spacing.xs,
+      maxWidth: "100%",
       paddingHorizontal: theme.spacing.sm,
       paddingVertical: theme.spacing.xs,
       marginTop: 2,
     },
     biometricVerifiedChipText: {
       color: theme.colors.success,
+      flexShrink: 1,
       fontSize: theme.typography.fontSize.xs,
       fontWeight: theme.typography.fontWeight.semibold,
     },
@@ -615,6 +674,7 @@ function createStyles(theme: AppTheme) {
       borderTopColor: theme.colors.border,
       borderTopWidth: 1,
       flexDirection: "row",
+      flexWrap: "wrap",
       gap: theme.spacing.md,
       paddingTop: theme.spacing.md,
     },
@@ -623,8 +683,11 @@ function createStyles(theme: AppTheme) {
       backgroundColor: theme.colors.surfaceMuted,
       borderRadius: theme.borderRadius.medium,
       flex: 1,
-      height: 48,
       justifyContent: "center",
+      minHeight: 48,
+      minWidth: 100,
+      paddingHorizontal: theme.spacing.md,
+      paddingVertical: theme.spacing.sm,
     },
     cancelButtonPressed: {
       opacity: 0.8,
@@ -633,14 +696,18 @@ function createStyles(theme: AppTheme) {
       color: theme.colors.textSecondary,
       fontSize: theme.typography.fontSize.sm,
       fontWeight: theme.typography.fontWeight.semibold,
+      textAlign: "center",
     },
     submitButton: {
       alignItems: "center",
       backgroundColor: theme.colors.primary,
       borderRadius: theme.borderRadius.medium,
       flex: 2,
-      height: 48,
       justifyContent: "center",
+      minHeight: 48,
+      minWidth: 140,
+      paddingHorizontal: theme.spacing.md,
+      paddingVertical: theme.spacing.sm,
     },
     removeButton: {
       backgroundColor: theme.colors.danger,
@@ -655,6 +722,7 @@ function createStyles(theme: AppTheme) {
       color: theme.colors.background,
       fontSize: theme.typography.fontSize.sm,
       fontWeight: theme.typography.fontWeight.bold,
+      textAlign: "center",
     },
   });
 }

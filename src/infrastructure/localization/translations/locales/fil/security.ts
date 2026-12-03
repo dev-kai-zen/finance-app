@@ -114,4 +114,5 @@ export const security = {
     "Masyadong maraming maling pagsubok. Subukan muli sa loob ng %{seconds}s.",
   tooManyAttemptsGeneric:
     "Masyadong maraming maling pagsubok. Maghintay muna at subukang muli.",
+  securityHelpLabel: "Tungkol sa Password at Fingerprint",
 } satisfies TranslationCatalogShape<TranslationCatalog["security"]>;

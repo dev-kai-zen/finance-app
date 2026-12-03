@@ -115,4 +115,5 @@ export const security = {
     "Demasiados intentos incorrectos. Inténtalo de nuevo en %{seconds}s.",
   tooManyAttemptsGeneric:
     "Demasiados intentos incorrectos. Espera un momento e inténtalo de nuevo.",
+  securityHelpLabel: "Acerca de Contraseña y huella digital",
 } satisfies TranslationCatalogShape<TranslationCatalog["security"]>;

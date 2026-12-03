@@ -446,15 +446,27 @@ test("SEC-F07: closed PasswordFormModal and ForgotPasswordModal execute 0 hooks 
     onSubmit: async () => true,
   });
   const first = createHarness(firstOuter.type, firstOuter.props);
-  assert.equal(findNodes(first.tree, (n) => n.type === "TextInput")[0].props.secureTextEntry, true);
-  // Tap eye button to unmask
-  const eyeBtns = findNodes(
-    first.tree,
-    (n) => n.type === "Pressable" && n.props?.style && !n.props?.accessibilityLabel,
-  );
-  eyeBtns[0].props.onPress();
-  assert.equal(findNodes(first.tree, (n) => n.type === "TextInput")[0].props.secureTextEntry, false);
-  first.unmount();
+  try {
+    assert.equal(
+      findNodes(first.tree, (n) => n.type === "TextInput")[0].props.secureTextEntry,
+      true,
+    );
+    // Tap eye button to unmask
+    const eyeBtns = findNodes(
+      first.tree,
+      (n) =>
+        n.type === "Pressable" &&
+        n.props?.accessibilityLabel === "security.showPassword",
+    );
+    assert.ok(eyeBtns.length >= 1, "Expected labelled password visibility toggle");
+    eyeBtns[0].props.onPress();
+    assert.equal(
+      findNodes(first.tree, (n) => n.type === "TextInput")[0].props.secureTextEntry,
+      false,
+    );
+  } finally {
+    first.unmount();
+  }
 
   // Reopen -> fresh PasswordFormModalContent starts masked
   const reopenedOuter = PasswordFormModal({
