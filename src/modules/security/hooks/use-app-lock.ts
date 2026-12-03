@@ -31,45 +31,99 @@ export function useAppLock() {
   const mountedRef = useRef(false);
   const requestIdRef = useRef(0);
   const [isLocked, setIsLocked] = useState(appLockLifecycle.getIsLocked());
+  const [storageError, setStorageError] = useState(
+    appLockLifecycle.getHasStorageError(),
+  );
   const [isReady, setIsReady] = useState(false);
   const [config, setConfig] = useState<SecurityConfig>(DEFAULT_CONFIG);
   const [biometrics, setBiometrics] =
     useState<BiometricCapabilities>(DEFAULT_BIOMETRICS);
 
-  const refreshState = useCallback(async () => {
+  const refreshState = useCallback(async (): Promise<boolean> => {
     const requestId = ++requestIdRef.current;
-    const [freshConfig, freshBiometrics] = await Promise.all([
-      getSecurityConfig(),
-      getBiometricCapabilities(),
-    ]);
+    try {
+      const [freshConfig, freshBiometrics] = await Promise.all([
+        getSecurityConfig(),
+        getBiometricCapabilities(),
+      ]);
 
-    if (!mountedRef.current || requestId !== requestIdRef.current) return;
+      if (!mountedRef.current || requestId !== requestIdRef.current) {
+        return false;
+      }
 
-    setConfig(freshConfig);
-    setBiometrics(freshBiometrics);
+      setConfig(freshConfig);
+      setBiometrics(freshBiometrics);
+      setStorageError(false);
 
-    if (!freshConfig.isPasswordSet) {
-      appLockLifecycle.unlock();
-      setIsLocked(false);
+      if (!freshConfig.isPasswordSet) {
+        appLockLifecycle.unlock();
+        setIsLocked(false);
+      }
+      return true;
+    } catch (error) {
+      if (!mountedRef.current || requestId !== requestIdRef.current) {
+        return false;
+      }
+      console.warn("[useAppLock] Error reading security configuration:", error);
+      appLockLifecycle.markStorageError();
+      setStorageError(true);
+      setIsLocked(true);
+      return false;
     }
   }, []);
+
+  const retryStorageCheck = useCallback(async (): Promise<boolean> => {
+    const ok = await refreshState();
+    if (!ok || !mountedRef.current) return false;
+
+    try {
+      await appLockLifecycle.initialize();
+      if (!mountedRef.current) return false;
+      setStorageError(appLockLifecycle.getHasStorageError());
+      setIsLocked(appLockLifecycle.getIsLocked());
+      return true;
+    } catch (error) {
+      if (!mountedRef.current) return false;
+      console.warn("[useAppLock] Retry initialization failed:", error);
+      appLockLifecycle.markStorageError();
+      setStorageError(true);
+      setIsLocked(true);
+      return false;
+    }
+  }, [refreshState]);
 
   useEffect(() => {
     mountedRef.current = true;
 
     const unsubscribeConfig = subscribeSecurityConfigChanged(() => {
-      void refreshState().catch((error) => {
-        console.warn("[useAppLock] Error refreshing security configuration:", error);
-      });
+      void refreshState();
     });
 
     async function init() {
-      await refreshState();
-      if (!mountedRef.current) return;
+      try {
+        const ok = await refreshState();
+        if (!mountedRef.current) return;
 
-      await appLockLifecycle.initialize();
-      if (!mountedRef.current) return;
-      setIsReady(true);
+        if (ok) {
+          await appLockLifecycle.initialize();
+          if (!mountedRef.current) return;
+          setStorageError(appLockLifecycle.getHasStorageError());
+          setIsLocked(appLockLifecycle.getIsLocked());
+        }
+      } catch (error) {
+        if (!mountedRef.current) return;
+        console.warn(
+          "[useAppLock] Initialization failed; failing closed:",
+          error,
+        );
+        appLockLifecycle.markStorageError();
+        setStorageError(true);
+        setIsLocked(true);
+      } finally {
+        if (mountedRef.current) {
+          setIsReady(true);
+        }
+      }
     }
 
     void init();
@@ -77,6 +131,7 @@ export function useAppLock() {
     const unsubscribe = appLockLifecycle.subscribe((locked) => {
       if (mountedRef.current) {
         setIsLocked(locked);
+        setStorageError(appLockLifecycle.getHasStorageError());
       }
     });
 
@@ -94,7 +149,11 @@ export function useAppLock() {
       appLockLifecycle.unlock();
       return { success: true };
     }
-    return { success: false, error: verification.error ?? "Incorrect password" };
+    return {
+      success: false,
+      errorCode: verification.errorCode,
+      error: verification.error ?? "Incorrect password",
+    };
   }, []);
 
   const unlockWithBiometrics = useCallback(async () => {
@@ -122,13 +181,15 @@ export function useAppLock() {
   }, [config.isPasswordSet]);
 
   return {
-    isLocked: isReady && config.isPasswordSet ? isLocked : false,
+    isLocked: isReady && (storageError || config.isPasswordSet) ? isLocked : false,
     isReady,
+    storageError,
     config,
     biometrics,
     unlockWithPassword,
     unlockWithBiometrics,
     lockNow,
     refreshState,
+    retryStorageCheck,
   };
 }

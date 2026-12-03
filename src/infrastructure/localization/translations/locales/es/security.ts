@@ -89,4 +89,9 @@ export const security = {
   setNewPasswordTitle: "Nueva contraseña",
   setNewPasswordDesc: "Ingresa y confirma tu nueva contraseña.",
   saveAndUnlockButton: "Guardar y desbloquear",
+  secureStorageError:
+    "No se pudo acceder al almacenamiento seguro del dispositivo. Inténtalo de nuevo.",
+  storageErrorTitle: "Almacenamiento seguro no disponible",
+  storageErrorDescription:
+    "Kaizen Finance no pudo verificar tu configuración de bloqueo en el almacenamiento seguro del dispositivo. Toca Reintentar para comprobarlo de nuevo.",
 } satisfies TranslationCatalogShape<TranslationCatalog["security"]>;

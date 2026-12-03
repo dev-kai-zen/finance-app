@@ -106,7 +106,11 @@ export function LockScreen() {
     try {
       const result = await unlockWithPassword(password);
       if (!result.success) {
-        setErrorMessage(result.error ?? t("security.incorrectPassword"));
+        setErrorMessage(
+          result.errorCode === "storage_error"
+            ? t("security.secureStorageError")
+            : (result.error ?? t("security.incorrectPassword")),
+        );
       }
     } finally {
       setSubmitting(false);

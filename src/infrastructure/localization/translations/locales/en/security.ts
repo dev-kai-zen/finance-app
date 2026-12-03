@@ -83,4 +83,9 @@ export const security = {
   setNewPasswordTitle: "Set New Password",
   setNewPasswordDesc: "Enter and confirm your new app password.",
   saveAndUnlockButton: "Save & Unlock",
+  secureStorageError:
+    "Could not access device secure storage. Please try again.",
+  storageErrorTitle: "Secure Storage Unavailable",
+  storageErrorDescription:
+    "Kaizen Finance could not verify your lock settings from device secure storage. Tap Retry to check again.",
 } as const;

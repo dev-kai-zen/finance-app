@@ -15,6 +15,7 @@ export interface SecurityConfig {
 
 export interface PasswordVerificationResult {
   success: boolean;
+  errorCode?: "storage_error";
   error?: string;
 }
 

@@ -90,4 +90,9 @@ export const security = {
   setNewPasswordDesc:
     "Ilagay at kumpirmahin ang iyong bagong password ng app.",
   saveAndUnlockButton: "I-save at I-unlock",
+  secureStorageError:
+    "Hindi ma-access ang secure storage ng device. Pakisubukang muli.",
+  storageErrorTitle: "Hindi Magamit ang Secure Storage",
+  storageErrorDescription:
+    "Hindi ma-verify ng Kaizen Finance ang iyong lock settings mula sa secure storage ng device. I-tap ang Subukan Muli para mag-check ulit.",
 } satisfies TranslationCatalogShape<TranslationCatalog["security"]>;

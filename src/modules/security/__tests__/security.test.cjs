@@ -10,8 +10,13 @@ const root = path.resolve(__dirname, "../../..");
 const originalResolve = Module._resolveFilename;
 const originalLoad = Module._load;
 
-// Mock storage
+// Mock storage & fault-injection controls
 const secureStorageMock = new Map();
+let mockSecureStoreAvailable = true;
+const failGetKeys = new Set();
+const failSetKeys = new Set();
+const failDeleteKeys = new Set();
+let secureGetCalls = [];
 
 // Mock biometrics state
 let mockBiometricsHardware = true;
@@ -51,12 +56,24 @@ Module._load = function (request, parent, ...rest) {
 
   if (request === "expo-secure-store") {
     return {
-      isAvailableAsync: async () => true,
-      getItemAsync: async (key) => secureStorageMock.get(key) ?? null,
+      isAvailableAsync: async () => mockSecureStoreAvailable,
+      getItemAsync: async (key) => {
+        secureGetCalls.push(key);
+        if (failGetKeys.has(key)) {
+          throw new Error(`Mock Keystore read failure for ${key}`);
+        }
+        return secureStorageMock.get(key) ?? null;
+      },
       setItemAsync: async (key, value) => {
+        if (failSetKeys.has(key)) {
+          throw new Error(`Mock Keystore write failure for ${key}`);
+        }
         secureStorageMock.set(key, String(value));
       },
       deleteItemAsync: async (key) => {
+        if (failDeleteKeys.has(key)) {
+          throw new Error(`Mock Keystore delete failure for ${key}`);
+        }
         secureStorageMock.delete(key);
       },
       AFTER_FIRST_UNLOCK: "AFTER_FIRST_UNLOCK",
@@ -115,10 +132,20 @@ const {
   removePasswordWithBiometrics,
   clearAllSecurityCredentials,
 } = require("../services/security-state.service");
+const {
+  SECURE_STORAGE_KEYS,
+  SecureStorageError,
+} = require("../repositories/secure-storage.repository");
+const { hashPassword } = require("../services/security-crypto.service");
 const { appLockLifecycle } = require("../services/app-lock-lifecycle.service");
 
 beforeEach(() => {
   secureStorageMock.clear();
+  mockSecureStoreAvailable = true;
+  failGetKeys.clear();
+  failSetKeys.clear();
+  failDeleteKeys.clear();
+  secureGetCalls = [];
   mockBiometricsHardware = true;
   mockBiometricsEnrolled = true;
   mockBiometricPromptSuccess = true;
@@ -127,6 +154,11 @@ beforeEach(() => {
 
 afterEach(() => {
   secureStorageMock.clear();
+  mockSecureStoreAvailable = true;
+  failGetKeys.clear();
+  failSetKeys.clear();
+  failDeleteKeys.clear();
+  secureGetCalls = [];
 });
 
 test("security: initial state has no password and biometrics disabled", async () => {
@@ -409,8 +441,8 @@ test("security: successful mutations notify after writes; rejected mutations do 
     await setPassword("");
     assert.equal(snapshots.length, 0);
     await setPassword("secret");
-    assert.ok(snapshots[0].hash);
-    assert.ok(snapshots[0].salt);
+    assert.match(snapshots[0].hash, /^v1:[a-f0-9]+:[a-f0-9]+$/);
+    assert.equal(snapshots[0].salt, undefined);
     await setPassword("changed", "wrong");
     await removePassword("wrong");
     assert.equal(snapshots.length, 1);
@@ -485,4 +517,161 @@ test("security: hook ignores stale reads and pending reads after unmount", async
   await flushSecurityUpdates();
   await setPassword("after-unmount");
   assert.equal(reads.length, 3, "Unmount removes the config subscription");
+});
+
+test("SEC-F01: native SecureStore read failure propagates and fails closed without unlocking", async () => {
+  await setPassword("secret1234");
+  await appLockLifecycle.initialize();
+  appLockLifecycle.unlock();
+
+  // Direct read error must throw SecureStorageError (never fail open as isPasswordSet: false)
+  failGetKeys.add(SECURE_STORAGE_KEYS.PASSWORD_HASH);
+  await assert.rejects(() => getSecurityConfig(), (err) => {
+    assert.ok(err instanceof SecureStorageError);
+    assert.equal(err.operation, "read");
+    assert.equal(err.key, SECURE_STORAGE_KEYS.PASSWORD_HASH);
+    return true;
+  });
+
+  // verifyCurrentPassword surfaces a structured storage_error instead of crashing or returning success
+  const verifyFail = await verifyCurrentPassword("secret1234");
+  assert.equal(verifyFail.success, false);
+  assert.equal(verifyFail.errorCode, "storage_error");
+
+  // Foreground resume during read failure must fail closed
+  for (const listener of appStateListeners) await listener("background");
+  for (const listener of appStateListeners) await listener("active");
+  assert.equal(appLockLifecycle.getIsLocked(), true);
+  assert.equal(appLockLifecycle.getHasStorageError(), true);
+
+  // Hook startup under read error becomes ready in fail-closed storageError state and recovers via retry
+  const hook = mountAppLock();
+  try {
+    hook.render();
+    await flushSecurityUpdates();
+    const failedState = hook.render();
+    assert.equal(failedState.isReady, true);
+    assert.equal(failedState.isLocked, true);
+    assert.equal(failedState.storageError, true);
+
+    // Keystore recovers -> retryStorageCheck transitions cleanly to normal locked LockScreen
+    failGetKeys.clear();
+    const recovered = await failedState.retryStorageCheck();
+    assert.equal(recovered, true);
+    await flushSecurityUpdates();
+    const recoveredState = hook.render();
+    assert.equal(recoveredState.storageError, false);
+    assert.equal(recoveredState.config.isPasswordSet, true);
+    assert.equal(recoveredState.isLocked, true);
+  } finally {
+    hook.unmount();
+  }
+});
+
+test("SEC-F01: atomic credential write failure preserves prior password without torn hash/salt lockout", async () => {
+  await setPassword("oldPass1234");
+  let notifyCount = 0;
+  const unsub = subscribeSecurityConfigChanged(() => {
+    notifyCount += 1;
+  });
+
+  try {
+    failSetKeys.add(SECURE_STORAGE_KEYS.PASSWORD_HASH);
+    const changeRes = await setPassword("newPass5678", "oldPass1234");
+    assert.equal(changeRes.success, false);
+    assert.equal(changeRes.errorCode, "storage_error");
+    assert.equal(notifyCount, 0, "Failed write must not notify config subscribers");
+    failSetKeys.clear();
+
+    // Old password still unlocks cleanly; new password is not active
+    const oldCheck = await verifyCurrentPassword("oldPass1234");
+    assert.equal(oldCheck.success, true);
+    const newCheck = await verifyCurrentPassword("newPass5678");
+    assert.equal(newCheck.success, false);
+  } finally {
+    unsub();
+  }
+});
+
+test("SEC-F01: legacy split-key credentials verify cleanly and migrate to atomic v1 format on change", async () => {
+  const legacySalt = "0123456789abcdef0123456789abcdef";
+  const legacyHash = await hashPassword("legacyPass!", legacySalt);
+  secureStorageMock.set(SECURE_STORAGE_KEYS.PASSWORD_HASH, legacyHash);
+  secureStorageMock.set(SECURE_STORAGE_KEYS.PASSWORD_SALT, legacySalt);
+
+  // Legacy password verifies transparently
+  const verifyLegacy = await verifyCurrentPassword("legacyPass!");
+  assert.equal(verifyLegacy.success, true);
+
+  // Changing password migrates to single bundled v1 record and cleans up legacy salt
+  const migrateRes = await setPassword("upgradedPass!", "legacyPass!");
+  assert.equal(migrateRes.success, true);
+  assert.match(
+    secureStorageMock.get(SECURE_STORAGE_KEYS.PASSWORD_HASH),
+    /^v1:[a-f0-9]+:[a-f0-9]+$/,
+  );
+  assert.equal(secureStorageMock.get(SECURE_STORAGE_KEYS.PASSWORD_SALT), undefined);
+
+  // Verifying upgraded bundled credential performs only 1 SecureStore.getItemAsync read
+  secureGetCalls = [];
+  const verifyUpgraded = await verifyCurrentPassword("upgradedPass!");
+  assert.equal(verifyUpgraded.success, true);
+  assert.deepEqual(secureGetCalls, [SECURE_STORAGE_KEYS.PASSWORD_HASH]);
+});
+
+test("SEC-F01: delete failure on PASSWORD_HASH reports error, prevents zombie/half-deleted lockout, and preserves legacy salt", async () => {
+  const legacySalt = "fedcba9876543210fedcba9876543210";
+  const legacyHash = await hashPassword("keepMe1234", legacySalt);
+  secureStorageMock.set(SECURE_STORAGE_KEYS.PASSWORD_HASH, legacyHash);
+  secureStorageMock.set(SECURE_STORAGE_KEYS.PASSWORD_SALT, legacySalt);
+  secureStorageMock.set(SECURE_STORAGE_KEYS.BIOMETRICS_ENABLED, "true");
+
+  let notifyCount = 0;
+  const unsub = subscribeSecurityConfigChanged(() => {
+    notifyCount += 1;
+  });
+
+  try {
+    failDeleteKeys.add(SECURE_STORAGE_KEYS.PASSWORD_HASH);
+
+    const removeRes = await removePassword("keepMe1234");
+    assert.equal(removeRes.success, false);
+    assert.equal(removeRes.errorCode, "storage_error");
+    assert.equal(notifyCount, 0);
+
+    const removeBioRes = await removePasswordWithBiometrics();
+    assert.equal(removeBioRes.success, false);
+    assert.equal(removeBioRes.errorCode, "storage_error");
+    assert.equal(notifyCount, 0);
+
+    await assert.rejects(
+      () => clearAllSecurityCredentials(),
+      (err) => err instanceof SecureStorageError && err.operation === "delete",
+    );
+    assert.equal(notifyCount, 0);
+
+    failDeleteKeys.clear();
+
+    // Legacy salt and hash must both remain intact so user is never locked out
+    assert.equal(secureStorageMock.get(SECURE_STORAGE_KEYS.PASSWORD_SALT), legacySalt);
+    assert.equal((await getSecurityConfig()).isPasswordSet, true);
+    assert.equal((await verifyCurrentPassword("keepMe1234")).success, true);
+  } finally {
+    unsub();
+  }
+});
+
+test("SEC-F01: memoryStore fallback still works when SecureStore is genuinely unavailable", async () => {
+  mockSecureStoreAvailable = false;
+  try {
+    assert.equal((await getSecurityConfig()).isPasswordSet, false);
+    const setRes = await setPassword("webFallbackPass");
+    assert.equal(setRes.success, true);
+    assert.equal(secureStorageMock.size, 0, "Native mock must not be written when unavailable");
+    assert.equal((await verifyCurrentPassword("webFallbackPass")).success, true);
+    await clearAllSecurityCredentials();
+    assert.equal((await getSecurityConfig()).isPasswordSet, false);
+  } finally {
+    mockSecureStoreAvailable = true;
+  }
 });

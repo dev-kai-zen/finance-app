@@ -5,6 +5,7 @@ type LockStateListener = (isLocked: boolean) => void;
 
 class AppLockLifecycleService {
   private isLocked = true;
+  private storageError = false;
   private lastBackgroundTime: number | null = null;
   private listeners = new Set<LockStateListener>();
   private appStateSubscription: { remove: () => void } | null = null;
@@ -17,24 +18,40 @@ class AppLockLifecycleService {
   private static readonly POST_SUSPENSION_GRACE_MS = 2500; // 2.5s post-dialog grace window
 
   public async initialize(): Promise<boolean> {
-    if (this.initialized) return this.isLocked;
+    if (this.initialized && !this.storageError) return this.isLocked;
 
-    const config = await getSecurityConfig();
-    this.isLocked = config.isPasswordSet;
-    this.initialized = true;
+    try {
+      const config = await getSecurityConfig();
+      this.storageError = false;
+      this.isLocked = config.isPasswordSet;
+      this.initialized = true;
 
-    this.setupAppStateListener();
-    this.notify();
-    return this.isLocked;
+      this.setupAppStateListener();
+      this.notify();
+      return this.isLocked;
+    } catch (error) {
+      // Fail closed on native SecureStore read errors; keep uninitialized so Retry can re-attempt
+      this.storageError = true;
+      this.isLocked = true;
+      this.setupAppStateListener();
+      this.notify();
+      throw error;
+    }
   }
 
   public getIsLocked(): boolean {
     return this.isLocked;
   }
 
+  public getHasStorageError(): boolean {
+    return this.storageError;
+  }
+
   public unlock(): void {
-    if (this.isLocked) {
-      this.isLocked = false;
+    const changed = this.isLocked || this.storageError;
+    this.isLocked = false;
+    this.storageError = false;
+    if (changed) {
       this.notify();
     }
   }
@@ -42,6 +59,15 @@ class AppLockLifecycleService {
   public lock(): void {
     if (!this.isLocked) {
       this.isLocked = true;
+      this.notify();
+    }
+  }
+
+  public markStorageError(): void {
+    const changed = !this.isLocked || !this.storageError;
+    this.storageError = true;
+    this.isLocked = true;
+    if (changed) {
       this.notify();
     }
   }
@@ -141,22 +167,40 @@ class AppLockLifecycleService {
             return;
           }
 
-          const config = await getSecurityConfig();
-          if (!config.isPasswordSet) {
-            if (this.isLocked) {
-              this.isLocked = false;
+          try {
+            const config = await getSecurityConfig();
+            const clearedStorageError = this.storageError;
+            this.storageError = false;
+
+            if (!config.isPasswordSet) {
+              if (this.isLocked || clearedStorageError) {
+                this.isLocked = false;
+                this.notify();
+              }
+              this.lastBackgroundTime = null;
+              return;
+            }
+
+            if (this.lastBackgroundTime !== null) {
+              const elapsed = Date.now() - this.lastBackgroundTime;
+              // If autoLockTimeout is 0 (immediate) or elapsed exceeds timeout, lock
+              if (elapsed >= config.autoLockTimeoutMs) {
+                this.lock();
+              }
+              this.lastBackgroundTime = null;
+            } else if (clearedStorageError) {
               this.notify();
             }
-            return;
-          }
-
-          if (this.lastBackgroundTime !== null) {
-            const elapsed = Date.now() - this.lastBackgroundTime;
-            // If autoLockTimeout is 0 (immediate) or elapsed exceeds timeout, lock
-            if (elapsed >= config.autoLockTimeoutMs) {
-              this.lock();
-            }
+          } catch (error) {
+            // Fail closed when SecureStore cannot be read on foreground resume
+            console.warn(
+              "[AppLockLifecycle] Failed to read security config on resume; failing closed:",
+              error,
+            );
+            this.storageError = true;
+            this.isLocked = true;
             this.lastBackgroundTime = null;
+            this.notify();
           }
         }
       },

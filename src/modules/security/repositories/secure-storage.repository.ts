@@ -8,58 +8,82 @@ export const SECURE_STORAGE_KEYS = {
   AUTO_LOCK_TIMEOUT_MS: "kaizen_security_auto_lock_timeout_ms",
 } as const;
 
-// In-memory fallback for environments where SecureStore is unavailable (e.g., node tests or web without native keychain)
+export type SecureStorageOperation = "read" | "write" | "delete";
+
+export class SecureStorageError extends Error {
+  public readonly operation: SecureStorageOperation;
+  public readonly key: string;
+  public readonly cause: unknown;
+
+  constructor(
+    operation: SecureStorageOperation,
+    key: string,
+    cause: unknown,
+  ) {
+    const detail = cause instanceof Error ? cause.message : String(cause);
+    super(`Secure storage ${operation} failed for "${key}": ${detail}`);
+    this.name = "SecureStorageError";
+    this.operation = operation;
+    this.key = key;
+    this.cause = cause;
+  }
+}
+
+// In-memory fallback strictly for environments where SecureStore is unavailable (e.g., web or headless tests)
 const memoryStore = new Map<string, string>();
 
 async function isSecureStoreAvailable(): Promise<boolean> {
   if (Platform.OS === "web") return false;
   try {
     return await SecureStore.isAvailableAsync();
-  } catch {
-    return false;
+  } catch (error) {
+    console.warn("[SecureStorage] Error checking availability:", error);
+    throw new SecureStorageError("read", "availability", error);
   }
 }
 
 export async function getSecureItem(key: string): Promise<string | null> {
-  try {
-    const available = await isSecureStoreAvailable();
-    if (available) {
-      return await SecureStore.getItemAsync(key);
-    }
-  } catch (error) {
-    console.warn(`[SecureStorage] Error reading key "${key}":`, error);
+  const available = await isSecureStoreAvailable();
+  if (!available) {
+    return memoryStore.get(key) ?? null;
   }
 
-  // Fallback to memoryStore
-  return memoryStore.get(key) ?? null;
+  try {
+    return await SecureStore.getItemAsync(key);
+  } catch (error) {
+    console.warn(`[SecureStorage] Error reading key "${key}":`, error);
+    throw new SecureStorageError("read", key, error);
+  }
 }
 
 export async function setSecureItem(key: string, value: string): Promise<void> {
-  try {
-    const available = await isSecureStoreAvailable();
-    if (available) {
-      await SecureStore.setItemAsync(key, value, {
-        keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK,
-      });
-      return;
-    }
-  } catch (error) {
-    console.warn(`[SecureStorage] Error writing key "${key}":`, error);
+  const available = await isSecureStoreAvailable();
+  if (!available) {
+    memoryStore.set(key, value);
+    return;
   }
 
-  memoryStore.set(key, value);
+  try {
+    await SecureStore.setItemAsync(key, value, {
+      keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK,
+    });
+  } catch (error) {
+    console.warn(`[SecureStorage] Error writing key "${key}":`, error);
+    throw new SecureStorageError("write", key, error);
+  }
 }
 
 export async function deleteSecureItem(key: string): Promise<void> {
-  try {
-    const available = await isSecureStoreAvailable();
-    if (available) {
-      await SecureStore.deleteItemAsync(key);
-      return;
-    }
-  } catch (error) {
-    console.warn(`[SecureStorage] Error deleting key "${key}":`, error);
+  const available = await isSecureStoreAvailable();
+  if (!available) {
+    memoryStore.delete(key);
+    return;
   }
 
-  memoryStore.delete(key);
+  try {
+    await SecureStore.deleteItemAsync(key);
+  } catch (error) {
+    console.warn(`[SecureStorage] Error deleting key "${key}":`, error);
+    throw new SecureStorageError("delete", key, error);
+  }
 }
