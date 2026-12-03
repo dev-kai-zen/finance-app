@@ -1,23 +1,62 @@
+import { deferComponent, deferFunction } from "@/utils/deferred-module";
+
 // Components
-export { LabelBadge } from "./components/label-badge";
-export { LabelPickerModal } from "./components/label-picker-modal";
-export { LabelsManagerModal } from "./components/labels-manager-modal";
-export { LabelFormModal } from "./components/label-form-modal";
+export const LabelBadge = deferComponent(
+  () => require("./components/label-badge").LabelBadge,
+  "LabelBadge",
+) as typeof import("./components/label-badge").LabelBadge;
+export const LabelPickerModal = deferComponent(
+  () => require("./components/label-picker-modal").LabelPickerModal,
+  "LabelPickerModal",
+) as typeof import("./components/label-picker-modal").LabelPickerModal;
+export const LabelsManagerModal = deferComponent(
+  () => require("./components/labels-manager-modal").LabelsManagerModal,
+  "LabelsManagerModal",
+) as typeof import("./components/labels-manager-modal").LabelsManagerModal;
+export const LabelFormModal = deferComponent(
+  () => require("./components/label-form-modal").LabelFormModal,
+  "LabelFormModal",
+) as typeof import("./components/label-form-modal").LabelFormModal;
 
 // Hooks
-export { useLabels } from "./hooks/use-labels";
-export { useLabelMutations } from "./hooks/use-label-mutations";
+export const useLabels = deferFunction(
+  () => require("./hooks/use-labels").useLabels,
+) as typeof import("./hooks/use-labels").useLabels;
+export const useLabelMutations = deferFunction(
+  () => require("./hooks/use-label-mutations").useLabelMutations,
+) as typeof import("./hooks/use-label-mutations").useLabelMutations;
 
 // Services (Public cross-module interface)
-export { createLabel } from "./services/create-label.service";
-export { updateLabel } from "./services/update-label.service";
-export { deleteLabel } from "./services/delete-label.service";
-export { reorderLabels } from "./services/reorder-labels.service";
-export { assignTransactionLabels } from "./services/assign-transaction-labels.service";
-export {
-  getLabelsByTransactionIds,
-  getLabelsForTransaction,
-} from "./services/get-transaction-labels.service";
+export const createLabel = deferFunction(
+  () => require("./services/create-label.service").createLabel,
+) as typeof import("./services/create-label.service").createLabel;
+export const updateLabel = deferFunction(
+  () => require("./services/update-label.service").updateLabel,
+) as typeof import("./services/update-label.service").updateLabel;
+export const deleteLabel = deferFunction(
+  () => require("./services/delete-label.service").deleteLabel,
+) as typeof import("./services/delete-label.service").deleteLabel;
+export const clearLabelWorkspace = deferFunction(
+  () => require("./services/delete-label.service").clearLabelWorkspace,
+) as typeof import("./services/delete-label.service").clearLabelWorkspace;
+export const reorderLabels = deferFunction(
+  () => require("./services/reorder-labels.service").reorderLabels,
+) as typeof import("./services/reorder-labels.service").reorderLabels;
+export const assignTransactionLabels = deferFunction(
+  () =>
+    require("./services/assign-transaction-labels.service")
+      .assignTransactionLabels,
+) as typeof import("./services/assign-transaction-labels.service").assignTransactionLabels;
+export const getLabelsByTransactionIds = deferFunction(
+  () =>
+    require("./services/get-transaction-labels.service")
+      .getLabelsByTransactionIds,
+) as typeof import("./services/get-transaction-labels.service").getLabelsByTransactionIds;
+export const getLabelsForTransaction = deferFunction(
+  () =>
+    require("./services/get-transaction-labels.service")
+      .getLabelsForTransaction,
+) as typeof import("./services/get-transaction-labels.service").getLabelsForTransaction;
 
 // Repositories
 export {
@@ -36,5 +75,11 @@ export type {
   LabelBadgeItem,
 } from "./types/label.types";
 
-export { resolveImportLabels } from "./services/resolve-import-labels.service";
-export { searchLabels, type LabelSearchResult } from "./services/search-labels.service";
+export const resolveImportLabels = deferFunction(
+  () =>
+    require("./services/resolve-import-labels.service").resolveImportLabels,
+) as typeof import("./services/resolve-import-labels.service").resolveImportLabels;
+export const searchLabels = deferFunction(
+  () => require("./services/search-labels.service").searchLabels,
+) as typeof import("./services/search-labels.service").searchLabels;
+export type { LabelSearchResult } from "./services/search-labels.service";

@@ -131,6 +131,17 @@ export function deleteTransactionAttachmentRecord(
     .run();
 }
 
+export function listAllTransactionAttachmentStorageKeys(
+  context: DbContext = db,
+): string[] {
+  return context
+    .select({ storageKey: transactionAttachments.storageKey })
+    .from(transactionAttachments)
+    .all()
+    .map((row) => row.storageKey)
+    .filter(Boolean);
+}
+
 function mapAttachment(
   row: typeof transactionAttachments.$inferSelect,
 ): TransactionAttachment {

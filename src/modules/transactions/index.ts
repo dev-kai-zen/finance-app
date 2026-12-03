@@ -239,6 +239,12 @@ export const clearTransactionWorkspace = deferFunction(
       .clearTransactionWorkspace,
 ) as typeof import("./services/workspace-transactions.service").clearTransactionWorkspace;
 
+export const deleteTransactionAttachmentLocalFiles = deferFunction(
+  () =>
+    require("./services/workspace-transactions.service")
+      .deleteTransactionAttachmentLocalFiles,
+) as typeof import("./services/workspace-transactions.service").deleteTransactionAttachmentLocalFiles;
+
 export const clearTransactionAttachmentStorage = deferFunction(
   () =>
     require("./services/transaction-attachment-storage.service")

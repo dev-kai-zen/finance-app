@@ -13,7 +13,9 @@ import {
 import {
   canImportWorkspaceData,
   clearSampleWorkspaceIfNeeded,
+  finalizeSampleWorkspaceCleanup,
   markOnboardingPendingInContext,
+  type SampleWorkspaceCleanupPlan,
 } from "@/modules/onboarding";
 import { getCurrentProStatus, PRO_LIMITS } from "@/modules/pro";
 import { createImportedTransactionsWork, type ImportedTransactionCommand } from "@/modules/transactions";
@@ -90,9 +92,10 @@ export async function commitImport(
       }
       throw new ImportValidationError("backup");
     }
+    let sampleCleanupPlan: SampleWorkspaceCleanupPlan | null = null;
     const committed = await withStagedDatabaseTransaction(async (tx) => runImportWork((function* () {
       if (!canImportWorkspaceData(tx, { allowOnboarding })) throw new ImportValidationError("workspace");
-      clearSampleWorkspaceIfNeeded(tx, { preserveAccountTypes: true });
+      sampleCleanupPlan = clearSampleWorkspaceIfNeeded(tx, { preserveAccountTypes: true });
       if (allowOnboarding) {
         markOnboardingPendingInContext(tx, draft.defaultCurrency);
       }
@@ -174,6 +177,8 @@ export async function commitImport(
         safetyBackupCoverage,
       };
     })()));
+
+    finalizeSampleWorkspaceCleanup(sampleCleanupPlan);
 
     const bracket =
       committed.imported < 100

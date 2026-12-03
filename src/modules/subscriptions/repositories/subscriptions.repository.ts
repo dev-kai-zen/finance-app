@@ -241,6 +241,11 @@ export function permanentlyDeleteSubscriptionRecord(
   context.delete(subscriptions).where(eq(subscriptions.id, id)).run();
 }
 
+export function deleteAllSubscriptionRecords(context: DbContext = db): void {
+  context.delete(subscriptionPayments).run();
+  context.delete(subscriptions).run();
+}
+
 export function insertSubscriptionPaymentRecord(
   record: NewSubscriptionPaymentRecord,
   context: DbContext = db,

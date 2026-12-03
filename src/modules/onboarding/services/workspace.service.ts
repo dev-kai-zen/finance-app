@@ -35,9 +35,20 @@ import {
 import {
   clearTransactionWorkspace,
   createSampleTransactions,
+  deleteTransactionAttachmentLocalFiles,
 } from "@/modules/transactions";
 import { clearScheduledTransactionWorkspace } from "@/modules/scheduled-transactions";
 import { clearGoalWorkspace } from "@/modules/goals";
+import { clearBudgetWorkspace } from "@/modules/budgets";
+import { clearLabelWorkspace } from "@/modules/labels";
+import {
+  clearNoteWorkspace,
+  deleteNoteAttachmentLocalFiles,
+} from "@/modules/notes";
+import {
+  clearSubscriptionWorkspace,
+  invalidateSubscriptionWorkspaceReminders,
+} from "@/modules/subscriptions";
 import {
   ONBOARDING_SETTING_KEYS,
   SAMPLE_DATA_VERSION,
@@ -165,10 +176,23 @@ function readPendingResumeFromSettings(
   };
 }
 
+export interface SampleWorkspaceCleanupPlan {
+  cleared: boolean;
+  noteAttachmentStorageKeys: string[];
+  transactionAttachmentStorageKeys: string[];
+}
+
+const EMPTY_SAMPLE_CLEANUP_PLAN: SampleWorkspaceCleanupPlan = {
+  cleared: false,
+  noteAttachmentStorageKeys: [],
+  transactionAttachmentStorageKeys: [],
+};
+
 export async function completeManualSetup(): Promise<WorkspaceState> {
   const now = new Date();
   let resultState: WorkspaceState | null = null;
   let didCommitNewSetup = false;
+  let sampleCleanupPlan: SampleWorkspaceCleanupPlan = EMPTY_SAMPLE_CLEANUP_PLAN;
 
   await db.transaction((tx) => {
     const existingSettings = getOnboardingSettings(tx);
@@ -180,7 +204,7 @@ export async function completeManualSetup(): Promise<WorkspaceState> {
     }
 
     if (existingSettings[ONBOARDING_SETTING_KEYS.workspaceMode] === "sample") {
-      clearSampleWorkspaceRecords(tx);
+      sampleCleanupPlan = clearSampleWorkspaceRecords(tx);
     }
     prepareWorkspaceCategories("manual", tx, now);
     saveCompletedSettingsRecord("personal", "manual", tx, now);
@@ -189,6 +213,7 @@ export async function completeManualSetup(): Promise<WorkspaceState> {
   });
 
   if (didCommitNewSetup) {
+    finalizeSampleWorkspaceCleanup(sampleCleanupPlan);
     notifyCompletedWorkspaceEffects("personal", "manual");
   }
 
@@ -216,6 +241,7 @@ export async function completeGuidedSetup(
   let resultState: WorkspaceState | null = null;
   let committedCurrencyPreferences: CurrencyPreferences | null = null;
   let didCommitNewSetup = false;
+  let sampleCleanupPlan: SampleWorkspaceCleanupPlan = EMPTY_SAMPLE_CLEANUP_PLAN;
 
   await db.transaction((tx) => {
     const existingSettings = getOnboardingSettings(tx);
@@ -228,7 +254,7 @@ export async function completeGuidedSetup(
     }
 
     if (existingSettings[ONBOARDING_SETTING_KEYS.workspaceMode] === "sample") {
-      clearSampleWorkspaceRecords(tx);
+      sampleCleanupPlan = clearSampleWorkspaceRecords(tx);
     }
 
     if (strategy === "recommended") {
@@ -281,6 +307,7 @@ export async function completeGuidedSetup(
   });
 
   if (didCommitNewSetup) {
+    finalizeSampleWorkspaceCleanup(sampleCleanupPlan);
     notifyCompletedWorkspaceEffects("personal", resolvedStrategy);
   }
   if (committedCurrencyPreferences) {
@@ -302,6 +329,7 @@ export async function completeRecommendedSetup(): Promise<WorkspaceState> {
   const now = new Date();
   let resultState: WorkspaceState | null = null;
   let didCommitNewSetup = false;
+  let sampleCleanupPlan: SampleWorkspaceCleanupPlan = EMPTY_SAMPLE_CLEANUP_PLAN;
 
   await db.transaction((tx) => {
     const existingSettings = getOnboardingSettings(tx);
@@ -313,7 +341,7 @@ export async function completeRecommendedSetup(): Promise<WorkspaceState> {
     }
 
     if (existingSettings[ONBOARDING_SETTING_KEYS.workspaceMode] === "sample") {
-      clearSampleWorkspaceRecords(tx);
+      sampleCleanupPlan = clearSampleWorkspaceRecords(tx);
     }
     prepareWorkspaceCategories("recommended", tx, now);
     createRecommendedAccounts(tx, now);
@@ -325,6 +353,7 @@ export async function completeRecommendedSetup(): Promise<WorkspaceState> {
   });
 
   if (didCommitNewSetup) {
+    finalizeSampleWorkspaceCleanup(sampleCleanupPlan);
     notifyCompletedWorkspaceEffects("personal", "recommended");
   }
 
@@ -357,12 +386,18 @@ export async function loadSampleWorkspace(): Promise<WorkspaceState> {
 function clearSampleWorkspaceRecords(
   context: DbContext,
   options?: { preserveAccountTypes?: boolean },
-): void {
+): SampleWorkspaceCleanupPlan {
+  clearSubscriptionWorkspace(context);
   clearScheduledTransactionWorkspace(context);
-  clearTransactionWorkspace(context);
+  const transactionAttachmentStorageKeys = clearTransactionWorkspace(context);
   clearGoalWorkspace(context);
+  clearBudgetWorkspace(context);
   clearAccountWorkspace(context, options);
   clearCustomWorkspaceCategories(context);
+  clearLabelWorkspace(context);
+  const noteAttachmentStorageKeys = clearNoteWorkspace(context);
+  setDefaultExpenseAccount(null, null, context);
+  setDefaultIncomeAccount(null, null, context);
   saveOnboardingSettings(
     {
       [ONBOARDING_SETTING_KEYS.status]: "pending",
@@ -371,15 +406,35 @@ function clearSampleWorkspaceRecords(
     },
     context,
   );
+  return {
+    cleared: true,
+    noteAttachmentStorageKeys,
+    transactionAttachmentStorageKeys,
+  };
 }
 
 export function clearSampleWorkspaceIfNeeded(
   context: DbContext,
   options?: { preserveAccountTypes?: boolean },
-): void {
+): SampleWorkspaceCleanupPlan {
   const values = getOnboardingSettings(context);
-  if (values[ONBOARDING_SETTING_KEYS.workspaceMode] !== "sample") return;
-  clearSampleWorkspaceRecords(context, options);
+  if (values[ONBOARDING_SETTING_KEYS.workspaceMode] !== "sample") {
+    return EMPTY_SAMPLE_CLEANUP_PLAN;
+  }
+  return clearSampleWorkspaceRecords(context, options);
+}
+
+export function finalizeSampleWorkspaceCleanup(
+  plan: SampleWorkspaceCleanupPlan | null | undefined,
+): void {
+  if (!plan?.cleared) return;
+  if (plan.noteAttachmentStorageKeys.length > 0) {
+    deleteNoteAttachmentLocalFiles(plan.noteAttachmentStorageKeys);
+  }
+  if (plan.transactionAttachmentStorageKeys.length > 0) {
+    deleteTransactionAttachmentLocalFiles(plan.transactionAttachmentStorageKeys);
+  }
+  invalidateSubscriptionWorkspaceReminders();
 }
 
 function readCompletedPersonalStateFromSettings(

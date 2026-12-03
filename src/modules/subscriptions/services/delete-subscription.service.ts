@@ -4,6 +4,7 @@ import { invalidateReminderDomains } from "@/modules/notifications";
 import { cancelSubscriptionReminders } from "./schedule-sub-reminders.service";
 import {
   archiveSubscriptionRecord,
+  deleteAllSubscriptionRecords,
   findSubscriptionById,
   getAllSubscriptionIds,
   hasSubscriptionPayments,
@@ -159,5 +160,17 @@ export function deleteOrArchiveSubscriptionInContext(
   } else {
     permanentlyDeleteSubscriptionInContext(subscriptionId, context);
     return "deleted";
+  }
+}
+
+export function clearSubscriptionWorkspace(context: DbContext = db): void {
+  deleteAllSubscriptionRecords(context);
+}
+
+export function invalidateSubscriptionWorkspaceReminders(): void {
+  try {
+    invalidateReminderDomains(["subscriptions", "scheduledTransactions"]);
+  } catch {
+    // Non-fatal: subscription workspace cleanup already committed.
   }
 }

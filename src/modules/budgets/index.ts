@@ -80,6 +80,11 @@ export const deleteCategoryBudget = deferFunction(
     require("./services/delete-category-budget.service").deleteCategoryBudget,
 ) as typeof import("./services/delete-category-budget.service").deleteCategoryBudget;
 
+export const clearBudgetWorkspace = deferFunction(
+  () =>
+    require("./services/delete-category-budget.service").clearBudgetWorkspace,
+) as typeof import("./services/delete-category-budget.service").clearBudgetWorkspace;
+
 export const getBudgetsSummary = deferFunction(
   () => require("./services/get-budgets-summary.service").getBudgetsSummary,
 ) as typeof import("./services/get-budgets-summary.service").getBudgetsSummary;

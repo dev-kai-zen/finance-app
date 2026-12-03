@@ -1,9 +1,39 @@
-export { NotesScreen } from "./screens/notes-screen";
-export { useNotes } from "./hooks/use-notes";
-export { hasNotes } from "./repositories/notes.repository";
-export { createNote } from "./services/create-note.service";
-export { updateNote } from "./services/update-note.service";
-export { deleteNote } from "./services/delete-note.service";
+import { deferComponent, deferFunction } from "@/utils/deferred-module";
+
+export const NotesScreen = deferComponent(
+  () => require("./screens/notes-screen").NotesScreen,
+  "NotesScreen",
+) as typeof import("./screens/notes-screen").NotesScreen;
+
+export const useNotes = deferFunction(
+  () => require("./hooks/use-notes").useNotes,
+) as typeof import("./hooks/use-notes").useNotes;
+
+export const hasNotes = deferFunction(
+  () => require("./repositories/notes.repository").hasNotes,
+) as typeof import("./repositories/notes.repository").hasNotes;
+
+export const createNote = deferFunction(
+  () => require("./services/create-note.service").createNote,
+) as typeof import("./services/create-note.service").createNote;
+
+export const updateNote = deferFunction(
+  () => require("./services/update-note.service").updateNote,
+) as typeof import("./services/update-note.service").updateNote;
+
+export const deleteNote = deferFunction(
+  () => require("./services/delete-note.service").deleteNote,
+) as typeof import("./services/delete-note.service").deleteNote;
+
+export const clearNoteWorkspace = deferFunction(
+  () => require("./services/delete-note.service").clearNoteWorkspace,
+) as typeof import("./services/delete-note.service").clearNoteWorkspace;
+
+export const deleteNoteAttachmentLocalFiles = deferFunction(
+  () =>
+    require("./services/delete-note.service").deleteNoteAttachmentLocalFiles,
+) as typeof import("./services/delete-note.service").deleteNoteAttachmentLocalFiles;
+
 export {
   getNotesAttachmentsDirectory,
   getNoteAttachmentLocalUri,

@@ -176,6 +176,10 @@ export function countNotes(context: DbContext = db): number {
     .where(isNull(notes.deletedAt)).get()?.total ?? 0;
 }
 
+export function deleteAllNotes(context: DbContext = db): void {
+  context.delete(notes).run();
+}
+
 export interface SearchNoteRow {
   id: string;
   title: string;

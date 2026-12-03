@@ -334,3 +334,8 @@ export function listBudgetCurrencyCodes(context: DbContext = db): Set<string> {
   }
   return codes;
 }
+
+export function deleteAllCategoryBudgets(context: DbContext = db): void {
+  context.delete(budgetMonthlyTargets).run();
+  context.delete(categoryBudgets).run();
+}

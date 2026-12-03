@@ -1,7 +1,13 @@
 import { db, type DbContext } from "@/infrastructure/database/client";
-import { findNoteById, deleteNoteRecord } from "../repositories/notes.repository";
 import {
+  deleteAllNotes,
+  deleteNoteRecord,
+  findNoteById,
+} from "../repositories/notes.repository";
+import {
+  deleteAllNoteAttachments,
   deleteNoteAttachmentsByNoteId,
+  listAllNoteAttachmentStorageKeys,
   listNoteAttachmentsByNoteId,
 } from "../repositories/note-attachments.repository";
 import { deleteNoteAttachmentLocalFile } from "./note-attachment-storage.service";
@@ -20,11 +26,24 @@ export async function deleteNote(id: string): Promise<void> {
   });
 
   // Clean up local disk files
-  for (const attachment of attachments) {
+  deleteNoteAttachmentLocalFiles(attachments.map((attachment) => attachment.storageKey));
+}
+
+export function clearNoteWorkspace(context: DbContext = db): string[] {
+  const storageKeys = listAllNoteAttachmentStorageKeys(context);
+  deleteAllNoteAttachments(context);
+  deleteAllNotes(context);
+  return storageKeys;
+}
+
+export function deleteNoteAttachmentLocalFiles(
+  storageKeys: readonly string[],
+): void {
+  for (const storageKey of storageKeys) {
     try {
-      deleteNoteAttachmentLocalFile(attachment.storageKey);
+      deleteNoteAttachmentLocalFile(storageKey);
     } catch {
-      // Continue cleanup
+      // Best-effort post-commit cleanup; never fail an already-committed transition.
     }
   }
 }

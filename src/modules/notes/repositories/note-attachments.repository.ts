@@ -154,6 +154,21 @@ export function deleteNoteAttachmentsByNoteId(
     .run();
 }
 
+export function listAllNoteAttachmentStorageKeys(
+  context: DbContext = db,
+): string[] {
+  return context
+    .select({ storageKey: noteAttachments.storageKey })
+    .from(noteAttachments)
+    .all()
+    .map((row) => row.storageKey)
+    .filter(Boolean);
+}
+
+export function deleteAllNoteAttachments(context: DbContext = db): void {
+  context.delete(noteAttachments).run();
+}
+
 function mapAttachment(
   row: typeof noteAttachments.$inferSelect,
 ): NoteAttachment {

@@ -1,5 +1,6 @@
 import { db, type DbContext } from "@/infrastructure/database/client";
 import {
+  deleteAllLabelRecords,
   deleteLabelRecord,
   findLabelById,
 } from "../repositories/labels.repository";
@@ -15,4 +16,8 @@ export function deleteLabel(id: string, context: DbContext = db): void {
     );
   }
   deleteLabelRecord(id, context);
+}
+
+export function clearLabelWorkspace(context: DbContext = db): void {
+  deleteAllLabelRecords(context);
 }

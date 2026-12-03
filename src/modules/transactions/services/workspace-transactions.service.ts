@@ -5,6 +5,8 @@ import {
   insertTransaction,
 } from "@/modules/transactions/repositories/transactions.repository";
 import { deleteAllTransactionPresetRecords } from "@/modules/transactions/repositories/transaction-presets.repository";
+import { listAllTransactionAttachmentStorageKeys } from "@/modules/transactions/repositories/transaction-attachments.repository";
+import { deleteTransactionAttachmentLocalFile } from "@/modules/transactions/services/transaction-attachment-storage.service";
 import type { TransactionType } from "@/modules/transactions/types/transaction.types";
 
 interface SampleTransactionDefinition {
@@ -371,7 +373,21 @@ function sampleDate(
   return new Date(year, month, Math.max(1, day), hour, 0, 0, 0);
 }
 
-export function clearTransactionWorkspace(context: DbContext): void {
+export function clearTransactionWorkspace(context: DbContext): string[] {
+  const attachmentStorageKeys = listAllTransactionAttachmentStorageKeys(context);
   deleteAllTransactionPresetRecords(context);
   deleteAllTransactionRecords(context);
+  return attachmentStorageKeys;
+}
+
+export function deleteTransactionAttachmentLocalFiles(
+  storageKeys: readonly string[],
+): void {
+  for (const storageKey of storageKeys) {
+    try {
+      deleteTransactionAttachmentLocalFile(storageKey);
+    } catch {
+      // Best-effort post-commit cleanup; never fail an already-committed transition.
+    }
+  }
 }

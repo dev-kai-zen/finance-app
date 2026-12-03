@@ -189,6 +189,10 @@ export function countLabelUsage(
   return row?.count ?? 0;
 }
 
+export function deleteAllLabelRecords(context: DbContext = db): void {
+  context.delete(labels).run();
+}
+
 export interface SearchLabelRow {
   id: string;
   name: string;

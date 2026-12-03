@@ -53,6 +53,18 @@ export const getExistingSubscriptionIdSet = deferFunction(
       .getExistingSubscriptionIdSet,
 ) as typeof import("./services/delete-subscription.service").getExistingSubscriptionIdSet;
 
+export const clearSubscriptionWorkspace = deferFunction(
+  () =>
+    require("./services/delete-subscription.service")
+      .clearSubscriptionWorkspace,
+) as typeof import("./services/delete-subscription.service").clearSubscriptionWorkspace;
+
+export const invalidateSubscriptionWorkspaceReminders = deferFunction(
+  () =>
+    require("./services/delete-subscription.service")
+      .invalidateSubscriptionWorkspaceReminders,
+) as typeof import("./services/delete-subscription.service").invalidateSubscriptionWorkspaceReminders;
+
 export type {
   BillingCycle,
   SaveSubscriptionInput,
