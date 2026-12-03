@@ -251,7 +251,9 @@ export function GuidedLanguageStep({
             pressed && styles.choiceRowPressed,
           ]}
         >
-          <Text style={styles.choiceLabel}>{t("language.systemDefault")}</Text>
+          <View style={styles.choiceCopy}>
+            <Text style={styles.choiceLabel}>{t("language.systemDefault")}</Text>
+          </View>
           {isSystemPending ? (
             <ActivityIndicator color={theme.colors.primary} size="small" />
           ) : isSystemHighlighted ? (
@@ -281,7 +283,9 @@ export function GuidedLanguageStep({
                 pressed && styles.choiceRowPressed,
               ]}
             >
-              <Text style={styles.choiceLabel}>{language.nativeName}</Text>
+              <View style={styles.choiceCopy}>
+                <Text style={styles.choiceLabel}>{language.nativeName}</Text>
+              </View>
               {isPending ? (
                 <ActivityIndicator color={theme.colors.primary} size="small" />
               ) : isHighlighted ? (
@@ -854,6 +858,7 @@ function createStyles(theme: AppTheme) {
       borderRadius: theme.borderRadius.medium,
       borderWidth: 1,
       flexDirection: "row",
+      gap: theme.spacing.sm,
       justifyContent: "space-between",
       minHeight: 52,
       paddingHorizontal: theme.spacing.lg,
@@ -864,14 +869,16 @@ function createStyles(theme: AppTheme) {
       backgroundColor: `${theme.colors.primary}0D`,
     },
     choiceRowPressed: { opacity: 0.85 },
-    choiceCopy: { flex: 1, gap: 2 },
+    choiceCopy: { flex: 1, gap: 2, minWidth: 0 },
     choiceLabel: {
       color: theme.colors.textPrimary,
+      flexShrink: 1,
       fontSize: theme.typography.fontSize.sm,
       fontWeight: theme.typography.fontWeight.semibold,
     },
     choiceHint: {
       color: theme.colors.textMuted,
+      flexShrink: 1,
       fontSize: theme.typography.fontSize.xs,
     },
     fieldLabel: {

@@ -1471,4 +1471,23 @@ test("LOC-F08: LanguageScreen rows and search bar enforce minWidth/flexShrink co
     ? indicator.props.style[0]
     : indicator.props.style;
   assert.equal(indicatorBaseStyle.flexShrink, 0);
+
+  // GuidedLanguageStep choice rows must also enforce gap + flex:1/minWidth:0/flexShrink:1 bounds
+  const step = createScreenHarness(GuidedLanguageStep, {
+    nickname: "A".repeat(40),
+    onContinue: () => {},
+  });
+  const systemChoice = step.findOne(
+    (node) =>
+      node.type === "Pressable" &&
+      node.props?.accessibilityRole === "button" &&
+      collectText(node).includes("language.systemDefault"),
+  );
+  assert.ok(systemChoice, "Expected System default row in GuidedLanguageStep");
+  const rowStyle = systemChoice.props.style({ pressed: false })[0];
+  assert.ok(rowStyle.gap > 0);
+  const [choiceCopyBox] = systemChoice.props.children;
+  assert.equal(choiceCopyBox.props.style.flex, 1);
+  assert.equal(choiceCopyBox.props.style.minWidth, 0);
+  assert.equal(choiceCopyBox.props.children.props.style.flexShrink, 1);
 });
