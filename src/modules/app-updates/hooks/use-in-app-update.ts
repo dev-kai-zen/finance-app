@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { appLockLifecycle } from "@/modules/security";
 import {
   addUpdateStatusListener,
   checkAppUpdate,
@@ -47,9 +48,14 @@ export function useInAppUpdate() {
   }, []);
 
   const checkAndUpdate = useCallback(async (options?: { immediate?: boolean }) => {
+    if (appLockLifecycle.getIsLocked()) return;
     setStatus("checking");
     try {
       const result = await checkAppUpdate();
+      if (appLockLifecycle.getIsLocked()) {
+        setStatus("idle");
+        return;
+      }
       if (result.shouldUpdate) {
         setStatus("available");
         await startAppUpdate({

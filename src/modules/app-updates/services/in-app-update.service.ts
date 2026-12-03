@@ -5,6 +5,7 @@ import SpInAppUpdates, {
   IAUInstallStatus,
   type StatusUpdateEvent,
 } from "sp-react-native-in-app-updates";
+import { appLockLifecycle } from "@/modules/security";
 
 import type {
   AppUpdateCheckResult,
@@ -89,6 +90,7 @@ export async function startAppUpdate(options?: {
   immediate?: boolean;
 }): Promise<void> {
   if (Platform.OS !== "android") return;
+  if (appLockLifecycle.getIsLocked()) return;
 
   const instance = getInAppUpdatesInstance();
   if (!instance) return;
@@ -98,7 +100,10 @@ export async function startAppUpdate(options?: {
       ? IAUUpdateKind.IMMEDIATE
       : IAUUpdateKind.FLEXIBLE;
 
-    await instance.startUpdate({ updateType });
+    await appLockLifecycle.withLockSuspended(async () => {
+      if (appLockLifecycle.getIsLocked()) return;
+      await instance.startUpdate({ updateType });
+    });
   } catch (error) {
     if (__DEV__) {
       console.log("[InAppUpdates] Failed to start in-app update:", error);
