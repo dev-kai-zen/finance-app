@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Keyboard,
   Modal,
   Pressable,
   ScrollView,
@@ -25,13 +26,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { AppTheme } from "@/constants/theme";
 import { useAppTheme, useThemeStyles } from "@/hooks/use-app-theme";
 import { useLocalization } from "@/infrastructure/localization";
-import { resetAppData } from "@/modules/settings";
 import { appLockLifecycle } from "../services/app-lock-lifecycle.service";
 import { authenticateWithBiometrics } from "../services/biometrics.service";
-import {
-  clearAllSecurityCredentials,
-  setPassword,
-} from "../services/security-state.service";
+import { performEmergencyReset } from "../services/emergency-reset.service";
+import { setPassword } from "../services/security-state.service";
 
 const CONFIRMATION_PHRASE = "RESET";
 
@@ -69,12 +67,22 @@ export function ForgotPasswordModal({
 
   // Reset confirmation state
   const [resetInput, setResetInput] = useState("");
+  const isMountedRef = useRef(true);
+  const inFlightRef = useRef(false);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!visible) {
       setStage("options");
       setErrorMessage(null);
       setBusy(false);
+      inFlightRef.current = false;
       setNewPassword("");
       setConfirmPassword("");
       setResetInput("");
@@ -83,8 +91,23 @@ export function ForgotPasswordModal({
 
   if (!visible) return null;
 
-  const handleBiometricResetPress = async () => {
+  const handleSafeClose = () => {
+    if (busy || inFlightRef.current) return;
+    Keyboard.dismiss();
+    onClose();
+  };
+
+  const handleSafeBack = () => {
+    if (busy || inFlightRef.current) return;
+    Keyboard.dismiss();
+    setStage("options");
     setErrorMessage(null);
+  };
+
+  const handleBiometricResetPress = async () => {
+    if (busy || inFlightRef.current) return;
+    setErrorMessage(null);
+    inFlightRef.current = true;
     setBusy(true);
 
     try {
@@ -93,6 +116,7 @@ export function ForgotPasswordModal({
           biometric: biometricLabel || t("security.defaultBiometricLabel"),
         }),
       );
+      if (!isMountedRef.current) return;
 
       if (result.success) {
         setStage("new_password");
@@ -102,15 +126,20 @@ export function ForgotPasswordModal({
         );
       }
     } catch (err) {
+      if (!isMountedRef.current) return;
       setErrorMessage(
         err instanceof Error ? err.message : "Biometric error occurred.",
       );
     } finally {
-      setBusy(false);
+      inFlightRef.current = false;
+      if (isMountedRef.current) {
+        setBusy(false);
+      }
     }
   };
 
   const handleSaveNewPassword = async () => {
+    if (busy || inFlightRef.current) return;
     setErrorMessage(null);
 
     if (!newPassword || newPassword.length < 4) {
@@ -123,14 +152,21 @@ export function ForgotPasswordModal({
       return;
     }
 
+    Keyboard.dismiss();
+    inFlightRef.current = true;
     setBusy(true);
     try {
       const result = await setPassword(newPassword, undefined, {
         skipCurrentPasswordVerification: true,
       });
+      if (!isMountedRef.current) return;
 
       if (!result.success) {
-        setErrorMessage(result.error ?? "Failed to save password.");
+        setErrorMessage(
+          result.errorCode === "storage_error"
+            ? t("security.secureStorageError")
+            : (result.error ?? "Failed to save password."),
+        );
         return;
       }
 
@@ -138,41 +174,59 @@ export function ForgotPasswordModal({
       onUnlockSuccess();
       onClose();
     } catch (err) {
+      if (!isMountedRef.current) return;
       setErrorMessage(
         err instanceof Error ? err.message : "Failed to update password.",
       );
     } finally {
-      setBusy(false);
+      inFlightRef.current = false;
+      if (isMountedRef.current) {
+        setBusy(false);
+      }
     }
   };
 
   const handleConfirmEmergencyReset = async () => {
-    if (resetInput.trim().toUpperCase() !== CONFIRMATION_PHRASE) {
+    if (
+      busy ||
+      inFlightRef.current ||
+      resetInput.trim().toUpperCase() !== CONFIRMATION_PHRASE
+    ) {
       return;
     }
 
+    Keyboard.dismiss();
+    inFlightRef.current = true;
     setBusy(true);
     setErrorMessage(null);
 
     try {
-      await resetAppData();
-      await clearAllSecurityCredentials();
-      appLockLifecycle.unlock();
+      const result = await performEmergencyReset();
+      if (!isMountedRef.current) return;
+
+      if (!result.success) {
+        setErrorMessage(
+          result.errorCode === "storage_error"
+            ? t("security.secureStorageError")
+            : (result.error ?? "Emergency reset failed."),
+        );
+        return;
+      }
+
       onUnlockSuccess();
       onClose();
-    } catch (err) {
-      setErrorMessage(
-        err instanceof Error ? err.message : "Emergency reset failed.",
-      );
     } finally {
-      setBusy(false);
+      inFlightRef.current = false;
+      if (isMountedRef.current) {
+        setBusy(false);
+      }
     }
   };
 
   return (
     <Modal
       animationType="slide"
-      onRequestClose={onClose}
+      onRequestClose={handleSafeClose}
       transparent
       visible={visible}
     >
@@ -184,7 +238,8 @@ export function ForgotPasswordModal({
         <Pressable
           accessibilityLabel={t("common.close")}
           accessibilityRole="button"
-          onPress={onClose}
+          disabled={busy}
+          onPress={handleSafeClose}
           style={styles.scrim}
         />
 
@@ -201,11 +256,9 @@ export function ForgotPasswordModal({
                 <Pressable
                   accessibilityLabel={t("common.goBack")}
                   accessibilityRole="button"
-                  onPress={() => {
-                    setStage("options");
-                    setErrorMessage(null);
-                  }}
-                  style={styles.backButton}
+                  disabled={busy}
+                  onPress={handleSafeBack}
+                  style={[styles.backButton, busy && styles.actionBtnDisabled]}
                 >
                   <ChevronLeft color={theme.colors.textPrimary} size={22} />
                 </Pressable>
@@ -226,8 +279,9 @@ export function ForgotPasswordModal({
             <Pressable
               accessibilityLabel={t("common.close")}
               accessibilityRole="button"
-              onPress={onClose}
-              style={styles.closeButton}
+              disabled={busy}
+              onPress={handleSafeClose}
+              style={[styles.closeButton, busy && styles.actionBtnDisabled]}
             >
               <X color={theme.colors.textMuted} size={20} />
             </Pressable>
@@ -479,10 +533,7 @@ export function ForgotPasswordModal({
                 accessibilityLabel={t("common.cancel")}
                 accessibilityRole="button"
                 disabled={busy}
-                onPress={() => {
-                  setStage("options");
-                  setErrorMessage(null);
-                }}
+                onPress={handleSafeBack}
                 style={({ pressed }) => [
                   styles.cancelBtn,
                   pressed && styles.cancelBtnPressed,

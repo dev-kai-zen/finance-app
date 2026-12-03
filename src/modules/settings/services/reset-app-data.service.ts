@@ -19,7 +19,18 @@ import {
 import { deleteAllUserData } from "../repositories/reset-data.repository";
 import { invalidateExperiencePreferencesCache } from "./experience-preferences.service";
 
-export async function resetAppData(): Promise<void> {
+export interface ResetAppDataOptions {
+  /**
+   * Optional async hook executed after local data and managed files have been
+   * wiped, but BEFORE `announceDatabaseReplacement()` is scheduled to remount
+   * `DatabaseProvider` descendants.
+   */
+  beforeAnnounceReplacement?: () => Promise<void>;
+}
+
+export async function resetAppData(
+  options?: ResetAppDataOptions,
+): Promise<void> {
   return withQuickSyncReplacement(() => withDatabaseSnapshotLock(async () => {
     setDatabaseReplacing(true);
     try {
@@ -61,6 +72,9 @@ export async function resetAppData(): Promise<void> {
       clearQuickSyncRemoteTracking();
       invalidateExperiencePreferencesCache();
       clearAppManagedFiles();
+      if (options?.beforeAnnounceReplacement) {
+        await options.beforeAnnounceReplacement();
+      }
       setTimeout(() => {
         cancelDebouncedQuickSync();
         clearQuickSyncRemoteTracking();

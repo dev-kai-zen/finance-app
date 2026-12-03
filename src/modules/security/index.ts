@@ -14,6 +14,8 @@ export {
   clearAllSecurityCredentials,
   setBiometricsEnabled,
 } from "./services/security-state.service";
+export { performEmergencyReset } from "./services/emergency-reset.service";
+export type { EmergencyResetResult } from "./services/emergency-reset.service";
 export {
   authenticateWithBiometrics,
   getBiometricCapabilities,

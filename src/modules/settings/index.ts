@@ -152,3 +152,4 @@ export type {
   TransactionFormFieldPreferences,
 } from "./services/experience-preferences.service";
 export { resetAppData } from "./services/reset-app-data.service";
+export type { ResetAppDataOptions } from "./services/reset-app-data.service";
