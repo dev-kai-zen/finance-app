@@ -7,7 +7,6 @@ import React, {
   type PropsWithChildren,
 } from "react";
 import { useLocales } from "expo-localization";
-import { I18n } from "i18n-js";
 
 import {
   getSupportedLanguage,
@@ -17,13 +16,13 @@ import {
   resolveSupportedLocale,
   setLanguagePreference as saveLanguagePreference,
 } from "@/infrastructure/localization/services/language-preference.service";
-import { translations } from "@/infrastructure/localization/translations";
 import type { TranslationKey } from "@/infrastructure/localization/translations";
 import type {
   LanguagePreference,
   SupportedLanguage,
   SupportedLocale,
 } from "@/infrastructure/localization/types/localization.types";
+import { getI18nForLocale } from "@/infrastructure/localization/utils/translator-cache";
 
 type TranslationOptions = Record<string, string | number | boolean | null | undefined>;
 
@@ -56,13 +55,7 @@ export function LocalizationProvider({ children }: PropsWithChildren) {
   });
   const locale = resolveSupportedLocale(preference, deviceLanguageCode);
 
-  const i18n = useMemo(() => {
-    const instance = new I18n(translations);
-    instance.defaultLocale = "en";
-    instance.enableFallback = true;
-    instance.locale = locale;
-    return instance;
-  }, [locale]);
+  const i18n = useMemo(() => getI18nForLocale(locale), [locale]);
 
   const updatePreference = useCallback((next: LanguagePreference) => {
     saveLanguagePreference(next);

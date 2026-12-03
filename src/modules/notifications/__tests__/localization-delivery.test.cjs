@@ -120,14 +120,21 @@ function createRealLocalization(initialPreference = "en", deviceLanguage = "en")
       },
     },
   );
+  const translatorCache = loadTs(
+    "../../../infrastructure/localization/utils/translator-cache.ts",
+    {
+      "@/infrastructure/localization/constants/localization.constants": constants,
+      "@/infrastructure/localization/translations": {
+        translations: { en, fil, es },
+      },
+    },
+  );
   const bgLocalization = loadTs(
     "../../../infrastructure/localization/services/background-localization.service.ts",
     {
       "@/infrastructure/localization/constants/localization.constants": constants,
       "@/infrastructure/localization/services/language-preference.service": langPrefSvc,
-      "@/infrastructure/localization/translations": {
-        translations: { en, fil, es },
-      },
+      "@/infrastructure/localization/utils/translator-cache": translatorCache,
       "expo-localization": {
         getLocales: () => [{ languageCode: deviceLanguage }],
       },

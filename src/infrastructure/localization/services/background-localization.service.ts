@@ -1,15 +1,12 @@
-import { I18n } from "i18n-js";
 import type { DbContext } from "@/infrastructure/database/client";
 import { DEFAULT_LOCALE } from "@/infrastructure/localization/constants/localization.constants";
 import {
   getLanguagePreference,
   resolveSupportedLocale,
 } from "@/infrastructure/localization/services/language-preference.service";
-import {
-  translations,
-  type TranslationKey,
-} from "@/infrastructure/localization/translations";
+import type { TranslationKey } from "@/infrastructure/localization/translations";
 import type { SupportedLocale } from "@/infrastructure/localization/types/localization.types";
+import { getI18nForLocale } from "@/infrastructure/localization/utils/translator-cache";
 
 type TranslationOptions = Record<
   string,
@@ -30,22 +27,6 @@ const MONTH_TRANSLATION_KEYS = [
   "budgets.months.november",
   "budgets.months.december",
 ] as const satisfies readonly TranslationKey[];
-
-const cachedI18nByLocale = new Map<SupportedLocale, I18n>();
-
-function getI18nForLocale(locale: SupportedLocale): I18n {
-  const existing = cachedI18nByLocale.get(locale);
-  if (existing) {
-    return existing;
-  }
-
-  const instance = new I18n(translations);
-  instance.defaultLocale = DEFAULT_LOCALE;
-  instance.enableFallback = true;
-  instance.locale = locale;
-  cachedI18nByLocale.set(locale, instance);
-  return instance;
-}
 
 function readDeviceLanguageCodeSafely(): string | null {
   try {
