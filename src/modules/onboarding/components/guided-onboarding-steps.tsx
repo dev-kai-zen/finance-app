@@ -421,10 +421,14 @@ export function GuidedCurrencyStep({
 export function GuidedAccountChoiceStep({
   nickname,
   onChooseStrategy,
+  onContinueWithImported,
+  importedAccountCount = 0,
   busy,
 }: {
   nickname?: string;
   onChooseStrategy: (strategy: "custom" | "recommended" | "manual" | "import") => void;
+  onContinueWithImported?: () => void;
+  importedAccountCount?: number;
   busy: boolean;
 }) {
   const theme = useAppTheme();
@@ -447,6 +451,18 @@ export function GuidedAccountChoiceStep({
       title={title}
     >
       <View style={styles.cardsList}>
+        {importedAccountCount > 0 && onContinueWithImported ? (
+          <OnboardingOptionCard
+            badge={t("onboarding.accountChoiceResumeImportBadge")}
+            description={t("onboarding.accountChoiceResumeImportDesc", {
+              count: importedAccountCount,
+            })}
+            disabled={busy}
+            icon={<Check color={theme.colors.success} size={23} />}
+            onPress={onContinueWithImported}
+            title={t("onboarding.accountChoiceResumeImportTitle")}
+          />
+        ) : null}
         <OnboardingOptionCard
           description={t("onboarding.accountChoiceSingleDesc")}
           disabled={busy}
@@ -597,12 +613,16 @@ export function GuidedNotificationsStep({
   dailyReminderEnabled,
   onToggleDailyReminder,
   onContinue,
+  resumedImportedAccountCount = 0,
+  currencyCode,
   busy = false,
 }: {
   nickname?: string;
   dailyReminderEnabled: boolean;
   onToggleDailyReminder: (val: boolean) => void;
   onContinue: () => void;
+  resumedImportedAccountCount?: number;
+  currencyCode?: string;
   busy?: boolean;
 }) {
   const theme = useAppTheme();
@@ -632,6 +652,17 @@ export function GuidedNotificationsStep({
       title={title}
     >
       <View style={styles.toggleCardList}>
+        {resumedImportedAccountCount > 0 && currencyCode ? (
+          <View style={styles.infoCard}>
+            <Check color={theme.colors.success} size={18} />
+            <Text style={styles.infoText}>
+              {t("onboarding.resumedImportNotice", {
+                count: resumedImportedAccountCount,
+                currency: currencyCode,
+              })}
+            </Text>
+          </View>
+        ) : null}
 
         <Pressable
           accessibilityLabel={t("onboarding.dailyReminderTitle")}

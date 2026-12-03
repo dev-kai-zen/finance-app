@@ -100,6 +100,12 @@ export const onboarding = {
   accountChoiceImportTitle: "Import from spreadsheet",
   accountChoiceImportDesc:
     "For users switching from another app with an existing account CSV. You can also import anytime later in Settings.",
+  accountChoiceResumeImportTitle: "Continue with imported accounts",
+  accountChoiceResumeImportDesc:
+    "Keep your %{count} already-imported account(s) and finish setup without importing again.",
+  accountChoiceResumeImportBadge: "Saved",
+  resumedImportNotice:
+    "Your %{count} imported account(s) (%{currency}) are saved. Finish setup to open your workspace.",
   fullSetupTitle: "Set up your workspace",
   fullSetupDescription: "Choose how much structure you want on day one.",
   manualSetupTitle: "Start from scratch",

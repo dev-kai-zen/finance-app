@@ -8,9 +8,11 @@ export {
 export {
   clearSampleWorkspaceIfNeeded,
   finalizeRestoredWorkspace,
+  getPendingOnboardingResumeState,
   markOnboardingPendingInContext,
 } from "./services/workspace.service";
 export type {
+  PendingOnboardingResumeState,
   WorkspaceMode,
   WorkspaceSetupStrategy,
   WorkspaceState,

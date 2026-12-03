@@ -103,6 +103,12 @@ export const onboarding = {
   accountChoiceImportTitle: "Importar desde hoja de cálculo",
   accountChoiceImportDesc:
     "Para usuarios que se cambian desde otra app con un CSV de cuentas existente. También puedes importar en cualquier momento más tarde en Ajustes.",
+  accountChoiceResumeImportTitle: "Continuar con cuentas importadas",
+  accountChoiceResumeImportDesc:
+    "Conserva tus %{count} cuenta(s) ya importada(s) y termina la configuración sin volver a importar.",
+  accountChoiceResumeImportBadge: "Guardado",
+  resumedImportNotice:
+    "Tus %{count} cuenta(s) importada(s) (%{currency}) ya están guardadas. Termina la configuración para abrir tu espacio.",
   fullSetupTitle: "Configura tu espacio",
   fullSetupDescription: "Elige cuánta estructura quieres el primer día.",
   manualSetupTitle: "Empezar desde cero",

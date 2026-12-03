@@ -1,6 +1,7 @@
 import { db, type DbContext } from "@/infrastructure/database/client";
 import {
   clearAccountWorkspace,
+  countWorkspaceAccounts,
   createInitialAccount,
   createRecommendedAccounts,
   createSampleAccounts,
@@ -14,6 +15,7 @@ import {
   getCurrencyPreferences,
   publishCurrencyPreferences,
   saveDefaultCurrencyCode,
+  SUPPORTED_CURRENCY_CODES,
 } from "@/modules/currencies";
 import type { CurrencyPreferences } from "@/utils/currency";
 import {
@@ -45,13 +47,40 @@ import {
   saveOnboardingSettings,
 } from "@/modules/onboarding/repositories/onboarding.repository";
 import type {
+  PendingOnboardingResumeState,
   WorkspaceMode,
   WorkspaceSetupStrategy,
   WorkspaceState,
 } from "@/modules/onboarding/types/onboarding.types";
 
+const EMPTY_PENDING_RESUME: PendingOnboardingResumeState = {
+  explicitCurrency: null,
+  importedAccountCount: 0,
+  hasRetainedImport: false,
+};
+
 export function initializeWorkspaceState(): WorkspaceState {
   return readWorkspaceStateFromDatabase();
+}
+
+export function initializeWorkspaceSnapshot(context: DbContext = db): {
+  state: WorkspaceState;
+  pendingResume: PendingOnboardingResumeState;
+} {
+  const values = getOnboardingSettings(context);
+  const state = readWorkspaceStateFromSettings(values, context);
+  const pendingResume =
+    state.status === "pending"
+      ? readPendingResumeFromSettings(values, context)
+      : EMPTY_PENDING_RESUME;
+  return { state, pendingResume };
+}
+
+export function getPendingOnboardingResumeState(
+  context: DbContext = db,
+): PendingOnboardingResumeState {
+  const values = getOnboardingSettings(context);
+  return readPendingResumeFromSettings(values, context);
 }
 
 /**
@@ -75,6 +104,13 @@ export function finalizeRestoredWorkspace(context: DbContext = db): WorkspaceSta
 
 function readWorkspaceStateFromDatabase(context: DbContext = db): WorkspaceState {
   const values = getOnboardingSettings(context);
+  return readWorkspaceStateFromSettings(values, context);
+}
+
+function readWorkspaceStateFromSettings(
+  values: ReturnType<typeof getOnboardingSettings>,
+  context: DbContext = db,
+): WorkspaceState {
   const status = values[ONBOARDING_SETTING_KEYS.status];
   const mode = values[ONBOARDING_SETTING_KEYS.workspaceMode];
 
@@ -102,6 +138,30 @@ function readWorkspaceStateFromDatabase(context: DbContext = db): WorkspaceState
     primaryCurrency:
       pendingCurrency && pendingCurrency.length === 3 ? pendingCurrency : "PHP",
     setupStrategy: null,
+  };
+}
+
+function readPendingResumeFromSettings(
+  values: ReturnType<typeof getOnboardingSettings>,
+  context: DbContext = db,
+): PendingOnboardingResumeState {
+  if (values[ONBOARDING_SETTING_KEYS.status] !== "pending") {
+    return EMPTY_PENDING_RESUME;
+  }
+
+  const rawCurrency = values[ONBOARDING_SETTING_KEYS.primaryCurrency]
+    ?.trim()
+    .toUpperCase();
+  const explicitCurrency =
+    rawCurrency && SUPPORTED_CURRENCY_CODES.includes(rawCurrency)
+      ? rawCurrency
+      : null;
+  const importedAccountCount = countWorkspaceAccounts(context);
+
+  return {
+    explicitCurrency,
+    importedAccountCount,
+    hasRetainedImport: importedAccountCount > 0,
   };
 }
 

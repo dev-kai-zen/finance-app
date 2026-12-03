@@ -6,6 +6,7 @@ import {
   listAccountTypes,
 } from "@/modules/accounts/repositories/account-types.repository";
 import {
+  countWorkspaceAccounts as countWorkspaceAccountsRecord,
   deleteAllAccountRecords,
   insertAccount,
   listAccounts,
@@ -140,6 +141,10 @@ export function hasAccountWorkspaceData(context: DbContext = db): boolean {
     listAccounts(context).length > 0 ||
     listAccountTypes(context).some(({ isSystem }) => !isSystem)
   );
+}
+
+export function countWorkspaceAccounts(context: DbContext = db): number {
+  return countWorkspaceAccountsRecord(context);
 }
 
 export function getFirstActiveAccountId(context: DbContext = db): string | null {

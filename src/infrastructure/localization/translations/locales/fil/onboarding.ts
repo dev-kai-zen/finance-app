@@ -105,6 +105,12 @@ export const onboarding = {
   accountChoiceImportTitle: "Mag-import mula sa spreadsheet",
   accountChoiceImportDesc:
     "Para sa mga gumagamit na lumilipat mula sa ibang app na may kasalukuyang account CSV. Maaari ka ring mag-import anumang oras mamaya sa Mga Setting.",
+  accountChoiceResumeImportTitle: "Magpatuloy gamit ang na-import na mga account",
+  accountChoiceResumeImportDesc:
+    "Panatilihin ang iyong %{count} na-import nang account at tapusin ang setup nang hindi na muling nag-i-import.",
+  accountChoiceResumeImportBadge: "Naka-save",
+  resumedImportNotice:
+    "Naka-save na ang iyong %{count} na-import na account (%{currency}). Tapusin ang setup para mabuksan ang iyong workspace.",
   fullSetupTitle: "I-setup ang workspace",
   fullSetupDescription:
     "Piliin kung gaano karaming istruktura ang gusto mo sa unang araw.",

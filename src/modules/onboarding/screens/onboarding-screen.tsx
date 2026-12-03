@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Image,
   Pressable,
@@ -69,25 +69,45 @@ export function OnboardingScreen() {
   const { preferences: currencyPreferences } = useCurrencyPreferences();
   const { t } = useLocalization();
   const { settings, updateSetting } = useNotificationSettings();
-  const [step, setStep] = useState<OnboardingStep>("welcome");
+  const pendingResume = workspace.pendingResume;
+  const resumedFromImport =
+    !workspace.personalSetupRequested && pendingResume.hasRetainedImport;
+  const hasExplicitPendingCurrency =
+    !workspace.personalSetupRequested && Boolean(pendingResume.explicitCurrency);
+  const userEditedCurrencyRef = useRef(false);
+
+  const [step, setStep] = useState<OnboardingStep>(() =>
+    resumedFromImport ? "notifications" : "welcome",
+  );
   const [nickname, setNickname] = useState("");
   const [guidedCurrency, setGuidedCurrency] = useState(
-    currencyPreferences.defaultCurrency,
+    () =>
+      (hasExplicitPendingCurrency ? pendingResume.explicitCurrency : null) ??
+      currencyPreferences.defaultCurrency,
   );
   const [accountStrategy, setAccountStrategy] = useState<
     "custom" | "recommended" | "manual" | "import"
-  >("custom");
+  >(() => (resumedFromImport ? "import" : "custom"));
   const [accountTemplate, setAccountTemplate] =
     useState<InitialAccountTemplate>("cash");
   const [accountName, setAccountName] = useState("");
   const [openingAmountMinor, setOpeningAmountMinor] = useState(0);
-  const [importedAccountCount, setImportedAccountCount] = useState(0);
+  const [importedAccountCount, setImportedAccountCount] = useState(() =>
+    resumedFromImport ? pendingResume.importedAccountCount : 0,
+  );
   const [sampleExitHubOpen, setSampleExitHubOpen] = useState(false);
   const [dailyReminderEnabled, setDailyReminderEnabled] = useState(false);
 
   useEffect(() => {
-    setGuidedCurrency(currencyPreferences.defaultCurrency);
-  }, [currencyPreferences.defaultCurrency]);
+    if (!hasExplicitPendingCurrency && !userEditedCurrencyRef.current) {
+      setGuidedCurrency(currencyPreferences.defaultCurrency);
+    }
+  }, [currencyPreferences.defaultCurrency, hasExplicitPendingCurrency]);
+
+  const handleChangeGuidedCurrency = (code: string) => {
+    userEditedCurrencyRef.current = true;
+    setGuidedCurrency(code);
+  };
 
   useEffect(() => {
     setDailyReminderEnabled(settings.dailyReminderEnabled);
@@ -305,7 +325,7 @@ export function OnboardingScreen() {
             <View style={styles.guidedStepHost}>
               <GuidedCurrencyStep
                 nickname={nickname}
-                onChange={setGuidedCurrency}
+                onChange={handleChangeGuidedCurrency}
                 onContinue={() => {
                   workspace.clearError();
                   setStep("accountChoice");
@@ -319,6 +339,7 @@ export function OnboardingScreen() {
             <View style={styles.guidedStepHost}>
               <GuidedAccountChoiceStep
                 busy={workspace.busy}
+                importedAccountCount={importedAccountCount}
                 nickname={nickname}
                 onChooseStrategy={(chosenStrategy) => {
                   workspace.clearError();
@@ -330,6 +351,11 @@ export function OnboardingScreen() {
                   } else {
                     setStep("notifications");
                   }
+                }}
+                onContinueWithImported={() => {
+                  workspace.clearError();
+                  setAccountStrategy("import");
+                  setStep("notifications");
                 }}
               />
             </View>
@@ -359,6 +385,7 @@ export function OnboardingScreen() {
             <View style={styles.guidedStepHost}>
               <GuidedNotificationsStep
                 busy={workspace.busy}
+                currencyCode={pendingResume.explicitCurrency ?? guidedCurrency}
                 dailyReminderEnabled={dailyReminderEnabled}
                 nickname={nickname}
                 onContinue={() => {
@@ -366,6 +393,9 @@ export function OnboardingScreen() {
                   setStep("ready");
                 }}
                 onToggleDailyReminder={handleToggleDailyReminder}
+                resumedImportedAccountCount={
+                  resumedFromImport ? importedAccountCount : 0
+                }
               />
             </View>
           ) : null}
@@ -596,7 +626,7 @@ export function OnboardingScreen() {
             }}
             onComplete={(result) => {
               workspace.clearError();
-              setImportedAccountCount(result.imported);
+              setImportedAccountCount((prev) => prev + result.imported);
               setStep("notifications");
             }}
           />

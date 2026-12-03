@@ -85,6 +85,11 @@ export function newAccountRecordId(context: DbContext = db): string {
   return context.get<{ id: string }>(sql`SELECT lower(hex(randomblob(16))) AS id`)!.id;
 }
 
+export function countWorkspaceAccounts(context: DbContext = db): number {
+  const row = context.select({ total: count() }).from(accounts).get();
+  return Number(row?.total ?? 0);
+}
+
 export function countAccountsByCurrencyCode(
   currencyCode: string,
   context: DbContext = db,

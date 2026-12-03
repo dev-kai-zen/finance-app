@@ -14,3 +14,9 @@ export type WorkspaceState =
       primaryCurrency: string;
       setupStrategy: WorkspaceSetupStrategy | null;
     };
+
+export interface PendingOnboardingResumeState {
+  explicitCurrency: string | null;
+  importedAccountCount: number;
+  hasRetainedImport: boolean;
+}

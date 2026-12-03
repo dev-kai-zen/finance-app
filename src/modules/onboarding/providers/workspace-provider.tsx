@@ -6,14 +6,25 @@ import {
   completeManualSetup as completeManualSetupService,
   completeRecommendedSetup as completeRecommendedSetupService,
   finalizeRestoredWorkspace,
-  initializeWorkspaceState,
+  getPendingOnboardingResumeState,
+  initializeWorkspaceSnapshot,
   loadSampleWorkspace as loadSampleWorkspaceService,
   type GuidedWorkspaceInput,
 } from "@/modules/onboarding/services/workspace.service";
-import type { WorkspaceState } from "@/modules/onboarding/types/onboarding.types";
+import type {
+  PendingOnboardingResumeState,
+  WorkspaceState,
+} from "@/modules/onboarding/types/onboarding.types";
+
+const EMPTY_PENDING_RESUME: PendingOnboardingResumeState = {
+  explicitCurrency: null,
+  importedAccountCount: 0,
+  hasRetainedImport: false,
+};
 
 interface WorkspaceContextValue {
   state: WorkspaceState;
+  pendingResume: PendingOnboardingResumeState;
   busy: boolean;
   error: string | null;
   personalSetupRequested: boolean;
@@ -29,9 +40,10 @@ interface WorkspaceContextValue {
 const WorkspaceContext = React.createContext<WorkspaceContextValue | null>(null);
 
 export function WorkspaceProvider({ children }: React.PropsWithChildren) {
-  const [state, setState] = React.useState<WorkspaceState>(() =>
-    initializeWorkspaceState(),
-  );
+  const [initialSnapshot] = React.useState(() => initializeWorkspaceSnapshot());
+  const [state, setState] = React.useState<WorkspaceState>(initialSnapshot.state);
+  const [pendingResume, setPendingResume] =
+    React.useState<PendingOnboardingResumeState>(initialSnapshot.pendingResume);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [personalSetupRequested, setPersonalSetupRequested] =
@@ -40,7 +52,13 @@ export function WorkspaceProvider({ children }: React.PropsWithChildren) {
 
   React.useEffect(() => {
     return subscribeToDatabaseReplacement(() => {
-      setState(finalizeRestoredWorkspace());
+      const nextState = finalizeRestoredWorkspace();
+      setState(nextState);
+      setPendingResume(
+        nextState.status === "pending"
+          ? getPendingOnboardingResumeState()
+          : EMPTY_PENDING_RESUME,
+      );
       setPersonalSetupRequested(false);
       setError(null);
     });
@@ -55,7 +73,13 @@ export function WorkspaceProvider({ children }: React.PropsWithChildren) {
       setBusy(true);
       setError(null);
       try {
-        setState(await operation());
+        const nextState = await operation();
+        setState(nextState);
+        setPendingResume(
+          nextState.status === "pending"
+            ? getPendingOnboardingResumeState()
+            : EMPTY_PENDING_RESUME,
+        );
         setPersonalSetupRequested(false);
         return true;
       } catch (cause) {
@@ -76,6 +100,7 @@ export function WorkspaceProvider({ children }: React.PropsWithChildren) {
   const value = React.useMemo<WorkspaceContextValue>(
     () => ({
       state,
+      pendingResume,
       busy,
       error,
       personalSetupRequested,
@@ -94,7 +119,7 @@ export function WorkspaceProvider({ children }: React.PropsWithChildren) {
         setPersonalSetupRequested(true);
       },
     }),
-    [busy, error, personalSetupRequested, run, state],
+    [busy, error, pendingResume, personalSetupRequested, run, state],
   );
 
   return (

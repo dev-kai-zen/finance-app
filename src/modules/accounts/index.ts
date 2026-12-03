@@ -104,6 +104,11 @@ export const hasAccountWorkspaceData = deferFunction(
     require("./services/workspace-accounts.service").hasAccountWorkspaceData,
 ) as typeof import("./services/workspace-accounts.service").hasAccountWorkspaceData;
 
+export const countWorkspaceAccounts = deferFunction(
+  () =>
+    require("./services/workspace-accounts.service").countWorkspaceAccounts,
+) as typeof import("./services/workspace-accounts.service").countWorkspaceAccounts;
+
 export const getFirstActiveAccountId = deferFunction(
   () =>
     require("./services/workspace-accounts.service").getFirstActiveAccountId,
