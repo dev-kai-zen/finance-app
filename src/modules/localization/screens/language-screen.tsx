@@ -9,6 +9,7 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
+import { useLocales } from "expo-localization";
 import {
   AlertCircle,
   Check,
@@ -28,6 +29,8 @@ import type {
 } from "@/infrastructure/localization";
 import {
   filterLanguages,
+  getSupportedLanguage,
+  resolveSupportedLocale,
   SUPPORTED_LANGUAGES,
   useLanguageSelection,
   useLocalization,
@@ -51,7 +54,15 @@ export function LanguageScreen({
   const insets = useSafeAreaInsets();
   const theme = useAppTheme();
   const styles = useThemeStyles(createStyles);
-  const { activeLanguage, preference, t } = useLocalization();
+  const { preference, t } = useLocalization();
+  const deviceLanguageCode = useLocales()[0]?.languageCode;
+  const systemLanguage = useMemo(
+    () =>
+      getSupportedLanguage(
+        resolveSupportedLocale("system", deviceLanguageCode),
+      ),
+    [deviceLanguageCode],
+  );
   const { pendingLanguage, saveError, selectLanguage, retrySave } =
     useLanguageSelection({ onSuccess: () => triggerHaptic() });
   const horizontalPadding = getResponsiveGutter(width, theme.spacing);
@@ -180,7 +191,7 @@ export function LanguageScreen({
             : item.language.englishName;
           const description = isSystem
             ? t("language.systemDefaultDescription", {
-                language: activeLanguage.nativeName,
+                language: systemLanguage.nativeName,
               })
             : item.language.nativeName === item.language.englishName
               ? item.language.code

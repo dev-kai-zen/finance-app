@@ -37,6 +37,7 @@ let syncQueueError = null;
 let hapticCount = 0;
 let scheduledJobs = [];
 let activeReact = null;
+let currentDeviceLanguageCode = "en";
 let currentProviderState = {
   preference: "en",
   locale: "en",
@@ -297,6 +298,14 @@ Module._load = function (request, parent, ...rest) {
   if (request === "react/jsx-runtime") return jsxRuntimeShim;
   if (request === "react-native") return rnShim;
   if (request === "expo-sqlite") return {};
+  if (request === "expo-localization") {
+    return {
+      useLocales: () =>
+        currentDeviceLanguageCode
+          ? [{ languageCode: currentDeviceLanguageCode }]
+          : [],
+    };
+  }
   if (request === "lucide-react-native") return iconShim;
   if (request === "react-native-safe-area-context") {
     return {
@@ -415,11 +424,23 @@ Module._load = function (request, parent, ...rest) {
           currentProviderState.preference = next;
           currentProviderState.locale = service.resolveSupportedLocale(
             next,
-            "en",
+            currentDeviceLanguageCode,
           );
           currentProviderState.setPreferenceCalls.push(next);
         },
-        t: (key) => key,
+        t: (key, options) => {
+          if (
+            key === "language.systemDefaultDescription" &&
+            options &&
+            options.language !== undefined
+          ) {
+            const template =
+              translations[currentProviderState.locale]?.language
+                ?.systemDefaultDescription ?? key;
+            return template.replace("%{language}", String(options.language));
+          }
+          return key;
+        },
       }),
     };
   }
@@ -673,6 +694,7 @@ beforeEach(() => {
   syncCalls = [];
   syncQueueError = null;
   hapticCount = 0;
+  currentDeviceLanguageCode = "en";
   currentProviderState = {
     preference: "en",
     locale: "en",
@@ -1230,4 +1252,79 @@ test("LOC-F03: LanguageScreen and GuidedLanguageStep publish committed local sel
     syncQueueError = null;
     unsubscribe();
   }
+});
+
+test("LOC-F04: System default subtitle previews device-resolved language across explicit en/es/fil, tl alias, unsupported fallback, and live device changes with zero SQL", () => {
+  // 1. Explicit English on Spanish device -> must preview Español and select es
+  currentDeviceLanguageCode = "es";
+  currentProviderState.preference = "en";
+  currentProviderState.locale = "en";
+  queryLog = [];
+
+  const screen = createScreenHarness(LanguageScreen);
+  assert.match(collectText(screen.getRow("system")), /Currently Español/);
+  assert.equal(queryLog.length, 0);
+
+  screen.getRow("system").props.onPress();
+  flushScheduledJobs();
+  flushAnimationFrames();
+  assert.equal(getLanguagePreference(), "system");
+  assert.equal(currentProviderState.locale, "es");
+
+  // 2. Explicit Spanish on Tagalog (tl) device -> must preview Filipino and select fil
+  currentDeviceLanguageCode = "tl";
+  currentProviderState.preference = "es";
+  currentProviderState.locale = "es";
+  queryLog = [];
+
+  screen.render();
+  assert.match(collectText(screen.getRow("system")), /Actualmente Filipino/);
+  assert.equal(queryLog.length, 0);
+
+  // Also verify explicit fil device code
+  currentDeviceLanguageCode = "fil";
+  screen.render();
+  assert.match(collectText(screen.getRow("system")), /Actualmente Filipino/);
+  assert.equal(queryLog.length, 0);
+
+  screen.getRow("system").props.onPress();
+  flushScheduledJobs();
+  flushAnimationFrames();
+  assert.equal(getLanguagePreference(), "system");
+  assert.equal(currentProviderState.locale, "fil");
+
+  // 3. Explicit Filipino on unsupported device (fr / missing) -> must preview English fallback and select en
+  currentDeviceLanguageCode = "fr";
+  currentProviderState.preference = "fil";
+  currentProviderState.locale = "fil";
+  queryLog = [];
+
+  screen.render();
+  assert.match(collectText(screen.getRow("system")), /Kasalukuyang English/);
+  assert.equal(queryLog.length, 0);
+
+  currentDeviceLanguageCode = null;
+  screen.render();
+  assert.match(collectText(screen.getRow("system")), /Kasalukuyang English/);
+  assert.equal(queryLog.length, 0);
+
+  screen.getRow("system").props.onPress();
+  flushScheduledJobs();
+  flushAnimationFrames();
+  assert.equal(getLanguagePreference(), "system");
+  assert.equal(currentProviderState.locale, "en");
+
+  // 4. Live device-language change while mounted on explicit English -> preview updates immediately with 0 SQL
+  currentProviderState.preference = "en";
+  currentProviderState.locale = "en";
+  currentDeviceLanguageCode = "en";
+  queryLog = [];
+
+  screen.render();
+  assert.match(collectText(screen.getRow("system")), /Currently English/);
+
+  currentDeviceLanguageCode = "es";
+  screen.render();
+  assert.match(collectText(screen.getRow("system")), /Currently Español/);
+  assert.equal(queryLog.length, 0);
 });

@@ -23,6 +23,7 @@ export {
 export { filterLanguages } from "./utils/filter-languages";
 export {
   DEFAULT_LOCALE,
+  getSupportedLanguage,
   LANGUAGE_PREFERENCE_SETTING_KEY,
   SUPPORTED_LANGUAGES,
 } from "./constants/localization.constants";
