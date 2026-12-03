@@ -115,4 +115,99 @@ export const onboarding = {
   recommendedSetupDescription:
     "Ready-made accounts (zero balance), Loans and Credits types, and full category presets.",
   recommendedBadge: "Recommended",
+  back: "Back",
+  backToPreviousStep: "Go back to previous step",
+  backToWelcome: "Back to welcome choices",
+  backToPersonalSetupChoices: "Back to personal setup choices",
+  returnToSampleWorkspace: "Return to sample workspace",
+  logoAccessibilityLabel: "%{name} logo",
+  clearSearch: "Clear search",
+  stepProgressLabel: "Step %{current} of %{total}",
+  workspaceErrorTitle: "Unable to prepare workspace",
+  workspacePrepareError: "The workspace could not be prepared.",
+  sampleOnlyBeforePersonalError:
+    "Sample data can only be loaded before a personal workspace is created.",
+  accountNameRequiredError: "Enter a name for your first account.",
+  accountNameTooLongError: "Use at most 100 characters for the account name.",
+  sampleBannerTitle: "Sample workspace",
+  sampleBannerDescription: "Fictional data—changes here are temporary.",
+  sampleBannerAction: "Start my setup",
+  sampleBannerActionA11y: "Start setting up my own finances",
+  sampleExitTitle: "Start your personal workspace",
+  sampleExitDescription:
+    "Choose how you want to replace the fictional sample workspace.",
+  welcomeChoicesTitle: "How would you like to begin?",
+  welcomeChoicesDescription:
+    "Build your own structure, use helpful defaults, explore fictional data, or restore an existing backup.",
+  welcomeRecommendedDesc:
+    "Employee-friendly accounts, liability types (Loans, Credits), and complete category presets — all at zero balance.",
+  welcomeManualDesc:
+    "Define your own account types, accounts, category groups, and subcategories with a guided checklist.",
+  welcomeSampleTitle: "Explore a sample workspace",
+  welcomeSampleDesc:
+    "Learn the dashboard, pockets, and every transaction type with fictional data.",
+  welcomeRestoreDesc:
+    "Bring back accounts and transaction history from Google Drive.",
+  privacyOfflineNote:
+    "Your financial data is stored locally first and remains usable offline.",
+  manualConfirmDescription:
+    "Begin with only the protected fallback records, then define every part of your financial structure yourself.",
+  manualSampleReplaceWarning:
+    "Starting from scratch permanently replaces the fictional sample accounts, transactions, and categories.",
+  manualBullet1: "Create your own account types",
+  manualBullet2: "Add your real accounts and opening balances",
+  manualBullet3: "Build income and expense category groups",
+  manualBullet4: "Add the subcategories that fit your life",
+  manualHelperText:
+    'A checklist on the dashboard will guide you through these steps. The protected "Others" fallbacks remain available for data safety.',
+  manualConfirmCta: "Create empty workspace",
+  recommendedConfirmDescription:
+    "We will prepare ready-to-use accounts and complete category presets for you.",
+  recommendedSampleReplaceWarning:
+    "Finishing setup replaces all fictional sample records with ready-to-use accounts and the recommended starter structure.",
+  recommendedBullet1:
+    "Wallet, payroll bank (with Bills & Savings pockets), and GCash",
+  recommendedBullet2: "Liabilities grouped with an example loan (BDO)",
+  recommendedBullet3:
+    "Complete income and expense category groups with subcategories",
+  recommendedBullet4:
+    "All accounts start at zero — add your own opening balances when ready",
+  recommendedConfirmCta: "Create my workspace",
+  samplePreviewDescription:
+    "Try every important feature using a coherent fictional financial history.",
+  samplePreviewWhatsIncluded: "What’s included",
+  samplePreviewDatesNote:
+    "Dates adapt to the current and previous month so the dashboard is useful whenever the app is installed.",
+  samplePreviewBullet1:
+    "8 accounts: assets, two extra liabilities, credit card, and one archived account",
+  samplePreviewBullet2: "Savings pockets for an emergency fund and travel",
+  samplePreviewBullet3:
+    "Income, expenses, account transfers, pocket transfers, and a card payment",
+  samplePreviewBullet4: "31 transaction records, including one item in Trash",
+  samplePreviewPrivacyNote:
+    "Sample records stay local, are clearly labeled, and are replaced when you start your personal setup. Cloud backup is paused in sample mode.",
+  samplePreviewCta: "Open sample workspace",
+  restoreTitle: "Restore your data",
+  restoreDescription:
+    "Connect Google Drive and restore an encrypted Kaizen Finance backup.",
+  restoreFootnote:
+    "After a successful restore, the app will reopen using the restored accounts and transaction history.",
+  checklistTitle: "Finish setting up your workspace",
+  checklistDescription:
+    "You chose to start from scratch. Complete these steps in your own way before recording transactions.",
+  checklistStepAccountTypeTitle: "Create an account type",
+  checklistStepAccountTypeDesc:
+    "Define how your first account should be grouped.",
+  checklistStepAccountTypeAction: "Manage account types",
+  checklistStepAccountTitle: "Create your first account",
+  checklistStepAccountDesc:
+    "Add its name, current balance, and account type.",
+  checklistStepAccountAction: "Add an account",
+  checklistStepCategoryTitle: "Create category groups",
+  checklistStepCategoryDesc:
+    "Add the income and expense groups you want to track.",
+  checklistStepCategoryAction: "Add a category group",
+  checklistStepSubcategoryTitle: "Add a subcategory",
+  checklistStepSubcategoryDesc: "Break a category group into useful detail.",
+  checklistStepSubcategoryAction: "Open categories",
 } as const;

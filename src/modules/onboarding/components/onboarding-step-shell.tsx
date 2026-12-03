@@ -16,11 +16,24 @@ export function OnboardingProgressDots({
   total: number;
 }) {
   const styles = useThemeStyles(createStyles);
+  const { t } = useLocalization();
+  const currentStep = Math.min(Math.max(currentIndex + 1, 1), Math.max(total, 1));
   return (
-    <View accessibilityRole="progressbar" style={styles.dotsRow}>
+    <View
+      accessible
+      accessibilityLabel={t("onboarding.stepProgressLabel", {
+        current: currentStep,
+        total,
+      })}
+      accessibilityRole="progressbar"
+      accessibilityValue={{ min: 1, max: total, now: currentStep }}
+      style={styles.dotsRow}
+    >
       {Array.from({ length: total }, (_, index) => (
         <View
           key={index}
+          accessibilityElementsHidden
+          importantForAccessibility="no"
           style={[
             styles.dot,
             index <= currentIndex ? styles.dotActive : styles.dotInactive,

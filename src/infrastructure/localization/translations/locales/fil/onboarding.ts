@@ -121,4 +121,102 @@ export const onboarding = {
   recommendedSetupDescription:
     "Handang accounts at categories para mabilis makapag-record.",
   recommendedBadge: "Inirerekomenda",
+  back: "Bumalik",
+  backToPreviousStep: "Bumalik sa nakaraang hakbang",
+  backToWelcome: "Bumalik sa welcome",
+  backToPersonalSetupChoices: "Bumalik sa mga pagpipilian ng personal na setup",
+  returnToSampleWorkspace: "Bumalik sa halimbawang workspace",
+  logoAccessibilityLabel: "Logo ng %{name}",
+  clearSearch: "Burahin ang hinahanap",
+  stepProgressLabel: "Hakbang %{current} ng %{total}",
+  workspaceErrorTitle: "Hindi maihanda ang workspace",
+  workspacePrepareError: "Hindi maihanda ang workspace.",
+  sampleOnlyBeforePersonalError:
+    "Maaari lamang i-load ang sample data bago gumawa ng personal na workspace.",
+  accountNameRequiredError: "Maglagay ng pangalan para sa iyong unang account.",
+  accountNameTooLongError:
+    "Gumamit ng hanggang 100 character para sa pangalan ng account.",
+  sampleBannerTitle: "Halimbawang workspace",
+  sampleBannerDescription:
+    "Kathang-isip na data—pansamantala lang ang mga pagbabago rito.",
+  sampleBannerAction: "Simulan ang setup",
+  sampleBannerActionA11y: "Simulan ang pag-setup ng sarili kong pananalapi",
+  sampleExitTitle: "Simulan ang iyong personal na workspace",
+  sampleExitDescription:
+    "Piliin kung paano mo gustong palitan ang halimbawang workspace.",
+  welcomeChoicesTitle: "Paano mo gustong magsimula?",
+  welcomeChoicesDescription:
+    "Gumawa ng sariling istruktura, gumamit ng handang setup, subukan ang sample data, o mag-restore ng backup.",
+  welcomeRecommendedDesc:
+    "Mga handang account, uri ng utang (Loans, Credits), at kumpletong kategorya — lahat ay nasa zero balance.",
+  welcomeManualDesc:
+    "Tukuyin ang sarili mong account types, accounts, category groups, at subcategories gamit ang checklist.",
+  welcomeSampleTitle: "Subukan ang halimbawang workspace",
+  welcomeSampleDesc:
+    "Pag-aralan ang dashboard, pockets, at bawat uri ng transaksyon gamit ang sample data.",
+  welcomeRestoreDesc:
+    "Ibalik ang mga account at history ng transaksyon mula sa Google Drive.",
+  privacyOfflineNote:
+    "Nakaimbak muna nang lokal ang iyong data at magagamit kahit offline.",
+  manualConfirmDescription:
+    "Magsimula sa mga protektadong fallback record lang, at ikaw na ang magtakda ng buong istruktura.",
+  manualSampleReplaceWarning:
+    "Permanenteng papalitan ng pagsisimula mula sa simula ang mga halimbawang account, transaksyon, at kategorya.",
+  manualBullet1: "Gumawa ng sariling mga uri ng account",
+  manualBullet2: "Idagdag ang iyong totoong mga account at panimulang balanse",
+  manualBullet3: "Bumuo ng mga grupo ng kategorya ng kita at gastos",
+  manualBullet4: "Magdagdag ng mga subcategory na akma sa iyong buhay",
+  manualHelperText:
+    'Gagabayan ka ng checklist sa dashboard sa mga hakbang na ito. Mananatili ang protektadong "Others" fallbacks para sa kaligtasan ng data.',
+  manualConfirmCta: "Gumawa ng bakanteng workspace",
+  recommendedConfirmDescription:
+    "Ihahanda namin ang mga handang gamiting account at kumpletong preset ng kategorya para sa iyo.",
+  recommendedSampleReplaceWarning:
+    "Papalitan ng pagtatapos ng setup ang lahat ng halimbawang record ng mga handang account at inirekumendang istruktura.",
+  recommendedBullet1:
+    "Wallet, payroll bank (may Bills at Savings pockets), at GCash",
+  recommendedBullet2: "Mga utang na naka-grupo na may halimbawang loan (BDO)",
+  recommendedBullet3:
+    "Kumpletong mga grupo ng kategorya ng kita at gastos na may subcategories",
+  recommendedBullet4:
+    "Lahat ng account ay nagsisimula sa zero — idagdag ang panimulang balanse kapag handa ka na",
+  recommendedConfirmCta: "Gumawa ng aking workspace",
+  samplePreviewDescription:
+    "Subukan ang bawat mahalagang feature gamit ang makatotohanang halimbawang history.",
+  samplePreviewWhatsIncluded: "Mga kasama",
+  samplePreviewDatesNote:
+    "Iniaayon ang mga petsa sa kasalukuyan at nakaraang buwan para maging kapaki-pakinabang agad ang dashboard.",
+  samplePreviewBullet1:
+    "8 account: mga asset, dalawang dagdag na utang, credit card, at isang naka-archive na account",
+  samplePreviewBullet2: "Mga savings pocket para sa emergency fund at travel",
+  samplePreviewBullet3:
+    "Kita, gastos, account transfers, pocket transfers, at bayad sa card",
+  samplePreviewBullet4: "31 record ng transaksyon, kasama ang isang item sa Trash",
+  samplePreviewPrivacyNote:
+    "Nananatiling lokal ang sample records, malinaw na may label, at papalitan kapag sinimulan mo ang personal na setup. Naka-pause ang cloud backup sa sample mode.",
+  samplePreviewCta: "Buksan ang halimbawang workspace",
+  restoreTitle: "I-restore ang iyong data",
+  restoreDescription:
+    "Ikonekta ang Google Drive at mag-restore ng naka-encrypt na backup ng Kaizen Finance.",
+  restoreFootnote:
+    "Pagkatapos ng matagumpay na restore, muling magbubukas ang app gamit ang na-restore na mga account at transaksyon.",
+  checklistTitle: "Tapusin ang pag-setup ng iyong workspace",
+  checklistDescription:
+    "Pinili mong magsimula mula sa simula. Kumpletuhin ang mga hakbang na ito bago magtala ng mga transaksyon.",
+  checklistStepAccountTypeTitle: "Gumawa ng uri ng account",
+  checklistStepAccountTypeDesc:
+    "Itakda kung paano igugrupo ang iyong unang account.",
+  checklistStepAccountTypeAction: "Pamahalaan ang mga uri ng account",
+  checklistStepAccountTitle: "Gawin ang iyong unang account",
+  checklistStepAccountDesc:
+    "Ilagay ang pangalan, kasalukuyang balanse, at uri ng account.",
+  checklistStepAccountAction: "Magdagdag ng account",
+  checklistStepCategoryTitle: "Gumawa ng mga grupo ng kategorya",
+  checklistStepCategoryDesc:
+    "Idagdag ang mga grupo ng kita at gastos na gusto mong subaybayan.",
+  checklistStepCategoryAction: "Magdagdag ng grupo ng kategorya",
+  checklistStepSubcategoryTitle: "Magdagdag ng subcategory",
+  checklistStepSubcategoryDesc:
+    "Hatiin ang isang grupo ng kategorya sa mas detalyadong bahagi.",
+  checklistStepSubcategoryAction: "Buksan ang mga kategorya",
 } satisfies TranslationCatalogShape<TranslationCatalog["onboarding"]>;

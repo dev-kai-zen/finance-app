@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import type { AppTheme } from "@/constants/theme";
 import { useAppTheme, useThemeStyles } from "@/hooks/use-app-theme";
+import { useLocalization } from "@/infrastructure/localization";
 
 export interface ManualSetupStep {
   id: string;
@@ -20,6 +21,7 @@ export function ManualSetupChecklist({
 }) {
   const theme = useAppTheme();
   const styles = useThemeStyles(createStyles);
+  const { t } = useLocalization();
   const completedCount = steps.filter(({ complete }) => complete).length;
   const nextStep = steps.find(({ complete }) => !complete);
 
@@ -30,11 +32,10 @@ export function ManualSetupChecklist({
       <View style={styles.header}>
         <View style={styles.headerCopy}>
           <Text accessibilityRole="header" style={styles.title}>
-            Finish setting up your workspace
+            {t("onboarding.checklistTitle")}
           </Text>
           <Text style={styles.description}>
-            You chose to start from scratch. Complete these steps in your own
-            way before recording transactions.
+            {t("onboarding.checklistDescription")}
           </Text>
         </View>
         <Text style={styles.progress}>

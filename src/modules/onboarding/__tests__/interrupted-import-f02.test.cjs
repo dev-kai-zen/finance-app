@@ -516,7 +516,10 @@ function mountFreshOnboardingSession() {
     findBackButton() {
       return findElement(
         screen.tree,
-        (node) => node.props && node.props.accessibilityLabel === "Back to welcome choices",
+        (node) =>
+          node.props &&
+          (node.props.accessibilityLabel === "onboarding.backToPreviousStep" ||
+            node.props.accessibilityLabel === "onboarding.backToWelcome"),
       );
     },
     syncProvider() {

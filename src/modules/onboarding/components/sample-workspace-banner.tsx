@@ -3,11 +3,13 @@ import { FlaskConical, MoveRight } from "lucide-react-native";
 
 import type { AppTheme } from "@/constants/theme";
 import { useAppTheme, useThemeStyles } from "@/hooks/use-app-theme";
+import { useLocalization } from "@/infrastructure/localization";
 import { useWorkspace } from "@/modules/onboarding/providers/workspace-provider";
 
 export function SampleWorkspaceBanner() {
   const theme = useAppTheme();
   const styles = useThemeStyles(createStyles);
+  const { t } = useLocalization();
   const { state, requestPersonalSetup } = useWorkspace();
 
   if (state.status !== "completed" || state.mode !== "sample") return null;
@@ -16,18 +18,18 @@ export function SampleWorkspaceBanner() {
     <View accessibilityRole="summary" style={styles.container}>
       <FlaskConical color={theme.colors.info} size={18} />
       <View style={styles.copy}>
-        <Text style={styles.title}>Sample workspace</Text>
+        <Text style={styles.title}>{t("onboarding.sampleBannerTitle")}</Text>
         <Text numberOfLines={1} style={styles.description}>
-          Fictional data—changes here are temporary.
+          {t("onboarding.sampleBannerDescription")}
         </Text>
       </View>
       <Pressable
-        accessibilityLabel="Start setting up my own finances"
+        accessibilityLabel={t("onboarding.sampleBannerActionA11y")}
         accessibilityRole="button"
         onPress={requestPersonalSetup}
         style={({ pressed }) => [styles.action, pressed && styles.actionPressed]}
       >
-        <Text style={styles.actionText}>Start my setup</Text>
+        <Text style={styles.actionText}>{t("onboarding.sampleBannerAction")}</Text>
         <MoveRight color={theme.colors.primary} size={16} />
       </Pressable>
     </View>

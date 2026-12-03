@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import { subscribeToDatabaseReplacement } from "@/infrastructure/database";
+import type { TranslationKey } from "@/infrastructure/localization";
 import {
   completeGuidedSetup as completeGuidedSetupService,
   completeManualSetup as completeManualSetupService,
@@ -22,11 +23,31 @@ const EMPTY_PENDING_RESUME: PendingOnboardingResumeState = {
   hasRetainedImport: false,
 };
 
+function resolveWorkspaceErrorKey(cause: unknown): TranslationKey | null {
+  if (!(cause instanceof Error) || !cause.message.trim()) {
+    return "onboarding.workspacePrepareError";
+  }
+  if (
+    cause.message ===
+    "Sample data can only be loaded before a personal workspace is created."
+  ) {
+    return "onboarding.sampleOnlyBeforePersonalError";
+  }
+  if (cause.message === "Enter a name for your first account.") {
+    return "onboarding.accountNameRequiredError";
+  }
+  if (cause.message === "Use at most 100 characters for the account name.") {
+    return "onboarding.accountNameTooLongError";
+  }
+  return null;
+}
+
 interface WorkspaceContextValue {
   state: WorkspaceState;
   pendingResume: PendingOnboardingResumeState;
   busy: boolean;
   error: string | null;
+  errorKey: TranslationKey | null;
   personalSetupRequested: boolean;
   cancelPersonalSetup: () => void;
   clearError: () => void;
@@ -46,6 +67,7 @@ export function WorkspaceProvider({ children }: React.PropsWithChildren) {
     React.useState<PendingOnboardingResumeState>(initialSnapshot.pendingResume);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [errorKey, setErrorKey] = React.useState<TranslationKey | null>(null);
   const [personalSetupRequested, setPersonalSetupRequested] =
     React.useState(false);
   const operationInFlightRef = React.useRef(false);
@@ -61,6 +83,7 @@ export function WorkspaceProvider({ children }: React.PropsWithChildren) {
       );
       setPersonalSetupRequested(false);
       setError(null);
+      setErrorKey(null);
     });
   }, []);
 
@@ -72,6 +95,7 @@ export function WorkspaceProvider({ children }: React.PropsWithChildren) {
       operationInFlightRef.current = true;
       setBusy(true);
       setError(null);
+      setErrorKey(null);
       try {
         const nextState = await operation();
         setState(nextState);
@@ -84,10 +108,11 @@ export function WorkspaceProvider({ children }: React.PropsWithChildren) {
         return true;
       } catch (cause) {
         setError(
-          cause instanceof Error
+          cause instanceof Error && cause.message.trim()
             ? cause.message
             : "The workspace could not be prepared.",
         );
+        setErrorKey(resolveWorkspaceErrorKey(cause));
         return false;
       } finally {
         operationInFlightRef.current = false;
@@ -103,12 +128,17 @@ export function WorkspaceProvider({ children }: React.PropsWithChildren) {
       pendingResume,
       busy,
       error,
+      errorKey,
       personalSetupRequested,
       cancelPersonalSetup: () => {
         setError(null);
+        setErrorKey(null);
         setPersonalSetupRequested(false);
       },
-      clearError: () => setError(null),
+      clearError: () => {
+        setError(null);
+        setErrorKey(null);
+      },
       completeManualSetup: () => run(completeManualSetupService),
       completeRecommendedSetup: () => run(completeRecommendedSetupService),
       completeGuidedSetup: (input) =>
@@ -116,10 +146,11 @@ export function WorkspaceProvider({ children }: React.PropsWithChildren) {
       loadSampleWorkspace: () => run(loadSampleWorkspaceService),
       requestPersonalSetup: () => {
         setError(null);
+        setErrorKey(null);
         setPersonalSetupRequested(true);
       },
     }),
-    [busy, error, pendingResume, personalSetupRequested, run, state],
+    [busy, error, errorKey, pendingResume, personalSetupRequested, run, state],
   );
 
   return (

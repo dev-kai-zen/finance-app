@@ -362,7 +362,7 @@ export function GuidedCurrencyStep({
           />
           {search.length > 0 ? (
             <Pressable
-              accessibilityLabel="Clear search"
+              accessibilityLabel={t("onboarding.clearSearch")}
               accessibilityRole="button"
               hitSlop={8}
               onPress={() => setSearch("")}
@@ -392,6 +392,7 @@ export function GuidedCurrencyStep({
               <Pressable
                 key={code}
                 accessibilityRole="button"
+                accessibilityState={{ selected: active }}
                 onPress={() => onChange(code)}
                 style={({ pressed }) => [
                   styles.choiceRow,
@@ -566,6 +567,8 @@ export function GuidedAccountStep({
           return (
             <Pressable
               key={item.id}
+              accessibilityRole="button"
+              accessibilityState={{ selected: active }}
               onPress={() => onChangeTemplate(item.id)}
               style={[
                 styles.chip,
@@ -665,6 +668,8 @@ export function GuidedNotificationsStep({
         ) : null}
 
         <Pressable
+          accessible
+          accessibilityHint={t("onboarding.dailyReminderDesc")}
           accessibilityLabel={t("onboarding.dailyReminderTitle")}
           accessibilityRole="switch"
           accessibilityState={{ checked: dailyReminderEnabled, disabled: busy }}
@@ -694,12 +699,17 @@ export function GuidedNotificationsStep({
               {t("onboarding.dailyReminderDesc")}
             </Text>
           </View>
-          <ThemedSwitch
-            accessibilityLabel={t("onboarding.dailyReminderTitle")}
-            disabled={busy}
-            onValueChange={onToggleDailyReminder}
-            value={dailyReminderEnabled}
-          />
+          <View
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+            pointerEvents="none"
+          >
+            <ThemedSwitch
+              disabled={busy}
+              onValueChange={onToggleDailyReminder}
+              value={dailyReminderEnabled}
+            />
+          </View>
         </Pressable>
 
         <View style={styles.infoCard}>

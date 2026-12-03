@@ -198,17 +198,29 @@ export function OnboardingScreen() {
     setStep("welcome");
   };
 
+  const backAccessibilityLabel =
+    workspace.personalSetupRequested && step === "welcome"
+      ? sampleExitHubOpen
+        ? t("onboarding.backToPersonalSetupChoices")
+        : t("onboarding.returnToSampleWorkspace")
+      : step === "nickname" ||
+          step === "fullSetup" ||
+          step === "manual" ||
+          step === "recommended" ||
+          step === "sample" ||
+          step === "restore"
+        ? t("onboarding.backToWelcome")
+        : t("onboarding.backToPreviousStep");
+
+  const localizedWorkspaceError = workspace.errorKey
+    ? t(workspace.errorKey)
+    : workspace.error ?? "";
+
   const stepBody = (
         <View style={[styles.container, isGuidedFlexStep && styles.guidedContainer]}>
           {(step !== "welcome" || workspace.personalSetupRequested) ? (
             <Pressable
-              accessibilityLabel={
-                workspace.personalSetupRequested && step === "welcome"
-                  ? sampleExitHubOpen
-                    ? "Back to personal setup choices"
-                    : "Return to sample workspace"
-                  : "Back to welcome choices"
-              }
+              accessibilityLabel={backAccessibilityLabel}
               accessibilityRole="button"
               disabled={workspace.busy}
               onPress={goBack}
@@ -223,14 +235,16 @@ export function OnboardingScreen() {
                   ? sampleExitHubOpen
                     ? t("onboarding.backToSetupChoices")
                     : t("onboarding.backToSample")
-                  : "Back"}
+                  : t("onboarding.back")}
               </Text>
             </Pressable>
           ) : null}
 
           <View style={styles.brandRow}>
             <Image
-              accessibilityLabel={`${APP_BRAND.name} logo`}
+              accessibilityLabel={t("onboarding.logoAccessibilityLabel", {
+                name: APP_BRAND.name,
+              })}
               source={APP_BRAND.logo}
               style={styles.logo}
             />
@@ -461,26 +475,25 @@ export function OnboardingScreen() {
           {step === "manual" ? (
             <View style={styles.stepContent}>
               <StepHeading
-                description="Begin with only the protected fallback records, then define every part of your financial structure yourself."
-                title="Start from scratch"
+                description={t("onboarding.manualConfirmDescription")}
+                title={t("onboarding.manualSetupTitle")}
               />
 
               {workspace.state.mode === "sample" ? (
                 <View style={styles.infoCard}>
                   <ShieldCheck color={theme.colors.info} size={20} />
                   <Text style={styles.infoText}>
-                    Starting from scratch permanently replaces the fictional
-                    sample accounts, transactions, and categories.
+                    {t("onboarding.manualSampleReplaceWarning")}
                   </Text>
                 </View>
               ) : null}
 
               <View style={styles.samplePreview}>
                 {[
-                  "Create your own account types",
-                  "Add your real accounts and opening balances",
-                  "Build income and expense category groups",
-                  "Add the subcategories that fit your life",
+                  t("onboarding.manualBullet1"),
+                  t("onboarding.manualBullet2"),
+                  t("onboarding.manualBullet3"),
+                  t("onboarding.manualBullet4"),
                 ].map((item) => (
                   <View key={item} style={styles.bulletRow}>
                     <Check color={theme.colors.success} size={18} />
@@ -490,12 +503,11 @@ export function OnboardingScreen() {
               </View>
 
               <Text style={styles.helperText}>
-                A checklist on the dashboard will guide you through these steps.
-                The protected "Others" fallbacks remain available for data safety.
+                {t("onboarding.manualHelperText")}
               </Text>
               <PrimaryButton
                 disabled={workspace.busy}
-                label="Create empty workspace"
+                label={t("onboarding.manualConfirmCta")}
                 loading={workspace.busy}
                 onPress={() => void workspace.completeManualSetup()}
               />
@@ -505,16 +517,15 @@ export function OnboardingScreen() {
           {step === "recommended" ? (
             <View style={styles.stepContent}>
               <StepHeading
-                description="We will prepare ready-to-use accounts and complete category presets for you."
-                title="Use recommended setup"
+                description={t("onboarding.recommendedConfirmDescription")}
+                title={t("onboarding.recommendedSetupTitle")}
               />
 
               {workspace.state.mode === "sample" ? (
                 <View style={styles.infoCard}>
                   <ShieldCheck color={theme.colors.info} size={20} />
                   <Text style={styles.infoText}>
-                    Finishing setup replaces all fictional sample records with
-                    ready-to-use accounts and the recommended starter structure.
+                    {t("onboarding.recommendedSampleReplaceWarning")}
                   </Text>
                 </View>
               ) : null}
@@ -522,10 +533,10 @@ export function OnboardingScreen() {
               <View style={styles.samplePreview}>
                 <Sparkles color={theme.colors.primary} size={20} />
                 {[
-                  "Wallet, payroll bank (with Bills & Savings pockets), and GCash",
-                  "Liabilities grouped with an example loan (BDO)",
-                  "Complete income and expense category groups with subcategories",
-                  "All accounts start at zero — add your own opening balances when ready",
+                  t("onboarding.recommendedBullet1"),
+                  t("onboarding.recommendedBullet2"),
+                  t("onboarding.recommendedBullet3"),
+                  t("onboarding.recommendedBullet4"),
                 ].map((item) => (
                   <View key={item} style={styles.bulletRow}>
                     <Check color={theme.colors.success} size={18} />
@@ -536,7 +547,7 @@ export function OnboardingScreen() {
 
               <PrimaryButton
                 disabled={workspace.busy}
-                label="Create my workspace"
+                label={t("onboarding.recommendedConfirmCta")}
                 loading={workspace.busy}
                 onPress={() => void workspace.completeRecommendedSetup()}
               />
@@ -546,8 +557,8 @@ export function OnboardingScreen() {
           {step === "sample" ? (
             <View style={styles.stepContent}>
               <StepHeading
-                description="Try every important feature using a coherent fictional financial history."
-                title="Explore a sample workspace"
+                description={t("onboarding.samplePreviewDescription")}
+                title={t("onboarding.welcomeSampleTitle")}
               />
 
               <View style={styles.samplePreview}>
@@ -556,19 +567,20 @@ export function OnboardingScreen() {
                     <FlaskConical color={theme.colors.info} size={25} />
                   </View>
                   <View style={styles.samplePreviewCopy}>
-                    <Text style={styles.samplePreviewTitle}>What’s included</Text>
+                    <Text style={styles.samplePreviewTitle}>
+                      {t("onboarding.samplePreviewWhatsIncluded")}
+                    </Text>
                     <Text style={styles.samplePreviewDescription}>
-                      Dates adapt to the current and previous month so the dashboard
-                      is useful whenever the app is installed.
+                      {t("onboarding.samplePreviewDatesNote")}
                     </Text>
                   </View>
                 </View>
 
                 {[
-                  "8 accounts: assets, two extra liabilities, credit card, and one archived account",
-                  "Savings pockets for an emergency fund and travel",
-                  "Income, expenses, account transfers, pocket transfers, and a card payment",
-                  "31 transaction records, including one item in Trash",
+                  t("onboarding.samplePreviewBullet1"),
+                  t("onboarding.samplePreviewBullet2"),
+                  t("onboarding.samplePreviewBullet3"),
+                  t("onboarding.samplePreviewBullet4"),
                 ].map((item) => (
                   <View key={item} style={styles.bulletRow}>
                     <View style={styles.bulletDot} />
@@ -580,15 +592,13 @@ export function OnboardingScreen() {
               <View style={styles.infoCard}>
                 <ShieldCheck color={theme.colors.success} size={20} />
                 <Text style={styles.infoText}>
-                  Sample records stay local, are clearly labeled, and are replaced
-                  when you start your personal setup. Cloud backup is paused in
-                  sample mode.
+                  {t("onboarding.samplePreviewPrivacyNote")}
                 </Text>
               </View>
 
               <PrimaryButton
                 disabled={workspace.busy}
-                label="Open sample workspace"
+                label={t("onboarding.samplePreviewCta")}
                 loading={workspace.busy}
                 onPress={() => void workspace.loadSampleWorkspace()}
               />
@@ -598,13 +608,12 @@ export function OnboardingScreen() {
           {step === "restore" ? (
             <View style={styles.stepContent}>
               <StepHeading
-                description="Connect Google Drive and restore an encrypted Kaizen Finance backup."
-                title="Restore your data"
+                description={t("onboarding.restoreDescription")}
+                title={t("onboarding.restoreTitle")}
               />
               <GoogleDriveBackupPanel mode="restore-only" />
               <Text style={styles.restoreFootnote}>
-                After a successful restore, the app will reopen using the restored
-                accounts and transaction history.
+                {t("onboarding.restoreFootnote")}
               </Text>
             </View>
           ) : null}
@@ -633,9 +642,9 @@ export function OnboardingScreen() {
         </WalkthroughRegistryProvider>
 
         <NotificationModal
-          message={workspace.error ?? ""}
+          message={localizedWorkspaceError}
           onClose={workspace.clearError}
-          title="Unable to prepare workspace"
+          title={t("onboarding.workspaceErrorTitle")}
           variant="error"
           visible={Boolean(workspace.error)}
         />
@@ -659,9 +668,9 @@ export function OnboardingScreen() {
       )}
 
       <NotificationModal
-        message={workspace.error ?? ""}
+        message={localizedWorkspaceError}
         onClose={workspace.clearError}
-        title="Unable to prepare workspace"
+        title={t("onboarding.workspaceErrorTitle")}
         variant="error"
         visible={Boolean(workspace.error)}
       />
@@ -689,42 +698,46 @@ function WelcomeStep({
       <StepHeading
         description={
           personalOnly
-            ? "Choose how you want to replace the fictional sample workspace."
-            : "Build your own structure, use helpful defaults, explore fictional data, or restore an existing backup."
+            ? t("onboarding.sampleExitDescription")
+            : t("onboarding.welcomeChoicesDescription")
         }
-        title={personalOnly ? "Start your personal workspace" : "How would you like to begin?"}
+        title={
+          personalOnly
+            ? t("onboarding.sampleExitTitle")
+            : t("onboarding.welcomeChoicesTitle")
+        }
       />
       <View style={styles.optionList}>
         <OnboardingOptionCard
-          badge="Recommended"
-          description="Employee-friendly accounts, liability types (Loans, Credits), and complete category presets — all at zero balance."
+          badge={t("onboarding.recommendedBadge")}
+          description={t("onboarding.welcomeRecommendedDesc")}
           disabled={disabled}
           icon={<Sparkles color={theme.colors.primary} size={23} />}
           onPress={() => onChoose("recommended")}
-          title="Use recommended setup"
+          title={t("onboarding.recommendedSetupTitle")}
         />
         <OnboardingOptionCard
-          description="Define your own account types, accounts, category groups, and subcategories with a guided checklist."
+          description={t("onboarding.welcomeManualDesc")}
           disabled={disabled}
           icon={<Wallet color={theme.colors.textSecondary} size={23} />}
           onPress={() => onChoose("manual")}
-          title="Start from scratch"
+          title={t("onboarding.manualSetupTitle")}
         />
         {!personalOnly ? (
           <>
             <OnboardingOptionCard
-              description="Learn the dashboard, pockets, and every transaction type with fictional data."
+              description={t("onboarding.welcomeSampleDesc")}
               disabled={disabled}
               icon={<Database color={theme.colors.info} size={23} />}
               onPress={() => onChoose("sample")}
-              title="Explore a sample workspace"
+              title={t("onboarding.welcomeSampleTitle")}
             />
             <OnboardingOptionCard
-              description="Bring back accounts and transaction history from Google Drive."
+              description={t("onboarding.welcomeRestoreDesc")}
               disabled={disabled}
               icon={<CloudDownload color={theme.colors.success} size={23} />}
               onPress={() => onChoose("restore")}
-              title="Restore a backup"
+              title={t("onboarding.restoreBackup")}
             />
           </>
         ) : null}
@@ -747,7 +760,7 @@ function WelcomeStep({
       <View style={styles.privacyRow}>
         <ShieldCheck color={theme.colors.textMuted} size={16} />
         <Text style={styles.privacyText}>
-          Your financial data is stored locally first and remains usable offline.
+          {t("onboarding.privacyOfflineNote")}
         </Text>
       </View>
     </View>
