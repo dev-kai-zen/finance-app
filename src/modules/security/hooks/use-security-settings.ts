@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useLocalization } from "@/infrastructure/localization";
 import { appLockLifecycle } from "../services/app-lock-lifecycle.service";
 import { getBiometricCapabilities } from "../services/biometrics.service";
 import {
@@ -15,6 +16,7 @@ import type {
 } from "../types/security.types";
 
 export function useSecuritySettings() {
+  const { t } = useLocalization();
   const [config, setConfig] = useState<SecurityConfig>({
     isPasswordSet: false,
     isBiometricsEnabled: false,
@@ -124,25 +126,49 @@ export function useSecuritySettings() {
     [refresh],
   );
 
-  const deletePasswordViaBiometrics = useCallback(async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      const result = await removePasswordWithBiometrics();
-      if (!result.success) {
-        setError(result.error ?? "Failed to remove password.");
+  const deletePasswordViaBiometrics = useCallback(
+    async (promptMessage?: string) => {
+      setBusy(true);
+      setError(null);
+      try {
+        const result = await removePasswordWithBiometrics(promptMessage);
+        if (!result.success) {
+          if (result.errorCode === "storage_error") {
+            setError(t("security.secureStorageError"));
+          } else if (result.errorCode) {
+            const code = result.errorCode.toLowerCase();
+            if (
+              code === "user_cancel" ||
+              code === "user_fallback" ||
+              code === "system_cancel" ||
+              code === "app_cancel" ||
+              code === "cancel" ||
+              code.includes("cancel") ||
+              code.includes("fallback")
+            ) {
+              setError(t("security.biometricCancelledFallback"));
+            } else if (code === "lockout" || code.includes("lockout")) {
+              setError(t("security.biometricLockoutFallback"));
+            } else {
+              setError(t("security.biometricFailedFallback"));
+            }
+          } else {
+            setError(result.error ?? t("security.biometricFailedFallback"));
+          }
+          return false;
+        }
+        appLockLifecycle.unlock();
+        await refresh();
+        return true;
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Unexpected error.");
         return false;
+      } finally {
+        setBusy(false);
       }
-      appLockLifecycle.unlock();
-      await refresh();
-      return true;
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unexpected error.");
-      return false;
-    } finally {
-      setBusy(false);
-    }
-  }, [refresh]);
+    },
+    [refresh, t],
+  );
 
   const toggleBiometrics = useCallback(
     async (enable: boolean) => {

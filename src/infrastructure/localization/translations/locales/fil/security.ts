@@ -66,6 +66,8 @@ export const security = {
   biometricResetDesc:
     "I-scan ang iyong %{biometric} para magtakda ng bagong password nang hindi inilalagay ang kasalukuyan.",
   verifyBiometricToReset: "I-verify ang %{biometric} para Mag-reset",
+  verifyBiometricToRemove:
+    "I-verify ang %{biometric} para Alisin ang Password",
   biometricVerifiedBadge: "Na-verify ang %{biometric}",
   verifyWithBiometricToChange:
     "Nakalimutan ang kasalukuyan? I-verify gamit ang %{biometric}",

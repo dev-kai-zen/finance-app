@@ -97,7 +97,11 @@ function SecuritySettingsModalContent({
   }) => {
     if (passwordModalMode === "remove") {
       if (data.biometricsVerified) {
-        return await deletePasswordViaBiometrics();
+        const label =
+          biometrics.biometricLabel || t("security.defaultBiometricLabel");
+        return await deletePasswordViaBiometrics(
+          t("security.verifyBiometricToRemove", { biometric: label }),
+        );
       }
       if (data.currentPassword) {
         return await deletePassword(data.currentPassword);

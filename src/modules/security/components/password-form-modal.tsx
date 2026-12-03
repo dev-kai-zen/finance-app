@@ -303,25 +303,10 @@ export function PasswordFormModal({
                           setLocalError(null);
                           setVerifyingBiometrics(true);
                           try {
-                            const label =
-                              biometricLabel ||
-                              t("security.defaultBiometricLabel");
-                            const result = await authenticateWithBiometrics(
-                              t("security.verifyBiometricToReset", {
-                                biometric: label,
-                              }),
-                            );
-                            if (result.success) {
-                              const success = await onSubmit({
-                                biometricsVerified: true,
-                              });
-                              if (success) handleClose();
-                            } else {
-                              setLocalError(
-                                result.error ??
-                                  t("security.biometricFailedFallback"),
-                              );
-                            }
+                            const success = await onSubmit({
+                              biometricsVerified: true,
+                            });
+                            if (success) handleClose();
                           } finally {
                             setVerifyingBiometrics(false);
                           }

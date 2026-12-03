@@ -364,9 +364,11 @@ export async function resetPasswordWithBiometrics(
 /**
  * Removes the configured password using biometric authentication instead of current password.
  */
-export async function removePasswordWithBiometrics(): Promise<{
+export async function removePasswordWithBiometrics(
+  promptMessage?: string,
+): Promise<{
   success: boolean;
-  errorCode?: "storage_error";
+  errorCode?: "storage_error" | string;
   error?: string;
 }> {
   let config: SecurityConfig;
@@ -391,12 +393,13 @@ export async function removePasswordWithBiometrics(): Promise<{
   }
 
   const auth = await authenticateWithBiometrics(
-    "Verify fingerprint to remove password",
+    promptMessage || "Verify fingerprint to remove password",
   );
 
   if (!auth.success) {
     return {
       success: false,
+      errorCode: auth.errorCode ?? "biometric_failed",
       error: auth.error ?? "Biometric authentication failed.",
     };
   }

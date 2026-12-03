@@ -63,6 +63,7 @@ export const security = {
   biometricResetDesc:
     "Scan your %{biometric} to set a new password without entering your current one.",
   verifyBiometricToReset: "Verify %{biometric} to Reset",
+  verifyBiometricToRemove: "Verify %{biometric} to Remove Password",
   biometricVerifiedBadge: "%{biometric} verified",
   verifyWithBiometricToChange:
     "Forgot current password? Verify with %{biometric}",
