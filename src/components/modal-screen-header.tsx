@@ -91,6 +91,7 @@ function createStyles(theme: AppTheme) {
     },
     backButton: {
       alignItems: "center",
+      flexShrink: 0,
       height: 40,
       justifyContent: "center",
       width: 40,
@@ -107,12 +108,15 @@ function createStyles(theme: AppTheme) {
     },
     titleText: {
       color: theme.colors.textPrimary,
+      flexShrink: 1,
       fontSize: theme.typography.fontSize.lg,
       fontWeight: theme.typography.fontWeight.bold,
+      minWidth: 0,
     },
     rightContainer: {
       alignItems: "center",
       flexDirection: "row",
+      flexShrink: 0,
     },
     divider: {
       backgroundColor: theme.colors.border,

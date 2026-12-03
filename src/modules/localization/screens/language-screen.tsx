@@ -373,6 +373,7 @@ function createStyles(theme: AppTheme) {
       flex: 1,
       fontSize: theme.typography.fontSize.base,
       minHeight: 48,
+      minWidth: 0,
       paddingVertical: theme.spacing.sm,
     },
     languageRow: {
@@ -394,9 +395,12 @@ function createStyles(theme: AppTheme) {
       alignItems: "center",
       backgroundColor: `${theme.colors.primary}14`,
       borderRadius: theme.borderRadius.medium,
-      height: 42,
+      flexShrink: 0,
       justifyContent: "center",
-      width: 42,
+      minHeight: 42,
+      minWidth: 42,
+      paddingHorizontal: theme.spacing.xs,
+      paddingVertical: theme.spacing.xs,
     },
     languageCode: {
       color: theme.colors.primary,
@@ -406,14 +410,17 @@ function createStyles(theme: AppTheme) {
     languageCopy: {
       flex: 1,
       gap: theme.spacing.xxs,
+      minWidth: 0,
     },
     languageName: {
       color: theme.colors.textPrimary,
+      flexShrink: 1,
       fontSize: theme.typography.fontSize.base,
       fontWeight: theme.typography.fontWeight.semibold,
     },
     nativeName: {
       color: theme.colors.textMuted,
+      flexShrink: 1,
       fontSize: theme.typography.fontSize.sm,
     },
     selectionIndicator: {
@@ -421,6 +428,7 @@ function createStyles(theme: AppTheme) {
       borderColor: theme.colors.borderStrong,
       borderRadius: theme.borderRadius.round,
       borderWidth: 1.5,
+      flexShrink: 0,
       height: 26,
       justifyContent: "center",
       width: 26,

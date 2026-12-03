@@ -6,9 +6,9 @@
 
 **Working tree:** Clean before investigation. This pass adds only this report.
 
-**Stage:** Remediation in progress (`LOC-F01` and `LOC-F02` fixed on December 2, 2026; `LOC-F03`–`LOC-F07` fixed on December 3, 2026); `LOC-F08`, `LOC-V01`, and policy questions (`Q-LOC02`–`Q-LOC04`) remain open.
+**Stage:** Remediation in progress (`LOC-F01` and `LOC-F02` fixed on December 2, 2026; `LOC-F03`–`LOC-F08` fixed at code level on December 3, 2026); `LOC-V01`, policy questions (`Q-LOC02`–`Q-LOC04`), and §7/§9 native visual/accessibility/FPS device acceptance remain open.
 
-**Result:** **NOT READY FOR FEATURE SIGN-OFF.** All seven actionable code findings (`LOC-F01`–`LOC-F07`) are **FIXED** with durable regressions; one source layout risk requiring native validation (`LOC-F08`), one validation gap (`LOC-V01`), and policy questions (`Q-LOC02`–`Q-LOC04`) remain open below. Catalog structural parity passes. No stored-money change was demonstrated by the independent fixture. No native rendering, screen-reader, or release-build frame-rate certification is claimed.
+**Result:** **NOT READY FOR FEATURE SIGN-OFF.** All eight findings (`LOC-F01`–`LOC-F08`) are **FIXED** at code level with durable regressions; `LOC-V01`, policy questions (`Q-LOC02`–`Q-LOC04`), and native rendering/screen-reader/release-build FPS certification remain open below. Catalog structural parity passes. No stored-money change was demonstrated by the independent fixture. No native rendering, screen-reader, or release-build frame-rate certification is claimed.
 
 This documentation-only audit follows [AUDIT_CHECKLIST.md](../AUDIT_CHECKLIST.md) and [AGENTS.md](../../AGENTS.md), Sections 17–21. No production code, permanent tests, dependencies, migrations, release notes, application versions, or commits changed. The four pre-change answers below describe proposed corrections; none has been implemented or accepted by this report. Layout and accessibility checks remain in this unified document.
 
@@ -126,7 +126,7 @@ Catalog equality with English occurred for 138 Filipino and 31 Spanish keys, inc
 | LOC-F05 | **P2 [FIXED] — source + host timing; native FPS release-build check remains in §9** | Whole-catalog translator construction happens synchronously during root provider render on language changes. |
 | LOC-F06 | **P2 [FIXED] — source + callback/modal accessibility regressions; native speech/focus check remains in §7** | Pending/failed choices announce saved selection; shared Help dismissal remains English and lacks explicit keyboard dismissal. |
 | LOC-F07 | **P3 [FIXED] — source-confirmed architecture violation** | LanguageScreen deep-imports the Settings haptic service despite its existing public export. |
-| LOC-F08 | **P2 candidate — source risk / needs native validation** | Large localized title, language rows, and non-scrolling Help dialog need containment/keyboard verification. |
+| LOC-F08 | **P2 [FIXED at code level; §7 native screenshots pending]** | Large localized title, language rows, and non-scrolling Help dialog need containment/keyboard verification. |
 
 ### LOC-F01 — P1 [FIXED] — Queued selection can overwrite a replacement workspace
 
@@ -208,12 +208,17 @@ Catalog equality with English occurred for 138 Filipino and 31 Spanish keys, inc
    - Verified zero circular dependency (`@/modules/localization` is imported only by `src/app/language.tsx`, and Settings only depends on `@/infrastructure/localization`) and zero new eager-load startup cost (`src/modules/settings/index.ts` already defers `SettingsScreen` and Settings modals via `deferComponent` and is already loaded at app startup).
    - Updated [language-deferred-write.test.cjs](../../src/modules/localization/__tests__/language-deferred-write.test.cjs) to mock the public `@/modules/settings` boundary and added a `LOC-F07` boundary regression (17/17 passing; 38/38 passing across component modal, translator cache, localization, sync isolation, deferred writes, and notifications localization suites; 60/60 passing across all Settings suites; `npx tsc --noEmit` exit 0). Release notes intentionally skipped per user instruction.
 
-### LOC-F08 — Unified layout risk, not a native-reproduced defect
+### LOC-F08 — P2 [FIXED at code level; §7 native validation pending] — Unified layout risk, not a native-reproduced defect
 
 1. **Actual problem/evidence:** Source shows the localized title and Help control sharing a row without a shrink rule on `titleText`; language copy lacks explicit `minWidth: 0`/shrink bounds beside fixed 42px and 26px siblings. The shared Help card has no maximum-height/scroll container. These are concrete stress surfaces; no glyph overlap or unreachable native action has been demonstrated.
 2. **Cause/path:** LanguageScreen styles, lines 275–320; [ModalScreenHeader](../../src/components/modal-screen-header.tsx), lines 48–60/101; NotificationModal card/message/button layout. System-default descriptions and long help copy grow with system text; short tablet split windows or keyboard insets reduce available area.
 3. **Smallest reasonable fix if reproduced:** Adjust only the affected flex/shrink/height/scroll behavior and preserve full-value/action access. Use native layout rules, not per-keystroke measurement, global font caps, or hidden essential overflow. No speculative production patch is included.
 4. **Regression proof:** Execute the exact matrix in §7 and retain whole-surface screenshots with neighboring content, width/insets/font scale, language, and before/after settings. Recheck other shared header/Help consumers after any shared correction; source-style assertions alone do not pass this finding.
+5. **Resolution (FIXED at code level — December 3, 2026; §7 native screenshots pending):**
+   - Updated [notification-modal.tsx](../../src/components/notification-modal.tsx) to bound card height with `maxHeight: "90%"`, wrap `iconCircle`/`title`/`message` inside a bounded `<ScrollView bounces={false} style={{ flexGrow: 0, flexShrink: 1 }}>` (matching `ConfirmModal`), and keep the confirm button pinned below with `paddingVertical` so long 200%-scaled Help messages remain readable and the dismiss button remains reachable on narrow/short viewports.
+   - Updated [modal-screen-header.tsx](../../src/components/modal-screen-header.tsx) to add `flexShrink: 1, minWidth: 0` on `titleText` and `flexShrink: 0` on `backButton` and `rightContainer` so long localized headers truncate cleanly without pushing `HelpIconButton` or `headerRight`.
+   - Updated [language-screen.tsx](../../src/modules/localization/screens/language-screen.tsx) to add `minWidth: 0` on `searchInput` and `languageCopy`, `flexShrink: 1` on `languageName`/`nativeName`, `flexShrink: 0` on `languageIcon`/`selectionIndicator`, and expandable `minWidth: 42, minHeight: 42` with padding on `languageIcon` so scaled locale badges (`EN`/`FIL`/`ES`) never clip.
+   - Extended [notification-modal.test.cjs](../../src/components/__tests__/notification-modal.test.cjs) (6/6 passing) and [language-deferred-write.test.cjs](../../src/modules/localization/__tests__/language-deferred-write.test.cjs) (18/18 passing; 41/41 passing across component modal, translator cache, localization, sync isolation, deferred writes, and notifications localization suites; `npx tsc --noEmit` exit 0). Real-device §7 visual matrix capture remains required before full native sign-off. Release notes intentionally skipped per user instruction.
 
 ## 6. Runtime performance assessment — 60–120fps
 
@@ -274,7 +279,7 @@ Positive boundaries: one-row writes preserve the previous value on SQL failure; 
 3. **[LOC-F04 / LOC-F07 / Q-LOC01 FIXED; Q-LOC02–Q-LOC04 open]** Correct System default description and public import boundary (LOC-F04/F07); settle Q-LOC01–Q-LOC04.
 4. **[FIXED at code level; release-build native FPS check in step 6]** Profile and bound translator construction/render fan-out (LOC-F05); avoid moving expensive work blindly to startup.
 5. Repair LOC-V01's test harness and run its assertions; promote reproduced language defects to durable, narrowly scoped tests.
-6. Execute §7 and release-build performance/lifecycle acceptance, resolving LOC-F08 with real evidence.
+6. **[LOC-F08 hardened at code level; native device run pending]** Execute §7 and release-build performance/lifecycle acceptance to certify LOC-F08 and native FPS with real device evidence.
 
 - [x] Inventory all existing audit/checklist documents and choose the next uncovered priority.
 - [x] Map entry points, actions, ownership, persistence, replacement, and background consumers.

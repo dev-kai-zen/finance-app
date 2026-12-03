@@ -85,6 +85,7 @@ Module._load = function (request, parent, ...args) {
       },
       Modal: "Modal",
       Pressable: "Pressable",
+      ScrollView: "ScrollView",
       StyleSheet: { create: (s) => s },
       Text: "Text",
       View: "View",
@@ -277,4 +278,64 @@ test("LOC-F06: ModalScreenHeader dismisses the keyboard on both default router.b
   customBack.props.onPress();
   assert.equal(keyboardDismissCalls, 2);
   assert.equal(customBackCalls, 1);
+});
+
+test("LOC-F08: NotificationModal bounds card height with a scrollable body and keeps confirm button pinned outside ScrollView", () => {
+  const tree = renderElement(
+    jsx(InfoModal, {
+      visible: true,
+      title: "Acerca del idioma",
+      message:
+        "Elige el idioma para la navegación y la configuración. El predeterminado del sistema sigue el idioma del dispositivo cuando hay una traducción compatible.",
+      onClose: () => {},
+    }),
+  );
+
+  const scrollViews = findAll(tree, (n) => n.type === "ScrollView");
+  assert.equal(scrollViews.length, 1);
+  assert.equal(scrollViews[0].props.style.flexGrow, 0);
+  assert.equal(scrollViews[0].props.style.flexShrink, 1);
+
+  // Card must enforce maxHeight so tall 200% font-scale copy scrolls instead of clipping
+  const cards = findAll(
+    tree,
+    (n) =>
+      n.type === "View" &&
+      Array.isArray(n.props?.style) &&
+      n.props.style.some((s) => s && s.maxHeight === "90%"),
+  );
+  assert.equal(cards.length, 1);
+
+  // Confirm button must live outside ScrollView so it remains pinned and reachable
+  const pressablesInsideScroll = findAll(
+    scrollViews[0],
+    (n) => n.type === "Pressable",
+  );
+  assert.equal(pressablesInsideScroll.length, 0);
+
+  const [, confirmButton] = findAll(tree, (n) => n.type === "Pressable");
+  assert.ok(confirmButton.props.style[0].minHeight >= 44);
+  assert.ok(confirmButton.props.style[0].paddingVertical > 0);
+});
+
+test("LOC-F08: ModalScreenHeader enforces flexShrink/minWidth bounds on titleText and non-shrinking Back/right controls", () => {
+  const header = renderElement(
+    jsx(ModalScreenHeader, {
+      title: "Configuración de idioma muy larga",
+      onPressHelp: () => {},
+      headerRight: jsx("View", {}),
+    }),
+  );
+
+  const titleTexts = findAll(
+    header,
+    (n) => n.type === "Text" && n.props?.numberOfLines === 1,
+  );
+  assert.equal(titleTexts.length, 1);
+  assert.equal(titleTexts[0].props.style.flexShrink, 1);
+  assert.equal(titleTexts[0].props.style.minWidth, 0);
+
+  const [backButton] = findAll(header, (n) => n.type === "Pressable");
+  const backStyle = backButton.props.style({ pressed: false })[0];
+  assert.equal(backStyle.flexShrink, 0);
 });

@@ -1,6 +1,7 @@
 import {
   Modal,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   useWindowDimensions,
@@ -84,28 +85,35 @@ function NotificationModalContent({
         />
 
         <View style={[styles.card, isDesktop && styles.cardDesktop]}>
-          <View
-            style={[
-              styles.iconCircle,
-              {
-                backgroundColor: `${accentColor}18`,
-                borderColor: `${accentColor}40`,
-              },
-            ]}
+          <ScrollView
+            bounces={false}
+            contentContainerStyle={styles.bodyContent}
+            showsVerticalScrollIndicator={false}
+            style={styles.bodyScroll}
           >
-            {variant === "success" ? (
-              <CheckCircle2 color={accentColor} size={26} />
-            ) : variant === "error" ? (
-              <CircleX color={accentColor} size={26} />
-            ) : variant === "warning" ? (
-              <TriangleAlert color={accentColor} size={26} />
-            ) : (
-              <Info color={accentColor} size={26} />
-            )}
-          </View>
+            <View
+              style={[
+                styles.iconCircle,
+                {
+                  backgroundColor: `${accentColor}18`,
+                  borderColor: `${accentColor}40`,
+                },
+              ]}
+            >
+              {variant === "success" ? (
+                <CheckCircle2 color={accentColor} size={26} />
+              ) : variant === "error" ? (
+                <CircleX color={accentColor} size={26} />
+              ) : variant === "warning" ? (
+                <TriangleAlert color={accentColor} size={26} />
+              ) : (
+                <Info color={accentColor} size={26} />
+              )}
+            </View>
 
-          <Text style={styles.title}>{title}</Text>
-          <Text style={styles.message}>{message}</Text>
+            <Text style={styles.title}>{title}</Text>
+            <Text style={styles.message}>{message}</Text>
+          </ScrollView>
 
           <Pressable
             accessibilityLabel={resolvedButtonLabel}
@@ -142,6 +150,7 @@ function createStyles(theme: AppTheme) {
       borderColor: theme.colors.border,
       borderRadius: theme.borderRadius.large,
       borderWidth: 1,
+      maxHeight: "90%",
       maxWidth: 420,
       paddingBottom: theme.spacing.lg,
       paddingHorizontal: theme.spacing.xl,
@@ -150,6 +159,13 @@ function createStyles(theme: AppTheme) {
       ...theme.shadows.modal,
     },
     cardDesktop: { maxWidth: 440 },
+    bodyScroll: {
+      flexGrow: 0,
+      flexShrink: 1,
+    },
+    bodyContent: {
+      paddingBottom: theme.spacing.xl,
+    },
     iconCircle: {
       alignItems: "center",
       alignSelf: "center",
@@ -171,7 +187,6 @@ function createStyles(theme: AppTheme) {
       color: theme.colors.textSecondary,
       fontSize: theme.typography.fontSize.sm,
       lineHeight: theme.typography.lineHeight.sm,
-      marginBottom: theme.spacing.xl,
       textAlign: "center",
     },
     confirmButton: {
@@ -180,6 +195,7 @@ function createStyles(theme: AppTheme) {
       justifyContent: "center",
       minHeight: 46,
       paddingHorizontal: theme.spacing.md,
+      paddingVertical: theme.spacing.sm,
     },
     confirmButtonText: {
       color: theme.colors.onPrimary,

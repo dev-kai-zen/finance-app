@@ -1437,3 +1437,38 @@ test("LOC-F07: LanguageScreen imports triggerHaptic via public @/modules/setting
   assert.match(settingsBarrelSource, /\btriggerHaptic\b/);
   assert.doesNotMatch(settingsBarrelSource, /@\/modules\/localization/);
 });
+
+test("LOC-F08: LanguageScreen rows and search bar enforce minWidth/flexShrink containment bounds for narrow widths and large system text", () => {
+  const screen = createScreenHarness(LanguageScreen);
+
+  const searchInput = screen.findOne((node) => node.type === "TextInput");
+  assert.ok(searchInput, "Expected search TextInput");
+  assert.equal(searchInput.props.style.flex, 1);
+  assert.equal(searchInput.props.style.minWidth, 0);
+
+  const filRow = screen.getRow("fil");
+  const rowChildren = filRow.props.children;
+  assert.equal(Array.isArray(rowChildren), true);
+  assert.equal(rowChildren.length, 3);
+
+  const [iconBox, copyCol, indicator] = rowChildren;
+  // Leading code badge grows with large text instead of rigid fixed width/height clipping
+  assert.equal(iconBox.props.style.flexShrink, 0);
+  assert.equal(iconBox.props.style.minWidth, 42);
+  assert.equal(iconBox.props.style.minHeight, 42);
+  assert.equal(iconBox.props.style.width, undefined);
+  assert.equal(iconBox.props.style.height, undefined);
+
+  // Center copy column shrinks cleanly within remaining width
+  assert.equal(copyCol.props.style.flex, 1);
+  assert.equal(copyCol.props.style.minWidth, 0);
+  const [nameText, descText] = copyCol.props.children;
+  assert.equal(nameText.props.style.flexShrink, 1);
+  assert.equal(descText.props.style.flexShrink, 1);
+
+  // Trailing selection circle never shrinks
+  const indicatorBaseStyle = Array.isArray(indicator.props.style)
+    ? indicator.props.style[0]
+    : indicator.props.style;
+  assert.equal(indicatorBaseStyle.flexShrink, 0);
+});
