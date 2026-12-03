@@ -58,3 +58,13 @@ export function deleteAccountTypeById(id: string, context: DbContext = db): void
 export function deleteNonSystemAccountTypes(context: DbContext = db): void {
   context.delete(accountTypes).where(eq(accountTypes.isSystem, false)).run();
 }
+
+export function hasAnyCustomAccountType(context: DbContext = db): boolean {
+  const row = context
+    .select({ id: accountTypes.id })
+    .from(accountTypes)
+    .where(eq(accountTypes.isSystem, false))
+    .limit(1)
+    .get();
+  return Boolean(row);
+}

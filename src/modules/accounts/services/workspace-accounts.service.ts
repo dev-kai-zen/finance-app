@@ -2,14 +2,16 @@ import { db, type DbContext } from "@/infrastructure/database/client";
 import { SYSTEM_ACCOUNT_TYPE_IDS } from "@/modules/accounts/constants/account-types.constants";
 import {
   deleteNonSystemAccountTypes,
+  hasAnyCustomAccountType,
   insertAccountType,
   listAccountTypes,
 } from "@/modules/accounts/repositories/account-types.repository";
 import {
   countWorkspaceAccounts as countWorkspaceAccountsRecord,
   deleteAllAccountRecords,
+  findFirstActiveAccountId,
+  hasAnyAccountRecord,
   insertAccount,
-  listAccounts,
   newAccountRecordId,
 } from "@/modules/accounts/repositories/accounts.repository";
 import { upsertCreditCardDetails } from "@/modules/accounts/repositories/credit-card-details.repository";
@@ -137,10 +139,7 @@ const RECOMMENDED_ACCOUNT_TYPES: Record<
 };
 
 export function hasAccountWorkspaceData(context: DbContext = db): boolean {
-  return (
-    listAccounts(context).length > 0 ||
-    listAccountTypes(context).some(({ isSystem }) => !isSystem)
-  );
+  return hasAnyAccountRecord(context) || hasAnyCustomAccountType(context);
 }
 
 export function countWorkspaceAccounts(context: DbContext = db): number {
@@ -148,8 +147,7 @@ export function countWorkspaceAccounts(context: DbContext = db): number {
 }
 
 export function getFirstActiveAccountId(context: DbContext = db): string | null {
-  const active = listAccounts(context).find((a) => !a.isArchived);
-  return active?.id ?? null;
+  return findFirstActiveAccountId(context);
 }
 
 export function createInitialAccount(

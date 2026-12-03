@@ -2,6 +2,7 @@ import * as React from "react";
 
 import { subscribeToDatabaseReplacement } from "@/infrastructure/database";
 import type { TranslationKey } from "@/infrastructure/localization";
+import { scheduleAfterPaint } from "@/utils/schedule-after-paint";
 import {
   completeGuidedSetup as completeGuidedSetupService,
   completeManualSetup as completeManualSetupService,
@@ -58,6 +59,30 @@ interface WorkspaceContextValue {
   requestPersonalSetup: () => void;
 }
 
+function waitForPaintFrame(
+  registerCancel: (cancel: (() => void) | null) => void,
+): Promise<boolean> {
+  if (typeof requestAnimationFrame !== "function") {
+    return Promise.resolve(true);
+  }
+  return new Promise<boolean>((resolve) => {
+    let settled = false;
+    const cancelPaint = scheduleAfterPaint(() => {
+      if (settled) return;
+      settled = true;
+      registerCancel(null);
+      resolve(true);
+    });
+    registerCancel(() => {
+      if (settled) return;
+      settled = true;
+      cancelPaint();
+      registerCancel(null);
+      resolve(false);
+    });
+  });
+}
+
 const WorkspaceContext = React.createContext<WorkspaceContextValue | null>(null);
 
 export function WorkspaceProvider({ children }: React.PropsWithChildren) {
@@ -71,9 +96,16 @@ export function WorkspaceProvider({ children }: React.PropsWithChildren) {
   const [personalSetupRequested, setPersonalSetupRequested] =
     React.useState(false);
   const operationInFlightRef = React.useRef(false);
+  const isMountedRef = React.useRef(true);
+  const cancelPendingPaintRef = React.useRef<(() => void) | null>(null);
+  const generationRef = React.useRef(0);
 
   React.useEffect(() => {
-    return subscribeToDatabaseReplacement(() => {
+    isMountedRef.current = true;
+    const unsubscribe = subscribeToDatabaseReplacement(() => {
+      generationRef.current += 1;
+      cancelPendingPaintRef.current?.();
+      cancelPendingPaintRef.current = null;
       const nextState = finalizeRestoredWorkspace();
       setState(nextState);
       setPendingResume(
@@ -85,6 +117,13 @@ export function WorkspaceProvider({ children }: React.PropsWithChildren) {
       setError(null);
       setErrorKey(null);
     });
+    return () => {
+      isMountedRef.current = false;
+      generationRef.current += 1;
+      cancelPendingPaintRef.current?.();
+      cancelPendingPaintRef.current = null;
+      unsubscribe();
+    };
   }, []);
 
   const run = React.useCallback(
@@ -93,11 +132,28 @@ export function WorkspaceProvider({ children }: React.PropsWithChildren) {
         return false;
       }
       operationInFlightRef.current = true;
+      const startedGeneration = generationRef.current;
       setBusy(true);
       setError(null);
       setErrorKey(null);
       try {
+        const shouldProceed = await waitForPaintFrame((cancel) => {
+          cancelPendingPaintRef.current = cancel;
+        });
+        if (
+          !shouldProceed ||
+          !isMountedRef.current ||
+          generationRef.current !== startedGeneration
+        ) {
+          return false;
+        }
         const nextState = await operation();
+        if (
+          !isMountedRef.current ||
+          generationRef.current !== startedGeneration
+        ) {
+          return false;
+        }
         setState(nextState);
         setPendingResume(
           nextState.status === "pending"
@@ -107,6 +163,12 @@ export function WorkspaceProvider({ children }: React.PropsWithChildren) {
         setPersonalSetupRequested(false);
         return true;
       } catch (cause) {
+        if (
+          !isMountedRef.current ||
+          generationRef.current !== startedGeneration
+        ) {
+          return false;
+        }
         setError(
           cause instanceof Error && cause.message.trim()
             ? cause.message
@@ -116,7 +178,9 @@ export function WorkspaceProvider({ children }: React.PropsWithChildren) {
         return false;
       } finally {
         operationInFlightRef.current = false;
-        setBusy(false);
+        if (isMountedRef.current) {
+          setBusy(false);
+        }
       }
     },
     [],

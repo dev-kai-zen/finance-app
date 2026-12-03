@@ -90,6 +90,28 @@ export function countWorkspaceAccounts(context: DbContext = db): number {
   return Number(row?.total ?? 0);
 }
 
+export function hasAnyAccountRecord(context: DbContext = db): boolean {
+  const row = context
+    .select({ id: accounts.id })
+    .from(accounts)
+    .limit(1)
+    .get();
+  return Boolean(row);
+}
+
+export function findFirstActiveAccountId(
+  context: DbContext = db,
+): string | null {
+  const row = context
+    .select({ id: accounts.id })
+    .from(accounts)
+    .where(eq(accounts.isArchived, false))
+    .orderBy(asc(accounts.sortOrder), asc(accounts.name), asc(accounts.id))
+    .limit(1)
+    .get();
+  return row?.id ?? null;
+}
+
 export function countAccountsByCurrencyCode(
   currencyCode: string,
   context: DbContext = db,
