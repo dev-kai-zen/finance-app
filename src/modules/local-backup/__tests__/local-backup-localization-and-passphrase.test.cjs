@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const ts = require('typescript');
+const { loadTranslations } = require('../../../../scripts/load-translation-module.cjs');
 
 const root = path.resolve(__dirname, '../../../..');
 
@@ -66,9 +67,7 @@ function makeTranslator(dict) {
   };
 }
 
-const en = loadTs('src/infrastructure/localization/translations/en.ts').en;
-const fil = loadTs('src/infrastructure/localization/translations/fil.ts').fil;
-const es = loadTs('src/infrastructure/localization/translations/es.ts').es;
+const { en, fil, es } = loadTranslations();
 
 test('LB-F08: localBackup and backupSchedule keys have full en/fil/es parity and matching placeholders', () => {
   for (const namespace of ['localBackup', 'backupSchedule']) {

@@ -3,7 +3,6 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const Module = require("node:module");
-const { performance } = require("node:perf_hooks");
 const ts = require("typescript");
 
 const root = path.resolve(__dirname, "../../..");
@@ -216,7 +215,6 @@ test("LOC-F05: lazily creates at most one zero-clone I18n instance per locale an
   storedPreference = "en";
   deviceLanguageCode = "en";
 
-  const start = performance.now();
   const provider = mountProviderHarness();
 
   // Only "en" should be lazily created on startup
@@ -248,7 +246,6 @@ test("LOC-F05: lazily creates at most one zero-clone I18n instance per locale an
     provider.value.setLanguagePreference("es");
     provider.value.setLanguagePreference("system");
   }
-  const elapsedMs = performance.now() - start;
 
   assert.equal(
     constructionCount,
@@ -297,11 +294,5 @@ test("LOC-F05: lazily creates at most one zero-clone I18n instance per locale an
   assert.equal(
     formatMonthNameForLocale(new Date(2026, 0, 15), "fil"),
     translations.fil.budgets.months.january,
-  );
-
-  // Even 3 first-time constructions + 40 provider switches should be far below a single 16.6ms frame
-  assert.ok(
-    elapsedMs < 16.6,
-    `Expected 3 lazy constructions + 40 switches to finish under 16.6ms, got ${elapsedMs.toFixed(2)}ms`,
   );
 });

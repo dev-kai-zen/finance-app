@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 const ts = require("typescript");
+const { loadTranslations } = require("../../../../scripts/load-translation-module.cjs");
 
 function load(file, dependencies = {}) {
   const exports = {};
@@ -20,9 +21,7 @@ function load(file, dependencies = {}) {
 }
 
 const currency = load("../../../utils/currency.ts");
-const catalogs = Object.fromEntries(["en", "fil", "es"].map(language => [language,
-  load(`../../../infrastructure/localization/translations/${language}.ts`)[language],
-]));
+const catalogs = loadTranslations();
 
 const translate = (key, values = {}) => {
   const template = key.split(".").reduce((value, part) => value?.[part], catalogs.en);

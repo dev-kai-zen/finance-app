@@ -5,7 +5,7 @@ import {
   parseImportCreditLimit,
   parseImportDate,
 } from "./csv";
-import type { TranslationKey } from "@/infrastructure/localization/translations/en";
+import type { TranslationKey } from "@/infrastructure/localization";
 
 export interface ColumnSampleValidationResult {
   warningKey: TranslationKey;

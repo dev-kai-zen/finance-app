@@ -1,3 +1,4 @@
+const { loadTranslations } = require("../../../../scripts/load-translation-module.cjs");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
@@ -387,13 +388,9 @@ test("widgets: gallery route and Android-only Settings entry exist", () => {
   assert.match(settingsCode, /router\.push\("\/widgets"\)/);
   assert.match(settingsCode, /Platform\.OS === "android"/);
 
-  for (const locale of ["en", "fil", "es"]) {
-    const translations = fs.readFileSync(
-      path.resolve(srcRoot, `infrastructure/localization/translations/${locale}.ts`),
-      "utf8",
-    );
-    assert.match(translations, /widgetGallery: \{/, `${locale} missing widgetGallery`);
-    assert.match(translations, /widgetsTitle:/, `${locale} missing settings.widgetsTitle`);
+  for (const [locale, catalog] of Object.entries(loadTranslations())) {
+    assert.ok(catalog.widgetGallery, `${locale} missing widgetGallery`);
+    assert.match(catalog.settings.widgetsTitle, /\S/, `${locale} missing settings.widgetsTitle`);
   }
 });
 

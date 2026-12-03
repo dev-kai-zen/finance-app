@@ -1,4 +1,4 @@
-import type { TranslationKey } from "@/infrastructure/localization/translations/en";
+import type { TranslationKey } from "@/infrastructure/localization";
 
 export interface ReleaseNoteSection {
   categoryKey: TranslationKey;

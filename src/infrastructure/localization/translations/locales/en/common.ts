@@ -1,0 +1,23 @@
+export const common = {
+  enabled: "Enabled",
+  disabled: "Disabled",
+  cancel: "Cancel",
+  clear: "Clear",
+  close: "Close",
+  delete: "Delete",
+  goBack: "Go back",
+  keep: "Keep",
+  ok: "OK",
+  search: "Search",
+  skipForNow: "Skip for now",
+  today: "Today",
+  unsavedChangesTitle: "Unsaved Changes",
+  unsavedChangesMessage:
+    "You have unsaved changes. What would you like to do before leaving?",
+  saveChanges: "Save Changes",
+  dontSave: "Don't Save",
+  keepEditing: "Keep Editing",
+  account: "Account",
+  uncategorized: "Uncategorized",
+  retry: "Retry",
+} as const;

@@ -359,6 +359,13 @@ Feature screens must never directly perform remote network synchronization.
 - Do not move code into shared folders prematurely.
 - Shared code must never depend on feature modules.
 
+### Localization catalogs
+
+- Add UI and background copy to the owning feature file under `src/infrastructure/localization/translations/locales/` for `en`, `fil`, and `es`. Keep the same dotted key paths and interpolation names across locales.
+- Register new namespaces explicitly in each locale's `index.ts`. Group related copy and walkthroughs in the same feature file and use `common.ts` for shared copy.
+- Use `useLocalization` in React and `translateForLocale` for background work. Import `TranslationKey` through `@/infrastructure/localization`.
+- Run `npm run validate:translations`, `npx tsc --noEmit`, and the affected consumer tests after catalog changes.
+
 ---
 
 # 15. Dependency Direction
@@ -461,7 +468,7 @@ When adding or updating "Version History" release notes (`src/modules/version-hi
    - Limit items to 1 clear, punchy sentence (15–20 words max per bullet).
    - Use active verbs: _Add_, _Fix_, _Improve_, _Update_.
 6. **Localization Requirement Across All Supported Languages**:
-   - All string keys must exist in `src/infrastructure/localization/translations/en.ts`, `fil.ts`, and `es.ts`.
+   - Add matching release-note keys to `src/infrastructure/localization/translations/locales/{en,fil,es}/version-history.ts`.
    - Never add English release notes without the matching Filipino and Spanish translations.
 7. **Semantic Versioning (`MAJOR.MINOR.PATCH`) & Proactive Version Bump Alignment**:
    - The application strictly follows **Semantic Versioning (`MAJOR.MINOR.PATCH`)**:

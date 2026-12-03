@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 const ts = require("typescript");
+const { loadTranslations } = require("../../../../scripts/load-translation-module.cjs");
 
 function loadTsx(relativePath, dependencies) {
   const filename = path.resolve(__dirname, relativePath);
@@ -108,7 +109,7 @@ function createHarness(overrides = {}) {
     ...overrides,
   };
 
-  const enCatalog = loadTsx("../../../infrastructure/localization/translations/en.ts", {}).en;
+  const enCatalog = loadTranslations().en;
   const resolveKey = (catalog, key) =>
     key.split(".").reduce((acc, part) => (acc ? acc[part] : undefined), catalog);
   const localizationMock = {

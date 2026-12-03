@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const fs = require("node:fs");
 const ts = require("typescript");
+const { loadTranslations } = require("../../../../scripts/load-translation-module.cjs");
 
 // Helper to transpile TS file on the fly
 function loadTsModule(relativePath) {
@@ -21,9 +22,7 @@ function loadTsModule(relativePath) {
   return mod.exports;
 }
 
-const { en } = loadTsModule("../../../infrastructure/localization/translations/en.ts");
-const { fil } = loadTsModule("../../../infrastructure/localization/translations/fil.ts");
-const { es } = loadTsModule("../../../infrastructure/localization/translations/es.ts");
+const { en, fil, es } = loadTranslations();
 
 const {
   getLocalizedMonthName,

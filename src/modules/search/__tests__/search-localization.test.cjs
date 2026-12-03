@@ -4,23 +4,9 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 const ts = require("typescript");
+const { loadTranslations } = require("../../../../scripts/load-translation-module.cjs");
 
-function loadTranslationDict(locale) {
-  const filePath = path.resolve(
-    __dirname,
-    `../../../infrastructure/localization/translations/${locale}.ts`,
-  );
-  const exports = {};
-  const compiled = ts.transpileModule(fs.readFileSync(filePath, "utf8"), {
-    compilerOptions: {
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2022,
-      esModuleInterop: true,
-    },
-  }).outputText;
-  vm.runInNewContext(compiled, { exports });
-  return exports[locale];
-}
+const translations = loadTranslations();
 
 function makeTranslator(dict) {
   return (key, options) => {
@@ -292,7 +278,7 @@ test("GSQE-F08: Global Search formats dates by app locale, localizes fallbacks, 
   ];
 
   for (const c of cases) {
-    const dict = loadTranslationDict(c.locale);
+    const dict = translations[c.locale];
     const h = createLocalizedSearchHarness({ locale: c.locale, dict });
     const res = h.run("test");
 
@@ -361,7 +347,7 @@ test("GSQE-F08: TransactionFormModal footer Cancel, Save Record, and Saving... l
   };
 
   for (const locale of ["en", "fil", "es"]) {
-    const dict = loadTranslationDict(locale);
+    const dict = translations[locale];
     const t = makeTranslator(dict);
 
     for (const pending of [false, true]) {

@@ -1,8 +1,7 @@
 import { useState } from "react";
 import { Text, View } from "react-native";
 import { useAppTheme } from "@/hooks/use-app-theme";
-import { useLocalization } from "@/infrastructure/localization";
-import type { TranslationKey } from "@/infrastructure/localization/translations/en";
+import { useLocalization, type TranslationKey } from "@/infrastructure/localization";
 import { FullScreenFormModal } from "@/components/full-screen-form-modal";
 import { KeyboardAwareForm } from "@/components/keyboard-aware-form";
 import { InfoModal } from "@/components/info-modal";

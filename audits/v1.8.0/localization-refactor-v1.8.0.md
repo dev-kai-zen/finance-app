@@ -2,6 +2,8 @@
 
 **Prepared December 3, 2026 (Asia/Manila).** Catalog baseline revision `cef9e02`. The working tree was initially clean. The Onboarding harness and localization audit changed separately during this review, so the test record identifies both states. This plan covers the bundled translation catalogs for Kaizen Finance. The existing localization audit owns the feature findings, including native text layout and accessibility sign-off. [Localization audit](localization-audit-v1.8.0.md) · [Audit checklist](../AUDIT_CHECKLIST.md)
 
+**Implementation record.** The localization audit records the candidate results. [Catalog refactor verification](localization-audit-v1.8.0.md#catalog-refactor-implementation-verification)
+
 ## Current implementation and baseline
 
 | Area | Current behavior and implications |

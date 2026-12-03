@@ -1,3 +1,4 @@
+const { loadTranslations } = require("../../../../scripts/load-translation-module.cjs");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -612,11 +613,7 @@ test("GSQE-F07 / Q-GSQE02: Privacy Mode masks amounts and hides note previews in
 });
 
 test("GSQE-F07 / Q-GSQE02: search.hiddenAmount translation key exists in EN, FIL, and ES", () => {
-  for (const file of ["en.ts", "fil.ts", "es.ts"]) {
-    const content = fs.readFileSync(
-      path.resolve(__dirname, `../../../infrastructure/localization/translations/${file}`),
-      "utf8",
-    );
-    assert.match(content, /hiddenAmount:\s*"[^"]+"/, `${file} must define search.hiddenAmount`);
+  for (const [locale, catalog] of Object.entries(loadTranslations())) {
+    assert.match(catalog.search.hiddenAmount, /\S/, `${locale} must define search.hiddenAmount`);
   }
 });

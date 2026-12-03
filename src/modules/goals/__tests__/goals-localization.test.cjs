@@ -2,32 +2,9 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const ts = require("typescript");
-const vm = require("node:vm");
+const { loadTranslations } = require("../../../../scripts/load-translation-module.cjs");
 
-function loadTsModule(relativePath) {
-  const filename = path.resolve(__dirname, relativePath);
-  const code = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  const exports = {};
-  vm.runInNewContext(
-    code,
-    {
-      exports,
-      require(id) {
-        throw new Error("Unexpected require: " + id);
-      },
-      console,
-    },
-    { filename },
-  );
-  return exports;
-}
-
-const en = loadTsModule("../../../infrastructure/localization/translations/en.ts").en;
-const fil = loadTsModule("../../../infrastructure/localization/translations/fil.ts").fil;
-const es = loadTsModule("../../../infrastructure/localization/translations/es.ts").es;
+const { en, fil, es } = loadTranslations();
 
 function getAllLeafKeys(obj, prefix = "") {
   let keys = [];

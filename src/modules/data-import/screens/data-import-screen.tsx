@@ -21,10 +21,9 @@ import { ModalScreenHeader } from "@/components/modal-screen-header";
 import { HelpIconButton } from "@/components/screen-title-with-help";
 import type { AppTheme } from "@/constants/theme";
 import { useAppTheme, useThemeStyles } from "@/hooks/use-app-theme";
-import { useLocalization } from "@/infrastructure/localization";
+import { useLocalization, type TranslationKey } from "@/infrastructure/localization";
 import { useWorkspace } from "@/modules/onboarding";
 import { PRO_LIMITS, ProFeatureModal } from "@/modules/pro";
-import type { TranslationKey } from "@/infrastructure/localization/translations/en";
 import {
   ImportAction,
   ImportChip,

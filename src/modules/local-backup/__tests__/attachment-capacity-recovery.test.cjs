@@ -1,3 +1,4 @@
+const { loadTranslations } = require("../../../../scripts/load-translation-module.cjs");
 const { test, afterEach } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -726,12 +727,8 @@ test("LB-F05: useLocalBackup opens explicit records-only consent for portable-at
 });
 
 test("LB-F05: data-import backupAttachmentLimit localization keys exist in en, fil, and es", () => {
-  for (const lang of ["en.ts", "fil.ts", "es.ts"]) {
-    const source = fs.readFileSync(
-      path.join(root, "src/infrastructure/localization/translations", lang),
-      "utf8",
-    );
-    assert.match(source, /\bmessageAttachmentLimit:/, `${lang} missing messageAttachmentLimit`);
-    assert.match(source, /\bbackupAttachmentLimit:/, `${lang} missing backupAttachmentLimit`);
+  for (const [locale, { dataImport }] of Object.entries(loadTranslations())) {
+    assert.match(dataImport.backupRecovery.messageAttachmentLimit, /\S/, `${locale} missing messageAttachmentLimit`);
+    assert.match(dataImport.errors.backupAttachmentLimit, /\S/, `${locale} missing backupAttachmentLimit`);
   }
 });

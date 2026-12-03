@@ -5,6 +5,7 @@ const path = require("node:path");
 const vm = require("node:vm");
 const ts = require("typescript");
 const { I18n } = require("i18n-js");
+const { loadTranslations } = require("../../../../scripts/load-translation-module.cjs");
 
 function loadTs(relativePath, dependencies = {}) {
   const fullPath = path.resolve(__dirname, relativePath);
@@ -74,9 +75,7 @@ function collectAllStrings(node, bucket = []) {
 }
 
 function createLocalizationMock() {
-  const en = loadTs("../../../infrastructure/localization/translations/en.ts").en;
-  const fil = loadTs("../../../infrastructure/localization/translations/fil.ts").fil;
-  const es = loadTs("../../../infrastructure/localization/translations/es.ts").es;
+  const { en, fil, es } = loadTranslations();
   const i18nByLocale = new Map();
   return {
     getEffectiveAppLocale: () => "en",

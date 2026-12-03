@@ -80,6 +80,7 @@
     "db:generate": "drizzle-kit generate",
     "test": "node --test src/**/*.test.cjs",
     "typecheck": "tsc --noEmit",
+    "validate:translations": "node scripts/validate-translations.cjs",
     "icons:generate": "node scripts/generate-lucide-icon-catalog.cjs"
   },
   "private": true
