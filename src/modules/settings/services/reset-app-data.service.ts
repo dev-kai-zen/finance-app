@@ -74,6 +74,8 @@ export async function resetAppData(
       clearAppManagedFiles();
       if (options?.beforeAnnounceReplacement) {
         await options.beforeAnnounceReplacement();
+      } else {
+        await clearSecurityCredentialsForAppReset();
       }
       setTimeout(() => {
         cancelDebouncedQuickSync();
@@ -126,5 +128,16 @@ function clearAppManagedFiles(): void {
     } catch (error) {
       console.warn("[RESET DATA] App-managed file cleanup failed.", error);
     }
+  }
+}
+
+async function clearSecurityCredentialsForAppReset(): Promise<void> {
+  try {
+    const { appLockLifecycle, clearAllSecurityCredentials } =
+      require("@/modules/security") as typeof import("@/modules/security");
+    await clearAllSecurityCredentials();
+    appLockLifecycle.unlock();
+  } catch (error) {
+    console.warn("[RESET DATA] Security credential cleanup failed.", error);
   }
 }

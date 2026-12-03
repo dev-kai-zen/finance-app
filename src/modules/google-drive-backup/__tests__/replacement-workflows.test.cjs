@@ -57,6 +57,10 @@ function setup() {
     '@/modules/google-drive-backup': { resetGoogleDriveConnectionForAppReset: async () => { events.push('disconnect'); } },
     '@/modules/notes': { clearNoteAttachmentStorage() {} },
     '@/modules/transactions': { clearTransactionAttachmentStorage() {} },
+    '@/modules/security': {
+      clearAllSecurityCredentials: async () => {},
+      appLockLifecycle: { unlock() {} },
+    },
   };
   return { imports, sync, coordinator, events, get replacing() { return replacing; } };
 }

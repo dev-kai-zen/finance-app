@@ -343,6 +343,10 @@ function createIsolationHarness() {
       },
       '@/modules/notes': { clearNoteAttachmentStorage() {} },
       '@/modules/transactions': { clearTransactionAttachmentStorage() {} },
+      '@/modules/security': {
+        clearAllSecurityCredentials: async () => {},
+        appLockLifecycle: { unlock() {} },
+      },
     },
   );
 

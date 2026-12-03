@@ -256,6 +256,22 @@ Module._load = function (request, parent, ...rest) {
       ...rest,
     );
   }
+  if (request === "@/modules/security") {
+    return {
+      clearAllSecurityCredentials: originalLoad.call(
+        this,
+        path.join(root, "modules/security/services/security-state.service.ts"),
+        parent,
+        ...rest,
+      ).clearAllSecurityCredentials,
+      appLockLifecycle: originalLoad.call(
+        this,
+        path.join(root, "modules/security/services/app-lock-lifecycle.service.ts"),
+        parent,
+        ...rest,
+      ).appLockLifecycle,
+    };
+  }
   return originalLoad.call(this, request, parent, ...rest);
 };
 
@@ -279,6 +295,7 @@ const {
 } = require("../services/security-state.service");
 const { appLockLifecycle } = require("../services/app-lock-lifecycle.service");
 const { performEmergencyReset } = require("../services/emergency-reset.service");
+const { resetAppData } = require("@/modules/settings");
 
 function findNodes(tree, predicate, acc = []) {
   if (!tree || typeof tree !== "object") return acc;
@@ -618,4 +635,45 @@ test("SEC-F02: ForgotPasswordModal blocks dismissal/double-submit while busy, su
   findNodes(errHarness.tree, (n) => n.type === "Modal")[0].props.onRequestClose();
   assert.equal(closeCalls2, 1);
   errHarness.unmount();
+});
+
+test("Q-SEC01: normal Settings resetAppData() clears App Lock credentials and unlocks BEFORE announceDatabaseReplacement", async () => {
+  await setPassword("normalResetPass123");
+  await appLockLifecycle.initialize();
+  appLockLifecycle.unlock();
+  assert.equal((await getSecurityConfig()).isPasswordSet, true);
+
+  deleteDelayMs = 15;
+  await resetAppData();
+  await sleep(10);
+
+  assert.equal(replacementAnnouncements, 1);
+  assert.equal(replacementSnapshots.length, 1);
+  assert.equal(
+    replacementSnapshots[0].passwordHashPresent,
+    false,
+    "Normal Settings reset must clear PASSWORD_HASH before DatabaseProvider remounts",
+  );
+  assert.equal(
+    replacementSnapshots[0].isLocked,
+    false,
+    "Normal Settings reset must leave appLockLifecycle unlocked before remount",
+  );
+  assert.equal((await getSecurityConfig()).isPasswordSet, false);
+
+  // Verify best-effort safety: if SecureStore delete throws during normal Settings reset
+  // after SQLite wipe succeeded, resetAppData still announces replacement cleanly.
+  secureStorageMock.clear();
+  eventLog = [];
+  replacementSnapshots = [];
+  replacementAnnouncements = 0;
+  await setPassword("failStoreReset123");
+  failDeleteKeys.add("kaizen_security_password_hash");
+  await resetAppData();
+  await sleep(10);
+  assert.equal(
+    replacementAnnouncements,
+    1,
+    "Normal Settings reset must still announce DB replacement even if SecureStore cleanup warns",
+  );
 });
