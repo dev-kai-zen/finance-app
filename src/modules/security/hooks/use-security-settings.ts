@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocalization } from "@/infrastructure/localization";
 import { appLockLifecycle } from "../services/app-lock-lifecycle.service";
 import { getBiometricCapabilities } from "../services/biometrics.service";
@@ -9,6 +9,7 @@ import {
   resetPasswordWithBiometrics,
   setBiometricsEnabled,
   setPassword,
+  subscribeSecurityConfigChanged,
 } from "../services/security-state.service";
 import type {
   BiometricCapabilities,
@@ -17,8 +18,20 @@ import type {
 } from "../types/security.types";
 import { resolveSecurityErrorKey } from "../utils/security-localization";
 
-export function useSecuritySettings() {
+export interface UseSecuritySettingsOptions {
+  /**
+   * Whether to query device biometric hardware/enrollment capabilities.
+   * Lightweight callers that only display password status (e.g. SettingsScreen)
+   * can pass `false` to skip unused LocalAuthentication bridge calls.
+   */
+  includeBiometrics?: boolean;
+}
+
+export function useSecuritySettings(options?: UseSecuritySettingsOptions) {
+  const includeBiometrics = options?.includeBiometrics ?? true;
   const { t } = useLocalization();
+  const mountedRef = useRef(false);
+  const requestIdRef = useRef(0);
   const [config, setConfig] = useState<SecurityConfig>({
     isPasswordSet: false,
     isBiometricsEnabled: false,
@@ -36,22 +49,54 @@ export function useSecuritySettings() {
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
+    const requestId = ++requestIdRef.current;
     try {
-      const [freshConfig, freshBiometrics] = await Promise.all([
-        getSecurityConfig(),
-        getBiometricCapabilities(),
-      ]);
-      setConfig(freshConfig);
-      setBiometrics(freshBiometrics);
+      if (includeBiometrics) {
+        const [freshConfig, freshBiometrics] = await Promise.all([
+          getSecurityConfig(),
+          getBiometricCapabilities(),
+        ]);
+        if (!mountedRef.current || requestId !== requestIdRef.current) return;
+        setConfig(freshConfig);
+        setBiometrics(freshBiometrics);
+      } else {
+        const freshConfig = await getSecurityConfig();
+        if (!mountedRef.current || requestId !== requestIdRef.current) return;
+        setConfig(freshConfig);
+      }
     } catch (e) {
       console.warn("[useSecuritySettings] Error refreshing:", e);
     } finally {
-      setLoading(false);
+      if (mountedRef.current && requestId === requestIdRef.current) {
+        setLoading(false);
+      }
     }
-  }, []);
+  }, [includeBiometrics]);
 
   useEffect(() => {
+    mountedRef.current = true;
     void refresh();
+
+    const unsubscribe = subscribeSecurityConfigChanged((patch) => {
+      if (!mountedRef.current) return;
+      if (patch) {
+        setConfig((prev) => ({
+          isPasswordSet: patch.isPasswordSet ?? prev.isPasswordSet,
+          isBiometricsEnabled:
+            patch.isBiometricsEnabled ?? prev.isBiometricsEnabled,
+          autoLockTimeoutMs:
+            patch.autoLockTimeoutMs ?? prev.autoLockTimeoutMs,
+        }));
+        return;
+      }
+      void refresh();
+    });
+
+    return () => {
+      mountedRef.current = false;
+      ++requestIdRef.current;
+      unsubscribe();
+    };
   }, [refresh]);
 
   const savePassword = useCallback(
@@ -68,6 +113,7 @@ export function useSecuritySettings() {
           currentPassword,
           options,
         );
+        if (!mountedRef.current) return result.success;
         if (!result.success) {
           setError(
             t(
@@ -82,10 +128,14 @@ export function useSecuritySettings() {
         await refresh();
         return true;
       } catch {
-        setError(t("security.passwordSaveFailed"));
+        if (mountedRef.current) {
+          setError(t("security.passwordSaveFailed"));
+        }
         return false;
       } finally {
-        setBusy(false);
+        if (mountedRef.current) {
+          setBusy(false);
+        }
       }
     },
     [refresh, t],
@@ -100,6 +150,7 @@ export function useSecuritySettings() {
           newPassword,
           promptOptions,
         );
+        if (!mountedRef.current) return result.success;
         if (!result.success) {
           setError(
             t(
@@ -114,10 +165,14 @@ export function useSecuritySettings() {
         await refresh();
         return true;
       } catch {
-        setError(t("security.passwordSaveFailed"));
+        if (mountedRef.current) {
+          setError(t("security.passwordSaveFailed"));
+        }
         return false;
       } finally {
-        setBusy(false);
+        if (mountedRef.current) {
+          setBusy(false);
+        }
       }
     },
     [refresh, t],
@@ -129,6 +184,7 @@ export function useSecuritySettings() {
       setError(null);
       try {
         const result = await removePassword(currentPassword);
+        if (!mountedRef.current) return result.success;
         if (!result.success) {
           setError(
             t(
@@ -144,10 +200,14 @@ export function useSecuritySettings() {
         await refresh();
         return true;
       } catch {
-        setError(t("security.passwordRemoveFailed"));
+        if (mountedRef.current) {
+          setError(t("security.passwordRemoveFailed"));
+        }
         return false;
       } finally {
-        setBusy(false);
+        if (mountedRef.current) {
+          setBusy(false);
+        }
       }
     },
     [refresh, t],
@@ -159,6 +219,7 @@ export function useSecuritySettings() {
       setError(null);
       try {
         const result = await removePasswordWithBiometrics(prompt);
+        if (!mountedRef.current) return result.success;
         if (!result.success) {
           setError(
             t(
@@ -174,10 +235,14 @@ export function useSecuritySettings() {
         await refresh();
         return true;
       } catch {
-        setError(t("security.passwordRemoveFailed"));
+        if (mountedRef.current) {
+          setError(t("security.passwordRemoveFailed"));
+        }
         return false;
       } finally {
-        setBusy(false);
+        if (mountedRef.current) {
+          setBusy(false);
+        }
       }
     },
     [refresh, t],
@@ -189,6 +254,7 @@ export function useSecuritySettings() {
       setError(null);
       try {
         const result = await setBiometricsEnabled(enable, promptOptions);
+        if (!mountedRef.current) return result.success;
         if (!result.success) {
           setError(
             t(
@@ -203,14 +269,22 @@ export function useSecuritySettings() {
         await refresh();
         return true;
       } catch {
-        setError(t("security.biometricsUpdateFailed"));
+        if (mountedRef.current) {
+          setError(t("security.biometricsUpdateFailed"));
+        }
         return false;
       } finally {
-        setBusy(false);
+        if (mountedRef.current) {
+          setBusy(false);
+        }
       }
     },
     [refresh, t],
   );
+
+  const clearError = useCallback(() => {
+    setError(null);
+  }, []);
 
   return {
     config,
@@ -218,7 +292,7 @@ export function useSecuritySettings() {
     loading,
     busy,
     error,
-    clearError: () => setError(null),
+    clearError,
     refresh,
     savePassword,
     resetPasswordViaBiometrics,

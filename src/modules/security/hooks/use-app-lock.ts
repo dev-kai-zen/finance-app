@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { appLockLifecycle } from "../services/app-lock-lifecycle.service";
 import {
   authenticateWithBiometrics,
@@ -13,6 +21,7 @@ import type {
   BiometricCapabilities,
   BiometricPromptOptions,
   SecurityConfig,
+  SecurityErrorCode,
 } from "../types/security.types";
 
 const DEFAULT_CONFIG: SecurityConfig = {
@@ -29,7 +38,41 @@ const DEFAULT_BIOMETRICS: BiometricCapabilities = {
   biometricLabel: "Fingerprint",
 };
 
-export function useAppLock() {
+export interface AppLockStateValue {
+  isLocked: boolean;
+  isReady: boolean;
+  storageError: boolean;
+  config: SecurityConfig;
+  biometrics: BiometricCapabilities;
+}
+
+export interface AppLockActionsValue {
+  unlockWithPassword: (password: string) => Promise<{
+    success: boolean;
+    errorCode?: SecurityErrorCode;
+    error?: string;
+  }>;
+  unlockWithBiometrics: (promptOptions?: BiometricPromptOptions) => Promise<{
+    success: boolean;
+    errorCode?: string;
+    error?: string;
+  }>;
+  lockNow: () => void;
+  refreshState: () => Promise<boolean>;
+  retryStorageCheck: () => Promise<boolean>;
+}
+
+export const AppLockStateContext = createContext<AppLockStateValue | null>(
+  null,
+);
+export const AppLockActionsContext =
+  createContext<AppLockActionsValue | null>(null);
+
+export function useAppLockController(options?: { enabled?: boolean }): {
+  state: AppLockStateValue;
+  actions: AppLockActionsValue;
+} {
+  const enabled = options?.enabled ?? true;
   const mountedRef = useRef(false);
   const requestIdRef = useRef(0);
   const [isLocked, setIsLocked] = useState(appLockLifecycle.getIsLocked());
@@ -40,6 +83,11 @@ export function useAppLock() {
   const [config, setConfig] = useState<SecurityConfig>(DEFAULT_CONFIG);
   const [biometrics, setBiometrics] =
     useState<BiometricCapabilities>(DEFAULT_BIOMETRICS);
+
+  const configRef = useRef(config);
+  configRef.current = config;
+  const biometricsRef = useRef(biometrics);
+  biometricsRef.current = biometrics;
 
   const refreshState = useCallback(async (): Promise<boolean> => {
     const requestId = ++requestIdRef.current;
@@ -95,6 +143,8 @@ export function useAppLock() {
   }, [refreshState]);
 
   useEffect(() => {
+    if (!enabled) return;
+
     mountedRef.current = true;
 
     const unsubscribeConfig = subscribeSecurityConfigChanged(() => {
@@ -143,7 +193,7 @@ export function useAppLock() {
       unsubscribeConfig();
       unsubscribe();
     };
-  }, [refreshState]);
+  }, [enabled, refreshState]);
 
   const unlockWithPassword = useCallback(async (password: string) => {
     const verification = await verifyCurrentPassword(password);
@@ -160,10 +210,12 @@ export function useAppLock() {
 
   const unlockWithBiometrics = useCallback(
     async (promptOptions?: BiometricPromptOptions) => {
+      const currentConfig = configRef.current;
+      const currentBiometrics = biometricsRef.current;
       if (
-        !config.isBiometricsEnabled ||
-        !biometrics.hasHardware ||
-        !biometrics.isEnrolled
+        !currentConfig.isBiometricsEnabled ||
+        !currentBiometrics.hasHardware ||
+        !currentBiometrics.isEnrolled
       ) {
         return {
           success: false,
@@ -185,25 +237,63 @@ export function useAppLock() {
 
       return { success: false, errorCode: auth.errorCode, error: auth.error };
     },
-    [config.isBiometricsEnabled, biometrics.hasHardware, biometrics.isEnrolled],
+    [],
   );
 
   const lockNow = useCallback(() => {
-    if (config.isPasswordSet) {
+    if (configRef.current.isPasswordSet) {
       appLockLifecycle.lock();
     }
-  }, [config.isPasswordSet]);
+  }, []);
 
-  return {
-    isLocked: isReady && (storageError || config.isPasswordSet) ? isLocked : false,
-    isReady,
-    storageError,
-    config,
-    biometrics,
-    unlockWithPassword,
-    unlockWithBiometrics,
-    lockNow,
-    refreshState,
-    retryStorageCheck,
-  };
+  const effectiveIsLocked =
+    isReady && (storageError || config.isPasswordSet) ? isLocked : false;
+
+  const state = useMemo<AppLockStateValue>(
+    () => ({
+      isLocked: effectiveIsLocked,
+      isReady,
+      storageError,
+      config,
+      biometrics,
+    }),
+    [effectiveIsLocked, isReady, storageError, config, biometrics],
+  );
+
+  const actions = useMemo<AppLockActionsValue>(
+    () => ({
+      unlockWithPassword,
+      unlockWithBiometrics,
+      lockNow,
+      refreshState,
+      retryStorageCheck,
+    }),
+    [
+      unlockWithPassword,
+      unlockWithBiometrics,
+      lockNow,
+      refreshState,
+      retryStorageCheck,
+    ],
+  );
+
+  return { state, actions };
+}
+
+export function useAppLock(): AppLockStateValue & AppLockActionsValue {
+  const stateContext = useContext(AppLockStateContext);
+  const actionsContext = useContext(AppLockActionsContext);
+  const hasProvider = stateContext !== null && actionsContext !== null;
+  const standalone = useAppLockController({ enabled: !hasProvider });
+
+  const state = hasProvider ? stateContext : standalone.state;
+  const actions = hasProvider ? actionsContext : standalone.actions;
+
+  return useMemo(
+    () => ({
+      ...state,
+      ...actions,
+    }),
+    [state, actions],
+  );
 }

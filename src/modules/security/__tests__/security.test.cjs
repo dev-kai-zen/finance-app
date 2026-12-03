@@ -379,6 +379,17 @@ function mountAppLock(configReader = getSecurityConfig) {
   let unmounted = false;
   const sameDeps = (a, b) => a && a.length === b.length && a.every((v, i) => Object.is(v, b[i]));
   const react = {
+    createContext(defaultValue) {
+      return { _currentValue: defaultValue };
+    },
+    useContext(ctx) {
+      return ctx._currentValue;
+    },
+    useMemo(factory, deps) {
+      const i = cursor++;
+      if (!sameDeps(slots[i]?.deps, deps)) slots[i] = { deps, value: factory() };
+      return slots[i].value;
+    },
     useState(initial) {
       const i = cursor++;
       if (!(i in slots)) slots[i] = typeof initial === "function" ? initial() : initial;

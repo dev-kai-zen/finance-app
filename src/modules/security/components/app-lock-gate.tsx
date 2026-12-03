@@ -13,7 +13,11 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { AppTheme } from "@/constants/theme";
 import { useAppTheme, useThemeStyles } from "@/hooks/use-app-theme";
 import { useLocalization } from "@/infrastructure/localization";
-import { useAppLock } from "../hooks/use-app-lock";
+import {
+  AppLockActionsContext,
+  AppLockStateContext,
+  useAppLockController,
+} from "../hooks/use-app-lock";
 import { ForgotPasswordModal } from "./forgot-password-modal";
 import { LockScreen } from "./lock-screen";
 
@@ -120,7 +124,8 @@ function SecureStorageRecoveryScreen({
 }
 
 export function AppLockGate({ children }: PropsWithChildren) {
-  const { isLocked, isReady, storageError, retryStorageCheck } = useAppLock();
+  const { state, actions } = useAppLockController();
+  const { isLocked, isReady, storageError } = state;
   const theme = useAppTheme();
   const styles = useThemeStyles(createStyles);
 
@@ -137,36 +142,42 @@ export function AppLockGate({ children }: PropsWithChildren) {
   }
 
   return (
-    <View style={styles.container}>
-      {children}
-      {isLocked && (
-        <Modal
-          animationType="fade"
-          hardwareAccelerated
-          onRequestClose={() => {
-            // Block hardware/gesture back button from dismissing the lock screen
-          }}
-          presentationStyle="fullScreen"
-          statusBarTranslucent
-          transparent={false}
-          visible={isLocked}
-        >
-          <View
-            style={[
-              styles.container,
-              styles.overlay,
-              { backgroundColor: theme.colors.background },
-            ]}
-          >
-            {storageError ? (
-              <SecureStorageRecoveryScreen onRetry={retryStorageCheck} />
-            ) : (
-              <LockScreen />
-            )}
-          </View>
-        </Modal>
-      )}
-    </View>
+    <AppLockActionsContext.Provider value={actions}>
+      <AppLockStateContext.Provider value={state}>
+        <View style={styles.container}>
+          {children}
+          {isLocked && (
+            <Modal
+              animationType="fade"
+              hardwareAccelerated
+              onRequestClose={() => {
+                // Block hardware/gesture back button from dismissing the lock screen
+              }}
+              presentationStyle="fullScreen"
+              statusBarTranslucent
+              transparent={false}
+              visible={isLocked}
+            >
+              <View
+                style={[
+                  styles.container,
+                  styles.overlay,
+                  { backgroundColor: theme.colors.background },
+                ]}
+              >
+                {storageError ? (
+                  <SecureStorageRecoveryScreen
+                    onRetry={actions.retryStorageCheck}
+                  />
+                ) : (
+                  <LockScreen />
+                )}
+              </View>
+            </Modal>
+          )}
+        </View>
+      </AppLockStateContext.Provider>
+    </AppLockActionsContext.Provider>
   );
 }
 

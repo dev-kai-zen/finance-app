@@ -34,6 +34,12 @@ const reactProxy = new Proxy(
     get(_target, prop) {
       if (prop === "__esModule") return true;
       if (prop === "default") return reactProxy;
+      if (prop === "createContext") {
+        return (defaultValue) => ({
+          _currentValue: defaultValue,
+          Provider: "ContextProvider",
+        });
+      }
       if (prop === "createElement") {
         return (type, props, ...children) => ({
           type,
@@ -239,12 +245,14 @@ const {
 function createHarness(Component, initialProps = {}) {
   let states = [];
   let refs = [];
+  let memos = [];
   let callbacks = [];
   let effects = [];
   let cleanups = [];
   let mounted = false;
   let sIdx = 0;
   let rIdx = 0;
+  let mIdx = 0;
   let cIdx = 0;
   let eIdx = 0;
   let props = initialProps;
@@ -254,6 +262,16 @@ function createHarness(Component, initialProps = {}) {
     Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((v, i) => Object.is(v, b[i]));
 
   const reactShim = {
+    useContext(ctx) {
+      return ctx._currentValue;
+    },
+    useMemo(factory, deps) {
+      const i = mIdx++;
+      if (!memos[i] || !sameDeps(memos[i].deps, deps)) {
+        memos[i] = { value: factory(), deps };
+      }
+      return memos[i].value;
+    },
     useState(initial) {
       const i = sIdx++;
       if (!mounted) {
@@ -295,6 +313,7 @@ function createHarness(Component, initialProps = {}) {
     if (nextProps) props = nextProps;
     sIdx = 0;
     rIdx = 0;
+    mIdx = 0;
     cIdx = 0;
     eIdx = 0;
     activeReact = reactShim;

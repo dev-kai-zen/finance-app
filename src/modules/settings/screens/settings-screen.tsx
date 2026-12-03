@@ -298,7 +298,7 @@ function SettingsScreenContent() {
   const tierLabel = isPro ? t("settings.tierPro") : t("settings.tierFree");
   const appVersionSummary = `${appVersion} | ${tierLabel}`;
   const { isForceTestAds, toggleForceTestAds } = useAdsDevMode();
-  const security = useSecuritySettings();
+  const security = useSecuritySettings({ includeBiometrics: false });
   const resetData = useResetData();
   const experience = useExperiencePreferences();
   const telemetry = useTelemetryPrivacy();
@@ -1815,7 +1815,6 @@ function SettingsScreenContent() {
       <SecuritySettingsModal
         onClose={() => {
           setIsSecurityOpen(false);
-          void security.refresh();
         }}
         visible={isSecurityOpen}
       />

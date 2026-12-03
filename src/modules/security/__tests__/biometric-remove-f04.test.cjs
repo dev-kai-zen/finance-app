@@ -211,10 +211,13 @@ const { PasswordFormModal } = require("../components/password-form-modal");
 
 function createComponentHarness(Component, initialProps) {
   let states = [];
+  let refs = [];
   let callbacks = [];
   let effects = [];
+  let cleanups = [];
   let mounted = false;
   let stateIdx = 0;
+  let refIdx = 0;
   let cbIdx = 0;
   let effectIdx = 0;
   let props = initialProps;
@@ -239,6 +242,11 @@ function createComponentHarness(Component, initialProps) {
       };
       return [states[i], setState];
     },
+    useRef(initial) {
+      const i = refIdx++;
+      if (!mounted) refs[i] = { current: initial };
+      return refs[i];
+    },
     useCallback(fn, deps) {
       const i = cbIdx++;
       if (!callbacks[i] || !sameDeps(callbacks[i].deps, deps)) {
@@ -250,7 +258,8 @@ function createComponentHarness(Component, initialProps) {
       const i = effectIdx++;
       if (!effects[i] || !sameDeps(effects[i].deps, deps)) {
         effects[i] = { deps };
-        fn();
+        const cleanup = fn();
+        if (typeof cleanup === "function") cleanups.push(cleanup);
       }
     },
   };
@@ -258,6 +267,7 @@ function createComponentHarness(Component, initialProps) {
   function render(nextProps) {
     if (nextProps) props = nextProps;
     stateIdx = 0;
+    refIdx = 0;
     cbIdx = 0;
     effectIdx = 0;
     activeReact = reactShim;
