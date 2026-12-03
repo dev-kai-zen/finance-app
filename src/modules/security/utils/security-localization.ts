@@ -4,6 +4,25 @@ import type {
   SecurityErrorCode,
 } from "../types/security.types";
 
+export const MIN_PASSWORD_LENGTH = 4;
+
+/**
+ * Validates a newly chosen password consistently across service and UI layers.
+ * Rejects empty/whitespace-only values and values shorter than MIN_PASSWORD_LENGTH,
+ * while preserving intentional spaces inside valid passwords.
+ */
+export function validateNewPassword(
+  password: string,
+): "password_empty" | "password_too_short" | null {
+  if (!password || password.trim().length === 0) {
+    return "password_empty";
+  }
+  if (password.length < MIN_PASSWORD_LENGTH) {
+    return "password_too_short";
+  }
+  return null;
+}
+
 /**
  * Classifies a raw Expo LocalAuthentication error code into a canonical
  * security biometric error code.
@@ -70,6 +89,8 @@ export function resolveSecurityErrorKey(
       return "security.incorrectPassword";
     case "password_empty":
       return "security.enterPassword";
+    case "password_too_short":
+      return "security.passwordMinLength";
     case "current_password_required":
       return "security.enterCurrentPassword";
     case "password_required_for_biometrics":

@@ -13,10 +13,15 @@ import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { CheckCircle2, Eye, EyeOff, Fingerprint, Lock, X } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { AppTheme } from "@/constants/theme";
+import { useRegisterActiveModal } from "@/hooks/use-active-modal-tracker";
 import { useAppTheme, useThemeStyles } from "@/hooks/use-app-theme";
 import { useLocalization } from "@/infrastructure/localization";
 import { authenticateWithBiometrics } from "../services/biometrics.service";
-import { resolveBiometricErrorKey } from "../utils/security-localization";
+import {
+  resolveBiometricErrorKey,
+  resolveSecurityErrorKey,
+  validateNewPassword,
+} from "../utils/security-localization";
 
 export type PasswordModalMode = "set" | "change" | "remove";
 
@@ -35,7 +40,12 @@ export interface PasswordFormModalProps {
   }) => Promise<boolean>;
 }
 
-export function PasswordFormModal({
+export function PasswordFormModal(props: PasswordFormModalProps) {
+  if (!props.visible) return null;
+  return <PasswordFormModalContent key={props.mode} {...props} />;
+}
+
+function PasswordFormModalContent({
   visible,
   mode,
   busy,
@@ -45,6 +55,7 @@ export function PasswordFormModal({
   onClose,
   onSubmit,
 }: PasswordFormModalProps) {
+  useRegisterActiveModal(visible);
   const insets = useSafeAreaInsets();
   const theme = useAppTheme();
   const styles = useThemeStyles(createStyles);
@@ -59,12 +70,13 @@ export function PasswordFormModal({
   const [biometricsVerified, setBiometricsVerified] = useState(false);
   const [verifyingBiometrics, setVerifyingBiometrics] = useState(false);
 
-  if (!visible) return null;
-
   const resetFields = () => {
     setCurrentPassword("");
     setNewPassword("");
     setConfirmPassword("");
+    setShowCurrent(false);
+    setShowNew(false);
+    setShowConfirm(false);
     setLocalError(null);
     setBiometricsVerified(false);
     setVerifyingBiometrics(false);
@@ -118,8 +130,9 @@ export function PasswordFormModal({
       return;
     }
 
-    if (!newPassword || newPassword.length < 4) {
-      setLocalError(t("security.passwordMinLength"));
+    const passwordError = validateNewPassword(newPassword);
+    if (passwordError) {
+      setLocalError(t(resolveSecurityErrorKey(passwordError)));
       return;
     }
 

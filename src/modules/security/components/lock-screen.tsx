@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -38,8 +38,20 @@ export function LockScreen() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [biometricBusy, setBiometricBusy] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [forgotPasswordVisible, setForgotPasswordVisible] = useState(false);
+
+  const isMountedRef = useRef(true);
+  const submittingRef = useRef(false);
+  const biometricInFlightRef = useRef(false);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   const localizedBiometricLabel = t(resolveBiometricLabelKey(biometrics));
 
@@ -49,20 +61,32 @@ export function LockScreen() {
 
     async function promptBiometrics() {
       if (
-        config.isBiometricsEnabled &&
-        biometrics.hasHardware &&
-        biometrics.isEnrolled
+        biometricInFlightRef.current ||
+        !config.isBiometricsEnabled ||
+        !biometrics.hasHardware ||
+        !biometrics.isEnrolled
       ) {
+        return;
+      }
+
+      biometricInFlightRef.current = true;
+      setBiometricBusy(true);
+      try {
         const result = await unlockWithBiometrics({
           promptMessage: t("security.unlockPromptTitle"),
           fallbackLabel: t("security.usePasswordFallback"),
           cancelLabel: t("common.cancel"),
         });
-        if (!active) return;
+        if (!active || !isMountedRef.current) return;
         if (!result.success) {
           setErrorMessage(
             t(resolveBiometricErrorKey(result.errorCode, result.error)),
           );
+        }
+      } finally {
+        biometricInFlightRef.current = false;
+        if (isMountedRef.current) {
+          setBiometricBusy(false);
         }
       }
     }
@@ -85,16 +109,19 @@ export function LockScreen() {
   ]);
 
   const handlePasswordSubmit = async () => {
+    if (submittingRef.current) return;
     if (!password) {
       setErrorMessage(t("security.enterPassword"));
       return;
     }
 
+    submittingRef.current = true;
     setSubmitting(true);
     setErrorMessage(null);
 
     try {
       const result = await unlockWithPassword(password);
+      if (!isMountedRef.current) return;
       if (!result.success) {
         setErrorMessage(
           t(
@@ -106,21 +133,36 @@ export function LockScreen() {
         );
       }
     } finally {
-      setSubmitting(false);
+      submittingRef.current = false;
+      if (isMountedRef.current) {
+        setSubmitting(false);
+      }
     }
   };
 
   const handleBiometricPress = async () => {
+    if (biometricInFlightRef.current || submittingRef.current) return;
+    biometricInFlightRef.current = true;
+    setBiometricBusy(true);
     setErrorMessage(null);
-    const result = await unlockWithBiometrics({
-      promptMessage: t("security.unlockPromptTitle"),
-      fallbackLabel: t("security.usePasswordFallback"),
-      cancelLabel: t("common.cancel"),
-    });
-    if (!result.success) {
-      setErrorMessage(
-        t(resolveBiometricErrorKey(result.errorCode, result.error)),
-      );
+
+    try {
+      const result = await unlockWithBiometrics({
+        promptMessage: t("security.unlockPromptTitle"),
+        fallbackLabel: t("security.usePasswordFallback"),
+        cancelLabel: t("common.cancel"),
+      });
+      if (!isMountedRef.current) return;
+      if (!result.success) {
+        setErrorMessage(
+          t(resolveBiometricErrorKey(result.errorCode, result.error)),
+        );
+      }
+    } finally {
+      biometricInFlightRef.current = false;
+      if (isMountedRef.current) {
+        setBiometricBusy(false);
+      }
     }
   };
 
@@ -165,10 +207,12 @@ export function LockScreen() {
                   biometric: localizedBiometricLabel,
                 })}
                 accessibilityRole="button"
+                disabled={biometricBusy || submitting}
                 onPress={handleBiometricPress}
                 style={({ pressed }) => [
                   styles.biometricButton,
                   pressed && styles.biometricButtonPressed,
+                  (biometricBusy || submitting) && styles.unlockButtonDisabled,
                 ]}
               >
                 <Fingerprint color={theme.colors.primary} size={36} />

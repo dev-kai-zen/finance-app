@@ -33,6 +33,7 @@ import { setPassword } from "../services/security-state.service";
 import {
   resolveBiometricErrorKey,
   resolveSecurityErrorKey,
+  validateNewPassword,
 } from "../utils/security-localization";
 
 const CONFIRMATION_PHRASE = "RESET";
@@ -47,7 +48,12 @@ export interface ForgotPasswordModalProps {
   onUnlockSuccess: () => void;
 }
 
-export function ForgotPasswordModal({
+export function ForgotPasswordModal(props: ForgotPasswordModalProps) {
+  if (!props.visible) return null;
+  return <ForgotPasswordModalContent {...props} />;
+}
+
+function ForgotPasswordModalContent({
   visible,
   canUseBiometrics,
   biometricLabel,
@@ -80,20 +86,6 @@ export function ForgotPasswordModal({
       isMountedRef.current = false;
     };
   }, []);
-
-  useEffect(() => {
-    if (!visible) {
-      setStage("options");
-      setErrorMessage(null);
-      setBusy(false);
-      inFlightRef.current = false;
-      setNewPassword("");
-      setConfirmPassword("");
-      setResetInput("");
-    }
-  }, [visible]);
-
-  if (!visible) return null;
 
   const handleSafeClose = () => {
     if (busy || inFlightRef.current) return;
@@ -146,8 +138,9 @@ export function ForgotPasswordModal({
     if (busy || inFlightRef.current) return;
     setErrorMessage(null);
 
-    if (!newPassword || newPassword.length < 4) {
-      setErrorMessage(t("security.passwordMinLength"));
+    const passwordError = validateNewPassword(newPassword);
+    if (passwordError) {
+      setErrorMessage(t(resolveSecurityErrorKey(passwordError)));
       return;
     }
 

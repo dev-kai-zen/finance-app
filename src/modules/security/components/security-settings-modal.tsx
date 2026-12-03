@@ -19,6 +19,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { HelpIconButton, InfoModal } from "@/components";
 import { ThemedSwitch } from "@/components/themed-switch";
 import type { AppTheme } from "@/constants/theme";
+import { useRegisterActiveModal } from "@/hooks/use-active-modal-tracker";
 import { useAppTheme, useThemeStyles } from "@/hooks/use-app-theme";
 import { useLocalization } from "@/infrastructure/localization";
 import { ProFeatureModal, useProStatus } from "@/modules/pro";
@@ -43,6 +44,7 @@ function SecuritySettingsModalContent({
   visible,
   onClose,
 }: SecuritySettingsModalProps) {
+  useRegisterActiveModal(visible);
   const insets = useSafeAreaInsets();
   const theme = useAppTheme();
   const styles = useThemeStyles(createStyles);

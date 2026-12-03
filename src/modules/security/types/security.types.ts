@@ -17,6 +17,7 @@ export type SecurityErrorCode =
   | "no_password_set"
   | "incorrect_password"
   | "password_empty"
+  | "password_too_short"
   | "current_password_required"
   | "password_required_for_biometrics"
   | "biometrics_no_hardware"

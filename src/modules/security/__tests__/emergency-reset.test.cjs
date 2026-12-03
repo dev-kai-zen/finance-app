@@ -365,13 +365,14 @@ function renderForgotPasswordModal({ performEmergencyResetImpl, onClose, onUnloc
     stateIdx = 0;
     refIdx = 0;
     activeReact = reactShim;
-    lastTree = exports.ForgotPasswordModal({
+    const outer = exports.ForgotPasswordModal({
       visible: true,
       canUseBiometrics: false,
       biometricLabel: "Fingerprint",
       onClose,
       onUnlockSuccess,
     });
+    lastTree = typeof outer?.type === "function" ? outer.type(outer.props) : outer;
     mounted = true;
     return lastTree;
   }

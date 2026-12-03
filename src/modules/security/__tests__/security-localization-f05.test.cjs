@@ -433,13 +433,14 @@ test("SEC-F05: ForgotPasswordModal and PasswordFormModal map raw Expo biometric 
   activeLocale = "es";
 
   // ForgotPasswordModal biometric cancel & lockout
-  const forgot = createHarness(ForgotPasswordModal, {
+  const forgotOuter = ForgotPasswordModal({
     visible: true,
     canUseBiometrics: true,
     biometricLabel: catalogs.es.security.biometricLabelFingerprint,
     onClose: () => {},
     onUnlockSuccess: () => {},
   });
+  const forgot = createHarness(forgotOuter.type, forgotOuter.props);
 
   mockBioResult = { success: false, error: "user_cancel" };
   const resetBioBtn = findNodes(
@@ -480,7 +481,7 @@ test("SEC-F05: ForgotPasswordModal and PasswordFormModal map raw Expo biometric 
   // PasswordFormModal (mode="change") biometric lockout
   bioPrompts = [];
   mockBioResult = { success: false, error: "lockout" };
-  const pwChange = createHarness(PasswordFormModal, {
+  const pwChangeOuter = PasswordFormModal({
     visible: true,
     mode: "change",
     busy: false,
@@ -489,6 +490,7 @@ test("SEC-F05: ForgotPasswordModal and PasswordFormModal map raw Expo biometric 
     onClose: () => {},
     onSubmit: async () => true,
   });
+  const pwChange = createHarness(pwChangeOuter.type, pwChangeOuter.props);
 
   const verifyChangeBtn = findNodes(
     pwChange.tree,

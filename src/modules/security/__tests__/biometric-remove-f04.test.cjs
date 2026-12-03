@@ -317,6 +317,11 @@ function mountSecuritySettingsModal(props) {
   return createComponentHarness(outer.type, outer.props);
 }
 
+function mountPasswordFormModal(props) {
+  const outer = PasswordFormModal(props);
+  return createComponentHarness(outer.type, outer.props);
+}
+
 test("SEC-F04: removing password via biometrics prompts exactly once with localized remove copy and removes password", async () => {
   await setPassword("secret1234");
   await setBiometricsEnabled(true);
@@ -347,7 +352,7 @@ test("SEC-F04: removing password via biometrics prompts exactly once with locali
   assert.equal(pwModalNode.props.visible, true);
   assert.equal(pwModalNode.props.mode, "remove");
 
-  const pwModal = createComponentHarness(PasswordFormModal, pwModalNode.props);
+  const pwModal = mountPasswordFormModal(pwModalNode.props);
   const bioRemoveBtn = findNodes(
     pwModal.tree,
     (n) =>
@@ -405,7 +410,7 @@ test("SEC-F04: cancelling or locking out the single biometric remove prompt keep
   const getPwModalProps = () =>
     findNodes(settings.tree, (n) => n.type === PasswordFormModal)[0].props;
 
-  const pwModal = createComponentHarness(PasswordFormModal, getPwModalProps());
+  const pwModal = mountPasswordFormModal(getPwModalProps());
   const bioRemoveBtn = findNodes(
     pwModal.tree,
     (n) =>

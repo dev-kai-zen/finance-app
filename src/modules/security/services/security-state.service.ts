@@ -22,7 +22,11 @@ import type {
   SecurityConfig,
   SecurityMutationResult,
 } from "../types/security.types";
-import { normalizeBiometricErrorCode } from "../utils/security-localization";
+import {
+  MIN_PASSWORD_LENGTH,
+  normalizeBiometricErrorCode,
+  validateNewPassword,
+} from "../utils/security-localization";
 
 const CREDENTIAL_FORMAT_PREFIX = "v1:";
 const STORAGE_ERROR_MESSAGE =
@@ -163,11 +167,19 @@ export async function setPassword(
   currentPassword?: string,
   options?: { skipCurrentPasswordVerification?: boolean },
 ): Promise<SecurityMutationResult> {
-  if (!newPassword || newPassword.trim().length === 0) {
+  const validationError = validateNewPassword(newPassword);
+  if (validationError === "password_empty") {
     return {
       success: false,
       errorCode: "password_empty",
       error: "Password cannot be empty.",
+    };
+  }
+  if (validationError === "password_too_short") {
+    return {
+      success: false,
+      errorCode: "password_too_short",
+      error: `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`,
     };
   }
 
@@ -345,11 +357,19 @@ export async function resetPasswordWithBiometrics(
   newPassword: string,
   promptOptions?: BiometricPromptOptions,
 ): Promise<SecurityMutationResult> {
-  if (!newPassword || newPassword.trim().length === 0) {
+  const validationError = validateNewPassword(newPassword);
+  if (validationError === "password_empty") {
     return {
       success: false,
       errorCode: "password_empty",
       error: "Password cannot be empty.",
+    };
+  }
+  if (validationError === "password_too_short") {
+    return {
+      success: false,
+      errorCode: "password_too_short",
+      error: `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`,
     };
   }
 
