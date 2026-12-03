@@ -6,9 +6,9 @@
 
 **Working tree:** Clean before investigation. This pass adds only this report.
 
-**Stage:** Remediation in progress (`LOC-F01` and `LOC-F02` fixed on December 2, 2026); `LOC-F03`–`LOC-F08`, `LOC-V01`, and policy questions (`Q-LOC01`–`Q-LOC04`) remain open.
+**Stage:** Remediation in progress (`LOC-F01` and `LOC-F02` fixed on December 2, 2026; `LOC-F03` fixed on December 3, 2026); `LOC-F04`–`LOC-F08`, `LOC-V01`, and policy questions (`Q-LOC01`–`Q-LOC04`) remain open.
 
-**Result:** **NOT READY FOR FEATURE SIGN-OFF.** `LOC-F01` and `LOC-F02` are **FIXED** with durable migrated-SQLite regressions; five actionable findings (`LOC-F03`–`LOC-F07`), one source layout risk requiring native validation (`LOC-F08`), and one validation gap (`LOC-V01`) remain open below. Catalog structural parity passes. No stored-money change was demonstrated by the independent fixture. No native rendering, screen-reader, or release-build frame-rate certification is claimed.
+**Result:** **NOT READY FOR FEATURE SIGN-OFF.** `LOC-F01`–`LOC-F03` are **FIXED** with durable migrated-SQLite regressions; four actionable findings (`LOC-F04`–`LOC-F07`), one source layout risk requiring native validation (`LOC-F08`), and one validation gap (`LOC-V01`) remain open below. Catalog structural parity passes. No stored-money change was demonstrated by the independent fixture. No native rendering, screen-reader, or release-build frame-rate certification is claimed.
 
 This documentation-only audit follows [AUDIT_CHECKLIST.md](../AUDIT_CHECKLIST.md) and [AGENTS.md](../../AGENTS.md), Sections 17–21. No production code, permanent tests, dependencies, migrations, release notes, application versions, or commits changed. The four pre-change answers below describe proposed corrections; none has been implemented or accepted by this report. Layout and accessibility checks remain in this unified document.
 
@@ -121,7 +121,7 @@ Catalog equality with English occurred for 138 Filipino and 31 Spanish keys, inc
 | --- | --- | --- |
 | LOC-F01 | **P1 [FIXED] — executed callback/service probe + source** | Deferred language writes outlive their workspace; same-render repeated callbacks are not coalesced. |
 | LOC-F02 | **P2 [FIXED] — executed callback/service probe** | A failed language save permanently disables selection in the current screen session. |
-| LOC-F03 | **P2 — migrated SQLite + injected real sync-config failure** | A committed local selection is reported as failed and not published if background queue preparation throws. |
+| LOC-F03 | **P2 [FIXED] — migrated SQLite + injected real sync-config failure** | A committed local selection is reported as failed and not published if background queue preparation throws. |
 | LOC-F04 | **P2 — executed JSX/data probe** | System default previews the explicit app language rather than the language it would select. |
 | LOC-F05 | **P2 — source + host timing; native FPS unmeasured** | Whole-catalog translator construction happens synchronously during root provider render on language changes. |
 | LOC-F06 | **P2 — source + callback accessibility props; native speech unmeasured** | Pending/failed choices announce saved selection; shared Help dismissal remains English and lacks explicit keyboard dismissal. |
@@ -152,12 +152,16 @@ Catalog equality with English occurred for 138 Filipino and 31 Spanish keys, inc
    - Added localized `language.saveErrorMessage` across [en.ts](../../src/infrastructure/localization/translations/en.ts), [fil.ts](../../src/infrastructure/localization/translations/fil.ts), and [es.ts](../../src/infrastructure/localization/translations/es.ts) (pairing with existing `common.retry`).
    - Extended durable migrated-SQLite suite [language-deferred-write.test.cjs](../../src/modules/localization/__tests__/language-deferred-write.test.cjs) (13/13 passing; 22/22 passing across localization + notifications localization suites; 60/60 passing across all Settings suites; `npx tsc --noEmit` exit 0) with SQLite `BEFORE INSERT/UPDATE` abort-trigger regressions for both `LanguageScreen` and `GuidedLanguageStep`, Retry recovery, haptic suppression on failure, unmount/replacement cleanup, and `en`/`fil`/`es` translation checks. Release notes intentionally skipped per user instruction.
 
-### LOC-F03 — Background queue failure suppresses a committed selection
+### LOC-F03 — P2 [FIXED] — Background queue failure suppresses a committed selection
 
 1. **Actual problem:** Probe C saves `fil` to SQLite, but an injected config-read failure causes the setter to throw and emits no language event. Provider `setPreference(next)` is then skipped, so screen and background readers can disagree until recovery/remount.
 2. **Cause/path:** [Preference service](../../src/infrastructure/localization/services/language-preference.service.ts), lines 46–52, performs upsert → `queueDebouncedQuickSync` → listeners. The real [queue](../../src/infrastructure/sync/quick-sync-debounce.ts) calls a synchronous Quick Sync configuration query. Provider publishes React state only after the whole service returns.
 3. **Smallest reasonable fix:** Treat the successful local upsert as the authoritative save outcome; publish the committed preference independently of background queue preparation errors. Preserve a retryable sync status/dirty intent through the owning sync mechanism. Do not roll back or duplicate the language write because a background operation failed, and do not wrap unrelated cloud work into a UI-blocking transaction.
 4. **Regression proof:** Inject failure before upsert, during config lookup, and in a subscriber. Assert durable value, truthful save result, provider state, notification count, and eventual sync retry independently. Successful local selection must work offline and when Quick Sync is disabled.
+5. **Resolution (FIXED — December 3, 2026):**
+   - Hardened [quick-sync-debounce.ts](../../src/infrastructure/sync/quick-sync-debounce.ts) so `queueDebouncedQuickSync` records `markQuickSyncLocalChangesPending()` defensively and catches `getQuickSyncConfig()` read errors instead of throwing back to local write callers, still arming the debounced retry timer so the registered Quick Sync executor (`triggerQuickSync`) re-checks config asynchronously when it fires. Applied matching defensive handling to `flushDebouncedQuickSync`.
+   - Isolated post-commit `queueDebouncedQuickSync([LANGUAGE_PREFERENCE_SETTING_KEY])` inside `try/catch` in [language-preference.service.ts](../../src/infrastructure/localization/services/language-preference.service.ts) so a committed SQLite language upsert always remains authoritative, notifies `languagePreferenceListeners`, and returns cleanly to `LocalizationProvider` while genuine pre-upsert write errors still throw truthfully.
+   - Added durable migrated-SQLite regression suite [language-sync-isolation.test.cjs](../../src/infrastructure/localization/__tests__/language-sync-isolation.test.cjs) (5/5 passing) exercising real `queueDebouncedQuickSync`, `flushDebouncedQuickSync`, `getQuickSyncConfig`, and `markQuickSyncLocalChangesPending` across pre-upsert SQLite abort failure, post-upsert `getQuickSyncConfig()` failure with dirty-intent preservation and debounced executor retry, `flushDebouncedQuickSync` resilience, throwing subscriber isolation, and offline/Quick-Sync-disabled behavior. Extended [language-deferred-write.test.cjs](../../src/modules/localization/__tests__/language-deferred-write.test.cjs) (14/14 passing) to verify `LanguageScreen` and `GuidedLanguageStep` publish committed saves without false error banners when `queueDebouncedQuickSync` throws (28/28 passing across localization + sync isolation + notifications localization suites; 30/30 passing in Quick Sync suite; 60/60 passing across all Settings suites; `npx tsc --noEmit` exit 0). Release notes intentionally skipped per user instruction.
 
 ### LOC-F04 — System default description describes another option
 
@@ -249,7 +253,7 @@ Positive boundaries: one-row writes preserve the previous value on SQL failure; 
 ## 9. Remediation order and sign-off record
 
 1. **[FIXED]** Protect queued writes across replacement/re-entry (LOC-F01).
-2. **[LOC-F02 FIXED; LOC-F03/LOC-F06 open]** Make save/error/sync outcomes and pending state truthful across Language and its Onboarding consumer (LOC-F02/F03/F06).
+2. **[LOC-F02/LOC-F03 FIXED; LOC-F06 open]** Make save/error/sync outcomes and pending state truthful across Language and its Onboarding consumer (LOC-F02/F03/F06).
 3. Correct System default description and public import boundary (LOC-F04/F07); settle Q-LOC01–Q-LOC04.
 4. Profile and bound translator construction/render fan-out (LOC-F05); avoid moving expensive work blindly to startup.
 5. Repair LOC-V01's test harness and run its assertions; promote reproduced language defects to durable, narrowly scoped tests.

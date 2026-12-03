@@ -33,6 +33,7 @@ let sqlite;
 let database;
 let queryLog = [];
 let syncCalls = [];
+let syncQueueError = null;
 let hapticCount = 0;
 let scheduledJobs = [];
 let activeReact = null;
@@ -372,6 +373,9 @@ Module._load = function (request, parent, ...rest) {
     return {
       queueDebouncedQuickSync: (keys) => {
         syncCalls.push(keys);
+        if (syncQueueError) {
+          throw syncQueueError;
+        }
       },
     };
   }
@@ -667,6 +671,7 @@ beforeEach(() => {
   rafQueue = [];
   queryLog = [];
   syncCalls = [];
+  syncQueueError = null;
   hapticCount = 0;
   currentProviderState = {
     preference: "en",
@@ -1170,5 +1175,59 @@ test("LOC-F02: error and retry strings are localized across English, Filipino, a
       catalog.common.retry.trim().length > 0,
       `Blank common.retry in ${locale}`,
     );
+  }
+});
+
+test("LOC-F03: LanguageScreen and GuidedLanguageStep publish committed local selection even when queueDebouncedQuickSync throws", () => {
+  const notified = [];
+  const unsubscribe = subscribeToLanguagePreference((value) =>
+    notified.push(value),
+  );
+
+  try {
+    syncQueueError = new Error("Simulated Quick Sync queue failure");
+
+    const screen = createScreenHarness(LanguageScreen);
+    screen.getRow("fil").props.onPress();
+    flushScheduledJobs();
+    flushAnimationFrames();
+
+    assert.equal(getLanguagePreference(), "fil");
+    assert.equal(currentProviderState.preference, "fil");
+    assert.deepEqual(notified, ["fil"]);
+    assert.equal(hapticCount, 1);
+    assert.equal(
+      screen.findOne((node) => node.props?.accessibilityRole === "alert"),
+      null,
+      "Committed local save must not show a failure banner when sync queueing throws",
+    );
+    assert.equal(screen.getRow("fil").props.accessibilityState.checked, true);
+    assert.equal(screen.getRow("fil").props.disabled, false);
+
+    const step = createScreenHarness(GuidedLanguageStep, {
+      onContinue: () => {},
+    });
+    const spanishButton = step.findOne(
+      (node) =>
+        node.type === "Pressable" &&
+        node.props?.accessibilityRole === "button" &&
+        collectText(node).includes("Español"),
+    );
+    assert.ok(spanishButton, "Expected Spanish choice row in GuidedLanguageStep");
+
+    spanishButton.props.onPress();
+    flushScheduledJobs();
+    flushAnimationFrames();
+
+    assert.equal(getLanguagePreference(), "es");
+    assert.equal(currentProviderState.preference, "es");
+    assert.deepEqual(notified, ["fil", "es"]);
+    assert.equal(
+      step.findOne((node) => node.props?.accessibilityRole === "alert"),
+      null,
+    );
+  } finally {
+    syncQueueError = null;
+    unsubscribe();
   }
 });

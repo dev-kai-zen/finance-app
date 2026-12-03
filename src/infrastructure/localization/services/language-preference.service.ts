@@ -48,7 +48,11 @@ export function setLanguagePreference(
     preference,
     context,
   );
-  queueDebouncedQuickSync([LANGUAGE_PREFERENCE_SETTING_KEY]);
+  try {
+    queueDebouncedQuickSync([LANGUAGE_PREFERENCE_SETTING_KEY]);
+  } catch {
+    // Committed local preference stays authoritative even if background sync queueing fails.
+  }
   languagePreferenceListeners.forEach((listener) => {
     try {
       listener(preference);

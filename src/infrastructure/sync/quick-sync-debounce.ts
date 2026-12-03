@@ -34,9 +34,22 @@ export function queueDebouncedQuickSync(changedKeys?: readonly string[]): void {
     }
   }
 
-  markQuickSyncLocalChangesPending();
+  try {
+    markQuickSyncLocalChangesPending();
+  } catch {
+    // Non-fatal: local persistence remains authoritative even if metadata marking fails.
+  }
 
-  if (!getQuickSyncConfig().enabled) {
+  let shouldSchedule = true;
+  try {
+    shouldSchedule = getQuickSyncConfig().enabled;
+  } catch {
+    // Preserve retryable background sync: arm the debounce timer so the
+    // executor re-checks Quick Sync config when it fires.
+    shouldSchedule = true;
+  }
+
+  if (!shouldSchedule) {
     return;
   }
 
@@ -58,7 +71,15 @@ export function flushDebouncedQuickSync(): void {
   clearTimeout(debounceTimer);
   debounceTimer = null;
 
-  if (!getQuickSyncConfig().enabled) {
+  let shouldExecute = true;
+  try {
+    shouldExecute = getQuickSyncConfig().enabled;
+  } catch {
+    // Allow executor to re-check Quick Sync config asynchronously on retry.
+    shouldExecute = true;
+  }
+
+  if (!shouldExecute) {
     return;
   }
 
