@@ -10,6 +10,7 @@ import {
   extractAmounts,
   normalizeCurrencyMarker,
 } from "./extract-amount.service";
+import { getProposalDuplicateFlags } from "../utils/check-chat-proposal-duplicate";
 import { extractOccurredAt } from "./extract-transaction-date.service";
 import { matchAccounts } from "./match-accounts.service";
 import { matchCategory } from "./match-category.service";
@@ -345,28 +346,33 @@ export function parseChatTransaction(
     };
   }
 
-  let isPotentialDuplicate = false;
-  let duplicateWarningMessage: string | null = null;
-
-  if (context.findRecentDuplicateTransaction) {
-    try {
-      const dupCheck = context.findRecentDuplicateTransaction({
-        amountMinorUnits: resolvedAmountMinorUnits,
-        name: merchantNoteResult.name,
-        hoursLookback: 24,
-      });
-      if (dupCheck.isDuplicate) {
-        isPotentialDuplicate = true;
-        duplicateWarningMessage = getLocalizedMessage(
-          "duplicate_warning",
-          lang,
-          merchantNoteResult.name ?? undefined,
-        );
-      }
-    } catch {
-      // Graceful fallback
-    }
-  }
+  const duplicateFlags =
+    detectedType !== "transfer" && context.findRecentDuplicateTransaction
+      ? getProposalDuplicateFlags(
+          {
+            type: detectedType,
+            amountMinorUnits: resolvedAmountMinorUnits,
+            signedAmountMinorUnits,
+            currencyCode,
+            name: merchantNoteResult.name,
+            note: merchantNoteResult.note,
+            occurredAt,
+            accountId: effectiveSourceAccount.id,
+            accountName: effectiveSourceAccount.name,
+            categoryId: categoryResult.category?.id ?? null,
+            categoryName: categoryResult.category?.name ?? null,
+          } as ParsedTransactionProposal,
+          context.findRecentDuplicateTransaction,
+          getLocalizedMessage(
+            "duplicate_warning",
+            lang,
+            merchantNoteResult.name ?? undefined,
+          ),
+        )
+      : {
+          isPotentialDuplicate: false,
+          duplicateWarningMessage: null,
+        };
 
   const proposal: ParsedTransactionProposal = {
     type: detectedType,
@@ -392,8 +398,8 @@ export function parseChatTransaction(
     transferAccountName: accountsResult.destinationAccount?.name ?? null,
     transferAccountGroup: accountsResult.destinationAccount?.accountType?.accountGroup ?? null,
     isSaved: false,
-    isPotentialDuplicate,
-    duplicateWarningMessage,
+    isPotentialDuplicate: duplicateFlags.isPotentialDuplicate,
+    duplicateWarningMessage: duplicateFlags.duplicateWarningMessage,
   };
 
   return {

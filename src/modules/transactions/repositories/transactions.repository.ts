@@ -2120,18 +2120,48 @@ export function findMerchantHistoryTransactions(
     .all();
 }
 
+export interface FindRecentDuplicateOptions {
+  accountId?: string | null;
+  currencyCode?: string | null;
+  type?: string | null;
+  signedAmountMinorUnits?: number | null;
+}
+
 export function findRecentDuplicateTransactions(
   targetAmount: number,
   sinceDate: Date,
   cleanName?: string | null,
   limit: number = 5,
   context: DbContext = db,
+  options?: FindRecentDuplicateOptions,
 ): Array<{ id: string; occurredAt: Date }> {
   const conditions = [
-    sql`abs(${transactions.amountMinorUnits}) = ${targetAmount}`,
     gte(transactions.occurredAt, sinceDate),
     isNull(transactions.deletedAt),
   ];
+
+  if (
+    typeof options?.signedAmountMinorUnits === "number" &&
+    Number.isFinite(options.signedAmountMinorUnits)
+  ) {
+    conditions.push(
+      eq(transactions.amountMinorUnits, options.signedAmountMinorUnits),
+    );
+  } else {
+    conditions.push(sql`abs(${transactions.amountMinorUnits}) = ${targetAmount}`);
+  }
+
+  if (options?.accountId) {
+    conditions.push(eq(transactions.accountId, options.accountId));
+  }
+
+  if (options?.currencyCode) {
+    conditions.push(eq(transactions.currencyCode, options.currencyCode));
+  }
+
+  if (options?.type) {
+    conditions.push(eq(transactions.type, options.type));
+  }
 
   if (cleanName) {
     conditions.push(sql`lower(${transactions.name}) = ${cleanName}`);

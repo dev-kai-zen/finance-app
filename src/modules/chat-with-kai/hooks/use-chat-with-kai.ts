@@ -60,6 +60,11 @@ import {
   getMerchantHistory,
   type TransactionType,
 } from "@/modules/transactions";
+import {
+  getChatDuplicateWarningMessage,
+  getProposalDuplicateFlags,
+  shouldBlockChatProposalAutoSave,
+} from "../utils/check-chat-proposal-duplicate";
 import type { Category } from "@/modules/categories";
 import { formatCurrency } from "@/utils/currency";
 
@@ -274,7 +279,11 @@ export function useChatWithKai(
             let explanation = result.explanation;
 
             // Auto-Save mode: immediately save if all required fields are present
-            if (currentMode === "auto" && onAutoSave) {
+            if (
+              currentMode === "auto" &&
+              onAutoSave &&
+              !shouldBlockChatProposalAutoSave(proposal)
+            ) {
               try {
                 if (
                   !isChatBoundContextValid(sessionGeneration, databaseGeneration)
@@ -385,19 +394,34 @@ export function useChatWithKai(
       let candidateMerchantName: string | null = null;
       let completedProposalToSave: ParsedTransactionProposal | null = null;
 
+      const partialMessage = getChatSessionSnapshot().messages.find(
+        (msg) => msg.id === messageId,
+      );
+      if (partialMessage?.partialProposal) {
+        candidateMerchantName = partialMessage.partialProposal.name;
+        const completedProposal: ParsedTransactionProposal = {
+          ...partialMessage.partialProposal,
+          categoryId: category.id,
+          categoryName: category.name,
+          categoryIcon: category.icon ?? null,
+          categoryColor: category.hexColorsId ?? null,
+        };
+        const duplicateChecker =
+          context.findRecentDuplicateTransaction ?? findRecentDuplicateTransaction;
+        const duplicateFlags = getProposalDuplicateFlags(
+          completedProposal,
+          duplicateChecker,
+          getChatDuplicateWarningMessage(lang, completedProposal.name ?? undefined),
+        );
+        completedProposalToSave = {
+          ...completedProposal,
+          ...duplicateFlags,
+        };
+      }
+
       updateChatSessionMessages((prev) =>
         prev.map((msg) => {
-          if (msg.id === messageId && msg.partialProposal) {
-            candidateMerchantName = msg.partialProposal.name;
-            const completedProposal: ParsedTransactionProposal = {
-              ...msg.partialProposal,
-              categoryId: category.id,
-              categoryName: category.name,
-              categoryIcon: category.icon ?? null,
-              categoryColor: category.hexColorsId ?? null,
-            };
-            completedProposalToSave = completedProposal;
-
+          if (msg.id === messageId && completedProposalToSave) {
             let explanation = `I prepared your transaction for ${category.name}.`;
             if (lang === "fil") {
               explanation = `Naihanda ko ang iyong nagastos para sa ${category.name}.`;
@@ -409,7 +433,7 @@ export function useChatWithKai(
               ...msg,
               text: explanation,
               failureReason: null,
-              proposal: completedProposal,
+              proposal: completedProposalToSave,
               partialProposal: null,
             };
           }
@@ -418,7 +442,12 @@ export function useChatWithKai(
       );
 
       // In Auto-Save mode, automatically record once category is chosen
-      if (currentMode === "auto" && onAutoSave && completedProposalToSave) {
+      if (
+        currentMode === "auto" &&
+        onAutoSave &&
+        completedProposalToSave &&
+        !shouldBlockChatProposalAutoSave(completedProposalToSave)
+      ) {
         const sessionGeneration = getChatSessionGeneration();
         const databaseGeneration = getDatabaseReplacementGeneration();
         try {
@@ -489,7 +518,13 @@ export function useChatWithKai(
         }
       }
     },
-    [lang, reloadKeywords, currentMode, onAutoSave],
+    [
+      lang,
+      reloadKeywords,
+      currentMode,
+      onAutoSave,
+      context.findRecentDuplicateTransaction,
+    ],
   );
 
   const updateProposalCategory = useCallback(

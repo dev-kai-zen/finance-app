@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -46,6 +46,7 @@ export function ChatTransactionCard({
   const { t } = useLocalization();
   const resolveEntityColor = useResolveEntityColor();
   const [saving, setSaving] = useState(false);
+  const saveInFlightRef = useRef(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteConfirmVisible, setDeleteConfirmVisible] = useState(false);
 
@@ -73,11 +74,13 @@ export function ChatTransactionCard({
   const categoryColor = resolveEntityColor(proposal.categoryColor);
 
   const handleSavePress = async () => {
-    if (saving || saved) return;
+    if (saveInFlightRef.current || saving || saved) return;
+    saveInFlightRef.current = true;
     setSaving(true);
     try {
       await onSave(proposal);
     } finally {
+      saveInFlightRef.current = false;
       setSaving(false);
     }
   };

@@ -1,10 +1,15 @@
 import { db, type DbContext } from "@/infrastructure/database/client";
 import { findRecentDuplicateTransactions } from "../repositories/transactions.repository";
+import type { TransactionType } from "../types/transaction.types";
 
 export interface DuplicateCheckInput {
   amountMinorUnits: number;
+  signedAmountMinorUnits?: number | null;
   name?: string | null;
   hoursLookback?: number;
+  accountId?: string | null;
+  currencyCode?: string | null;
+  type?: TransactionType | null;
 }
 
 export interface DuplicateCheckResult {
@@ -25,6 +30,15 @@ export function findRecentDuplicateTransaction(
   const sinceDate = new Date(Date.now() - hours * 60 * 60 * 1000);
   const targetAmount = Math.abs(input.amountMinorUnits);
   const cleanName = input.name?.trim().toLowerCase();
+  const signedAmountMinorUnits =
+    typeof input.signedAmountMinorUnits === "number" &&
+    Number.isFinite(input.signedAmountMinorUnits)
+      ? input.signedAmountMinorUnits
+      : input.type === "expense"
+        ? -targetAmount
+        : input.type === "income"
+          ? targetAmount
+          : null;
 
   const rows = findRecentDuplicateTransactions(
     targetAmount,
@@ -32,6 +46,12 @@ export function findRecentDuplicateTransaction(
     cleanName,
     5,
     context,
+    {
+      accountId: input.accountId ?? null,
+      currencyCode: input.currencyCode ?? null,
+      type: input.type ?? null,
+      signedAmountMinorUnits,
+    },
   );
 
   return {

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { shouldBlockChatProposalAutoSave } from "../utils/check-chat-proposal-duplicate";
 import {
   FlatList,
   Modal,
@@ -100,6 +101,7 @@ function ChatWithKaiModalContent({
 
   const listRef = useRef<FlatList>(null);
   const inputRef = useRef<TextInput>(null);
+  const saveInFlightRef = useRef(false);
   const [pickerTargetMessageId, setPickerTargetMessageId] = useState<string | null>(null);
 
   const handleAutoSave = async (
@@ -116,7 +118,7 @@ function ChatWithKaiModalContent({
         pockets,
         categories,
       );
-      if (referenceError) {
+      if (referenceError || shouldBlockChatProposalAutoSave(proposal)) {
         return null;
       }
 
@@ -248,6 +250,9 @@ function ChatWithKaiModalContent({
   const handleSave = async (
     proposal: ParsedTransactionProposal,
   ): Promise<boolean> => {
+    if (saveInFlightRef.current || proposal.isSaved) {
+      return false;
+    }
     setSaveError(null);
     const referenceError = validateProposalReferences(
       proposal,
@@ -259,7 +264,15 @@ function ChatWithKaiModalContent({
       setSaveError(referenceError);
       return false;
     }
+    if (shouldBlockChatProposalAutoSave(proposal)) {
+      setSaveError(
+        proposal.duplicateWarningMessage ??
+          "A similar transaction was already recorded recently. Review it before saving again.",
+      );
+      return false;
+    }
 
+    saveInFlightRef.current = true;
     try {
       if (proposal.type === "transfer") {
         const transferInput = buildChatTransferInputFromProposal(proposal);
@@ -315,6 +328,8 @@ function ChatWithKaiModalContent({
           : "Could not save this transaction. Tap Edit to review its details.",
       );
       return false;
+    } finally {
+      saveInFlightRef.current = false;
     }
   };
 
