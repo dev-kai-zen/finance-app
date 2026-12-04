@@ -265,7 +265,8 @@ test("NW-F08: write failure returns false, keeps prior committed state, exposes 
 
   const okSetting = await h.current.updateSetting("dailyReminderEnabled", false);
   const afterFail = h.render();
-  assert.equal(okSetting, false, "updateSetting must return false when persistence fails");
+  assert.equal(okSetting.ok, false, "updateSetting must return ok:false when persistence fails");
+  assert.equal(okSetting.reason, "persist");
   assert.equal(afterFail.settings.dailyReminderEnabled, true, "Previous committed state must stay intact");
   assert.match(afterFail.saveError, /sqlite write failed/);
   assert.equal(h.calls.syncs.length, 0, "Failed local save must not trigger OS sync");
@@ -280,7 +281,7 @@ test("NW-F08: write failure returns false, keeps prior committed state, exposes 
   h.mocks.persistThrows = false;
   const okRecovered = await afterLeadFail.updateSetting("dailyReminderTime", "07:30");
   const afterOk = h.render();
-  assert.equal(okRecovered, true);
+  assert.equal(okRecovered.ok, true);
   assert.equal(afterOk.saveError, null);
   assert.equal(afterOk.settings.dailyReminderTime, "07:30");
   assert.equal(h.calls.syncs.length, 1);
@@ -295,13 +296,17 @@ test("NW-F08: Strict-Mode updater replay never duplicates persistence or OS sche
 
   // Permission denied -> false, zero writes, zero syncs
   const denied = await h.current.updateSetting("monthlySummaryReminderEnabled", true);
-  assert.equal(denied, false);
+  assert.equal(denied.ok, false);
+  assert.equal(denied.reason, "permission");
   assert.equal(h.calls.persists.length, 0);
   assert.equal(h.calls.syncs.length, 0);
 
   // Permission granted -> rapid sequential writes execute once each (no replay duplication)
   h.mocks.hasPermission = true;
-  assert.equal(await h.current.updateSetting("monthlySummaryReminderEnabled", true), true);
+  assert.equal(
+    (await h.current.updateSetting("monthlySummaryReminderEnabled", true)).ok,
+    true,
+  );
   assert.equal(h.current.toggleLeadDay("creditCardsLeadDays", 7), true);
   assert.equal(h.calls.persists.length, 2);
   assert.equal(h.calls.syncs.length, 2);

@@ -32,6 +32,10 @@ function toErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+export type UpdateSettingResult =
+  | { ok: true }
+  | { ok: false; reason: "permission" | "persist" };
+
 export function useNotificationSettings() {
   const [settings, setSettings] = useState<ReminderSettings>(
     DEFAULT_REMINDER_SETTINGS,
@@ -124,14 +128,14 @@ export function useNotificationSettings() {
     async <K extends keyof ReminderSettings>(
       key: K,
       value: ReminderSettings[K],
-    ): Promise<boolean> => {
+    ): Promise<UpdateSettingResult> => {
       // If turning on a reminder, ensure permissions are requested first
       if (PERMISSION_GATED_KEYS.has(key) && value === true) {
         const hasPermission = await checkNotificationPermissions();
         if (!hasPermission) {
           const granted = await requestNotificationPermissions();
           if (!granted) {
-            return false;
+            return { ok: false, reason: "permission" };
           }
         }
       }
@@ -148,12 +152,12 @@ export function useNotificationSettings() {
           setSettings(committed);
         }
         void syncAllReminders(committed);
-        return true;
+        return { ok: true };
       } catch (error) {
         if (mountedRef.current) {
           setSaveError(toErrorMessage(error));
         }
-        return false;
+        return { ok: false, reason: "persist" };
       }
     },
     [],

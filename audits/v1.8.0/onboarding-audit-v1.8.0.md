@@ -142,12 +142,19 @@ P1 covers incorrect or duplicated financial setup. P2 covers recovery, UX, acces
 
 **Shortest reproduction (pre-fix).** On a fresh workspace at Welcome, set display width to 320dp and font size to 200% (Android). Observe bullets and **Restore** / **See an example workspace** off-screen; inner scroll moves bullets only and does not reveal the footer actions. Source equivalent: `OnboardingStepShell` rendered title + `footer` outside `ScrollView` with `minHeight: 360` ([onboarding-step-shell.tsx](../../src/modules/onboarding/components/onboarding-step-shell.tsx) pre-change).
 
-### ONB-F08 · P2 · Reminder save outcome can be misleading
+### ONB-F08 · P2 [FIXED] · Reminder save outcome can be misleading
 
-1. **Problem.** Source risk. The Off handler updates the step display before it knows whether SQLite accepted the write. With a write failure, Ready can omit a reminder which remains stored as enabled. Permission denial on enable returns false, while the screen omits the hook's save/load errors. Navigation can continue while an enable prompt or save is pending.
-2. **Cause.** The screen maintains its own reminder value, discards the false-result path for disable, and passes only general workspace busy state to the step. The reminder hook owns authoritative values and catches write failures. [Screen handler](../../src/modules/onboarding/screens/onboarding-screen.tsx#L105) · [Notification hook](../../src/modules/notifications/hooks/use-notification-settings.ts#L119)
-3. **Smallest fix.** Use the existing authoritative setting and save result, guard pending changes, and expose localized retry/permission feedback while allowing users to skip reminders deliberately.
-4. **Regression proof.** Inject an aborted update on disable, deny and grant permissions on separate runs, and test rapid toggle and Continue. Assert persisted state and Ready agree, then check back/re-entry and that any async reminder synchronization stays separate from personal setup completion.
+1. **Problem.** Source confirmed. Turning **Daily Reminder** off called `setDailyReminderEnabled(false)` immediately and fired `void updateSetting(..., false)`, so a failed disable showed Off on the step and on Ready while SQLite still had the reminder enabled. Enable awaited the hook but mirrored state locally; save/load errors and permission denial were not shown on the notifications step. Continue only respected workspace busy state, not an in-flight reminder write.
+2. **Cause.** Duplicate reminder UI state in [onboarding-screen.tsx](../../src/modules/onboarding/screens/onboarding-screen.tsx) diverged from `useNotificationSettings().settings`; the disable path ignored `updateSetting`'s `false` result. [GuidedNotificationsStep](../../src/modules/onboarding/components/guided-onboarding-steps.tsx) had no save/load/permission banners. `updateSetting` returned only `boolean`, so permission vs persist failures were indistinguishable to consumers. [Notification hook](../../src/modules/notifications/hooks/use-notification-settings.ts)
+3. **Smallest fix.** Drop mirrored reminder state; await every toggle; gate the step while a save/load is in flight; surface existing localized settings/reminders copy for load, save, and permission outcomes; let Continue skip reminders once writes settle. Return structured `{ ok, reason }` from `updateSetting` for permission vs persist without changing reminder-settings fire-and-forget callers.
+4. **Regression proof.** `notification-settings-lifecycle` NW-F08 persist/permission cases with `{ ok, reason }`; onboarding source regressions; migrated onboarding suite. Native permission prompt, rapid toggle on device, and back/re-entry to Ready remain **pending** (§7).
+5. **Resolution (FIXED — December 4, 2026).**
+   - Added `UpdateSettingResult` (`{ ok: true }` \| `{ ok: false; reason: "permission" \| "persist" }`) in [use-notification-settings.ts](../../src/modules/notifications/hooks/use-notification-settings.ts) and updated NW-F08 lifecycle tests.
+   - Updated [onboarding-screen.tsx](../../src/modules/onboarding/screens/onboarding-screen.tsx): removed `dailyReminderEnabled` local state; `handleToggleDailyReminder` awaits `updateSetting`, guards `isReminderUpdating`, maps permission denial, and passes authoritative `settings.dailyReminderEnabled` to Notifications and Ready; `reminderStepBusy` blocks Continue during reminder load/save.
+   - Updated [guided-onboarding-steps.tsx](../../src/modules/onboarding/components/guided-onboarding-steps.tsx) with localized load-retry, save-acknowledge, and permission banners (`settings.*`, `reminders.settings.*`, `common.retry`/`common.ok`).
+   - Added 2 regressions in [onboarding-reminder-f08.test.cjs](../../src/modules/onboarding/__tests__/onboarding-reminder-f08.test.cjs). Validated with `npx tsc --noEmit` (exit 0), **2/2** F08 tests, NW-F08 lifecycle cases in **notification-settings-lifecycle.test.cjs**, and **16/16** [onboarding.test.cjs](../../src/modules/onboarding/__tests__/onboarding.test.cjs). **Pending:** physical-device permission deny/grant, rapid toggle, and Ready/back parity check. Release notes intentionally skipped per user instruction.
+
+**Shortest reproduction (pre-fix).** In onboarding Notifications, enable Daily Reminder, inject a failing `persistReminderSettings` write (or use NW-F08 `persistThrows` harness), toggle Off — the switch and Ready summary show Off while `getReminderSettings().dailyReminderEnabled` stays `true`. Pre-fix source: `setDailyReminderEnabled(false)` before `void updateSetting("dailyReminderEnabled", false)` in [onboarding-screen.tsx](../../src/modules/onboarding/screens/onboarding-screen.tsx).
 
 ## 5. Runtime performance against 60–120fps
 
@@ -190,7 +197,7 @@ Complete the matrix at 320/360/390 logical dp, normal and approximately 130/150/
 - [x] Trace entry, state, ownership, cross-feature actions, persistence and recovery paths.
 - [x] Exercise migrated SQLite setup, fault/retry, currency and recovery probes, host consumer suites, catalog parity and TypeScript.
 - [x] Settle the interrupted-import resume and sample-created record retention policies (Option A: resume after Account Choice; Option A: discard sample practice records atomically on Sample exit).
-- [x] Fix and retest ONB-F01 and ONB-F02 before feature sign-off (`ONB-F01`–`ONB-F07` fixed and retested; F06–F07 Dec 4, 2026). Review ONB-F08 with the owning modules.
+- [x] Fix and retest ONB-F01 and ONB-F02 before feature sign-off (ONB-F01–ONB-F08 fixed and retested; F06–F08 Dec 4, 2026).
 - [ ] Complete release-candidate layout, keyboard/system Back, TalkBack/VoiceOver, offline/native providers, restore, and release-device frame profiling. Native performance acceptance is open.
 
 ## Appendix. Repeating the host checks

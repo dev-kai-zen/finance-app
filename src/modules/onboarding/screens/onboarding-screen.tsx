@@ -71,7 +71,15 @@ export function OnboardingScreen() {
   const workspace = useWorkspace();
   const { preferences: currencyPreferences } = useCurrencyPreferences();
   const { t } = useLocalization();
-  const { settings, updateSetting } = useNotificationSettings();
+  const {
+    settings,
+    updateSetting,
+    saveError,
+    clearSaveError,
+    loadError,
+    isLoading: isReminderSettingsLoading,
+    retryLoad: retryReminderSettingsLoad,
+  } = useNotificationSettings();
   const pendingResume = workspace.pendingResume;
   const resumedFromImport =
     !workspace.personalSetupRequested && pendingResume.hasRetainedImport;
@@ -99,7 +107,8 @@ export function OnboardingScreen() {
     resumedFromImport ? pendingResume.importedAccountCount : 0,
   );
   const [sampleExitHubOpen, setSampleExitHubOpen] = useState(false);
-  const [dailyReminderEnabled, setDailyReminderEnabled] = useState(false);
+  const [isReminderUpdating, setIsReminderUpdating] = useState(false);
+  const [reminderPermissionDenied, setReminderPermissionDenied] = useState(false);
 
   useEffect(() => {
     if (!hasExplicitPendingCurrency && !userEditedCurrencyRef.current) {
@@ -112,19 +121,25 @@ export function OnboardingScreen() {
     setGuidedCurrency(code);
   };
 
-  useEffect(() => {
-    setDailyReminderEnabled(settings.dailyReminderEnabled);
-  }, [settings.dailyReminderEnabled]);
-
   const handleToggleDailyReminder = async (val: boolean) => {
-    if (val) {
-      const success = await updateSetting("dailyReminderEnabled", true);
-      setDailyReminderEnabled(Boolean(success));
-    } else {
-      setDailyReminderEnabled(false);
-      void updateSetting("dailyReminderEnabled", false);
+    if (isReminderUpdating || workspace.busy) {
+      return;
+    }
+    setIsReminderUpdating(true);
+    setReminderPermissionDenied(false);
+    clearSaveError();
+    try {
+      const result = await updateSetting("dailyReminderEnabled", val);
+      if (!result.ok && result.reason === "permission") {
+        setReminderPermissionDenied(true);
+      }
+    } finally {
+      setIsReminderUpdating(false);
     }
   };
+
+  const reminderStepBusy =
+    workspace.busy || isReminderUpdating || isReminderSettingsLoading;
 
   useEffect(() => {
     if (!workspace.personalSetupRequested) {
@@ -410,15 +425,24 @@ export function OnboardingScreen() {
           {step === "notifications" ? (
             <View style={styles.guidedStepHost}>
               <GuidedNotificationsStep
-                busy={workspace.busy}
+                busy={reminderStepBusy}
                 currencyCode={pendingResume.explicitCurrency ?? guidedCurrency}
-                dailyReminderEnabled={dailyReminderEnabled}
+                dailyReminderEnabled={settings.dailyReminderEnabled}
                 nickname={nickname}
+                onClearReminderFeedback={() => {
+                  setReminderPermissionDenied(false);
+                  clearSaveError();
+                }}
                 onContinue={() => {
+                  if (isReminderUpdating) return;
                   workspace.clearError();
                   setStep("ready");
                 }}
+                onRetryReminderSettingsLoad={retryReminderSettingsLoad}
                 onToggleDailyReminder={handleToggleDailyReminder}
+                reminderLoadError={loadError}
+                reminderPermissionDenied={reminderPermissionDenied}
+                reminderSaveError={saveError}
                 resumedImportedAccountCount={
                   resumedFromImport ? importedAccountCount : 0
                 }
@@ -433,7 +457,7 @@ export function OnboardingScreen() {
                 accountStrategy={accountStrategy}
                 busy={workspace.busy}
                 currencyCode={guidedCurrency}
-                dailyReminderEnabled={dailyReminderEnabled}
+                dailyReminderEnabled={settings.dailyReminderEnabled}
                 importedAccountCount={importedAccountCount}
                 nickname={nickname}
                 onFinish={async () => {

@@ -187,7 +187,7 @@ Module._load = function (request, parent, ...rest) {
     return {
       useNotificationSettings: () => ({
         settings: { dailyReminderEnabled: false },
-        updateSetting: async () => true,
+        updateSetting: async () => ({ ok: true }),
       }),
     };
   }

@@ -191,7 +191,7 @@ Module._load = function (request, parent, ...rest) {
       invalidateScheduledReminders: () => {},
       useNotificationSettings: () => ({
         settings: { dailyReminderEnabled: false },
-        updateSetting: async () => true,
+        updateSetting: async () => ({ ok: true }),
       }),
     };
   }

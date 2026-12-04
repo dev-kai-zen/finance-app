@@ -617,14 +617,24 @@ export function GuidedNotificationsStep({
   dailyReminderEnabled,
   onToggleDailyReminder,
   onContinue,
+  onClearReminderFeedback,
+  onRetryReminderSettingsLoad,
+  reminderLoadError,
+  reminderPermissionDenied,
+  reminderSaveError,
   resumedImportedAccountCount = 0,
   currencyCode,
   busy = false,
 }: {
   nickname?: string;
   dailyReminderEnabled: boolean;
-  onToggleDailyReminder: (val: boolean) => void;
+  onToggleDailyReminder: (val: boolean) => void | Promise<void>;
   onContinue: () => void;
+  onClearReminderFeedback: () => void;
+  onRetryReminderSettingsLoad: () => void;
+  reminderLoadError?: string | null;
+  reminderPermissionDenied?: boolean;
+  reminderSaveError?: string | null;
   resumedImportedAccountCount?: number;
   currencyCode?: string;
   busy?: boolean;
@@ -656,6 +666,61 @@ export function GuidedNotificationsStep({
       title={title}
     >
       <View style={styles.toggleCardList}>
+        {reminderLoadError ? (
+          <View style={styles.languageErrorBanner}>
+            <View style={styles.languageErrorContent}>
+              <AlertCircle color={theme.colors.danger} size={18} />
+              <Text style={styles.languageErrorText}>
+                {t("settings.remindersLoadFailedSubtitle")}
+              </Text>
+            </View>
+            <Pressable
+              accessibilityLabel={t("common.retry")}
+              accessibilityRole="button"
+              disabled={busy}
+              onPress={onRetryReminderSettingsLoad}
+              style={({ pressed }) => [
+                styles.languageRetryButton,
+                pressed && styles.languageRetryButtonPressed,
+              ]}
+            >
+              <Text style={styles.languageRetryButtonText}>{t("common.retry")}</Text>
+            </Pressable>
+          </View>
+        ) : null}
+
+        {reminderSaveError ? (
+          <View style={styles.languageErrorBanner}>
+            <View style={styles.languageErrorContent}>
+              <AlertCircle color={theme.colors.danger} size={18} />
+              <Text style={styles.languageErrorText}>
+                {t("settings.remindersSaveFailedSubtitle")}
+              </Text>
+            </View>
+            <Pressable
+              accessibilityLabel={t("common.ok")}
+              accessibilityRole="button"
+              disabled={busy}
+              onPress={onClearReminderFeedback}
+              style={({ pressed }) => [
+                styles.languageRetryButton,
+                pressed && styles.languageRetryButtonPressed,
+              ]}
+            >
+              <Text style={styles.languageRetryButtonText}>{t("common.ok")}</Text>
+            </Pressable>
+          </View>
+        ) : null}
+
+        {reminderPermissionDenied ? (
+          <View style={styles.infoCard}>
+            <AlertCircle color={theme.colors.warning} size={18} />
+            <Text style={styles.infoText}>
+              {t("reminders.settings.permissionRequiredMessage")}
+            </Text>
+          </View>
+        ) : null}
+
         {resumedImportedAccountCount > 0 && currencyCode ? (
           <View style={styles.infoCard}>
             <Check color={theme.colors.success} size={18} />
