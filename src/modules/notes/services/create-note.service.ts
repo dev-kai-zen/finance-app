@@ -10,8 +10,13 @@ import {
   discardPreparedNoteAttachments,
   prepareNoteAttachments,
 } from "./note-attachment-storage.service";
+import {
+  assertNoteWriteOriginStillValid,
+  captureNoteWriteOrigin,
+} from "./note-workspace-write-guard.service";
 
 export async function createNote(input: CreateNoteInput): Promise<Note> {
+  const writeOrigin = captureNoteWriteOrigin();
   const validated = noteInputSchema.parse({
     title: input.title,
     content: input.content ?? "",
@@ -22,7 +27,9 @@ export async function createNote(input: CreateNoteInput): Promise<Note> {
   const preparedAttachments = await prepareNoteAttachments(input.attachments ?? []);
 
   try {
+    assertNoteWriteOriginStillValid(writeOrigin);
     const committed = db.transaction((tx: DbContext) => {
+      assertNoteWriteOriginStillValid(writeOrigin);
       if (!getCurrentProStatus().isPro && countNotes(tx) >= PRO_LIMITS.FREE_MAX_NOTES) {
         throw new Error(`The free plan supports up to ${PRO_LIMITS.FREE_MAX_NOTES} notes. Upgrade to Pro to add more.`);
       }

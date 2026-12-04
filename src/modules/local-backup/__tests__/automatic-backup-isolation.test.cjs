@@ -341,7 +341,10 @@ function createIsolationHarness() {
       '@/modules/local-backup': {
         clearLocalBackupStorage: clearStorageService.clearLocalBackupStorage,
       },
-      '@/modules/notes': { clearNoteAttachmentStorage() {} },
+      '@/modules/notes': {
+        clearNoteAttachmentStorage() {},
+        invalidateNoteWorkspaceWrites() {},
+      },
       '@/modules/transactions': { clearTransactionAttachmentStorage() {} },
       '@/modules/security': {
         clearAllSecurityCredentials: async () => {},

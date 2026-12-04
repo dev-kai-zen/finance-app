@@ -44,6 +44,9 @@ export {
   clearNoteAttachmentStorage,
 } from "./services/note-attachment-storage.service";
 export {
+  invalidateNoteWorkspaceWrites,
+} from "./services/note-workspace-write-guard.service";
+export {
   NOTES_ATTACHMENTS_FOLDER_NAME,
   NOTES_ROOT_FOLDER_NAME,
   DEFAULT_NOTE_SORT_OPTION,

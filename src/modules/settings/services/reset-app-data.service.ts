@@ -51,6 +51,9 @@ export async function resetAppData(
         db.transaction((tx) => {
           deleteAllUserData(tx);
         });
+        const { invalidateNoteWorkspaceWrites } =
+          require("@/modules/notes") as typeof import("@/modules/notes");
+        invalidateNoteWorkspaceWrites();
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         if (message.includes("malformed") || message.includes("corrupt")) {

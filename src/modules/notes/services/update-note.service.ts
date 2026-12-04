@@ -13,8 +13,13 @@ import {
   discardPreparedNoteAttachments,
   prepareNoteAttachments,
 } from "./note-attachment-storage.service";
+import {
+  assertNoteWriteOriginStillValid,
+  captureNoteWriteOrigin,
+} from "./note-workspace-write-guard.service";
 
 export async function updateNote(input: UpdateNoteInput): Promise<Note> {
+  const writeOrigin = captureNoteWriteOrigin();
   const existing = findNoteById(input.id);
   if (!existing) {
     throw new Error("Note not found.");
@@ -35,7 +40,13 @@ export async function updateNote(input: UpdateNoteInput): Promise<Note> {
   let committed: Note;
 
   try {
+    assertNoteWriteOriginStillValid(writeOrigin);
     committed = db.transaction((tx: DbContext) => {
+      assertNoteWriteOriginStillValid(writeOrigin);
+      if (!findNoteById(input.id, tx)) {
+        throw new Error("Note not found.");
+      }
+
       const now = new Date();
 
       updateNoteRecord(

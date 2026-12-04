@@ -242,7 +242,10 @@ Module._load = function (request, parent, ...rest) {
     return { clearLocalBackupStorage: () => {} };
   }
   if (request === "@/modules/notes") {
-    return { clearNoteAttachmentStorage: () => {} };
+    return {
+      clearNoteAttachmentStorage: () => {},
+      invalidateNoteWorkspaceWrites: () => {},
+    };
   }
   if (request === "@/modules/transactions") {
     return { clearTransactionAttachmentStorage: () => {} };

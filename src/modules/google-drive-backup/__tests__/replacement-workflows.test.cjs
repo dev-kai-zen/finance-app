@@ -55,7 +55,10 @@ function setup() {
     '../repositories/reset-data.repository': { deleteAllUserData() { events.push('delete'); } },
     './experience-preferences.service': { invalidateExperiencePreferencesCache() {} },
     '@/modules/google-drive-backup': { resetGoogleDriveConnectionForAppReset: async () => { events.push('disconnect'); } },
-    '@/modules/notes': { clearNoteAttachmentStorage() {} },
+    '@/modules/notes': {
+      clearNoteAttachmentStorage() {},
+      invalidateNoteWorkspaceWrites() {},
+    },
     '@/modules/transactions': { clearTransactionAttachmentStorage() {} },
     '@/modules/security': {
       clearAllSecurityCredentials: async () => {},

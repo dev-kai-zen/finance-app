@@ -4,7 +4,7 @@
 
 **Reviewed commit** `f1e58527c0d8b39bc5376b6e10eecf6316ef9437`, with a clean working tree at intake.
 
-**Result** Audit complete at source and host level. **One P1 finding remains open (`NOTE-F02`).** `NOTE-F01` is fixed at code/host level with regressions. Native behavior, layout, accessibility and frame timing await device validation. [Feature audit checklist](../AUDIT_CHECKLIST.md) · [AGENTS.md](../../AGENTS.md) · [Expo SDK 57](https://docs.expo.dev/versions/v57.0.0/)
+**Result** Audit complete at source and host level. **All P1 findings (`NOTE-F01`, `NOTE-F02`) are fixed** at code/host level with regressions. P2 findings and product decisions remain open. Native behavior, layout, accessibility and frame timing await device validation. [Feature audit checklist](../AUDIT_CHECKLIST.md) · [AGENTS.md](../../AGENTS.md) · [Expo SDK 57](https://docs.expo.dev/versions/v57.0.0/)
 
 ## Coverage and priority
 
@@ -39,7 +39,7 @@ The route, screen and hook keep SQL in repositories and give mutation transactio
 
 | Check | Result |
 | --- | --- |
-| Notes and walkthrough suites | **18 passed, 0 failed.** Includes `NOTE-F01` update/attachment boundary regressions, Free-limit behavior and concurrency at the cap, attachment foreign keys and constraints, pinned/sort ordering, debounce, deferred cancellation, and walkthrough state/catalog coverage. [Update NOTE-F01 suite](../../src/modules/notes/__tests__/update-note-f01.test.cjs) · [Notes remediation suite](../../src/modules/notes/__tests__/notes-remediation.test.cjs) · [Notes schema suite](../../src/modules/notes/__tests__/notes.test.cjs) · [Notes walkthrough suite](../../src/modules/walkthrough/__tests__/notes-walkthrough.test.cjs) |
+| Notes and walkthrough suites | **15 passed, 0 failed** in `src/modules/notes/__tests__` (includes `NOTE-F01` commit/readback boundary and `NOTE-F02` workspace-write guard regressions), plus existing walkthrough suites documented separately. [Workspace write NOTE-F02 suite](../../src/modules/notes/__tests__/note-workspace-write-f02.test.cjs) · [Update NOTE-F01 suite](../../src/modules/notes/__tests__/update-note-f01.test.cjs) · [Notes remediation suite](../../src/modules/notes/__tests__/notes-remediation.test.cjs) · [Notes schema suite](../../src/modules/notes/__tests__/notes.test.cjs) |
 | Consumer suites | **41 passed, 0 failed** across bounded Global Search, search disambiguation/privacy, archive attachment parity and capacity recovery, sample cleanup, replacement coordination and emergency reset. Clean-directory restore preserved Notes bytes and rebinding under plain and encrypted archives. Missing or changed files fail a full archive explicitly. [Restore parity](../../src/modules/local-backup/__tests__/multi-domain-restore-parity.test.cjs) · [Sample cleanup](../../src/modules/onboarding/__tests__/sample-workspace-cleanup-f03.test.cjs) · [Bounded search](../../src/modules/search/__tests__/bounded-search-sql.test.cjs) |
 | Independent probes | Seven observations exercised real production repository, service or hook code through Drizzle on migrated in-memory SQLite using the existing Notes harness. The storage probes used an in-memory Expo file adapter and the production incremental hasher. Three additional component callback observations used mocked React Native elements. The probes asserted observed behavior, including defects. |
 | Type and catalog checks | `npx tsc --noEmit` passed. `npm run validate:translations` passed with 3,450 keys each for English, Filipino and Spanish. Catalog parity verifies registered keys. `NOTE-F09` covers runtime copy that bypasses the catalogs. |
@@ -63,12 +63,20 @@ P1 covers a confirmed loss of saved attachment bytes or a stale write across a w
    - Added [update-note-f01.test.cjs](../../src/modules/notes/__tests__/update-note-f01.test.cjs) covering pre-commit `BEFORE INSERT ON note_attachments` rollback (title unchanged, zero rows, staged file removed), committed bytes surviving update, and a title-only retry leaving one attachment row.
    - Verified `node --test src/modules/notes/__tests__/*.test.cjs` (**18 passed, 0 failed**) and `npx tsc --noEmit` (exit 0). Portable-backup inclusion after save remains a **pending manual** check (same host command as consumer suites below). Release notes intentionally skipped per user instruction.
 
-### NOTE-F02 · P1 · Pending Notes saves can repopulate a cleared workspace
+### NOTE-F02 · P1 [FIXED] · Pending Notes saves can repopulate a cleared workspace
 
 1. **Problem.** With real SQLite and a paused file copy, the production Notes cleanup committed and reduced the library to zero. Resuming `createNote` inserted the pending draft and attachment. This reproduces the overlap at the Notes service boundary. The full navigation, restore and reset timing remains a native test.
 2. **Cause.** Create starts preparation before opening its transaction and carries no workspace/replacement identity across the await. Update checks the target before preparation and can continue against a changed workspace or a same-ID restored record. React unmount does not cancel either service. [Create service](../../src/modules/notes/services/create-note.service.ts#L22) · [Update service](../../src/modules/notes/services/update-note.service.ts#L17) · [Workspace cleanup](../../src/modules/onboarding/services/workspace.service.ts#L384) · [Database replacement signal](../../src/infrastructure/database/database-replacement.ts)
 3. **Smallest fix.** Capture owning workspace and replacement identity before file preparation. Check both immediately before publication, including an active replacement, and recheck that an edited note is active in the transaction. Discard unpublished files on rejection. Coordinate with the existing workspace/replacement owners and cover the interval before replacement notification.
 4. **Regression.** Pause create and update during file preparation, then run sample exit, reset and restore with and without a matching restored ID. Assert zero stale writes and no orphan files. Check that ordinary saves and a rolled-back workspace transition still preserve the correct data.
+5. **Resolution (FIXED — December 4, 2026).**
+   - Confirmed against current code: `createNote`/`updateNote` still `await prepareNoteAttachments(...)` with no generation token; `updateNote` only checked note existence before preparation; `clearNoteWorkspace` and reset wiped rows without invalidating in-flight saves; the **Database replacement** interval before `announceDatabaseReplacement()` left the same gap on reset.
+   - **Shortest reproduction (host):** pause `File.copy` during `createNote` attachment preparation, run `db.transaction(tx => clearNoteWorkspace(tx))`, then resume copy (audit probe row “Workspace overlap”). **Before fix:** zero notes after clear, then one note + attachment after the pending save settles.
+   - Added [note-workspace-write-guard.service.ts](../../src/modules/notes/services/note-workspace-write-guard.service.ts) pairing `getDatabaseReplacementGeneration()` with a monotonic `notesDataGeneration` bumped by `invalidateNoteWorkspaceWrites()`; exported via [notes/index.ts](../../src/modules/notes/index.ts).
+   - `captureNoteWriteOrigin()` runs before preparation; `assertNoteWriteOriginStillValid(...)` runs immediately before and inside each SQLite transaction; rejected saves still `discardPreparedNoteAttachments`. `updateNote` rechecks active note rows inside the transaction.
+   - Wired invalidation into [clearNoteWorkspace](../../src/modules/notes/services/delete-note.service.ts) and post-wipe [reset-app-data.service.ts](../../src/modules/settings/services/reset-app-data.service.ts) (before `announceDatabaseReplacement` schedules).
+   - Added [note-workspace-write-f02.test.cjs](../../src/modules/notes/__tests__/note-workspace-write-f02.test.cjs) for paused create/update across `clearNoteWorkspace`, replacement-generation drift, and an ordinary successful create control.
+   - Verified `node --test src/modules/notes/__tests__/*.test.cjs` (**15 passed, 0 failed**), `sample-workspace-cleanup-f03.test.cjs` (pass), `emergency-reset.test.cjs` (pass), and `npx tsc --noEmit` (exit 0). **Pending manual:** Sample → Personal exit while a Notes editor save is in flight (native timing), restore-with-matching-ID retry from the editor, and full Drive/local restore overlap (host tests cover SQLite + file guard only). Release notes intentionally skipped per user instruction.
 
 ### NOTE-F03 · P2 · Updating a note can remove an attachment owned by another note
 
@@ -148,7 +156,7 @@ For each row below, replay at 320, 360 and 390 logical-pixel portrait widths and
 
 - [x] Reviewed each audit document for coverage and selected the first uncovered feature in the queue.
 - [x] Traced Notes entry points, mutation boundaries and downstream consumers. Ran SQLite, hook and callback probes and consumer checks.
-- [x] Remediate and retest `NOTE-F01` (December 4, 2026). Remediate and retest `NOTE-F02`, then resolve the remaining findings and product decisions before code sign-off.
+- [x] Remediate and retest `NOTE-F01` and `NOTE-F02` (December 4, 2026). Resolve the remaining P2 findings and product decisions before code sign-off.
 - [ ] Run native picker, App Lock, keyboard/back, deep link, ad dock and workspace-interruption checks. Record layout and TalkBack/VoiceOver evidence inside this report and measure release-device frame timing. This pass used host checks only, per the requested scope.
 
 ## Repeating the host checks

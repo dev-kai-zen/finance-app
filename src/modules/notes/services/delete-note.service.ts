@@ -11,6 +11,7 @@ import {
   listNoteAttachmentsByNoteId,
 } from "../repositories/note-attachments.repository";
 import { deleteNoteAttachmentLocalFile } from "./note-attachment-storage.service";
+import { invalidateNoteWorkspaceWrites } from "./note-workspace-write-guard.service";
 
 export async function deleteNote(id: string): Promise<void> {
   const existing = findNoteById(id);
@@ -30,6 +31,7 @@ export async function deleteNote(id: string): Promise<void> {
 }
 
 export function clearNoteWorkspace(context: DbContext = db): string[] {
+  invalidateNoteWorkspaceWrites();
   const storageKeys = listAllNoteAttachmentStorageKeys(context);
   deleteAllNoteAttachments(context);
   deleteAllNotes(context);
