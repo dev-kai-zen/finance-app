@@ -1,11 +1,9 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useFocusEffect } from "expo-router";
 
 import { useExperiencePreferences } from "@/modules/settings";
-import { getTransactionCount } from "@/modules/transactions";
-import { isPersonalWorkspace } from "@/modules/onboarding";
 
-import { MIN_TRANSACTIONS_FOR_REVIEW_PROMPT } from "../constants/support-development.constants";
+import { isInAppReviewMilestoneEligible } from "../services/in-app-review-milestone-eligibility.service";
 import { launchStoreReviewWithRecovery } from "../services/launch-store-review-with-recovery.service";
 
 interface UseInAppReviewMilestoneOptions {
@@ -19,26 +17,50 @@ export function useInAppReviewMilestone({
   const [visible, setVisible] = useState(false);
   const isPostponedInSession = useRef(false);
 
+  const readEligibility = useCallback(() => {
+    return isInAppReviewMilestoneEligible({
+      enabled,
+      isPostponedInSession: isPostponedInSession.current,
+      isPromptDismissed: experience.isPromptDismissed(
+        "inAppReview10MilestoneDismissed",
+      ),
+    });
+  }, [enabled, experience]);
+
   useFocusEffect(
     useCallback(() => {
-      if (!enabled) return;
-      if (isPostponedInSession.current) return;
-      if (experience.isPromptDismissed("inAppReview10MilestoneDismissed")) return;
-      if (!isPersonalWorkspace()) return;
+      let timer: ReturnType<typeof setTimeout> | undefined;
 
-      try {
-        const count = getTransactionCount();
-        if (count >= MIN_TRANSACTIONS_FOR_REVIEW_PROMPT) {
-          const timer = setTimeout(() => {
-            setVisible(true);
-          }, 800);
-          return () => clearTimeout(timer);
-        }
-      } catch {
-        // Ignore during initial SQLite migration or load
+      if (!readEligibility()) {
+        setVisible(false);
+        return () => {
+          if (timer) {
+            clearTimeout(timer);
+          }
+          setVisible(false);
+        };
       }
-    }, [enabled, experience]),
+
+      timer = setTimeout(() => {
+        if (readEligibility()) {
+          setVisible(true);
+        }
+      }, 800);
+
+      return () => {
+        if (timer) {
+          clearTimeout(timer);
+        }
+        setVisible(false);
+      };
+    }, [readEligibility]),
   );
+
+  useEffect(() => {
+    if (visible && !readEligibility()) {
+      setVisible(false);
+    }
+  }, [readEligibility, visible]);
 
   const handleRateNow = useCallback(async () => {
     setVisible(false);
