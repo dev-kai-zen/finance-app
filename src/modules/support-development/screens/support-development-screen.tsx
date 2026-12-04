@@ -23,7 +23,7 @@ import { ProPaywallModal, useProStatus } from "@/modules/pro";
 import { sendFeedback } from "@/utils/send-feedback";
 
 import { launchStoreReviewWithRecovery } from "../services/launch-store-review-with-recovery.service";
-import { shareApp } from "../services/share-app.service";
+import { launchShareWithRecovery } from "../services/launch-share-with-recovery.service";
 
 export function SupportDevelopmentScreen() {
   const theme = useAppTheme();
@@ -37,7 +37,7 @@ export function SupportDevelopmentScreen() {
   };
 
   const handleShare = async () => {
-    await shareApp({
+    await launchShareWithRecovery({
       title: "Kaizen Finance",
       message: t("supportDevelopment.shareMessage"),
     });

@@ -23,7 +23,7 @@ import { useLocalization } from "@/infrastructure/localization";
 import { sendFeedback } from "@/utils/send-feedback";
 
 import { launchStoreReviewWithRecovery } from "../services/launch-store-review-with-recovery.service";
-import { shareApp } from "../services/share-app.service";
+import { launchShareWithRecovery } from "../services/launch-share-with-recovery.service";
 
 interface SupportDevelopmentModalProps {
   visible: boolean;
@@ -48,7 +48,7 @@ export function SupportDevelopmentModal({
   };
 
   const handleShare = async () => {
-    await shareApp({
+    await launchShareWithRecovery({
       title: "Kaizen Finance",
       message: t("supportDevelopment.shareMessage"),
     });

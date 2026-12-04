@@ -53,6 +53,10 @@ export const supportDevelopment = {
   shareAction: "Ibahagi ang App",
   shareMessage:
     "Ginagamit ko ang Kaizen Finance para subaybayan ang aking kita, gastusin, at pockets nang offline at pribado! Subukan ito:",
+  shareOpenFailedTitle: "Hindi maibahagi ang Kaizen",
+  shareOpenFailedMessage:
+    "Hindi available ang pagbabahagi mula sa device na ito ngayon. Maaari mong subukan muli o ibahagi ang link ng app sa ibang paraan.",
+  shareCopyLinkAction: "Ibahagi ang link ng app",
   feedbackTitle: "Magpadala ng Feedback at Suhestiyon",
   feedbackSubtitle:
     "Sabihin sa amin ang gusto mong makita o mag-ulat ng isyu",

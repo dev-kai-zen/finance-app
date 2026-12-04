@@ -52,6 +52,10 @@ export const supportDevelopment = {
   shareAction: "Compartir App",
   shareMessage:
     "¡Estoy usando Kaizen Finance para controlar mis ingresos, gastos y bolsillos sin conexión y de forma privada! Pruébalo:",
+  shareOpenFailedTitle: "No se pudo compartir Kaizen",
+  shareOpenFailedMessage:
+    "Compartir no está disponible en este dispositivo ahora. Puedes intentarlo de nuevo o compartir el enlace de la app de otra forma.",
+  shareCopyLinkAction: "Compartir enlace de la app",
   feedbackTitle: "Enviar Comentarios y Sugerencias",
   feedbackSubtitle:
     "Cuéntanos qué te gustaría ver a continuación o reporta problemas",

@@ -5,5 +5,7 @@ export { useInAppReviewMilestone } from "./hooks/use-in-app-review-milestone";
 export { launchStoreReviewWithRecovery } from "./services/launch-store-review-with-recovery.service";
 export { openStoreReviewPage } from "./services/open-store-review.service";
 export type { StoreReviewLaunchResult } from "./types/store-review-launch.types";
+export { launchShareWithRecovery } from "./services/launch-share-with-recovery.service";
 export { shareApp } from "./services/share-app.service";
+export type { ShareAppOutcome, ShareAppResult } from "./types/share-app.types";
 export { requestInAppReview } from "./services/request-in-app-review.service";

@@ -48,6 +48,10 @@ export const supportDevelopment = {
   shareAction: "Share App",
   shareMessage:
     "I've been using Kaizen Finance to track my income, expenses, and pockets offline and privately! Check it out:",
+  shareOpenFailedTitle: "Couldn't share Kaizen",
+  shareOpenFailedMessage:
+    "Sharing isn't available from this device right now. You can try again or share the app link another way.",
+  shareCopyLinkAction: "Share app link",
   feedbackTitle: "Send Feedback & Suggestions",
   feedbackSubtitle: "Tell us what you'd like to see next or report issues",
   feedbackAction: "Send Feedback",
