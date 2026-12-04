@@ -5,7 +5,14 @@ export function reorderLabels(
   orderedIds: string[],
   context: DbContext = db,
 ): void {
-  orderedIds.forEach((id, index) => {
-    updateLabelRecord(id, { sortOrder: index + 1 }, context);
-  });
+  const reorder = (tx: DbContext) => {
+    orderedIds.forEach((id, index) => {
+      updateLabelRecord(id, { sortOrder: index + 1 }, tx);
+    });
+  };
+  if (context === db) {
+    db.transaction((tx) => reorder(tx));
+  } else {
+    reorder(context);
+  }
 }

@@ -6,5 +6,12 @@ export function assignTransactionLabels(
   labelIds: string[],
   context: DbContext = db,
 ): void {
-  setTransactionLabels(transactionId, labelIds, context);
+  const assign = (tx: DbContext) => {
+    setTransactionLabels(transactionId, labelIds, tx);
+  };
+  if (context === db) {
+    db.transaction((tx) => assign(tx));
+  } else {
+    assign(context);
+  }
 }

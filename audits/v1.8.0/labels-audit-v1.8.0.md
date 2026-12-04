@@ -4,7 +4,7 @@
 
 **Reviewed commit** `602067537575c8d28ea7ac90f04ae308231adbe1`, clean Git working tree at intake.
 
-**Result** Source and host audit complete. Five findings remain open. LAB-F01 through LAB-F04 are fixed in code with automated regression coverage; native layout, accessibility, modal interaction and frame-rate verification remain pending. No release APK was rebuilt. [Audit checklist](../AUDIT_CHECKLIST.md) · [Project rules](../../AGENTS.md) · [Expo SDK 57](https://docs.expo.dev/versions/v57.0.0/)
+**Result** Source and host audit complete. Four findings remain open. LAB-F01 through LAB-F05 are fixed in code with automated regression coverage; native layout, accessibility, modal interaction and frame-rate verification remain pending. No release APK was rebuilt. [Audit checklist](../AUDIT_CHECKLIST.md) · [Project rules](../../AGENTS.md) · [Expo SDK 57](https://docs.expo.dev/versions/v57.0.0/)
 
 ## Coverage and priority
 
@@ -74,12 +74,14 @@ Each finding records the problem, its cause, a focused candidate fix and regress
 5. **Pending manual verification.** On device: create `CAFÉ`, confirm quick-create/picker blocks `café` and Global Search finds it with either casing. Import a row with a 41+ character label name — preview should reject. Existing pre-fix duplicate accent pairs (if any) should both remain visible; new duplicates should be blocked. **Pending:** device check for legacy short/non-hex colors still stored before this fix.
 6. **Shortest reproduction (pre-fix).** Create label `CAFÉ` via service path → create `café` succeeded → search `café` returned only the second row when both existed.
 
-### LAB-F05 · P2 · Standalone link replacement and reordering can partially commit
+### LAB-F05 · P2 [FIXED] · Standalone link replacement and reordering can partially commit
 
 1. **Problem.** A SQLite trigger rejected a replacement link. A caller-owned transaction preserved the prior Work tag. Calling the exported assignment service without a transaction deleted that tag before the failure. A second trigger rejected the second position in a reorder and the first sort-order update remained committed. The production Transactions write paths reviewed use caller contexts. No reorder UI caller was found.
-2. **Cause.** Default-context assignment deletes then inserts links with no service-owned transaction when called standalone. Reorder updates each position independently. Assignment also sends one `IN` lookup for all requested IDs. In the 501-ID fixture it prepared 505 statements including BEGIN/COMMIT and bound all 501 IDs in one lookup. [Assignment service](../../src/modules/labels/services/assign-transaction-labels.service.ts) · [Link replacement](../../src/modules/labels/repositories/transaction-labels.repository.ts#L74) · [Reorder service](../../src/modules/labels/services/reorder-labels.service.ts)
-3. **Smallest candidate fix.** Preserve caller-owned transactions and provide atomic standalone operations where retained. Bound membership lookups at 500 IDs and batch inserts at a safe bind count.
-4. **Regression proof.** Inject failures on first/later replacements and sort updates, assert exact rollback of links and timestamps, then retry. Verify duplicate and stale IDs, empty clear, 500/501/1,001 labels, transfer-family atomicity and no extra nested transaction for the regular write paths.
+2. **Cause.** Default-context assignment deleted then inserted links with no service-owned transaction when called standalone. Reorder updated each position independently. Assignment also sent one `IN` lookup for all requested IDs. In the 501-ID fixture it prepared 505 statements including BEGIN/COMMIT and bound all 501 IDs in one lookup. [Assignment service](../../src/modules/labels/services/assign-transaction-labels.service.ts) · [Link replacement](../../src/modules/labels/repositories/transaction-labels.repository.ts#L74) · [Reorder service](../../src/modules/labels/services/reorder-labels.service.ts)
+3. **Fix (December 4, 2026).** `assignTransactionLabels` and `reorderLabels` open a service-owned `db.transaction` only when the default root context is passed; caller-owned `tx` contexts are unchanged. `setTransactionLabels` chunks label-ID membership lookups at 500 and batch-inserts links in groups of 100. Release notes intentionally skipped per user instruction.
+4. **Regression proof.** [label-assignment-atomicity.test.cjs](../../src/modules/labels/__tests__/label-assignment-atomicity.test.cjs) **LAB-F05**: injected link/sort failures roll back standalone assignment and reorder; caller-owned assignment rolls back with the outer transaction and does not nest when `tx` is passed; 501-ID assignment performs two label lookups and links all valid IDs. `npx tsc --noEmit` exit 0.
+5. **Pending manual verification.** **Pending:** programmatic reorder from any future manager UI after a mid-sequence failure — catalog order should be unchanged. Transaction save/edit label changes on device (still caller-owned) should behave as before.
+6. **Shortest reproduction (pre-fix).** Attach `Work` to a transaction → call `assignTransactionLabels` at root context with a failing second label → `Work` link was already deleted.
 
 ### LAB-F06 · P2 · Labels Summary describes attributed share as a share of net spending
 

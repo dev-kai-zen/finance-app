@@ -86,25 +86,32 @@ export function setTransactionLabels(
   const uniqueLabelIds = Array.from(new Set(labelIds.filter(Boolean)));
   if (uniqueLabelIds.length === 0) return;
 
-  // Filter to only existing labels to ensure foreign key integrity
-  const existingLabels = context
-    .select({ id: labels.id })
-    .from(labels)
-    .where(inArray(labels.id, uniqueLabelIds))
-    .all();
-  const validLabelIds = new Set(existingLabels.map((l) => l.id));
+  const validLabelIds = new Set<string>();
+  const LOOKUP_CHUNK_SIZE = 500;
+  for (let i = 0; i < uniqueLabelIds.length; i += LOOKUP_CHUNK_SIZE) {
+    const chunk = uniqueLabelIds.slice(i, i + LOOKUP_CHUNK_SIZE);
+    const existingLabels = context
+      .select({ id: labels.id })
+      .from(labels)
+      .where(inArray(labels.id, chunk))
+      .all();
+    for (const label of existingLabels) {
+      validLabelIds.add(label.id);
+    }
+  }
 
   const now = new Date();
-  for (const labelId of uniqueLabelIds) {
-    if (!validLabelIds.has(labelId)) continue;
-    context
-      .insert(transactionLabels)
-      .values({
-        transactionId,
-        labelId,
-        createdAt: now,
-      })
-      .run();
+  const rowsToInsert = uniqueLabelIds
+    .filter((labelId) => validLabelIds.has(labelId))
+    .map((labelId) => ({
+      transactionId,
+      labelId,
+      createdAt: now,
+    }));
+  const INSERT_BATCH_SIZE = 100;
+  for (let i = 0; i < rowsToInsert.length; i += INSERT_BATCH_SIZE) {
+    const batch = rowsToInsert.slice(i, i + INSERT_BATCH_SIZE);
+    context.insert(transactionLabels).values(batch).run();
   }
 }
 
