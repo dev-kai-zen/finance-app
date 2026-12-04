@@ -18,10 +18,14 @@ export interface ProPackageInfo {
   showPhpLaunchPromo: boolean;
 }
 
-export type ProPurchaseResult =
+export type ProBillingPurchaseResult =
   | { success: true; isPro: true }
   | { success: false; userCancelled: boolean; error?: string };
 
+export type ProPurchaseResult =
+  | { success: true; isPro: true; durableUnlock: boolean }
+  | { success: false; userCancelled: boolean; error?: string };
+
 export type ProRestoreResult =
-  | { success: true; isPro: boolean; restored: boolean }
+  | { success: true; isPro: boolean; restored: boolean; durableUnlock?: boolean }
   | { success: false; error?: string };

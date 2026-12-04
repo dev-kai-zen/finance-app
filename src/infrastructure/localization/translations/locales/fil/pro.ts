@@ -72,6 +72,9 @@ export const pro = {
   restoreErrorTitle: "Nabigo ang Pag-restore",
   restoreErrorMsg:
     "Hindi maibalik ang mga binili ngayon. Pakisubukan muli mamaya.",
+  purchasePersistWarningTitle: "Pro muna sa session — maaaring hindi na-save nang ligtas",
+  purchasePersistWarningMsg:
+    "Na-unlock na ang purchase mo, pero hindi na-save nang secure sa device na ito. Manatiling online at i-tap ang Restore Purchases bago isara ang app.",
   purchaseSuccessTitle: "Maligayang Pagdating sa Pro!",
   purchaseSuccessMsg:
     "Salamat sa pagsuporta sa Kaizen Finance! Lahat ng Pro features ay bukas na.",

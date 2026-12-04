@@ -7,7 +7,7 @@ import Purchases, {
 import { PRO_CONSTANTS } from "../constants/pro.constants";
 import type {
   ProPackageInfo,
-  ProPurchaseResult,
+  ProBillingPurchaseResult,
   ProRestoreResult,
 } from "../types/pro.types";
 import { logTelemetryEvent } from "@/infrastructure/telemetry";
@@ -235,7 +235,7 @@ export function resetProBillingStateForTesting(): void {
   proStoreOperationInFlight = null;
 }
 
-export async function purchaseLifetimePackage(): Promise<ProPurchaseResult> {
+export async function purchaseLifetimePackage(): Promise<ProBillingPurchaseResult> {
   if (!beginProStoreOperation("purchase")) {
     return {
       success: false,
@@ -251,7 +251,7 @@ export async function purchaseLifetimePackage(): Promise<ProPurchaseResult> {
   }
 }
 
-async function executePurchaseLifetimePackage(): Promise<ProPurchaseResult> {
+async function executePurchaseLifetimePackage(): Promise<ProBillingPurchaseResult> {
   const configured = await initializeRevenueCat();
   if (!configured) {
     // Sandbox / Mock Mode is ONLY permitted in development

@@ -71,6 +71,9 @@ export const pro = {
   restoreErrorTitle: "Restore Failed",
   restoreErrorMsg:
     "Unable to restore purchases at this time. Please try again later.",
+  purchasePersistWarningTitle: "Pro unlocked for now — save may be incomplete",
+  purchasePersistWarningMsg:
+    "Your purchase went through, but this device could not save Pro securely. Stay online and tap Restore Purchases to fix it before closing the app.",
   purchaseSuccessTitle: "Welcome to Pro!",
   purchaseSuccessMsg:
     "Thank you for supporting Kaizen Finance! All Pro features are now unlocked.",

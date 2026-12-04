@@ -78,6 +78,16 @@ export function ProPaywallModal({ visible, onClose }: ProPaywallModalProps) {
 
     const result = await purchaseLifetime();
     if (result.success && result.isPro) {
+      if (result.durableUnlock === false) {
+        setNotificationState({
+          visible: true,
+          title: t("pro.purchasePersistWarningTitle"),
+          message: t("pro.purchasePersistWarningMsg"),
+          variant: "warning",
+        });
+        return;
+      }
+
       setNotificationState({
         visible: true,
         title: t("pro.purchaseSuccessTitle"),

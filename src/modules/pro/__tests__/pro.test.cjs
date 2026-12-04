@@ -202,6 +202,7 @@ test("pro service: simulates purchase in sandbox mode when no remote key is set"
   const result = await proService.purchasePro();
   assert.equal(result.success, true);
   assert.equal(result.isPro, true);
+  assert.equal(result.durableUnlock, true);
 
   const status = proService.getCurrentProStatus();
   assert.equal(status.isPro, true);

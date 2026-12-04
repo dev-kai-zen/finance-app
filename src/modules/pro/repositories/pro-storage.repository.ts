@@ -71,7 +71,12 @@ export async function readCachedProState(): Promise<CachedProState> {
 
   const devAllowed = isDevModeAllowed();
   const isDevSimulated = devAllowed && devSimVal === "true";
-  const isPro = isDevSimulated || isProVal === "true";
+  const hasLegacyPaidRecord =
+    !isDevSimulated &&
+    isProVal !== "false" &&
+    Boolean(productId) &&
+    Boolean(unlockedAt);
+  const isPro = isDevSimulated || isProVal === "true" || hasLegacyPaidRecord;
 
   if (!devAllowed && devSimVal === "true") {
     void deleteSecureValue(PRO_SECURE_KEYS.DEV_SIMULATE_PRO);
@@ -85,13 +90,90 @@ export async function readCachedProState(): Promise<CachedProState> {
   };
 }
 
-export async function writeCachedProUnlock(productId: string): Promise<void> {
-  const now = new Date().toISOString();
-  await Promise.all([
-    setSecureValue(PRO_SECURE_KEYS.IS_PRO, "true"),
-    setSecureValue(PRO_SECURE_KEYS.UNLOCKED_AT, now),
-    setSecureValue(PRO_SECURE_KEYS.PRODUCT_ID, productId),
-  ]);
+export interface WriteCachedProUnlockResult {
+  durable: boolean;
+}
+
+async function readNativeSecureValues(): Promise<{
+  isProVal: string | null;
+  unlockedAt: string | null;
+  productId: string | null;
+}> {
+  const available = await isSecureStoreAvailable();
+  if (!available) {
+    return {
+      isProVal: memoryStore.get(PRO_SECURE_KEYS.IS_PRO) ?? null,
+      unlockedAt: memoryStore.get(PRO_SECURE_KEYS.UNLOCKED_AT) ?? null,
+      productId: memoryStore.get(PRO_SECURE_KEYS.PRODUCT_ID) ?? null,
+    };
+  }
+
+  try {
+    const [isProVal, unlockedAt, productId] = await Promise.all([
+      SecureStore.getItemAsync(PRO_SECURE_KEYS.IS_PRO),
+      SecureStore.getItemAsync(PRO_SECURE_KEYS.UNLOCKED_AT),
+      SecureStore.getItemAsync(PRO_SECURE_KEYS.PRODUCT_ID),
+    ]);
+    return { isProVal, unlockedAt, productId };
+  } catch (error) {
+    console.warn("[ProStorage] Error verifying secure unlock keys:", error);
+    return { isProVal: null, unlockedAt: null, productId: null };
+  }
+}
+
+export async function writeCachedProUnlock(
+  productId: string,
+): Promise<WriteCachedProUnlockResult> {
+  const unlockedAt = new Date().toISOString();
+  const secureAvailable = await isSecureStoreAvailable();
+
+  if (!secureAvailable) {
+    memoryStore.set(PRO_SECURE_KEYS.IS_PRO, "true");
+    memoryStore.set(PRO_SECURE_KEYS.UNLOCKED_AT, unlockedAt);
+    memoryStore.set(PRO_SECURE_KEYS.PRODUCT_ID, productId);
+    return { durable: true };
+  }
+
+  const secureOptions = {
+    keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK,
+  };
+
+  try {
+    await SecureStore.setItemAsync(PRO_SECURE_KEYS.IS_PRO, "true", secureOptions);
+    await SecureStore.setItemAsync(
+      PRO_SECURE_KEYS.UNLOCKED_AT,
+      unlockedAt,
+      secureOptions,
+    );
+    await SecureStore.setItemAsync(
+      PRO_SECURE_KEYS.PRODUCT_ID,
+      productId,
+      secureOptions,
+    );
+  } catch (error) {
+    console.warn("[ProStorage] Failed to persist Pro unlock atomically:", error);
+    await clearCachedProUnlock();
+    return { durable: false };
+  }
+
+  const persisted = await readNativeSecureValues();
+  const durable =
+    persisted.isProVal === "true" &&
+    persisted.unlockedAt === unlockedAt &&
+    persisted.productId === productId;
+
+  if (!durable) {
+    console.warn(
+      "[ProStorage] Pro unlock verification failed after write; clearing partial cache.",
+    );
+    await clearCachedProUnlock();
+    return { durable: false };
+  }
+
+  memoryStore.set(PRO_SECURE_KEYS.IS_PRO, "true");
+  memoryStore.set(PRO_SECURE_KEYS.UNLOCKED_AT, unlockedAt);
+  memoryStore.set(PRO_SECURE_KEYS.PRODUCT_ID, productId);
+  return { durable: true };
 }
 
 export async function clearCachedProUnlock(): Promise<void> {

@@ -36,17 +36,19 @@ let isInitialized = false;
 /** Bumps when purchase/restore starts so stale startup store reads cannot revoke newer unlocks. */
 let reconciliationEpoch = 0;
 
-async function grantLifetimeProFromStore(): Promise<void> {
+async function grantLifetimeProFromStore(): Promise<boolean> {
   const productId = "kaizen_pro_lifetime";
-  await writeCachedProUnlock(productId);
+  const unlockedAt = new Date().toISOString();
+  const { durable } = await writeCachedProUnlock(productId);
   currentState = {
     isPro: true,
-    unlockedAt: new Date().toISOString(),
+    unlockedAt,
     productId,
     isLifetime: true,
     source: "revenuecat",
   };
   notifyListeners();
+  return durable;
 }
 
 async function revokeLifetimeProFromVerifiedStore(): Promise<void> {
@@ -169,10 +171,19 @@ export async function purchasePro(): Promise<ProPurchaseResult> {
   const result = await purchaseLifetimePackage();
 
   if (result.success && result.isPro) {
-    await grantLifetimeProFromStore();
+    const durableUnlock = await grantLifetimeProFromStore();
+    return { success: true, isPro: true, durableUnlock };
   }
 
-  return result;
+  if (!result.success) {
+    return result;
+  }
+
+  return {
+    success: false,
+    userCancelled: false,
+    error: "Purchase completed, but entitlement was not activated.",
+  };
 }
 
 export async function restorePro(): Promise<ProRestoreResult> {
@@ -187,8 +198,8 @@ export async function restorePro(): Promise<ProRestoreResult> {
   const result = await restorePurchasesFromStore();
 
   if (result.success && result.isPro) {
-    await grantLifetimeProFromStore();
-    return { success: true, isPro: true, restored: true };
+    const durableUnlock = await grantLifetimeProFromStore();
+    return { success: true, isPro: true, restored: true, durableUnlock };
   }
 
   if (result.success && !result.isPro) {

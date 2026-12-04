@@ -74,6 +74,9 @@ export const pro = {
   restoreErrorTitle: "Fallo al Restaurar",
   restoreErrorMsg:
     "No se pudieron restaurar las compras. Por favor intenta de nuevo.",
+  purchasePersistWarningTitle: "Pro activo por ahora — el guardado puede estar incompleto",
+  purchasePersistWarningMsg:
+    "Tu compra se completó, pero este dispositivo no pudo guardar Pro de forma segura. Mantente en línea y toca Restaurar compras antes de cerrar la app.",
   purchaseSuccessTitle: "¡Bienvenido a Pro!",
   purchaseSuccessMsg:
     "¡Gracias por apoyar a Kaizen Finance! Todas las funciones Pro ya están desbloqueadas.",
