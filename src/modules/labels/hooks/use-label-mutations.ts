@@ -73,9 +73,12 @@ export function useLabelMutations(onSuccess?: () => void) {
     }
   };
 
+  const clearError = () => setError(null);
+
   return {
     submitting,
     error,
+    clearError,
     createLabel: handleCreate,
     updateLabel: handleUpdate,
     deleteLabel: handleDelete,

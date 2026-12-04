@@ -1,5 +1,6 @@
-import React, { useState } from "react";
+import React, { useCallback, useState } from "react";
 import {
+  Keyboard,
   Modal,
   Pressable,
   ScrollView,
@@ -8,7 +9,9 @@ import {
   View,
 } from "react-native";
 import { Archive, ArchiveRestore, Check, Edit2, Plus, Trash2, X } from "lucide-react-native";
+import { PageLoadingState } from "@/components/page-container";
 import { ConfirmModal } from "@/components/confirm-modal";
+import { useLocalization } from "@/infrastructure/localization";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { AppTheme } from "@/constants/theme";
 import { useAppTheme, useThemeStyles } from "@/hooks/use-app-theme";
@@ -21,20 +24,39 @@ import type { CreateLabelInput, Label, UpdateLabelInput } from "../types/label.t
 export interface LabelsManagerModalProps {
   visible: boolean;
   onClose: () => void;
+  onCatalogChange?: () => void;
 }
 
-export function LabelsManagerModal({
+export function LabelsManagerModal(props: LabelsManagerModalProps) {
+  if (!props.visible) return null;
+  return <LabelsManagerModalContent {...props} />;
+}
+
+function LabelsManagerModalContent({
   visible,
   onClose,
+  onCatalogChange,
 }: LabelsManagerModalProps) {
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
   const styles = useThemeStyles(createStyles);
+  const { t } = useLocalization();
 
-  const { labels, activeLabels, archivedLabels, refresh } = useLabels({
-    includeArchived: true,
-  });
-  const { createLabel, updateLabel, deleteLabel } = useLabelMutations(refresh);
+  const { labels, activeLabels, archivedLabels, refresh, loading, error: loadError } =
+    useLabels({
+      includeArchived: true,
+    });
+  const refreshCatalog = useCallback(() => {
+    refresh();
+    onCatalogChange?.();
+  }, [onCatalogChange, refresh]);
+  const {
+    createLabel,
+    updateLabel,
+    deleteLabel,
+    error: mutationError,
+    clearError,
+  } = useLabelMutations(refreshCatalog);
 
   const [formVisible, setFormVisible] = useState(false);
   const [editingLabel, setEditingLabel] = useState<Label | null>(null);
@@ -68,8 +90,9 @@ export function LabelsManagerModal({
     try {
       await updateLabel(pendingArchiveLabel.id, { isArchived: true });
       setPendingArchiveLabel(null);
+      clearError();
     } catch {
-      // Handled
+      // mutationError is shown on the confirmation modal
     } finally {
       setArchivePending(false);
     }
@@ -81,8 +104,9 @@ export function LabelsManagerModal({
     try {
       await updateLabel(pendingRestoreLabel.id, { isArchived: false });
       setPendingRestoreLabel(null);
+      clearError();
     } catch {
-      // Handled
+      // mutationError is shown on the confirmation modal
     } finally {
       setArchivePending(false);
     }
@@ -99,11 +123,18 @@ export function LabelsManagerModal({
     try {
       await deleteLabel(pendingDeleteLabel.id);
       setPendingDeleteLabel(null);
+      clearError();
     } catch {
-      // Handled
+      // mutationError is shown on the confirmation modal
     } finally {
       setDeletePending(false);
     }
+  };
+
+  const handleClose = () => {
+    Keyboard.dismiss();
+    clearError();
+    onClose();
   };
 
   const handleSaveForm = async (input: CreateLabelInput | UpdateLabelInput) => {
@@ -119,10 +150,10 @@ export function LabelsManagerModal({
       visible={visible}
       animationType="slide"
       transparent
-      onRequestClose={onClose}
+      onRequestClose={handleClose}
     >
       <View style={styles.backdrop}>
-        <Pressable style={styles.scrim} onPress={onClose} />
+        <Pressable style={styles.scrim} onPress={handleClose} />
         <View style={styles.container}>
           {/* Header */}
           <View style={styles.header}>
@@ -131,7 +162,7 @@ export function LabelsManagerModal({
               accessibilityLabel="Close"
               accessibilityRole="button"
               hitSlop={8}
-              onPress={onClose}
+              onPress={handleClose}
               style={({ pressed }) => [
                 styles.closeBtn,
                 pressed && { opacity: 0.7 },
@@ -140,6 +171,39 @@ export function LabelsManagerModal({
               <X color={theme.colors.textSecondary} size={18} />
             </Pressable>
           </View>
+
+          {loading ? (
+            <PageLoadingState message="Loading labels..." variant="list" />
+          ) : loadError && labels.length === 0 ? (
+            <View style={styles.errorState}>
+              <Text style={styles.errorText}>{loadError}</Text>
+              <Pressable
+                accessibilityLabel={t("common.retry")}
+                accessibilityRole="button"
+                onPress={refresh}
+                style={({ pressed }) => [
+                  styles.retryBtn,
+                  pressed && { opacity: 0.7 },
+                ]}
+              >
+                <Text style={styles.retryBtnText}>{t("common.retry")}</Text>
+              </Pressable>
+            </View>
+          ) : (
+          <>
+          {loadError ? (
+            <View style={styles.errorBanner}>
+              <Text style={styles.errorBannerText}>{loadError}</Text>
+              <Pressable
+                accessibilityLabel={t("common.retry")}
+                accessibilityRole="button"
+                hitSlop={8}
+                onPress={refresh}
+              >
+                <Text style={styles.retryInlineText}>{t("common.retry")}</Text>
+              </Pressable>
+            </View>
+          ) : null}
 
           {/* Filter Bar with Checkbox */}
           {labels.length > 0 && (
@@ -361,6 +425,8 @@ export function LabelsManagerModal({
               </>
             )}
           </ScrollView>
+          </>
+          )}
         </View>
       </View>
 
@@ -379,8 +445,12 @@ export function LabelsManagerModal({
         cancelLabel="Cancel"
         variant="destructive"
         pending={archivePending}
+        error={pendingArchiveLabel ? mutationError : null}
         onConfirm={handleConfirmArchive}
-        onCancel={() => setPendingArchiveLabel(null)}
+        onCancel={() => {
+          setPendingArchiveLabel(null);
+          clearError();
+        }}
       />
 
       <ConfirmModal
@@ -391,8 +461,12 @@ export function LabelsManagerModal({
         cancelLabel="Cancel"
         variant="restore"
         pending={archivePending}
+        error={pendingRestoreLabel ? mutationError : null}
         onConfirm={handleConfirmRestore}
-        onCancel={() => setPendingRestoreLabel(null)}
+        onCancel={() => {
+          setPendingRestoreLabel(null);
+          clearError();
+        }}
       />
 
       <ConfirmModal
@@ -403,8 +477,12 @@ export function LabelsManagerModal({
         cancelLabel="Cancel"
         variant="destructive"
         pending={deletePending}
+        error={pendingDeleteLabel ? mutationError : null}
         onConfirm={handleConfirmDelete}
-        onCancel={() => setPendingDeleteLabel(null)}
+        onCancel={() => {
+          setPendingDeleteLabel(null);
+          clearError();
+        }}
       />
     </Modal>
   );
@@ -454,6 +532,52 @@ function createStyles(theme: AppTheme) {
       color: theme.colors.textMuted,
       fontSize: theme.typography.fontSize.xs,
       fontStyle: "italic",
+    },
+    errorState: {
+      alignItems: "center",
+      flex: 1,
+      justifyContent: "center",
+      paddingHorizontal: theme.spacing.lg,
+      paddingVertical: theme.spacing.xl,
+    },
+    errorText: {
+      color: theme.colors.textSecondary,
+      fontSize: theme.typography.fontSize.sm,
+      marginBottom: theme.spacing.md,
+      textAlign: "center",
+    },
+    retryBtn: {
+      backgroundColor: theme.colors.surfaceMuted,
+      borderColor: theme.colors.border,
+      borderRadius: theme.borderRadius.medium,
+      borderWidth: 1,
+      paddingHorizontal: theme.spacing.lg,
+      paddingVertical: theme.spacing.sm,
+    },
+    retryBtnText: {
+      color: theme.colors.primary,
+      fontSize: theme.typography.fontSize.sm,
+      fontWeight: theme.typography.fontWeight.semibold,
+    },
+    errorBanner: {
+      backgroundColor: `${theme.colors.danger}12`,
+      borderColor: `${theme.colors.danger}35`,
+      borderRadius: theme.borderRadius.medium,
+      borderWidth: 1,
+      marginBottom: theme.spacing.sm,
+      marginHorizontal: theme.spacing.lg,
+      paddingHorizontal: theme.spacing.md,
+      paddingVertical: theme.spacing.sm,
+    },
+    errorBannerText: {
+      color: theme.colors.danger,
+      fontSize: theme.typography.fontSize.sm,
+    },
+    retryInlineText: {
+      color: theme.colors.primary,
+      fontSize: theme.typography.fontSize.xs,
+      fontWeight: theme.typography.fontWeight.semibold,
+      marginTop: 4,
     },
     backdrop: {
       flex: 1,

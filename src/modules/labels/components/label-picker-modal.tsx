@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from "react";
 import {
+  Keyboard,
   Modal,
   Pressable,
   ScrollView,
@@ -13,6 +14,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import type { AppTheme } from "@/constants/theme";
 import { useAppTheme, useThemeStyles } from "@/hooks/use-app-theme";
+import { PageLoadingState } from "@/components/page-container";
+import { useLocalization } from "@/infrastructure/localization";
 import { LabelBadge } from "./label-badge";
 import { LabelsManagerModal } from "./labels-manager-modal";
 import { useLabels } from "../hooks/use-labels";
@@ -44,8 +47,15 @@ function LabelPickerModalContent({
   const insets = useSafeAreaInsets();
   const styles = useThemeStyles(createStyles);
 
-  const { labels, activeLabels, refresh } = useLabels({ includeArchived: true });
-  const { createLabel } = useLabelMutations(refresh);
+  const { t } = useLocalization();
+  const { labels, refresh, loading, error: loadError } = useLabels({
+    includeArchived: true,
+  });
+  const {
+    createLabel,
+    error: mutationError,
+    clearError: clearMutationError,
+  } = useLabelMutations(refresh);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [managerVisible, setManagerVisible] = useState(false);
@@ -102,7 +112,7 @@ function LabelPickerModalContent({
         setSearchQuery("");
       }
     } catch {
-      // Error handled in hook
+      // Surfaced through mutationError
     } finally {
       setCreating(false);
     }
@@ -110,6 +120,12 @@ function LabelPickerModalContent({
 
   const handleDone = () => {
     onSelectLabels(localSelectedIds);
+    handleClose();
+  };
+
+  const handleClose = () => {
+    Keyboard.dismiss();
+    clearMutationError();
     onClose();
   };
 
@@ -118,20 +134,20 @@ function LabelPickerModalContent({
       visible={visible}
       animationType="slide"
       transparent
-      onRequestClose={onClose}
+      onRequestClose={handleClose}
     >
       <KeyboardAvoidingView
         automaticOffset
         behavior="height"
         style={styles.backdrop}
       >
-        <Pressable style={styles.scrim} onPress={onClose} />
+        <Pressable style={styles.scrim} onPress={handleClose} />
         <View style={styles.container}>
           {/* Header */}
           <View style={styles.header}>
             <Text style={styles.title}>{title}</Text>
             <Pressable
-              onPress={onClose}
+              onPress={handleClose}
               hitSlop={8}
               style={({ pressed }) => [
                 styles.closeButton,
@@ -195,11 +211,48 @@ function LabelPickerModalContent({
             </Pressable>
           )}
 
+          {mutationError ? (
+            <View style={styles.errorBanner}>
+              <Text style={styles.errorBannerText}>{mutationError}</Text>
+            </View>
+          ) : null}
+
           {/* List of labels */}
+          {loading ? (
+            <PageLoadingState message="Loading labels..." variant="list" />
+          ) : loadError && labels.length === 0 ? (
+            <View style={styles.errorState}>
+              <Text style={styles.errorText}>{loadError}</Text>
+              <Pressable
+                accessibilityLabel={t("common.retry")}
+                accessibilityRole="button"
+                onPress={refresh}
+                style={({ pressed }) => [
+                  styles.retryBtn,
+                  pressed && styles.manageChipPressed,
+                ]}
+              >
+                <Text style={styles.retryBtnText}>{t("common.retry")}</Text>
+              </Pressable>
+            </View>
+          ) : (
           <ScrollView
             style={styles.list}
             contentContainerStyle={styles.listContent}
           >
+            {loadError ? (
+              <View style={styles.errorBanner}>
+                <Text style={styles.errorBannerText}>{loadError}</Text>
+                <Pressable
+                  accessibilityLabel={t("common.retry")}
+                  accessibilityRole="button"
+                  hitSlop={8}
+                  onPress={refresh}
+                >
+                  <Text style={styles.retryInlineText}>{t("common.retry")}</Text>
+                </Pressable>
+              </View>
+            ) : null}
             {filteredLabels.length === 0 && (exactMatchExists || !cleanQuery) ? (
               <View style={styles.emptyContainer}>
                 <Text style={styles.emptyText}>
@@ -237,6 +290,7 @@ function LabelPickerModalContent({
               })
             )}
           </ScrollView>
+          )}
 
           {/* Footer */}
           <View
@@ -261,6 +315,7 @@ function LabelPickerModalContent({
 
       <LabelsManagerModal
         visible={managerVisible}
+        onCatalogChange={refresh}
         onClose={() => {
           setManagerVisible(false);
           refresh();
@@ -410,6 +465,52 @@ function createStyles(theme: AppTheme) {
     emptyText: {
       color: theme.colors.textMuted,
       fontSize: theme.typography.fontSize.sm,
+    },
+    errorState: {
+      alignItems: "center",
+      flex: 1,
+      justifyContent: "center",
+      paddingHorizontal: theme.spacing.lg,
+      paddingVertical: theme.spacing.xl,
+    },
+    errorText: {
+      color: theme.colors.textSecondary,
+      fontSize: theme.typography.fontSize.sm,
+      marginBottom: theme.spacing.md,
+      textAlign: "center",
+    },
+    retryBtn: {
+      backgroundColor: theme.colors.surfaceMuted,
+      borderColor: theme.colors.border,
+      borderRadius: theme.borderRadius.medium,
+      borderWidth: 1,
+      paddingHorizontal: theme.spacing.lg,
+      paddingVertical: theme.spacing.sm,
+    },
+    retryBtnText: {
+      color: theme.colors.primary,
+      fontSize: theme.typography.fontSize.sm,
+      fontWeight: theme.typography.fontWeight.semibold,
+    },
+    errorBanner: {
+      backgroundColor: `${theme.colors.danger}12`,
+      borderColor: `${theme.colors.danger}35`,
+      borderRadius: theme.borderRadius.medium,
+      borderWidth: 1,
+      marginBottom: theme.spacing.sm,
+      marginHorizontal: theme.spacing.lg,
+      paddingHorizontal: theme.spacing.md,
+      paddingVertical: theme.spacing.sm,
+    },
+    errorBannerText: {
+      color: theme.colors.danger,
+      fontSize: theme.typography.fontSize.sm,
+    },
+    retryInlineText: {
+      color: theme.colors.primary,
+      fontSize: theme.typography.fontSize.xs,
+      fontWeight: theme.typography.fontWeight.semibold,
+      marginTop: 4,
     },
     row: {
       alignItems: "center",

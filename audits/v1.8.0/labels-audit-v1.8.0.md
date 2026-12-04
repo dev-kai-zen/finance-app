@@ -4,7 +4,7 @@
 
 **Reviewed commit** `602067537575c8d28ea7ac90f04ae308231adbe1`, clean Git working tree at intake.
 
-**Result** Source and host audit complete. Three findings remain open. LAB-F01 through LAB-F06 are fixed in code with automated regression coverage; native layout, accessibility, modal interaction and frame-rate verification remain pending. No release APK was rebuilt. [Audit checklist](../AUDIT_CHECKLIST.md) · [Project rules](../../AGENTS.md) · [Expo SDK 57](https://docs.expo.dev/versions/v57.0.0/)
+**Result** Source and host audit complete. Two findings remain open. LAB-F01 through LAB-F07 are fixed in code with automated regression coverage; native layout, accessibility, modal interaction and frame-rate verification remain pending. No release APK was rebuilt. [Audit checklist](../AUDIT_CHECKLIST.md) · [Project rules](../../AGENTS.md) · [Expo SDK 57](https://docs.expo.dev/versions/v57.0.0/)
 
 ## Coverage and priority
 
@@ -92,12 +92,14 @@ Each finding records the problem, its cause, a focused candidate fix and regress
 5. **Pending manual verification.** Open Labels Summary with multi-tagged spending — Work should read **~78% of net spending** (not 50% of total). Confirm Filipino/Spanish copy and VoiceOver/TalkBack read the new net-share strings. **Pending:** visual donut wedge proportions vs displayed net percentages when tags overlap.
 6. **Shortest reproduction (pre-fix).** Audit expense fixture above → Work showed **50% of total** instead of **77.8%** of net spending.
 
-### LAB-F07 · P2 · Label picker and manager can suppress save or load failures
+### LAB-F07 · P2 [FIXED] · Label picker and manager can suppress save or load failures
 
-1. **Problem.** The picker displays the same empty list during a load or load failure, and quick-create catches the error without rendering it. Manager archive, restore and delete keep their confirmation open on failure, with no error displayed by those confirmations. The edit form already displays save exceptions.
-2. **Cause.** The picker and manager discard `useLabels` loading/error and `useLabelMutations` error. The shared confirmation supports an error prop that those paths omit. A nested manager refresh updates its own snapshot; other mounted consumers wait for independent refreshes. [Picker create/load](../../src/modules/labels/components/label-picker-modal.tsx#L43) · [Manager handlers](../../src/modules/labels/components/labels-manager-modal.tsx#L34) · [Confirm modal](../../src/components/confirm-modal.tsx#L27)
-3. **Smallest candidate fix.** Expose loading, precise errors and retry using the existing hook fields and confirmation component. Refresh affected consumer snapshots once after a committed label change and preserve open draft selections.
-4. **Regression proof.** Simulate read failures, conflicting names, referenced or missing labels, rapid taps and a failed color write. Show actionable errors, preserve selections, avoid duplicate writes, and distinguish loading/error from a legitimate empty state.
+1. **Problem.** The picker displayed the same empty list during initial load and after a load failure; quick-create caught duplicate-name errors without rendering them. Manager archive, restore and delete confirmations stayed open on failure with no inline error. The edit form already surfaced save exceptions.
+2. **Cause.** The picker and manager ignored `useLabels` `loading`/`error` and did not render `useLabelMutations` `error`. Confirm flows omitted `ConfirmModal`'s `error` prop. Nested manager mutations refreshed only the manager catalog; the open picker waited for its own refresh cycle. [Picker](../../src/modules/labels/components/label-picker-modal.tsx) · [Manager](../../src/modules/labels/components/labels-manager-modal.tsx) · [Mutations hook](../../src/modules/labels/hooks/use-label-mutations.ts) · [Confirm modal](../../src/components/confirm-modal.tsx)
+3. **Fix (December 4, 2026).** Picker and manager show `PageLoadingState`, full-screen load error + localized retry, and stale-data banners when cached rows exist. Quick-create shows a mutation error banner; close dismisses the keyboard and clears mutation error. Manager gates on `visible`, passes `onCatalogChange` to refresh the picker after catalog commits, and wires archive/restore/delete confirmations with `error={mutationError}` plus `clearError` on cancel/success. `useLabelMutations` exports `clearError`. Release notes intentionally skipped per user instruction.
+4. **Regression proof.** [label-ui-errors.test.cjs](../../src/modules/labels/__tests__/label-ui-errors.test.cjs) **LAB-F07**: mutation hook error/clearError contract; picker/manager source wiring for loading, load error, mutation banners, visibility gate, confirm errors, and `onCatalogChange`. `npx tsc --noEmit` exit 0.
+5. **Pending manual verification.** **Pending:** Simulate `listLabels` failure on device — picker/manager should show error + Retry, not an empty catalog. Quick-create duplicate name should show banner while preserving typed search and selections. Fail archive/delete (e.g. injected DB error) — confirm should stay open with message. From picker, change catalog in manager and confirm picker list updates without losing draft selections. TalkBack on error/retry controls.
+6. **Shortest reproduction (pre-fix).** Open Label Picker during failed catalog load → empty list with no message. Quick-create duplicate name → silent failure. Archive label with failing update → confirm stayed open with no error text.
 
 ### LAB-F08 · P2 · Hidden nested views and import repeat full catalog work
 
