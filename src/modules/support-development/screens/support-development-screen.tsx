@@ -24,12 +24,13 @@ import { sendFeedback } from "@/utils/send-feedback";
 
 import { launchStoreReviewWithRecovery } from "../services/launch-store-review-with-recovery.service";
 import { launchShareWithRecovery } from "../services/launch-share-with-recovery.service";
+import { buildSupportActionAccessibilityLabel } from "../utils/support-action-accessibility";
 
 export function SupportDevelopmentScreen() {
   const theme = useAppTheme();
   const styles = useThemeStyles(createStyles);
   const { t } = useLocalization();
-  const { isPro } = useProStatus();
+  const { isPro, isLoading: isProStatusLoading } = useProStatus();
   const [isPaywallOpen, setIsPaywallOpen] = useState(false);
 
   const handleRate = async () => {
@@ -72,7 +73,11 @@ export function SupportDevelopmentScreen() {
             {t("supportDevelopment.title")}
           </Text>
           <Text style={styles.heroSubtitle}>
-            {t("supportDevelopment.heroDescription")}
+            {t(
+              isPro
+                ? "supportDevelopment.heroDescriptionPro"
+                : "supportDevelopment.heroDescriptionFree",
+            )}
           </Text>
         </View>
 
@@ -84,7 +89,10 @@ export function SupportDevelopmentScreen() {
           <View style={styles.cardGroup}>
             {/* Rate on Google Play */}
             <Pressable
-              accessibilityLabel={t("supportDevelopment.rateTitle")}
+              accessibilityLabel={buildSupportActionAccessibilityLabel(
+                t("supportDevelopment.rateTitle"),
+                t("supportDevelopment.rateSubtitle"),
+              )}
               accessibilityRole="button"
               onPress={handleRate}
               style={({ pressed }) => [
@@ -115,7 +123,10 @@ export function SupportDevelopmentScreen() {
 
             {/* Share with Friends */}
             <Pressable
-              accessibilityLabel={t("supportDevelopment.shareTitle")}
+              accessibilityLabel={buildSupportActionAccessibilityLabel(
+                t("supportDevelopment.shareTitle"),
+                t("supportDevelopment.shareSubtitle"),
+              )}
               accessibilityRole="button"
               onPress={handleShare}
               style={({ pressed }) => [
@@ -150,8 +161,35 @@ export function SupportDevelopmentScreen() {
             {t("supportDevelopment.directSectionTitle")}
           </Text>
           <View style={styles.cardGroup}>
-            {isPro ? (
-              <View style={[styles.itemRow, styles.proActiveRow]}>
+            {isProStatusLoading ? (
+              <View
+                accessibilityLabel={t("supportDevelopment.proStatusLoading")}
+                accessibilityRole="text"
+                style={styles.itemRow}
+              >
+                <View
+                  style={[
+                    styles.iconContainer,
+                    { backgroundColor: "#EAB30825" },
+                  ]}
+                >
+                  <Crown color="#EAB308" size={20} />
+                </View>
+                <View style={styles.itemCopy}>
+                  <Text style={styles.itemSubtitle}>
+                    {t("supportDevelopment.proStatusLoading")}
+                  </Text>
+                </View>
+              </View>
+            ) : isPro ? (
+              <View
+                accessibilityLabel={buildSupportActionAccessibilityLabel(
+                  t("supportDevelopment.proActiveBadge"),
+                  t("supportDevelopment.proActiveSubtitle"),
+                )}
+                accessibilityRole="text"
+                style={[styles.itemRow, styles.proActiveRow]}
+              >
                 <View
                   style={[
                     styles.iconContainer,
@@ -176,7 +214,10 @@ export function SupportDevelopmentScreen() {
               </View>
             ) : (
               <Pressable
-                accessibilityLabel={t("supportDevelopment.proTitle")}
+                accessibilityLabel={buildSupportActionAccessibilityLabel(
+                  t("supportDevelopment.proTitle"),
+                  t("supportDevelopment.proSubtitle"),
+                )}
                 accessibilityRole="button"
                 onPress={() => setIsPaywallOpen(true)}
                 style={({ pressed }) => [
@@ -214,7 +255,10 @@ export function SupportDevelopmentScreen() {
           </Text>
           <View style={styles.cardGroup}>
             <Pressable
-              accessibilityLabel={t("supportDevelopment.feedbackTitle")}
+              accessibilityLabel={buildSupportActionAccessibilityLabel(
+                t("supportDevelopment.feedbackTitle"),
+                t("supportDevelopment.feedbackSubtitle"),
+              )}
               accessibilityRole="button"
               onPress={handleFeedback}
               style={({ pressed }) => [

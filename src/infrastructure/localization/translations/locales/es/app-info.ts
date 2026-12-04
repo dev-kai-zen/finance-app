@@ -33,8 +33,11 @@ export const supportDevelopment = {
   spreadSectionTitle: "DIFUNDE LA VOZ",
   directSectionTitle: "APOYO DIRECTO",
   feedbackSectionTitle: "PONTE EN CONTACTO",
-  heroDescription:
-    "Kaizen Finance se desarrolla de forma independiente como una app privada y sin conexión. Tu apoyo mantiene las actualizaciones constantes y nos ayuda a seguir sin anuncios ni rastreo.",
+  heroDescriptionFree:
+    "Kaizen Finance se desarrolla de forma independiente como una app privada y sin conexión. Las cuentas gratuitas pueden ver anuncios opcionales y puedes controlar la analítica en Ajustes. Tu apoyo mantiene las actualizaciones constantes.",
+  heroDescriptionPro:
+    "Gracias por apoyar Kaizen Pro. Tu apoyo mantiene Kaizen independiente mientras tu plan elimina los anuncios en la app en este dispositivo.",
+  proStatusLoading: "Comprobando estado Pro…",
   proActiveBadge: "COLABORADOR PRO ACTIVO",
   proActiveSubtitle:
     "¡Gracias por apoyar a Kaizen! Todas las funciones Pro están desbloqueadas.",

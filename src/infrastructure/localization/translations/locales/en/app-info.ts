@@ -31,8 +31,11 @@ export const supportDevelopment = {
   spreadSectionTitle: "SPREAD THE WORD",
   directSectionTitle: "DIRECT SUPPORT",
   feedbackSectionTitle: "GET IN TOUCH",
-  heroDescription:
-    "Kaizen Finance is crafted independently as a private, offline-first app. Your support keeps updates coming and helps us stay completely ad-free and tracking-free.",
+  heroDescriptionFree:
+    "Kaizen Finance is built independently as a private, offline-first app. Free accounts may see optional ads, and you can control analytics in Settings. Your support helps keep updates coming.",
+  heroDescriptionPro:
+    "Thank you for backing Kaizen Pro. Your support keeps Kaizen independent while your plan removes in-app ads on this device.",
+  proStatusLoading: "Checking Pro status…",
   proActiveBadge: "ACTIVE PRO SUPPORTER",
   proActiveSubtitle:
     "Thank you for backing Kaizen! All Pro features are unlocked.",

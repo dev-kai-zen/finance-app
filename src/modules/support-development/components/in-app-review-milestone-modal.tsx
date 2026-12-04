@@ -1,12 +1,14 @@
 import {
   Modal,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   useWindowDimensions,
   View,
 } from "react-native";
 import { Sparkles, Star } from "lucide-react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppButton } from "@/components/app-button";
 import { isTabletOrDesktop } from "@/constants/layout";
@@ -28,12 +30,16 @@ export function InAppReviewMilestoneModal({
   onMaybeLater,
   onNeverAskAgain,
 }: InAppReviewMilestoneModalProps) {
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const theme = useAppTheme();
   const styles = useThemeStyles(createStyles);
   const { t } = useLocalization();
 
   useRegisterActiveModal(visible);
+
+  const maxScrollHeight =
+    height - insets.top - insets.bottom - theme.spacing.md * 2;
 
   return (
     <Modal
@@ -46,64 +52,71 @@ export function InAppReviewMilestoneModal({
         <Pressable
           accessibilityLabel={t("common.close")}
           accessibilityRole="button"
+          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           onPress={onMaybeLater}
           style={styles.backdrop}
         />
 
-        <View
-          style={[
-            styles.card,
-            isTabletOrDesktop(width) && styles.cardDesktop,
-          ]}
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator
+          style={[styles.scrollView, { maxHeight: maxScrollHeight }]}
         >
-          {/* Header Icon & Badge */}
-          <View style={styles.header}>
-            <View style={styles.iconCircle}>
-              <Star color="#F59E0B" fill="#F59E0B" size={32} />
-              <View style={styles.sparkleBadge}>
-                <Sparkles color="#FFFFFF" size={14} />
+          <View
+            style={[
+              styles.card,
+              isTabletOrDesktop(width) && styles.cardDesktop,
+            ]}
+          >
+            <View style={styles.header}>
+              <View style={styles.iconCircle}>
+                <Star color="#F59E0B" fill="#F59E0B" size={32} />
+                <View style={styles.sparkleBadge}>
+                  <Sparkles color="#FFFFFF" size={14} />
+                </View>
               </View>
-            </View>
-            <View style={styles.badge}>
-              <Text style={styles.badgeText}>
-                {t("inAppReview.badge")}
+              <View style={styles.badge}>
+                <Text style={styles.badgeText}>
+                  {t("inAppReview.badge")}
+                </Text>
+              </View>
+              <Text style={styles.heading}>
+                {t("inAppReview.title")}
+              </Text>
+              <Text style={styles.subheading}>
+                {t("inAppReview.description")}
               </Text>
             </View>
-            <Text style={styles.heading}>
-              {t("inAppReview.title")}
-            </Text>
-            <Text style={styles.subheading}>
-              {t("inAppReview.description")}
-            </Text>
-          </View>
 
-          {/* Action Buttons */}
-          <View style={styles.actionContainer}>
-            <AppButton
-              label={t("inAppReview.rateAction")}
-              onPress={onRateNow}
-              variant="primary"
-            />
-            <AppButton
-              label={t("inAppReview.maybeLaterAction")}
-              onPress={onMaybeLater}
-              variant="secondary"
-            />
-            <Pressable
-              accessibilityLabel={t("inAppReview.dontAskAgain")}
-              accessibilityRole="button"
-              onPress={onNeverAskAgain}
-              style={({ pressed }) => [
-                styles.dismissButton,
-                pressed && styles.dismissButtonPressed,
-              ]}
-            >
-              <Text style={styles.dismissButtonText}>
-                {t("inAppReview.dontAskAgain")}
-              </Text>
-            </Pressable>
+            <View style={styles.actionContainer}>
+              <AppButton
+                label={t("inAppReview.rateAction")}
+                onPress={onRateNow}
+                variant="primary"
+              />
+              <AppButton
+                label={t("inAppReview.maybeLaterAction")}
+                onPress={onMaybeLater}
+                variant="secondary"
+              />
+              <Pressable
+                accessibilityLabel={t("inAppReview.dontAskAgain")}
+                accessibilityRole="button"
+                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                onPress={onNeverAskAgain}
+                style={({ pressed }) => [
+                  styles.dismissButton,
+                  pressed && styles.dismissButtonPressed,
+                ]}
+              >
+                <Text style={styles.dismissButtonText}>
+                  {t("inAppReview.dontAskAgain")}
+                </Text>
+              </Pressable>
+            </View>
           </View>
-        </View>
+        </ScrollView>
       </View>
     </Modal>
   );
@@ -121,6 +134,13 @@ function createStyles(theme: AppTheme) {
     backdrop: {
       ...StyleSheet.absoluteFill,
     },
+    scrollView: {
+      width: "100%",
+    },
+    scrollContent: {
+      flexGrow: 1,
+      justifyContent: "center",
+    },
     card: {
       backgroundColor: theme.colors.surface,
       borderColor: theme.colors.border,
@@ -135,6 +155,7 @@ function createStyles(theme: AppTheme) {
       width: "100%",
     },
     cardDesktop: {
+      alignSelf: "center",
       maxWidth: 460,
     },
     header: {
@@ -200,7 +221,9 @@ function createStyles(theme: AppTheme) {
       alignItems: "center",
       justifyContent: "center",
       marginTop: 4,
-      paddingVertical: theme.spacing.xs,
+      minHeight: 44,
+      paddingHorizontal: theme.spacing.sm,
+      paddingVertical: theme.spacing.sm,
     },
     dismissButtonPressed: {
       opacity: 0.7,
@@ -208,6 +231,7 @@ function createStyles(theme: AppTheme) {
     dismissButtonText: {
       color: theme.colors.textMuted,
       fontSize: theme.typography.fontSize.xs,
+      textAlign: "center",
     },
   });
 }

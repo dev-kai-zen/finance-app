@@ -34,8 +34,11 @@ export const supportDevelopment = {
   spreadSectionTitle: "IBAHAGI SA IBA",
   directSectionTitle: "DIREKTONG SUPORTA",
   feedbackSectionTitle: "MAKIPAG-UGNAYAN",
-  heroDescription:
-    "Ang Kaizen Finance ay independiyenteng binuo bilang isang pribado at offline-first na app. Ang iyong suporta ay nagpapanatili sa mga update at tumutulong sa aming manatiling walang ad at walang tracking.",
+  heroDescriptionFree:
+    "Ang Kaizen Finance ay independiyenteng binuo bilang isang pribado at offline-first na app. Maaaring may opsyonal na ad ang libreng account, at makokontrol mo ang analytics sa Settings. Ang iyong suporta ay tumutulong na mapanatili ang mga update.",
+  heroDescriptionPro:
+    "Salamat sa pagsuporta sa Kaizen Pro. Pinapanatili ng iyong suporta ang independensya ng Kaizen habang inaalis ng iyong plano ang mga in-app ad sa device na ito.",
+  proStatusLoading: "Sinusuri ang Pro status…",
   proActiveBadge: "AKTIBONG PRO SUPPORTER",
   proActiveSubtitle:
     "Salamat sa pagsuporta sa Kaizen! Naka-unlock ang lahat ng Pro features.",

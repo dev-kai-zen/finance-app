@@ -24,6 +24,7 @@ import { sendFeedback } from "@/utils/send-feedback";
 
 import { launchStoreReviewWithRecovery } from "../services/launch-store-review-with-recovery.service";
 import { launchShareWithRecovery } from "../services/launch-share-with-recovery.service";
+import { buildSupportActionAccessibilityLabel } from "../utils/support-action-accessibility";
 
 interface SupportDevelopmentModalProps {
   visible: boolean;
@@ -118,7 +119,10 @@ export function SupportDevelopmentModal({
             <View style={styles.actionsList}>
               {/* 1. Rate on Google Play */}
               <Pressable
-                accessibilityLabel={t("supportDevelopment.rateTitle")}
+                accessibilityLabel={buildSupportActionAccessibilityLabel(
+                  t("supportDevelopment.rateTitle"),
+                  t("supportDevelopment.rateSubtitle"),
+                )}
                 accessibilityRole="button"
                 onPress={handleRate}
                 style={({ pressed }) => [
@@ -146,7 +150,10 @@ export function SupportDevelopmentModal({
 
               {/* 2. Share with Friends */}
               <Pressable
-                accessibilityLabel={t("supportDevelopment.shareTitle")}
+                accessibilityLabel={buildSupportActionAccessibilityLabel(
+                  t("supportDevelopment.shareTitle"),
+                  t("supportDevelopment.shareSubtitle"),
+                )}
                 accessibilityRole="button"
                 onPress={handleShare}
                 style={({ pressed }) => [
@@ -174,7 +181,10 @@ export function SupportDevelopmentModal({
 
               {/* 3. Send Feedback */}
               <Pressable
-                accessibilityLabel={t("supportDevelopment.feedbackTitle")}
+                accessibilityLabel={buildSupportActionAccessibilityLabel(
+                  t("supportDevelopment.feedbackTitle"),
+                  t("supportDevelopment.feedbackSubtitle"),
+                )}
                 accessibilityRole="button"
                 onPress={handleFeedback}
                 style={({ pressed }) => [
@@ -203,7 +213,10 @@ export function SupportDevelopmentModal({
               {/* 4. Upgrade to Pro (if available and not already Pro) */}
               {!isPro && onOpenPro && (
                 <Pressable
-                  accessibilityLabel={t("supportDevelopment.proTitle")}
+                  accessibilityLabel={buildSupportActionAccessibilityLabel(
+                    t("supportDevelopment.proTitle"),
+                    t("supportDevelopment.proSubtitle"),
+                  )}
                   accessibilityRole="button"
                   onPress={handlePro}
                   style={({ pressed }) => [
