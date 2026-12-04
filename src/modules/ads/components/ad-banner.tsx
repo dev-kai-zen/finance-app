@@ -8,7 +8,9 @@ import { useProStatus } from "@/modules/pro";
 import { scheduleAfterPaint } from "@/utils/schedule-after-paint";
 import { getBannerAdUnitId } from "../constants/ads.constants";
 import { useAdsDevMode } from "../hooks/use-ads-dev-mode";
+import { initializeAdsSdk } from "../services/ads.service";
 import type { AdBannerProps } from "../types/ads.types";
+import { isBannerAdEligible } from "../utils/ad-eligibility";
 
 export function AdBanner({
   placement = "dashboard",
@@ -17,41 +19,46 @@ export function AdBanner({
   onAdLoaded,
   onAdFailedToLoad,
 }: AdBannerProps) {
-  const { isPro } = useProStatus();
+  const { isPro, isLoading: isProStatusLoading } = useProStatus();
   const { isForceTestAds } = useAdsDevMode();
   const styles = useThemeStyles(createStyles);
   const [hasError, setHasError] = useState(false);
   const [isScreenFocused, setIsScreenFocused] = useState(false);
+  const canShowBanner = isBannerAdEligible({
+    isPro,
+    isProStatusLoading,
+    platformOs: Platform.OS,
+  });
 
   // Only keep native AdView / WebView mounted while this screen is actively focused.
   // Deferring mount until after paint keeps navigation transitions at 60-120fps, and
   // unmounting on blur prevents background stack screens from accumulating WebView memory.
   useFocusEffect(
     useCallback(() => {
-      if (isPro || Platform.OS === "web") {
+      if (!canShowBanner) {
         setIsScreenFocused(false);
         return;
       }
 
       setHasError(false);
-      const cancel = scheduleAfterPaint(() => {
-        setIsScreenFocused(true);
+      let cancelled = false;
+      const cancelSchedule = scheduleAfterPaint(() => {
+        void initializeAdsSdk().then(() => {
+          if (!cancelled) {
+            setIsScreenFocused(true);
+          }
+        });
       });
 
       return () => {
-        cancel();
+        cancelled = true;
+        cancelSchedule();
         setIsScreenFocused(false);
       };
-    }, [isPro]),
+    }, [canShowBanner]),
   );
 
-  // 1. Pro users get 100% ad-free experience (zero ad calls / zero tracking)
-  if (isPro) {
-    return null;
-  }
-
-  // 2. Mobile ads are not supported in web browser environment
-  if (Platform.OS === "web") {
+  if (!canShowBanner) {
     return null;
   }
 

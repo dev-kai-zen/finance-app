@@ -3,6 +3,15 @@ import mobileAds, { MaxAdContentRating } from "react-native-google-mobile-ads";
 
 let isInitialized = false;
 
+export function isAdsSdkInitialized(): boolean {
+  return isInitialized;
+}
+
+/** Test-only reset of ads SDK initialization state. */
+export function resetAdsSdkStateForTesting(): void {
+  isInitialized = false;
+}
+
 /**
  * Safely initializes Google Mobile Ads SDK on native platforms.
  * Sets kid-safe content rating and safe defaults.

@@ -27,14 +27,15 @@ export function AnchoredAdDock({
   placement,
   onVisibilityChange,
 }: AnchoredAdDockProps) {
-  const { isPro } = useProStatus();
+  const { isPro, isLoading: isProStatusLoading } = useProStatus();
   const insets = useSafeAreaInsets();
   const styles = useThemeStyles(createStyles);
   const [isLoaded, setIsLoaded] = useState(false);
   const [bannerHeight, setBannerHeight] = useState(0);
   const [isKeyboardVisible, setIsKeyboardVisible] = useState(() => Keyboard.isVisible());
 
-  const isDisabled = isPro || Platform.OS === "web";
+  const isDisabled =
+    isPro || Platform.OS === "web" || isProStatusLoading;
   const isVisible = !isDisabled && !isKeyboardVisible && isLoaded;
 
   useFocusEffect(

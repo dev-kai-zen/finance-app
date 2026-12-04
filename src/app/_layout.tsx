@@ -29,13 +29,10 @@ import { VersionHistoryGate } from "@/modules/version-history";
 import { DeveloperMessageGate } from "@/modules/developer-message";
 import { registerWidgets, WidgetSyncProcessor } from "@/modules/widgets";
 import { InAppUpdateProcessor } from "@/modules/app-updates";
-import { initializeAdsSdk } from "@/modules/ads";
 import { CrashBoundary } from "@/components/crash-boundary";
 import { TelemetryProcessor } from "@/modules/settings";
 
 registerWidgets();
-void initializeAdsSdk();
-
 
 LogBox.ignoreLogs([
   "Can't perform a React state update on a component that hasn't mounted yet",
