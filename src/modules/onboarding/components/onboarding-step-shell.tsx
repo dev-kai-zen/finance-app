@@ -51,6 +51,7 @@ export function OnboardingStepShell({
   pinnedHeader,
   progressIndex,
   progressTotal,
+  scrollVariant = "body",
   showScrollHint = false,
   title,
 }: {
@@ -60,6 +61,8 @@ export function OnboardingStepShell({
   progressTotal?: number;
   footer?: ReactNode;
   pinnedHeader?: ReactNode;
+  /** When `unified`, title, body, and footer scroll together (Welcome at large text). */
+  scrollVariant?: "body" | "unified";
   showScrollHint?: boolean;
   children: ReactNode;
 }) {
@@ -69,39 +72,63 @@ export function OnboardingStepShell({
   const { scrollRef, canScrollDown, scrollToNext, scrollProps } =
     useScrollDownIndicator<ScrollView>({ threshold: 24, scrollStep: 180 });
 
+  const headerBlock = (
+    <View style={styles.header}>
+      <Text accessibilityRole="header" style={styles.title}>
+        {title}
+      </Text>
+      <Text style={styles.description}>{description}</Text>
+    </View>
+  );
+
   return (
     <View style={[styles.shell, { paddingBottom: Math.max(insets.bottom, 16) }]}>
       {progressIndex !== undefined && progressTotal !== undefined ? (
         <OnboardingProgressDots currentIndex={progressIndex} total={progressTotal} />
       ) : null}
-      <View style={styles.header}>
-        <Text accessibilityRole="header" style={styles.title}>
-          {title}
-        </Text>
-        <Text style={styles.description}>{description}</Text>
-      </View>
-      {pinnedHeader ? <View style={styles.pinnedHeader}>{pinnedHeader}</View> : null}
-      <View style={styles.scrollHost}>
-        <ScrollView
-          ref={scrollRef}
-          contentContainerStyle={styles.scrollContent}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-          style={styles.scroll}
-          {...(showScrollHint ? scrollProps : {})}
-        >
-          {children}
-        </ScrollView>
-        {showScrollHint ? (
-          <ScrollDownIndicator
-            accessibilityLabel={t("onboarding.moreItemsBelow")}
-            bottomOffset={6}
-            onPress={() => scrollToNext(180)}
-            visible={canScrollDown}
-          />
-        ) : null}
-      </View>
-      {footer ? <View style={styles.footer}>{footer}</View> : null}
+      {scrollVariant === "unified" ? (
+        <View style={styles.scrollHost}>
+          <ScrollView
+            contentContainerStyle={styles.unifiedScrollContent}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+            style={styles.scroll}
+          >
+            {headerBlock}
+            {pinnedHeader ? (
+              <View style={styles.pinnedHeader}>{pinnedHeader}</View>
+            ) : null}
+            {children}
+            {footer ? <View style={styles.footer}>{footer}</View> : null}
+          </ScrollView>
+        </View>
+      ) : (
+        <>
+          {headerBlock}
+          {pinnedHeader ? <View style={styles.pinnedHeader}>{pinnedHeader}</View> : null}
+          <View style={styles.scrollHost}>
+            <ScrollView
+              ref={scrollRef}
+              contentContainerStyle={styles.scrollContent}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+              style={styles.scroll}
+              {...(showScrollHint ? scrollProps : {})}
+            >
+              {children}
+            </ScrollView>
+            {showScrollHint ? (
+              <ScrollDownIndicator
+                accessibilityLabel={t("onboarding.moreItemsBelow")}
+                bottomOffset={6}
+                onPress={() => scrollToNext(180)}
+                visible={canScrollDown}
+              />
+            ) : null}
+          </View>
+          {footer ? <View style={styles.footer}>{footer}</View> : null}
+        </>
+      )}
     </View>
   );
 }
@@ -111,7 +138,7 @@ function createStyles(theme: AppTheme) {
     shell: {
       flex: 1,
       gap: theme.spacing.md,
-      minHeight: 360,
+      minHeight: 0,
     },
     dotsRow: {
       alignSelf: "center",
@@ -158,6 +185,11 @@ function createStyles(theme: AppTheme) {
     },
     scrollContent: {
       gap: theme.spacing.sm,
+      paddingBottom: theme.spacing.sm,
+    },
+    unifiedScrollContent: {
+      flexGrow: 1,
+      gap: theme.spacing.md,
       paddingBottom: theme.spacing.sm,
     },
     footer: {

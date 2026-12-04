@@ -19,7 +19,7 @@ export function SampleWorkspaceBanner() {
       <FlaskConical color={theme.colors.info} size={18} />
       <View style={styles.copy}>
         <Text style={styles.title}>{t("onboarding.sampleBannerTitle")}</Text>
-        <Text numberOfLines={1} style={styles.description}>
+        <Text style={styles.description}>
           {t("onboarding.sampleBannerDescription")}
         </Text>
       </View>
@@ -44,6 +44,7 @@ function createStyles(theme: AppTheme) {
       borderBottomColor: `${theme.colors.info}35`,
       borderBottomWidth: StyleSheet.hairlineWidth,
       flexDirection: "row",
+      flexWrap: "wrap",
       gap: theme.spacing.sm,
       minHeight: 48,
       paddingHorizontal: theme.spacing.lg,
@@ -66,7 +67,7 @@ function createStyles(theme: AppTheme) {
       alignItems: "center",
       flexDirection: "row",
       gap: theme.spacing.xs,
-      minHeight: 36,
+      minHeight: 44,
       paddingHorizontal: theme.spacing.sm,
     },
     actionPressed: {

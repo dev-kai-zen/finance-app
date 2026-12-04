@@ -128,12 +128,19 @@ P1 covers incorrect or duplicated financial setup. P2 covers recovery, UX, acces
 
 **Shortest reproduction (pre-fix).** From repo root: `rg '@/modules/(accounts|settings)/' src/modules/onboarding --glob '!**/__tests__/**'` — returned `onboarding-screen.tsx` (`accounts/utils/account-input`) and `workspace.service.ts` (three `settings/services/*` paths).
 
-### ONB-F07 · P2 · Narrow and large-text Welcome clipping
+### ONB-F07 · P2 [FIXED] · Narrow and large-text Welcome clipping
 
-1. **Problem.** Native reproduced on the installed v1.8.0 Android build. At 360dp and 150%, the second Welcome bullet is cut off and the third starts below the scroll area. At 320dp and 200%, all three bullets are absent from view, Restore is largely below the viewport, and See an example workspace is missing from the visible footer. A swipe at 320dp did not recover the actions. Related source risks remain for the assisted header/search with keyboard, the one-line sample warning and 36dp sample action, and the notification icon/copy/switch row. See §6 for evidence.
-2. **Cause.** The outer guided host is a flex view, while the shell pins the heading and footer around an inner scroll area and has a 360dp minimum height. The banner and switch row have competing horizontal siblings. [Step shell](../../src/modules/onboarding/components/onboarding-step-shell.tsx#L34) · [Sample banner](../../src/modules/onboarding/components/sample-workspace-banner.tsx#L16) · [Guided steps](../../src/modules/onboarding/components/guided-onboarding-steps.tsx#L595)
-3. **Smallest fix.** Let Welcome's content and actions scroll together when the viewport cannot fit them. Preserve the current layout at comfortable sizes. Verify the related rows in §6 and use a 44dp effective sample action with a readable complete warning. Keep layout changes local and use the existing native scrolling rather than adding JS measurement to text input.
-4. **Regression proof.** Capture whole-screen before/after evidence at the same width, font/display scale, locale, data and keyboard state. Check footer reachability, no overlap or unnoticed clipping, screen reader navigation and a useful complete value path for any intentionally shortened secondary label.
+1. **Problem.** Native reproduced on the installed v1.8.0 Android build. At 360dp and 150%, the second Welcome bullet is cut off and the third starts below the scroll area. At 320dp and 200%, all three bullets are absent from view, Restore is largely below the viewport, and See an example workspace is missing from the visible footer. A swipe at 320dp did not recover the actions because only the bullet list lived inside the inner `ScrollView` while the title, description, and footer actions stayed pinned. Related source risks remained for the assisted currency search row, the one-line sample warning and 36dp sample action, and the notification icon/copy/switch row. See §6 for evidence.
+2. **Cause.** `OnboardingStepShell` pinned the heading and footer outside the scroll host, leaving bullets as the only scrollable region, and set `minHeight: 360` on the shell. `SampleWorkspaceBanner` clipped its description to one line with a 36dp action row; the daily-reminder card centered icon, copy, and switch on one row without `minWidth: 0` on the text column. [Step shell](../../src/modules/onboarding/components/onboarding-step-shell.tsx) · [Sample banner](../../src/modules/onboarding/components/sample-workspace-banner.tsx) · [Guided steps](../../src/modules/onboarding/components/guided-onboarding-steps.tsx)
+3. **Smallest fix.** Add a Welcome-only `scrollVariant="unified"` that scrolls title, body, and footer together inside one native `ScrollView`; drop the rigid shell `minHeight`. Allow sample-banner and notification/currency rows to reflow (wrap, 44dp action, `minWidth: 0`) without JS text measurement.
+4. **Regression proof.** Source/layout regressions for unified Welcome scroll and row reflow; `tsc`; core onboarding host suite. Device screenshots at 320/360dp and 150%/200% font scale confirming all bullets and three actions are reachable by scroll remain **pending** (§6/§7).
+5. **Resolution (FIXED — December 4, 2026).**
+   - Added `scrollVariant: "body" | "unified"` to [onboarding-step-shell.tsx](../../src/modules/onboarding/components/onboarding-step-shell.tsx) (unified mode places header, optional pinned header, children, and footer in one `ScrollView`; progress dots stay fixed). Set `minHeight: 0` on the shell flex container. Wired `scrollVariant="unified"` on [GuidedWelcomeStep](../../src/modules/onboarding/components/guided-onboarding-steps.tsx).
+   - Updated [sample-workspace-banner.tsx](../../src/modules/onboarding/components/sample-workspace-banner.tsx): removed single-line clipping, `flexWrap: "wrap"`, and `minHeight: 44` on the action control.
+   - Updated notification and currency rows in [guided-onboarding-steps.tsx](../../src/modules/onboarding/components/guided-onboarding-steps.tsx): `alignItems: "flex-start"` and `minWidth: 0` on toggle copy; `minWidth: 0` / `flexShrink: 1` on the currency search box.
+   - Added 2 source/layout regressions in [onboarding-layout-f07.test.cjs](../../src/modules/onboarding/__tests__/onboarding-layout-f07.test.cjs). Validated with `npx tsc --noEmit` (exit 0), **2/2** F07 layout tests, and **16/16** [onboarding.test.cjs](../../src/modules/onboarding/__tests__/onboarding.test.cjs) regressions. **Pending:** Android before/after screenshots at audit widths/scales (§6 table), TalkBack/VoiceOver focus through unified Welcome scroll, currency step with keyboard open, and release-device frame profile. Release notes intentionally skipped per user instruction.
+
+**Shortest reproduction (pre-fix).** On a fresh workspace at Welcome, set display width to 320dp and font size to 200% (Android). Observe bullets and **Restore** / **See an example workspace** off-screen; inner scroll moves bullets only and does not reveal the footer actions. Source equivalent: `OnboardingStepShell` rendered title + `footer` outside `ScrollView` with `minHeight: 360` ([onboarding-step-shell.tsx](../../src/modules/onboarding/components/onboarding-step-shell.tsx) pre-change).
 
 ### ONB-F08 · P2 · Reminder save outcome can be misleading
 
@@ -165,7 +172,7 @@ Counts exclude migrations, parent providers, the native platform, backup file I/
 | 360 × 720dp, 150% | 328dp content width. Status/navigation insets ~42/48dp. | Second bullet is clipped at the lower edge of its area and the third is below it. All three action labels are visible. [Screenshot](onboarding-evidence/android-360dp-150pct.png) |
 | 320 × 640dp, 200% | 288dp content width. Status/navigation insets ~37/48dp. | The bulleted area is out of view. Get started remains visible, Restore a backup is below the navigation area, and the sample action is off-screen. [Screenshot](onboarding-evidence/android-320dp-200pct.png) |
 
-Welcome should expose each description and all three actions through readable reflow or scrolling at supported widths and text sizes. Other steps and locales below remain pending on a stable release candidate.
+Welcome should expose each description and all three actions through readable reflow or scrolling at supported widths and text sizes (**code fix in ONB-F07; native screenshot re-capture pending**). Other steps and locales below remain pending on a stable release candidate.
 
 | Surface and state | Fixture and expected behavior |
 | --- | --- |
@@ -183,7 +190,7 @@ Complete the matrix at 320/360/390 logical dp, normal and approximately 130/150/
 - [x] Trace entry, state, ownership, cross-feature actions, persistence and recovery paths.
 - [x] Exercise migrated SQLite setup, fault/retry, currency and recovery probes, host consumer suites, catalog parity and TypeScript.
 - [x] Settle the interrupted-import resume and sample-created record retention policies (Option A: resume after Account Choice; Option A: discard sample practice records atomically on Sample exit).
-- [x] Fix and retest ONB-F01 and ONB-F02 before feature sign-off (`ONB-F01`–`ONB-F06` fixed and retested; F06 Dec 4, 2026). Review ONB-F07 and ONB-F08 with the owning modules.
+- [x] Fix and retest ONB-F01 and ONB-F02 before feature sign-off (`ONB-F01`–`ONB-F07` fixed and retested; F06–F07 Dec 4, 2026). Review ONB-F08 with the owning modules.
 - [ ] Complete release-candidate layout, keyboard/system Back, TalkBack/VoiceOver, offline/native providers, restore, and release-device frame profiling. Native performance acceptance is open.
 
 ## Appendix. Repeating the host checks

@@ -73,6 +73,7 @@ export function GuidedWelcomeStep({
   return (
     <OnboardingStepShell
       description={t("onboarding.welcomeDescription")}
+      scrollVariant="unified"
       footer={
         <View style={styles.footerStack}>
           <PrimaryButton
@@ -1058,7 +1059,7 @@ function createStyles(theme: AppTheme) {
       gap: theme.spacing.md,
     },
     toggleCard: {
-      alignItems: "center",
+      alignItems: "flex-start",
       backgroundColor: theme.colors.surface,
       borderColor: theme.colors.border,
       borderRadius: theme.borderRadius.medium,
@@ -1079,11 +1080,13 @@ function createStyles(theme: AppTheme) {
       borderRadius: theme.borderRadius.round,
       height: 40,
       justifyContent: "center",
+      marginTop: 2,
       width: 40,
     },
     toggleCardContent: {
       flex: 1,
       gap: 2,
+      minWidth: 0,
     },
     toggleCardTitle: {
       color: theme.colors.textPrimary,
@@ -1115,13 +1118,16 @@ function createStyles(theme: AppTheme) {
     },
     searchBox: {
       alignItems: "center",
+      alignSelf: "stretch",
       backgroundColor: theme.colors.surface,
       borderColor: theme.colors.border,
       borderRadius: theme.borderRadius.medium,
       borderWidth: 1,
       flexDirection: "row",
+      flexShrink: 1,
       gap: theme.spacing.sm,
       minHeight: 46,
+      minWidth: 0,
       paddingHorizontal: theme.spacing.md,
       marginBottom: theme.spacing.sm,
     },
