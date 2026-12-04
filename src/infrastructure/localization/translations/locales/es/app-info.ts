@@ -41,6 +41,10 @@ export const supportDevelopment = {
   rateTitle: "Valorar en Google Play",
   rateSubtitle:
     "Comparte tu experiencia en Google Play para apoyar a un desarrollador independiente",
+  rateOpenFailedTitle: "No se pudo abrir Google Play",
+  rateOpenFailedMessage:
+    "No pudimos abrir la ficha de la tienda desde este dispositivo. Puedes intentarlo de nuevo o compartir el enlace de la ficha.",
+  rateCopyLinkAction: "Compartir enlace de la ficha",
   rateAction: "Valorar Kaizen",
   shareTitle: "Compartir con Amigos",
   shareSubtitle:

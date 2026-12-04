@@ -22,7 +22,7 @@ import { useAppTheme, useThemeStyles } from "@/hooks/use-app-theme";
 import { useLocalization } from "@/infrastructure/localization";
 import { sendFeedback } from "@/utils/send-feedback";
 
-import { openStoreReviewPage } from "../services/open-store-review.service";
+import { launchStoreReviewWithRecovery } from "../services/launch-store-review-with-recovery.service";
 import { shareApp } from "../services/share-app.service";
 
 interface SupportDevelopmentModalProps {
@@ -44,7 +44,7 @@ export function SupportDevelopmentModal({
   const { t } = useLocalization();
 
   const handleRate = async () => {
-    await openStoreReviewPage();
+    await launchStoreReviewWithRecovery();
   };
 
   const handleShare = async () => {

@@ -38,6 +38,10 @@ export const supportDevelopment = {
     "Thank you for backing Kaizen! All Pro features are unlocked.",
   rateTitle: "Rate on Google Play",
   rateSubtitle: "Share your experience on Google Play to support an independent developer",
+  rateOpenFailedTitle: "Couldn't open Google Play",
+  rateOpenFailedMessage:
+    "We couldn't open the store listing from this device. You can try again or share the listing link.",
+  rateCopyLinkAction: "Share listing link",
   rateAction: "Rate Kaizen",
   shareTitle: "Share with Friends",
   shareSubtitle: "Help others track their finances offline & privately",

@@ -42,6 +42,10 @@ export const supportDevelopment = {
   rateTitle: "I-rate sa Google Play",
   rateSubtitle:
     "Ibahagi ang iyong karanasan sa Google Play para suportahan ang isang independent developer",
+  rateOpenFailedTitle: "Hindi mabuksan ang Google Play",
+  rateOpenFailedMessage:
+    "Hindi namin mabuksan ang listing ng store mula sa device na ito. Maaari mong subukan muli o ibahagi ang link ng listing.",
+  rateCopyLinkAction: "Ibahagi ang link ng listing",
   rateAction: "I-rate ang Kaizen",
   shareTitle: "Ibahagi sa mga Kaibigan",
   shareSubtitle:

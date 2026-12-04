@@ -6,7 +6,7 @@ import { getTransactionCount } from "@/modules/transactions";
 import { isPersonalWorkspace } from "@/modules/onboarding";
 
 import { MIN_TRANSACTIONS_FOR_REVIEW_PROMPT } from "../constants/support-development.constants";
-import { openStoreReviewPage } from "../services/open-store-review.service";
+import { launchStoreReviewWithRecovery } from "../services/launch-store-review-with-recovery.service";
 
 interface UseInAppReviewMilestoneOptions {
   enabled?: boolean;
@@ -43,7 +43,7 @@ export function useInAppReviewMilestone({
   const handleRateNow = useCallback(async () => {
     setVisible(false);
     experience.dismissPrompt("inAppReview10MilestoneDismissed");
-    await openStoreReviewPage();
+    await launchStoreReviewWithRecovery();
   }, [experience]);
 
   const handleMaybeLater = useCallback(() => {

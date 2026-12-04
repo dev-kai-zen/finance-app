@@ -22,7 +22,7 @@ import { useLocalization } from "@/infrastructure/localization";
 import { ProPaywallModal, useProStatus } from "@/modules/pro";
 import { sendFeedback } from "@/utils/send-feedback";
 
-import { openStoreReviewPage } from "../services/open-store-review.service";
+import { launchStoreReviewWithRecovery } from "../services/launch-store-review-with-recovery.service";
 import { shareApp } from "../services/share-app.service";
 
 export function SupportDevelopmentScreen() {
@@ -33,7 +33,7 @@ export function SupportDevelopmentScreen() {
   const [isPaywallOpen, setIsPaywallOpen] = useState(false);
 
   const handleRate = async () => {
-    await openStoreReviewPage();
+    await launchStoreReviewWithRecovery();
   };
 
   const handleShare = async () => {

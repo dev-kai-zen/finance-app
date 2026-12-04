@@ -92,6 +92,9 @@ afterEach(() => {
     require.resolve("../services/request-in-app-review.service")
   ];
   delete require.cache[require.resolve("../services/open-store-review.service")];
+  delete require.cache[
+    require.resolve("../services/request-in-app-review.service")
+  ];
 });
 
 test("SUP-F01: suppressed in-app review resolves without opening the store listing", async () => {
@@ -102,13 +105,15 @@ test("SUP-F01: suppressed in-app review resolves without opening the store listi
 });
 
 test("SUP-F01: explicit store handoff opens one Android market URL per action", async () => {
-  await openStoreReviewPage();
+  const result = await openStoreReviewPage();
 
   assert.equal(requestReviewCalls, 0);
+  assert.equal(result.success, true);
+  assert.equal(result.openedUrl, STORE_URL_MARKET);
   assert.deepEqual(openedUrls, [STORE_URL_MARKET]);
 });
 
-test("SUP-F01: milestone Rate Now routes through the explicit store listing service", () => {
+test("SUP-F01: milestone Rate Now uses store launch recovery after explicit handoff", () => {
   const source = fs.readFileSync(
     path.join(
       root,
@@ -117,7 +122,7 @@ test("SUP-F01: milestone Rate Now routes through the explicit store listing serv
     "utf8",
   );
 
-  assert.match(source, /openStoreReviewPage/);
+  assert.match(source, /launchStoreReviewWithRecovery/);
   assert.doesNotMatch(source, /requestInAppReview/);
 });
 
