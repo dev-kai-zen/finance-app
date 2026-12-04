@@ -15,8 +15,17 @@ import { logTelemetryEvent } from "@/infrastructure/telemetry";
 let isConfigured = false;
 let cachedCurrentPackage: PurchasesPackage | null = null;
 
+function getRevenueCatApiKeyEnvName(): string {
+  return Platform.OS === "ios"
+    ? "EXPO_PUBLIC_REVENUECAT_APPLE_API_KEY"
+    : "EXPO_PUBLIC_REVENUECAT_GOOGLE_API_KEY";
+}
+
 function getApiKey(): string | null {
-  const key = process.env.EXPO_PUBLIC_REVENUECAT_GOOGLE_API_KEY;
+  const key =
+    Platform.OS === "ios"
+      ? process.env.EXPO_PUBLIC_REVENUECAT_APPLE_API_KEY
+      : process.env.EXPO_PUBLIC_REVENUECAT_GOOGLE_API_KEY;
   if (!key || key.trim() === "" || key.includes("your_api_key_here")) {
     return null;
   }
@@ -43,7 +52,7 @@ export async function initializeRevenueCat(): Promise<boolean> {
   if (!apiKey) {
     if (typeof __DEV__ !== "undefined" && __DEV__) {
       console.log(
-        "[ProBilling] EXPO_PUBLIC_REVENUECAT_GOOGLE_API_KEY is not set. Pro module is running in local sandbox mode.",
+        `[ProBilling] ${getRevenueCatApiKeyEnvName()} is not set. Pro module is running in local sandbox mode.`,
       );
     }
     return false;
@@ -72,6 +81,35 @@ export async function initializeRevenueCat(): Promise<boolean> {
   }
 }
 
+function isApprovedLifetimeProductId(productId: string): boolean {
+  return productId === PRO_CONSTANTS.LIFETIME_PRODUCT_ID;
+}
+
+function selectApprovedLifetimePackage(
+  offering: NonNullable<Awaited<ReturnType<typeof Purchases.getOfferings>>["current"]>,
+): PurchasesPackage | null {
+  const seen = new Set<string>();
+  const candidates: PurchasesPackage[] = [];
+
+  if (offering.lifetime) {
+    candidates.push(offering.lifetime);
+  }
+  for (const pkg of offering.availablePackages) {
+    if (!seen.has(pkg.identifier)) {
+      seen.add(pkg.identifier);
+      candidates.push(pkg);
+    }
+  }
+
+  for (const pkg of candidates) {
+    if (isApprovedLifetimeProductId(pkg.product.identifier)) {
+      return pkg;
+    }
+  }
+
+  return null;
+}
+
 export async function fetchProPackage(): Promise<ProPackageInfo> {
   const fallbackPackage: ProPackageInfo = {
     identifier: "$rc_lifetime",
@@ -83,16 +121,15 @@ export async function fetchProPackage(): Promise<ProPackageInfo> {
 
   const configured = await initializeRevenueCat();
   if (!configured) {
+    cachedCurrentPackage = null;
     return fallbackPackage;
   }
 
   try {
     const offerings = await Purchases.getOfferings();
-    if (offerings.current && offerings.current.availablePackages.length > 0) {
-      // Prefer lifetime package if marked, otherwise first available package
-      const lifetimePkg =
-        offerings.current.lifetime ??
-        offerings.current.availablePackages[0];
+    const current = offerings.current;
+    if (current) {
+      const lifetimePkg = selectApprovedLifetimePackage(current);
 
       if (lifetimePkg) {
         cachedCurrentPackage = lifetimePkg;
@@ -106,8 +143,10 @@ export async function fetchProPackage(): Promise<ProPackageInfo> {
         };
       }
     }
+    cachedCurrentPackage = null;
   } catch (error) {
     console.warn("[ProBilling] Failed to load offerings, using fallback:", error);
+    cachedCurrentPackage = null;
   }
 
   return fallbackPackage;
@@ -117,9 +156,14 @@ function hasProEntitlement(customerInfo: CustomerInfo): boolean {
   const active = customerInfo.entitlements.active;
   return (
     active[PRO_CONSTANTS.ENTITLEMENT_ID] !== undefined ||
-    active[PRO_CONSTANTS.LEGACY_ENTITLEMENT_ID] !== undefined ||
-    Object.keys(active).length > 0
+    active[PRO_CONSTANTS.LEGACY_ENTITLEMENT_ID] !== undefined
   );
+}
+
+/** Test-only reset of module-level RevenueCat configuration and cached package. */
+export function resetProBillingStateForTesting(): void {
+  isConfigured = false;
+  cachedCurrentPackage = null;
 }
 
 export async function purchaseLifetimePackage(): Promise<ProPurchaseResult> {
