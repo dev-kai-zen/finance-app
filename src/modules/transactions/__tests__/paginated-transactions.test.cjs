@@ -550,6 +550,49 @@ test("D-F04: flow direction filter and uncategorized category queries match sign
   sqlite.close();
 });
 
+test("LAB-F02: transfer-family labels on in or fee legs match filters and hydrate on the canonical out leg", () => {
+  connectAndMigrate();
+  const { baseTime } = seedMixedLedger();
+
+  sqlite.prepare("DELETE FROM transaction_labels WHERE transaction_id = 'tx_tr_out'").run();
+  sqlite
+    .prepare(
+      "INSERT INTO transaction_labels (transaction_id, label_id, created_at) VALUES ('tx_tr_in', 'lbl_work', ?)",
+    )
+    .run(baseTime + 3000);
+
+  const labeled = collectAllPages({ labelIds: ["lbl_work"] }, 2);
+  assert.deepEqual(labeled.items.map((i) => i.id), ["tx_tr_out"]);
+  assert.equal(labeled.items[0].labels[0].name, "Work Trip");
+
+  const detail = findTransactionListItemById("tx_tr_out", database);
+  assert.equal(detail.labels[0].name, "Work Trip");
+
+  const exported = listAllFilteredTransactions({ labelIds: ["lbl_work"] }, database);
+  assert.equal(exported.length, 1);
+  assert.equal(exported[0].labels[0].name, "Work Trip");
+
+  sqlite.prepare("DELETE FROM transaction_labels WHERE transaction_id = 'tx_tr_in'").run();
+  sqlite
+    .prepare(
+      "INSERT INTO labels (id, name, sort_order, is_archived, created_at, updated_at) VALUES ('lbl_fee', 'Fee Tag', 2, 0, ?, ?)",
+    )
+    .run(baseTime, baseTime);
+  sqlite
+    .prepare(
+      "INSERT INTO transaction_labels (transaction_id, label_id, created_at) VALUES ('tx_tr_fee', 'lbl_fee', ?)",
+    )
+    .run(baseTime + 3000);
+
+  const feeLabeled = collectAllPages({ labelIds: ["lbl_fee"] }, 2);
+  const feeTaggedTransfer = feeLabeled.items.find((item) => item.id === "tx_tr_out");
+  assert.ok(feeTaggedTransfer, "Canonical transfer inherits fee-leg labels for filtering");
+  assert.ok(feeTaggedTransfer.labels.some((label) => label.name === "Fee Tag"));
+  assert.equal(feeTaggedTransfer.amountMinorUnits, 15000);
+
+  sqlite.close();
+});
+
 test("F03: findTransactionListItemById hydrates standalone, split, outLeg, and inLeg transfer IDs", () => {
   connectAndMigrate();
   seedMixedLedger();

@@ -188,6 +188,20 @@ function getPocketBalanceAfterByTransactionId(
   return balanceAfterByTransactionId;
 }
 
+function mergeLabelBadgeItems(
+  ...sources: readonly (readonly LabelBadgeItem[] | undefined)[]
+): LabelBadgeItem[] {
+  const merged = new Map<string, LabelBadgeItem>();
+  for (const source of sources) {
+    for (const label of source ?? []) {
+      if (!merged.has(label.id)) {
+        merged.set(label.id, label);
+      }
+    }
+  }
+  return Array.from(merged.values());
+}
+
 function groupTransferRows(items: TransactionListItem[]): TransactionListItem[] {
   const standalone: TransactionListItem[] = [];
   const groupMap = new Map<string, TransactionListItem[]>();
@@ -252,6 +266,7 @@ function groupTransferRows(items: TransactionListItem[]): TransactionListItem[] 
         (total, leg) => total + leg.attachmentCount,
         0,
       ),
+      labels: mergeLabelBadgeItems(outLeg.labels, inLeg.labels, feeItem?.labels),
     });
   }
 
@@ -570,6 +585,22 @@ function escapeSqlLikeTerm(raw: string): string {
  * Excludes only the secondary (`inLeg`) row of a 2-leg active transfer group so
  * every remaining active row maps 1-to-1 with a canonical logical display item.
  */
+function transactionGroupLabelLinkMatchSql(): SQL {
+  return sql`(
+    tl.transaction_id = "transactions"."id"
+    OR (
+      "transactions"."transaction_group_id" IS NOT NULL
+      AND "transactions"."type" = 'transfer'
+      AND EXISTS (
+        SELECT 1 FROM transactions group_member
+        WHERE group_member.deleted_at IS NULL
+          AND group_member.transaction_group_id = "transactions"."transaction_group_id"
+          AND group_member.id = tl.transaction_id
+      )
+    )
+  )`;
+}
+
 function canonicalLogicalTransactionCondition(): SQL {
   return sql`NOT (
     "transactions"."type" = 'transfer'
@@ -703,7 +734,7 @@ function buildTransactionPageConditions(
     conditions.push(
       sql`EXISTS (
         SELECT 1 FROM transaction_labels tl
-        WHERE tl.transaction_id = "transactions"."id"
+        WHERE ${transactionGroupLabelLinkMatchSql()}
           AND tl.label_id IN (${labelMatches})
       )`,
     );
@@ -729,7 +760,7 @@ function buildTransactionPageConditions(
         OR EXISTS (
           SELECT 1 FROM transaction_labels tl
           INNER JOIN labels l ON l.id = tl.label_id
-          WHERE tl.transaction_id = "transactions"."id"
+          WHERE ${transactionGroupLabelLinkMatchSql()}
             AND lower(l.name) LIKE ${term} ESCAPE '\\'
         )
         OR EXISTS (

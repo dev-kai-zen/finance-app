@@ -4,7 +4,7 @@
 
 **Reviewed commit** `602067537575c8d28ea7ac90f04ae308231adbe1`, clean Git working tree at intake.
 
-**Result** Source and host audit complete. Eight findings remain open. LAB-F01 (stale catalog dropping selected labels on save) is fixed in code with automated regression coverage; native layout, accessibility, modal interaction and frame-rate verification remain pending. No release APK was rebuilt. [Audit checklist](../AUDIT_CHECKLIST.md) · [Project rules](../../AGENTS.md) · [Expo SDK 57](https://docs.expo.dev/versions/v57.0.0/)
+**Result** Source and host audit complete. Seven findings remain open. LAB-F01 and LAB-F02 are fixed in code with automated regression coverage; native layout, accessibility, modal interaction and frame-rate verification remain pending. No release APK was rebuilt. [Audit checklist](../AUDIT_CHECKLIST.md) · [Project rules](../../AGENTS.md) · [Expo SDK 57](https://docs.expo.dev/versions/v57.0.0/)
 
 ## Coverage and priority
 
@@ -47,12 +47,14 @@ Each finding records the problem, its cause, a focused candidate fix and regress
 5. **Pending manual verification.** Edit a tagged transaction, quick-create a label in the picker, tap Save immediately before the catalog refresh finishes — both tags should persist on the saved row. Swap one label for another without changing count and confirm the unsaved-changes prompt appears. Repeat P1-27 deliberate clear-all after creating a label in the picker.
 6. **Shortest reproduction (pre-fix).** Edit a transaction with label A → open Label Picker → quick-create label B → Done → Save while `useLabels` still omits B → only A was written.
 
-### LAB-F02 · P2 · A label on a historical transfer's incoming leg can disappear from details, filters and CSV
+### LAB-F02 · P2 [FIXED] · A label on a historical transfer's incoming leg can disappear from details, filters and CSV
 
 1. **Problem.** A migrated fixture had a complete PHP transfer with a Work label linked only to the incoming leg. The link was present in SQLite. The actual detail service returned an empty label list, and Work-filtered Transactions and CSV both returned zero rows. This is a legacy/asymmetric data fixture. Standard new transfer creation writes links to both legs.
-2. **Cause.** The canonical entry is the outgoing leg. Paginated/export filter predicates match labels by that row's ID, and hydration uses the same row identity for badges. [Filter predicate](../../src/modules/transactions/repositories/transactions.repository.ts#L696) · [Canonical detail](../../src/modules/transactions/repositories/transactions.repository.ts#L1425) · [Badge hydration](../../src/modules/transactions/repositories/transactions.repository.ts#L70)
-3. **Smallest candidate fix.** Define group label semantics once for filtering, hydration and editing, including eligibility of active sibling and fee links. Preserve current signed leg and fee identity rules.
-4. **Regression proof.** Cover out-only, in-only and fee-only associations, both-leg duplicates, soft-deleted siblings, same/cross-currency transfers, edit/restore and page/CSV parity. Compare exactly one logical transfer and unchanged signed leg amounts.
+2. **Cause.** The canonical entry is the outgoing leg. Paginated/export filter predicates matched labels only on that row's ID, and `groupTransferRows` copied labels from the outgoing leg alone. [Filter predicate](../../src/modules/transactions/repositories/transactions.repository.ts#L728) · [Group merge](../../src/modules/transactions/repositories/transactions.repository.ts#L205) · [Canonical detail](../../src/modules/transactions/repositories/transactions.repository.ts#L1419)
+3. **Fix (December 4, 2026).** Shared `transactionGroupLabelLinkMatchSql()` for paginated label filters and label search; `mergeLabelBadgeItems` unions labels from outgoing, incoming and fee rows when building the canonical transfer item. Write paths still assign labels to all legs on save. Release notes intentionally skipped per user instruction.
+4. **Regression proof.** [paginated-transactions.test.cjs](../../src/modules/transactions/__tests__/paginated-transactions.test.cjs) **LAB-F02**: in-leg-only and fee-leg-only fixtures match `labelIds` filter, `findTransactionListItemById`, and `listAllFilteredTransactions` with badges on `tx_tr_out` and unchanged transfer amount. `npx tsc --noEmit` exit 0.
+5. **Pending manual verification.** Migrated/imported transfer with in-only labels on device: filter chip, row badge, detail, and CSV export all show the tag; edit opens picker with merged tags; cross-currency transfer and soft-deleted companion leg do not resurrect stale tags.
+6. **Shortest reproduction (pre-fix).** SQLite: link `lbl_work` only to the positive transfer leg → filter Transactions by Work → empty feed and detail showed no badge despite the link row existing.
 
 ### LAB-F03 · P2 · CSV round-trip splits a semicolon inside a valid label name
 
