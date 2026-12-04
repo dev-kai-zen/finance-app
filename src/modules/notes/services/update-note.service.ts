@@ -32,9 +32,10 @@ export async function updateNote(input: UpdateNoteInput): Promise<Note> {
   );
 
   const filesToDeleteLocally: string[] = [];
+  let committed: Note;
 
   try {
-    db.transaction((tx: DbContext) => {
+    committed = db.transaction((tx: DbContext) => {
       const now = new Date();
 
       updateNoteRecord(
@@ -70,24 +71,34 @@ export async function updateNote(input: UpdateNoteInput): Promise<Note> {
           tx,
         );
       }
+
+      const attachments = listNoteAttachmentsByNoteId(input.id, tx);
+      return {
+        id: input.id,
+        title: validated.title,
+        content: validated.content,
+        color: validated.color ?? null,
+        isPinned: validated.isPinned,
+        createdAt: existing.createdAt,
+        updatedAt: now,
+        deletedAt: existing.deletedAt ?? null,
+        attachments,
+      };
     });
-
-    // Clean up local disk files for successfully deleted attachments
-    for (const storageKey of filesToDeleteLocally) {
-      try {
-        deleteNoteAttachmentLocalFile(storageKey);
-      } catch {
-        // Continue cleaning up remaining files
-      }
-    }
-
-    const updated = findNoteById(input.id);
-    if (!updated) {
-      throw new Error("Failed to load updated note.");
-    }
-    return updated;
   } catch (error) {
     await discardPreparedNoteAttachments(preparedAttachments);
     throw error;
   }
+
+  // Durable note and attachment rows are committed. Post-commit cleanup must not
+  // discard newly prepared files or undo the successful save.
+  for (const storageKey of filesToDeleteLocally) {
+    try {
+      deleteNoteAttachmentLocalFile(storageKey);
+    } catch {
+      // Continue cleaning up remaining files
+    }
+  }
+
+  return committed;
 }

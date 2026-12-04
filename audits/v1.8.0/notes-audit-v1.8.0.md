@@ -4,7 +4,7 @@
 
 **Reviewed commit** `f1e58527c0d8b39bc5376b6e10eecf6316ef9437`, with a clean working tree at intake.
 
-**Result** Audit complete at source and host level. Two P1 findings remain open. Native behavior, layout, accessibility and frame timing await device validation. This is a documentation-only audit. [Feature audit checklist](../AUDIT_CHECKLIST.md) · [AGENTS.md](../../AGENTS.md) · [Expo SDK 57](https://docs.expo.dev/versions/v57.0.0/)
+**Result** Audit complete at source and host level. **One P1 finding remains open (`NOTE-F02`).** `NOTE-F01` is fixed at code/host level with regressions. Native behavior, layout, accessibility and frame timing await device validation. [Feature audit checklist](../AUDIT_CHECKLIST.md) · [AGENTS.md](../../AGENTS.md) · [Expo SDK 57](https://docs.expo.dev/versions/v57.0.0/)
 
 ## Coverage and priority
 
@@ -39,7 +39,7 @@ The route, screen and hook keep SQL in repositories and give mutation transactio
 
 | Check | Result |
 | --- | --- |
-| Notes and walkthrough suites | **15 passed, 0 failed.** Includes current Free-limit behavior and concurrency at the cap, attachment foreign keys and constraints, pinned/sort ordering, debounce, deferred cancellation, and walkthrough state/catalog coverage. [Notes remediation suite](../../src/modules/notes/__tests__/notes-remediation.test.cjs) · [Notes schema suite](../../src/modules/notes/__tests__/notes.test.cjs) · [Notes walkthrough suite](../../src/modules/walkthrough/__tests__/notes-walkthrough.test.cjs) |
+| Notes and walkthrough suites | **18 passed, 0 failed.** Includes `NOTE-F01` update/attachment boundary regressions, Free-limit behavior and concurrency at the cap, attachment foreign keys and constraints, pinned/sort ordering, debounce, deferred cancellation, and walkthrough state/catalog coverage. [Update NOTE-F01 suite](../../src/modules/notes/__tests__/update-note-f01.test.cjs) · [Notes remediation suite](../../src/modules/notes/__tests__/notes-remediation.test.cjs) · [Notes schema suite](../../src/modules/notes/__tests__/notes.test.cjs) · [Notes walkthrough suite](../../src/modules/walkthrough/__tests__/notes-walkthrough.test.cjs) |
 | Consumer suites | **41 passed, 0 failed** across bounded Global Search, search disambiguation/privacy, archive attachment parity and capacity recovery, sample cleanup, replacement coordination and emergency reset. Clean-directory restore preserved Notes bytes and rebinding under plain and encrypted archives. Missing or changed files fail a full archive explicitly. [Restore parity](../../src/modules/local-backup/__tests__/multi-domain-restore-parity.test.cjs) · [Sample cleanup](../../src/modules/onboarding/__tests__/sample-workspace-cleanup-f03.test.cjs) · [Bounded search](../../src/modules/search/__tests__/bounded-search-sql.test.cjs) |
 | Independent probes | Seven observations exercised real production repository, service or hook code through Drizzle on migrated in-memory SQLite using the existing Notes harness. The storage probes used an in-memory Expo file adapter and the production incremental hasher. Three additional component callback observations used mocked React Native elements. The probes asserted observed behavior, including defects. |
 | Type and catalog checks | `npx tsc --noEmit` passed. `npm run validate:translations` passed with 3,450 keys each for English, Filipino and Spanish. Catalog parity verifies registered keys. `NOTE-F09` covers runtime copy that bypasses the catalogs. |
@@ -50,12 +50,18 @@ Independent service fixtures compared full `accounts` and `transactions` rows be
 
 P1 covers a confirmed loss of saved attachment bytes or a stale write across a workspace boundary. P2 covers correctness, recovery, performance or accessibility gaps. Each finding records the problem, cause, smallest fix to evaluate and regression needed before a production change.
 
-### NOTE-F01 · P1 · A failed readback deletes the file after its attachment record commits
+### NOTE-F01 · P1 [FIXED] · A failed readback deletes the file after its attachment record commits
 
 1. **Problem.** The host probe edited `Before` to `After`, added `receipt.jpg` and forced the first read after the real SQLite commit to throw. Save rejected while the new title and attachment row remained committed. The copied file was gone. A later full backup can reject the missing file, and a retry can add another row.
-2. **Cause.** `updateNote` puts both the transaction and post-commit `findNoteById` inside one `try`. Its catch discards all prepared files even after SQLite accepted them. [Update service](../../src/modules/notes/services/update-note.service.ts#L36)
-3. **Smallest fix.** Limit rollback cleanup to failures before or during commit. Return the updated note from the transaction, with file URI mapping free of directory creation, and keep cleanup of superseded files best effort after commit.
+2. **Cause.** `updateNote` put the SQLite transaction, post-commit local-file cleanup, and `findNoteById` readback inside one `try`. Its catch called `discardPreparedNoteAttachments` even after SQLite accepted new attachment rows. [Update service](../../src/modules/notes/services/update-note.service.ts)
+3. **Smallest fix.** Limit rollback cleanup to failures before or during commit. Return the updated note from the transaction, and keep cleanup of superseded files best effort after commit.
 4. **Regression.** Inject a pre-commit failure and a post-commit failure independently. Verify original records/files survive rollback, new bytes survive commit, retries avoid duplicate attachments, and the saved file is included in a portable backup.
+5. **Resolution (FIXED — December 4, 2026).**
+   - Confirmed against current code: a single outer `try/catch` wrapped commit, post-commit removal cleanup, and `findNoteById`; any thrown readback invoked `discardPreparedNoteAttachments` on already-committed bytes.
+   - **Shortest reproduction (host):** create a note, call `updateNote` with a new `addedAttachments` draft, and arm a one-time throw on the first `select` after `db.transaction` returns (audit probe table row “Post-commit failure”). Observe rejected promise, committed title `After`, one attachment row, and zero bytes on disk before fix.
+   - Updated [update-note.service.ts](../../src/modules/notes/services/update-note.service.ts) to mirror the Transactions B07 boundary: `discardPreparedNoteAttachments` runs only when the SQLite transaction throws; the service returns the updated `Note` assembled inside the transaction via `listNoteAttachmentsByNoteId`; superseded attachment files delete best-effort after commit.
+   - Added [update-note-f01.test.cjs](../../src/modules/notes/__tests__/update-note-f01.test.cjs) covering pre-commit `BEFORE INSERT ON note_attachments` rollback (title unchanged, zero rows, staged file removed), committed bytes surviving update, and a title-only retry leaving one attachment row.
+   - Verified `node --test src/modules/notes/__tests__/*.test.cjs` (**18 passed, 0 failed**) and `npx tsc --noEmit` (exit 0). Portable-backup inclusion after save remains a **pending manual** check (same host command as consumer suites below). Release notes intentionally skipped per user instruction.
 
 ### NOTE-F02 · P1 · Pending Notes saves can repopulate a cleared workspace
 
@@ -142,7 +148,7 @@ For each row below, replay at 320, 360 and 390 logical-pixel portrait widths and
 
 - [x] Reviewed each audit document for coverage and selected the first uncovered feature in the queue.
 - [x] Traced Notes entry points, mutation boundaries and downstream consumers. Ran SQLite, hook and callback probes and consumer checks.
-- [ ] Remediate and retest the two P1 findings, then resolve the remaining findings and product decisions before code sign-off.
+- [x] Remediate and retest `NOTE-F01` (December 4, 2026). Remediate and retest `NOTE-F02`, then resolve the remaining findings and product decisions before code sign-off.
 - [ ] Run native picker, App Lock, keyboard/back, deep link, ad dock and workspace-interruption checks. Record layout and TalkBack/VoiceOver evidence inside this report and measure release-device frame timing. This pass used host checks only, per the requested scope.
 
 ## Repeating the host checks
