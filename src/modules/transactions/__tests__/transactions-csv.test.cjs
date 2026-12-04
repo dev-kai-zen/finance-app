@@ -33,6 +33,7 @@ const {
   buildTransactionsCsv,
   escapeCsvCell,
   formatMinorUnitsForCsv,
+  parseTransactionLabelsFromCsv,
   transactionToCsvRow,
 } = require("../utils/transactions-csv.ts");
 
@@ -88,6 +89,43 @@ test("formatMinorUnitsForCsv renders spreadsheet-friendly decimals", () => {
   assert.equal(formatMinorUnitsForCsv(1000, "JPY"), "1000");
 });
 
+test("LAB-F03: apostrophe-v1 export round-trips semicolons and multiple labels", () => {
+  const cases = [
+    ["Travel; Client"],
+    ["Work", "Travel; Client"],
+    ["a\\b", "c;d"],
+    ["'quoted", "café"],
+    ["Work", "Travel", "Client"],
+  ];
+  for (const labelNames of cases) {
+    const transaction = {
+      ...baseTransaction,
+      id: "tx_" + labelNames.join("_"),
+      labels: labelNames.map((name, index) => ({ id: "lbl_" + index, name, color: "#000000" })),
+    };
+    const csv = buildTransactionsCsv([transaction]);
+    const document = parseCsv(csv);
+    const row = document.rows[0];
+    assert.deepEqual(
+      parseTransactionLabelsFromCsv(
+        row.cells[9],
+        usesApostropheV1TransactionRow(document.headers, row.cells),
+      ),
+      labelNames,
+      "round-trip names for " + JSON.stringify(labelNames),
+    );
+  }
+});
+
+test("LAB-F03: legacy and third-party CSV still split plain semicolon lists", () => {
+  const legacy = parseTransactionLabelsFromCsv("Travel; Client", false);
+  assert.deepEqual(legacy, ["Travel", "Client"]);
+  const thirdParty = parseCsv("Date,Time,Type,Name,Amount,Currency,Account,Labels,Note\n2026-01-01,12:00:00,expense,Test,-1.00,USD,Cash,Travel; Client,");
+  const row = thirdParty.rows[0];
+  assert.equal(usesApostropheV1TransactionRow(thirdParty.headers, row.cells), false);
+  assert.deepEqual(parseTransactionLabelsFromCsv(row.cells[7], false), ["Travel", "Client"]);
+});
+
 test("transactionToCsvRow maps expense fields", () => {
   const row = transactionToCsvRow(baseTransaction);
   assert.equal(row[0], "2026-03-24");
@@ -126,7 +164,7 @@ test("buildTransactionsCsv includes header and transfer row details", () => {
 });
 
 
-const { parseCsv, parseCsvAsync, resolveAmountInterpretation } = require("../../data-import/utils/csv.ts");
+const { parseCsv, parseCsvAsync, resolveAmountInterpretation, usesApostropheV1TransactionRow } = require("../../data-import/utils/csv.ts");
 const textColumns = [2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 14, 16, 18];
 
 function transactionWithText(value) {

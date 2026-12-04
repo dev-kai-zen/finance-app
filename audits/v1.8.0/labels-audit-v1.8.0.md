@@ -4,7 +4,7 @@
 
 **Reviewed commit** `602067537575c8d28ea7ac90f04ae308231adbe1`, clean Git working tree at intake.
 
-**Result** Source and host audit complete. Seven findings remain open. LAB-F01 and LAB-F02 are fixed in code with automated regression coverage; native layout, accessibility, modal interaction and frame-rate verification remain pending. No release APK was rebuilt. [Audit checklist](../AUDIT_CHECKLIST.md) · [Project rules](../../AGENTS.md) · [Expo SDK 57](https://docs.expo.dev/versions/v57.0.0/)
+**Result** Source and host audit complete. Six findings remain open. LAB-F01, LAB-F02, and LAB-F03 are fixed in code with automated regression coverage; native layout, accessibility, modal interaction and frame-rate verification remain pending. No release APK was rebuilt. [Audit checklist](../AUDIT_CHECKLIST.md) · [Project rules](../../AGENTS.md) · [Expo SDK 57](https://docs.expo.dev/versions/v57.0.0/)
 
 ## Coverage and priority
 
@@ -56,12 +56,14 @@ Each finding records the problem, its cause, a focused candidate fix and regress
 5. **Pending manual verification.** Migrated/imported transfer with in-only labels on device: filter chip, row badge, detail, and CSV export all show the tag; edit opens picker with merged tags; cross-currency transfer and soft-deleted companion leg do not resurrect stale tags.
 6. **Shortest reproduction (pre-fix).** SQLite: link `lbl_work` only to the positive transfer leg → filter Transactions by Work → empty feed and detail showed no badge despite the link row existing.
 
-### LAB-F03 · P2 · CSV round-trip splits a semicolon inside a valid label name
+### LAB-F03 · P2 [FIXED] · CSV round-trip splits a semicolon inside a valid label name
 
 1. **Problem.** The real export and parser produced a Labels cell of `Travel; Client` for one saved tag with that name. The actual Import preview resolved it into two names, and the real import-label resolver produced distinct IDs for Travel and Client. Financial values were unaffected.
-2. **Cause.** The exporter joins names with semicolons, the importer splits on every semicolon, and label creation permits the character. CSV quoting protects the cell boundary but does not encode boundaries within its label list. [CSV output](../../src/modules/transactions/utils/transactions-csv.ts#L110) · [Import preview](../../src/modules/data-import/utils/import-preview.ts#L267) · [Label creation](../../src/modules/labels/services/create-label.service.ts)
-3. **Smallest candidate fix.** Define reversible first-party label-list encoding while retaining the existing semicolon interpretation for legacy and third-party CSV. Keep the current spreadsheet text protection and source-ID handling.
-4. **Regression proof.** Round-trip a single semicolon-bearing name, multiple labels, quotes, Unicode, literal leading apostrophes and legacy semicolon lists. Compare name memberships, balances and duplicate import behavior.
+2. **Cause.** The exporter joined names with semicolons, the importer split on every semicolon, and label creation permits the character. CSV quoting protects the cell boundary but does not encode boundaries within its label list. [CSV output](../../src/modules/transactions/utils/transactions-csv.ts#L110) · [Import preview](../../src/modules/data-import/utils/import-preview.ts#L267) · [Label creation](../../src/modules/labels/services/create-label.service.ts)
+3. **Fix (December 4, 2026).** First-party `apostrophe-v1` exports escape `\\` and `;` inside each label name before joining with `; `. Import preview parses escaped lists only when the row carries the existing `CSV Text Encoding` marker; legacy and third-party files keep plain semicolon splitting. Release notes intentionally skipped per user instruction.
+4. **Regression proof.** [transactions-csv.test.cjs](../../src/modules/transactions/__tests__/transactions-csv.test.cjs) **LAB-F03**: round-trip through `buildTransactionsCsv` → `parseCsv` → `parseTransactionLabelsFromCsv` for semicolon names, multiple labels, backslashes, Unicode, and leading apostrophes; third-party header without the marker still splits `Travel; Client` into two tags. `npx tsc --noEmit` exit 0.
+5. **Pending manual verification.** Create label `Travel; Client`, export transactions CSV, re-import the file — preview and committed row should show one tag with the full name. Confirm a bank CSV that intentionally lists `Travel; Client` as two tags still imports as two labels. **Pending:** full Import wizard commit on device (automated round-trip stops at parsed preview cells).
+6. **Shortest reproduction (pre-fix).** Save a transaction tagged `Travel; Client` → export CSV → import — Labels preview showed Travel and Client as separate tags.
 
 ### LAB-F04 · P2 · Label name rules differ between creation, import and search
 

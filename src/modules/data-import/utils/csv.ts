@@ -106,6 +106,16 @@ export function resolveAmountInterpretation(headers: readonly string[], options:
   return isAppTransactionHeaders(headers, false) || isAppTransactionHeaders(headers, true) ? "signed" : "unsigned";
 }
 
+export function usesApostropheV1TransactionRow(
+  headers: readonly string[],
+  cells: readonly string[],
+): boolean {
+  return (
+    isAppTransactionHeaders(headers, true) &&
+    cells[19]?.trim() === "apostrophe-v1"
+  );
+}
+
 const aliases: Record<ImportField, string[]> = {
   status: ["status", "archived", "is archived"],
   date: ["date", "transaction date", "occurred at"], time: ["time"], amount: ["amount"],

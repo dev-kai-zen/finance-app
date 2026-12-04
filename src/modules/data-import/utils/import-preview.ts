@@ -3,7 +3,8 @@ import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js";
 import { getCurrencyMinorUnitExponent } from "@/utils/currency";
 import { ImportCandidateIndex, runImportWork, type ImportWorkOptions } from "./import-work";
 import type { CsvDocument, ImportCatalog, ImportField, ImportOptions, ImportPreview, ImportPreviewConstraints, ImportPreviewRow, PlannedAccount, PlannedTransaction } from "../types/import.types";
-import { categoryMappingKey, resolveAmountInterpretation, ImportValidationError, parseImportArchived, normalizeImportName, parseImportAmount, parseImportCreditCardDetails, parseImportDate, transactionFingerprint } from "./csv";
+import { parseTransactionLabelsFromCsv } from "@/modules/transactions/utils/transactions-csv";
+import { categoryMappingKey, resolveAmountInterpretation, ImportValidationError, parseImportArchived, normalizeImportName, parseImportAmount, parseImportCreditCardDetails, parseImportDate, transactionFingerprint, usesApostropheV1TransactionRow } from "./csv";
 
 export function importDigest(value: string): string { return bytesToHex(sha256(utf8ToBytes(value))); }
 export function importDigestAsync(value: string): Promise<string> {
@@ -264,7 +265,7 @@ export function* importPreviewWork(
           if (!signedAmounts && ((type === "income" && debit) || (type === "expense" && credit))) throw new ImportValidationError("amount");
         }
         if (!amount) throw new ImportValidationError("amount");
-        const transaction: PlannedTransaction = { type, accountKey: account.key, amount: signedAmounts ? amount : type === "expense" ? -Math.abs(amount) : type === "income" ? Math.abs(amount) : amount, currency: account.currency, date, name: get("name"), note: get("note"), labels: [...new Set(get("labels").split(";").map((s) => s.trim()).filter(Boolean))] };
+        const transaction: PlannedTransaction = { type, accountKey: account.key, amount: signedAmounts ? amount : type === "expense" ? -Math.abs(amount) : type === "income" ? Math.abs(amount) : amount, currency: account.currency, date, name: get("name"), note: get("note"), labels: parseTransactionLabelsFromCsv(get("labels"), usesApostropheV1TransactionRow(document.headers, row.cells)) };
         if (transaction.name.length > 200 || transaction.note.length > 1000 || transaction.labels.some((s) => s.length > 100)) throw new ImportValidationError("name");
         if (type === "transfer") {
           // Currency comes from the source; validate the destination independently.

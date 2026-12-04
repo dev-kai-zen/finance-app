@@ -32,6 +32,73 @@ function protectCsvText(value: string): string {
   return /^[\s\x00-\x1f]*[=+@-]/.test(value) || value.startsWith("'") ? "'" + value : value;
 }
 
+function escapeTransactionLabelNameForCsv(name: string): string {
+  let escaped = "";
+  for (let index = 0; index < name.length; index++) {
+    const char = name[index];
+    if (char === "\\" || char === ";") {
+      escaped += `\\${char}`;
+    } else {
+      escaped += char;
+    }
+  }
+  return escaped;
+}
+
+export function encodeTransactionLabelsForCsv(
+  names: readonly string[],
+): string {
+  return names.map(escapeTransactionLabelNameForCsv).join("; ");
+}
+
+export function parseTransactionLabelsFromCsv(
+  value: string,
+  escapedLists: boolean,
+): string[] {
+  if (!value) {
+    return [];
+  }
+  if (!escapedLists) {
+    return [
+      ...new Set(
+        value
+          .split(";")
+          .map((segment) => segment.trim())
+          .filter(Boolean),
+      ),
+    ];
+  }
+  const parsed: string[] = [];
+  let current = "";
+  for (let index = 0; index < value.length; index++) {
+    const char = value[index];
+    if (char === "\\") {
+      const next = value[index + 1];
+      if (next === "\\" || next === ";") {
+        current += next;
+        index++;
+        continue;
+      }
+      current += char;
+      continue;
+    }
+    if (char === ";") {
+      const trimmed = current.trim();
+      if (trimmed) {
+        parsed.push(trimmed);
+      }
+      current = "";
+      continue;
+    }
+    current += char;
+  }
+  const trimmed = current.trim();
+  if (trimmed) {
+    parsed.push(trimmed);
+  }
+  return [...new Set(parsed)];
+}
+
 export function escapeCsvCell(value: string): string {
   if (/[",\r\n]/.test(value)) {
     return `"${value.replace(/"/g, '""')}"`;
@@ -112,8 +179,9 @@ export function transactionToCsvRow(transaction: TransactionListItem): string[] 
   const amountCurrency = exportAmountCurrency(transaction);
   const [originalAmount, originalCurrency] =
     originalAmountColumns(transaction);
-  const labels =
-    transaction.labels?.map((label) => label.name).join("; ") ?? "";
+  const labels = encodeTransactionLabelsForCsv(
+    transaction.labels?.map((label) => label.name) ?? [],
+  );
 
   const categoryCell =
     transaction.isSplit && transaction.splitEntries?.length
