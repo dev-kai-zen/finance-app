@@ -27,7 +27,12 @@ export interface LabelFormModalProps {
   onSave: (input: CreateLabelInput | UpdateLabelInput) => Promise<unknown>;
 }
 
-export function LabelFormModal({
+export function LabelFormModal(props: LabelFormModalProps) {
+  if (!props.visible) return null;
+  return <LabelFormModalContent {...props} />;
+}
+
+function LabelFormModalContent({
   visible,
   onClose,
   label,

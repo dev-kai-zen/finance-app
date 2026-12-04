@@ -50,6 +50,7 @@ function LabelPickerModalContent({
   const { t } = useLocalization();
   const { labels, refresh, loading, error: loadError } = useLabels({
     includeArchived: true,
+    includeUsageCount: false,
   });
   const {
     createLabel,

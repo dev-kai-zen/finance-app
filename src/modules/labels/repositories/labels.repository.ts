@@ -10,10 +10,15 @@ export function generateLabelId(context: DbContext = db): string {
   )!.id;
 }
 
+const labelUsageCountSql = sql<number>`(
+  SELECT count(*) FROM transaction_labels tl WHERE tl.label_id = ${labels.id}
+)`;
+
 export function listLabels(
-  options: { includeArchived?: boolean } = {},
+  options: { includeArchived?: boolean; includeUsageCount?: boolean } = {},
   context: DbContext = db,
 ): Label[] {
+  const includeUsageCount = options.includeUsageCount ?? true;
   const query = context
     .select({
       id: labels.id,
@@ -23,9 +28,7 @@ export function listLabels(
       isArchived: labels.isArchived,
       createdAt: labels.createdAt,
       updatedAt: labels.updatedAt,
-      usageCount: sql<number>`(
-        SELECT count(*) FROM transaction_labels tl WHERE tl.label_id = ${labels.id}
-      )`,
+      ...(includeUsageCount ? { usageCount: labelUsageCountSql } : {}),
     })
     .from(labels)
     .orderBy(asc(labels.sortOrder), asc(labels.name));

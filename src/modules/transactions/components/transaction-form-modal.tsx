@@ -84,6 +84,7 @@ import { useDefaultAccounts, useExperiencePreferences } from "@/modules/settings
 import { useResolveEntityColor } from "@/modules/hex-colors";
 import { applySignedAmount } from "@/utils/amount-sign";
 import { runDeferredSyncQuery } from "@/utils/run-deferred-sync-query";
+import { scheduleAfterPaint } from "@/utils/schedule-after-paint";
 import { getExchangeRateMap } from "@/modules/currencies";
 import {
   applyExchangeRate,
@@ -533,20 +534,40 @@ function TransactionFormModalInner({
 
   const { labels, refresh: refreshLabels } = useLabels({ includeArchived: true });
   const formInitSessionRef = useRef<string | null>(null);
+  const [chipFallbackLabels, setChipFallbackLabels] = useState<Label[]>([]);
+
+  useEffect(() => {
+    if (!visible || selectedLabelIds.length === 0) {
+      setChipFallbackLabels([]);
+      return;
+    }
+    const catalogIds = new Set(labels.map((label) => label.id));
+    const missingIds = selectedLabelIds.filter((id) => !catalogIds.has(id));
+    if (missingIds.length === 0) {
+      setChipFallbackLabels([]);
+      return;
+    }
+    let cancelled = false;
+    const cancelScheduled = scheduleAfterPaint(() => {
+      if (cancelled) return;
+      setChipFallbackLabels(findLabelsByIds(missingIds));
+    });
+    return () => {
+      cancelled = true;
+      cancelScheduled();
+    };
+  }, [labels, selectedLabelIds, visible]);
 
   const selectedLabelsForChips = useMemo(() => {
     if (selectedLabelIds.length === 0) return [];
     const labelById = new Map(labels.map((label) => [label.id, label]));
-    const missingIds = selectedLabelIds.filter((id) => !labelById.has(id));
-    if (missingIds.length > 0) {
-      for (const fetched of findLabelsByIds(missingIds)) {
-        labelById.set(fetched.id, fetched);
-      }
+    for (const fetched of chipFallbackLabels) {
+      labelById.set(fetched.id, fetched);
     }
     return selectedLabelIds
       .map((id) => labelById.get(id))
       .filter((label): label is Label => label != null);
-  }, [labels, selectedLabelIds]);
+  }, [chipFallbackLabels, labels, selectedLabelIds]);
 
   const attachmentDraft = useTransactionAttachmentDraft({
     visible,

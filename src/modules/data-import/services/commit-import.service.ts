@@ -4,7 +4,7 @@ import { StagedDatabaseChangedError, withStagedDatabaseTransaction } from "@/inf
 import { createImportedAccount } from "@/modules/accounts";
 import { resolveImportedCategory } from "@/modules/categories";
 import { reconcileImportedCreditCardBillingWork } from "@/modules/credit-cards";
-import { resolveImportLabels } from "@/modules/labels";
+import { createImportLabelCatalog, resolveImportLabels } from "@/modules/labels";
 import {
   createLocalBackup,
   isRecoverableAttachmentBackupError,
@@ -132,12 +132,13 @@ export async function commitImport(
         }
       }
       const rows = fresh.rows.filter((r) => !r.skip && !r.issue && !r.secondary);
+      const importLabelCatalog = createImportLabelCatalog(tx);
       const commands: ImportedTransactionCommand[] = [];
       for (const row of rows) {
         yield;
         const item = row.transaction;
         if (!item) continue;
-        const labelIds = resolveImportLabels(item.labels, tx);
+        const labelIds = resolveImportLabels(item.labels, tx, importLabelCatalog);
         if (item.type === "transfer") {
           commands.push({ kind: "transfer", input: { fromAccountId: accountIds.get(item.accountKey)!, toAccountId: accountIds.get(item.toAccountKey!)!, amountMinorUnits: Math.abs(item.amount), occurredAt: item.date, name: item.name, note: item.note, labelIds } });
         } else {

@@ -75,10 +75,15 @@ export type {
   LabelBadgeItem,
 } from "./types/label.types";
 
+export const createImportLabelCatalog = deferFunction(
+  () =>
+    require("./services/resolve-import-labels.service").createImportLabelCatalog,
+) as typeof import("./services/resolve-import-labels.service").createImportLabelCatalog;
 export const resolveImportLabels = deferFunction(
   () =>
     require("./services/resolve-import-labels.service").resolveImportLabels,
 ) as typeof import("./services/resolve-import-labels.service").resolveImportLabels;
+export type { ImportLabelCatalog } from "./services/resolve-import-labels.service";
 export const searchLabels = deferFunction(
   () => require("./services/search-labels.service").searchLabels,
 ) as typeof import("./services/search-labels.service").searchLabels;
