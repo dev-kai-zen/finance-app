@@ -304,13 +304,22 @@ function seedLargeMixedFixture() {
 
   // Seed 12 active labels + 1 archived label
   const insertLabel = sqlite.prepare(
-    "INSERT INTO labels (id, name, color, sort_order, is_archived, created_at, updated_at) VALUES (?, ?, '#6366F1', ?, ?, ?, ?)",
+    "INSERT INTO labels (id, name, name_compare_key, color, sort_order, is_archived, created_at, updated_at) VALUES (?, ?, ?, '#6366F1', ?, ?, ?, ?)",
   );
   for (let i = 1; i <= 12; i += 1) {
     const pad = String(i).padStart(2, "0");
-    insertLabel.run(`lbl_${pad}`, `Match Label ${pad}`, i, 0, now, now);
+    const name = `Match Label ${pad}`;
+    insertLabel.run(`lbl_${pad}`, name, name.toLowerCase(), i, 0, now, now);
   }
-  insertLabel.run("lbl_arch", "Match Archived Label", 99, 1, now, now);
+  insertLabel.run(
+    "lbl_arch",
+    "Match Archived Label",
+    "match archived label",
+    99,
+    1,
+    now,
+    now,
+  );
 
   // Seed 20 transactions
   const insertTx = sqlite.prepare(

@@ -5,6 +5,10 @@ import {
   updateLabelRecord,
 } from "../repositories/labels.repository";
 import type { Label, UpdateLabelInput } from "../types/label.types";
+import {
+  normalizeLabelColor,
+  prepareLabelName,
+} from "../utils/label-name";
 
 export function updateLabel(
   id: string,
@@ -16,19 +20,19 @@ export function updateLabel(
     throw new Error("Label not found.");
   }
 
+  const patch: UpdateLabelInput = { ...input };
   if (input.name !== undefined) {
-    const trimmedName = input.name.trim();
-    if (!trimmedName) {
-      throw new Error("Label name cannot be empty.");
-    }
-
-    const existing = findLabelByName(trimmedName, context);
+    patch.name = prepareLabelName(input.name);
+    const existing = findLabelByName(patch.name, context);
     if (existing && existing.id !== id) {
-      throw new Error(`A label named "${trimmedName}" already exists.`);
+      throw new Error(`A label named "${patch.name}" already exists.`);
     }
   }
+  if (input.color !== undefined) {
+    patch.color = normalizeLabelColor(input.color);
+  }
 
-  updateLabelRecord(id, input, context);
+  updateLabelRecord(id, patch, context);
 
   const updated = findLabelById(id, context);
   if (!updated) {

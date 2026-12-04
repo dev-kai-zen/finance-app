@@ -18,6 +18,7 @@ import { LabelsManagerModal } from "./labels-manager-modal";
 import { useLabels } from "../hooks/use-labels";
 import { useLabelMutations } from "../hooks/use-label-mutations";
 import type { Label } from "../types/label.types";
+import { normalizeLabelNameKey } from "../utils/label-name";
 
 export interface LabelPickerModalProps {
   visible: boolean;
@@ -70,15 +71,17 @@ function LabelPickerModalContent({
 
   const filteredLabels = useMemo(() => {
     if (!cleanQuery) return selectableLabels;
-    const q = cleanQuery.toLowerCase();
-    return selectableLabels.filter((lbl) => lbl.name.toLowerCase().includes(q));
+    const q = normalizeLabelNameKey(cleanQuery);
+    return selectableLabels.filter((lbl) =>
+      normalizeLabelNameKey(lbl.name).includes(q),
+    );
   }, [selectableLabels, cleanQuery]);
 
   // Check if search query matches an existing label exactly
   const exactMatchExists = useMemo(() => {
     if (!cleanQuery) return true;
-    const q = cleanQuery.toLowerCase();
-    return labels.some((lbl) => lbl.name.toLowerCase() === q);
+    const q = normalizeLabelNameKey(cleanQuery);
+    return labels.some((lbl) => normalizeLabelNameKey(lbl.name) === q);
   }, [labels, cleanQuery]);
 
   const handleToggleLabel = (labelId: string) => {

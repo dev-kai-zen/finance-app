@@ -1,5 +1,6 @@
 import { useEffect, useReducer } from "react";
 import { migrate } from "drizzle-orm/expo-sqlite/migrator";
+import { normalizeLabelNameKey } from "@/modules/labels/utils/label-name";
 import { AppDatabase, sqliteDatabase } from "./client";
 
 interface MigrationJournalEntry {
@@ -114,6 +115,7 @@ export async function runSafeMigrations(
     ensureKaiKnowledgeTables(targetSqlite);
     ensureFundGroupsSchema(targetSqlite);
     ensureDefaultHexColors(targetSqlite);
+    ensureLabelNameCompareKeys(targetSqlite);
 
     if (wasFkEnabled) {
       const violations = targetSqlite.getAllSync<{
@@ -375,6 +377,35 @@ function ensureDefaultHexColors(
     }
   } catch (err) {
     console.warn("[MIGRATIONS] ensureDefaultHexColors caught warning:", err);
+  }
+}
+
+function ensureLabelNameCompareKeys(
+  targetSqlite: typeof sqliteDatabase = sqliteDatabase,
+): void {
+  try {
+    const tableInfo = targetSqlite.getAllSync<{ name: string }>(
+      "PRAGMA table_info(labels);",
+    );
+    if (!tableInfo.some((column) => column.name === "name_compare_key")) {
+      return;
+    }
+
+    const rows = targetSqlite.getAllSync<{
+      id: string;
+      name: string;
+      name_compare_key: string | null;
+    }>(
+      "SELECT id, name, name_compare_key FROM labels WHERE name_compare_key IS NULL OR name_compare_key = '';",
+    );
+    for (const row of rows) {
+      targetSqlite.runSync(
+        "UPDATE labels SET name_compare_key = ? WHERE id = ?;",
+        [normalizeLabelNameKey(row.name), row.id],
+      );
+    }
+  } catch (err) {
+    console.warn("[MIGRATIONS] ensureLabelNameCompareKeys caught warning:", err);
   }
 }
 

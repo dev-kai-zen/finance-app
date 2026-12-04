@@ -4,6 +4,7 @@ import {
   findSearchLabelRows,
   type SearchLabelRow,
 } from "../repositories/labels.repository";
+import { normalizeLabelNameKey } from "../utils/label-name";
 
 export type LabelSearchResult = SearchLabelRow;
 
@@ -14,5 +15,9 @@ export function searchLabels(
 ): LabelSearchResult[] {
   const trimmed = searchQuery.trim();
   if (!trimmed) return [];
-  return findSearchLabelRows(escapeSqlLikeTerm(trimmed), limit, context);
+  return findSearchLabelRows(
+    escapeSqlLikeTerm(normalizeLabelNameKey(trimmed)),
+    limit,
+    context,
+  );
 }

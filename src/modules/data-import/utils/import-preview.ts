@@ -3,6 +3,7 @@ import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js";
 import { getCurrencyMinorUnitExponent } from "@/utils/currency";
 import { ImportCandidateIndex, runImportWork, type ImportWorkOptions } from "./import-work";
 import type { CsvDocument, ImportCatalog, ImportField, ImportOptions, ImportPreview, ImportPreviewConstraints, ImportPreviewRow, PlannedAccount, PlannedTransaction } from "../types/import.types";
+import { isImportLabelNameLengthValid } from "@/modules/labels/utils/label-name";
 import { parseTransactionLabelsFromCsv } from "@/modules/transactions/utils/transactions-csv";
 import { categoryMappingKey, resolveAmountInterpretation, ImportValidationError, parseImportArchived, normalizeImportName, parseImportAmount, parseImportCreditCardDetails, parseImportDate, transactionFingerprint, usesApostropheV1TransactionRow } from "./csv";
 
@@ -266,7 +267,7 @@ export function* importPreviewWork(
         }
         if (!amount) throw new ImportValidationError("amount");
         const transaction: PlannedTransaction = { type, accountKey: account.key, amount: signedAmounts ? amount : type === "expense" ? -Math.abs(amount) : type === "income" ? Math.abs(amount) : amount, currency: account.currency, date, name: get("name"), note: get("note"), labels: parseTransactionLabelsFromCsv(get("labels"), usesApostropheV1TransactionRow(document.headers, row.cells)) };
-        if (transaction.name.length > 200 || transaction.note.length > 1000 || transaction.labels.some((s) => s.length > 100)) throw new ImportValidationError("name");
+        if (transaction.name.length > 200 || transaction.note.length > 1000 || transaction.labels.some((s) => !isImportLabelNameLengthValid(s))) throw new ImportValidationError("name");
         if (type === "transfer") {
           // Currency comes from the source; validate the destination independently.
           let destination = get("toAccount");

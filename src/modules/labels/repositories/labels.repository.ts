@@ -2,6 +2,7 @@ import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { db, type DbContext } from "@/infrastructure/database/client";
 import { labels, transactionLabels } from "@/infrastructure/database/schema";
 import type { Label, NewLabel } from "../types/label.types";
+import { normalizeLabelNameKey } from "../utils/label-name";
 
 export function generateLabelId(context: DbContext = db): string {
   return context.get<{ id: string }>(
@@ -96,7 +97,10 @@ export function findLabelByName(
   name: string,
   context: DbContext = db,
 ): Label | null {
-  const normalized = name.trim().toLowerCase();
+  const compareKey = normalizeLabelNameKey(name);
+  if (!compareKey) {
+    return null;
+  }
   return (
     context
       .select({
@@ -112,7 +116,7 @@ export function findLabelByName(
         )`,
       })
       .from(labels)
-      .where(sql`lower(${labels.name}) = ${normalized}`)
+      .where(eq(labels.nameCompareKey, compareKey))
       .get() ?? null
   );
 }
@@ -131,9 +135,11 @@ export function insertLabel(
 ): Label {
   const now = new Date();
   const id = data.id ?? generateLabelId(context);
+  const name = data.name.trim();
   const record = {
     id,
-    name: data.name.trim(),
+    name,
+    nameCompareKey: normalizeLabelNameKey(name),
     color: data.color?.trim() || null,
     sortOrder: data.sortOrder ?? 0,
     isArchived: Boolean(data.isArchived),
@@ -155,7 +161,9 @@ export function updateLabelRecord(
   };
 
   if (values.name !== undefined) {
-    patch.name = values.name.trim();
+    const name = values.name.trim();
+    patch.name = name;
+    patch.nameCompareKey = normalizeLabelNameKey(name);
   }
   if (values.color !== undefined) {
     patch.color = values.color?.trim() || null;
@@ -215,7 +223,7 @@ export function findSearchLabelRows(
     .where(
       and(
         eq(labels.isArchived, false),
-        sql`lower(${labels.name}) LIKE ${term} ESCAPE '\\'`,
+        sql`${labels.nameCompareKey} LIKE ${term} ESCAPE '\\'`,
       ),
     )
     .orderBy(asc(labels.sortOrder), asc(labels.name), asc(labels.id))
