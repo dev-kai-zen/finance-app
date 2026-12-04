@@ -1,4 +1,7 @@
-import { subscribeToDatabaseReplacement } from "@/infrastructure/database/database-replacement";
+import {
+  getDatabaseReplacementGeneration,
+  subscribeToDatabaseReplacement,
+} from "@/infrastructure/database/database-replacement";
 import type {
   ChatMessage,
   ParsedTransactionProposal,
@@ -11,10 +14,76 @@ export interface ChatSessionSnapshot {
 
 const listeners = new Set<() => void>();
 
+let sessionGeneration = 0;
+let activeSendCancel: (() => void) | null = null;
+let activeAutoSaveScope: {
+  sessionGeneration: number;
+  databaseGeneration: number;
+} | null = null;
+
+export function isChatBoundContextValid(
+  boundSessionGeneration: number,
+  boundDatabaseGeneration: number,
+): boolean {
+  return (
+    sessionGeneration === boundSessionGeneration &&
+    getDatabaseReplacementGeneration() === boundDatabaseGeneration
+  );
+}
+
+export function enterChatAutoSaveScope(
+  boundSessionGeneration: number,
+  boundDatabaseGeneration: number,
+): () => void {
+  activeAutoSaveScope = {
+    sessionGeneration: boundSessionGeneration,
+    databaseGeneration: boundDatabaseGeneration,
+  };
+  return () => {
+    activeAutoSaveScope = null;
+  };
+}
+
+export function isChatAutoSaveScopeValid(): boolean {
+  if (!activeAutoSaveScope) {
+    return false;
+  }
+  return isChatBoundContextValid(
+    activeAutoSaveScope.sessionGeneration,
+    activeAutoSaveScope.databaseGeneration,
+  );
+}
+
 let snapshot: ChatSessionSnapshot = {
   messages: [],
   inputText: "",
 };
+
+export function getChatSessionGeneration(): number {
+  return sessionGeneration;
+}
+
+export function claimChatActiveSendCancel(cancel: () => void): void {
+  if (activeSendCancel) {
+    activeSendCancel();
+  }
+  activeSendCancel = cancel;
+}
+
+export function releaseChatActiveSendCancel(cancel: () => void): void {
+  if (activeSendCancel === cancel) {
+    activeSendCancel = null;
+  }
+}
+
+function invalidateChatSession(): void {
+  sessionGeneration += 1;
+  activeAutoSaveScope = null;
+  if (activeSendCancel) {
+    activeSendCancel();
+    activeSendCancel = null;
+  }
+}
 
 function emitChange(): void {
   for (const listener of listeners) {
@@ -123,6 +192,7 @@ export function markChatSessionProposalDeleted(messageId: string): void {
 }
 
 export function resetChatSession(): void {
+  invalidateChatSession();
   if (snapshot.messages.length === 0 && snapshot.inputText === "") return;
   snapshot = {
     messages: [],

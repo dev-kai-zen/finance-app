@@ -14,10 +14,18 @@ import type {
 import { parseChatTransaction } from "../services/parse-chat-transaction.service";
 import { buildSuggestedPrompts } from "../services/build-suggested-prompts.service";
 import {
+  getDatabaseReplacementGeneration,
+} from "@/infrastructure/database/database-replacement";
+import {
   appendChatSessionMessage,
+  claimChatActiveSendCancel,
+  enterChatAutoSaveScope,
+  getChatSessionGeneration,
   getChatSessionSnapshot,
+  isChatBoundContextValid,
   markChatSessionProposalDeleted,
   markChatSessionProposalSaved,
+  releaseChatActiveSendCancel,
   resetChatSession,
   setChatSessionInputText,
   subscribeChatSession,
@@ -213,9 +221,35 @@ export function useChatWithKai(
 
       appendChatSessionMessage(userMessage);
 
+      const sessionGeneration = getChatSessionGeneration();
+      const databaseGeneration = getDatabaseReplacementGeneration();
+      let cancelled = false;
+      let pendingSendTimer: ReturnType<typeof setTimeout> | undefined;
+
+      const cancelPendingSend = () => {
+        cancelled = true;
+        if (pendingSendTimer !== undefined) {
+          clearTimeout(pendingSendTimer);
+          pendingSendTimer = undefined;
+        }
+        if (isMountedRef.current) {
+          setProcessing(false);
+        }
+      };
+
+      claimChatActiveSendCancel(cancelPendingSend);
+
       // Small async delay for natural conversational rhythm
-      setTimeout(async () => {
+      pendingSendTimer = setTimeout(async () => {
+        releaseChatActiveSendCancel(cancelPendingSend);
         try {
+          if (
+            cancelled ||
+            !isChatBoundContextValid(sessionGeneration, databaseGeneration)
+          ) {
+            return;
+          }
+
           const enrichedContext: ParseChatTransactionContext = {
             ...context,
             categoryKeywordsMap:
@@ -242,7 +276,27 @@ export function useChatWithKai(
             // Auto-Save mode: immediately save if all required fields are present
             if (currentMode === "auto" && onAutoSave) {
               try {
-                const saveResult = await onAutoSave(proposal);
+                if (
+                  !isChatBoundContextValid(sessionGeneration, databaseGeneration)
+                ) {
+                  return;
+                }
+                const leaveAutoSaveScope = enterChatAutoSaveScope(
+                  sessionGeneration,
+                  databaseGeneration,
+                );
+                let saveResult: string | boolean | null = null;
+                try {
+                  saveResult = await onAutoSave(proposal);
+                } finally {
+                  leaveAutoSaveScope();
+                }
+                if (
+                  !saveResult ||
+                  !isChatBoundContextValid(sessionGeneration, databaseGeneration)
+                ) {
+                  return;
+                }
                 if (saveResult) {
                   proposal = {
                     ...proposal,
@@ -268,6 +322,12 @@ export function useChatWithKai(
               }
             }
 
+            if (
+              !isChatBoundContextValid(sessionGeneration, databaseGeneration)
+            ) {
+              return;
+            }
+
             const assistantMsg: ChatMessage = {
               id: assistantMessageId,
               role: "assistant",
@@ -277,6 +337,12 @@ export function useChatWithKai(
             };
             appendChatSessionMessage(assistantMsg);
           } else {
+            if (
+              !isChatBoundContextValid(sessionGeneration, databaseGeneration)
+            ) {
+              return;
+            }
+
             const assistantMsg: ChatMessage = {
               id: assistantMessageId,
               role: "assistant",
@@ -353,8 +419,30 @@ export function useChatWithKai(
 
       // In Auto-Save mode, automatically record once category is chosen
       if (currentMode === "auto" && onAutoSave && completedProposalToSave) {
+        const sessionGeneration = getChatSessionGeneration();
+        const databaseGeneration = getDatabaseReplacementGeneration();
         try {
-          const saveResult = await onAutoSave(completedProposalToSave);
+          if (
+            !isChatBoundContextValid(sessionGeneration, databaseGeneration)
+          ) {
+            return;
+          }
+          const leaveAutoSaveScope = enterChatAutoSaveScope(
+            sessionGeneration,
+            databaseGeneration,
+          );
+          let saveResult: string | boolean | null = null;
+          try {
+            saveResult = await onAutoSave(completedProposalToSave);
+          } finally {
+            leaveAutoSaveScope();
+          }
+          if (
+            !saveResult ||
+            !isChatBoundContextValid(sessionGeneration, databaseGeneration)
+          ) {
+            return;
+          }
           if (saveResult) {
             const formatted = formatCurrency(
               (completedProposalToSave as ParsedTransactionProposal).amountMinorUnits,

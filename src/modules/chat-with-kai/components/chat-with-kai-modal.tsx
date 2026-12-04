@@ -29,6 +29,7 @@ import type {
   ParsedTransactionProposal,
 } from "../types/chat-with-kai.types";
 import { useChatWithKai } from "../hooks/use-chat-with-kai";
+import { isChatAutoSaveScopeValid } from "../utils/chat-session-store";
 import {
   buildChatProposalUpdateFromSaved,
   resolveChatEditTarget,
@@ -106,8 +107,14 @@ function ChatWithKaiModalContent({
     proposal: ParsedTransactionProposal,
   ): Promise<string | null> => {
     try {
+      if (!isChatAutoSaveScopeValid()) {
+        return null;
+      }
       if (proposal.type === "transfer") {
         if (!onSaveTransfer || !proposal.transferAccountId) return null;
+        if (!isChatAutoSaveScopeValid()) {
+          return null;
+        }
         const transferInput: CreateTransferInput = {
           fromAccountId: proposal.accountId,
           toAccountId: proposal.transferAccountId,
@@ -121,6 +128,9 @@ function ChatWithKaiModalContent({
         return null;
       }
 
+      if (!isChatAutoSaveScopeValid()) {
+        return null;
+      }
       const txInput: CreateTransactionInput = {
         accountId: proposal.accountId,
         pocketId: proposal.pocketId ?? null,
