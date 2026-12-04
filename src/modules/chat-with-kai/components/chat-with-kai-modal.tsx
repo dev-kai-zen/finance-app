@@ -41,6 +41,7 @@ import {
   buildChatTransferInputFromProposal,
 } from "../utils/build-chat-save-input-from-proposal";
 import { validateProposalReferences } from "../utils/validate-proposal-references";
+import { teachMerchantCategoryLearning } from "../services/teach-merchant-category-learning.service";
 import { ChatMessageBubble } from "./chat-message-bubble";
 import { getTransactionById } from "@/modules/transactions";
 import { CategoryPickerModal } from "@/modules/categories";
@@ -124,19 +125,34 @@ function ChatWithKaiModalContent({
         pockets,
         categories,
       );
-      if (referenceError || shouldBlockChatProposalAutoSave(proposal)) {
+      if (referenceError) {
+        setSaveError(referenceError);
+        return null;
+      }
+      if (shouldBlockChatProposalAutoSave(proposal)) {
+        setSaveError(
+          proposal.duplicateWarningMessage ??
+            t("chatWithKai.autoSaveSkippedDuplicate"),
+        );
         return null;
       }
 
       if (proposal.type === "transfer") {
-        if (!onSaveTransfer) return null;
+        if (!onSaveTransfer) {
+          setSaveError(t("chatWithKai.autoSaveFailed"));
+          return null;
+        }
         if (!isChatAutoSaveScopeValid()) {
           return null;
         }
         const transferInput = buildChatTransferInputFromProposal(proposal);
-        if (!transferInput) return null;
+        if (!transferInput) {
+          setSaveError(t("chatWithKai.autoSaveFailed"));
+          return null;
+        }
         const res = await onSaveTransfer(transferInput);
         if (typeof res === "string" && res.length > 0) return res;
+        setSaveError(t("chatWithKai.autoSaveFailed"));
         return null;
       }
 
@@ -144,11 +160,16 @@ function ChatWithKaiModalContent({
         return null;
       }
       const txInput = buildChatTransactionInputFromProposal(proposal);
-      if (!txInput || !onSaveTransaction) return null;
+      if (!txInput || !onSaveTransaction) {
+        setSaveError(t("chatWithKai.autoSaveFailed"));
+        return null;
+      }
       const res = await onSaveTransaction(txInput);
       if (typeof res === "string" && res.length > 0) return res;
+      setSaveError(t("chatWithKai.autoSaveFailed"));
       return null;
     } catch {
+      setSaveError(t("chatWithKai.autoSaveFailed"));
       return null;
     }
   };
@@ -298,6 +319,12 @@ function ChatWithKaiModalContent({
               typeof res === "string" ? res : undefined,
             );
           }
+          if (proposal.name && proposal.categoryId) {
+            void teachMerchantCategoryLearning(
+              proposal.name,
+              proposal.categoryId,
+            ).then(() => reloadKeywords());
+          }
         } else {
           setSaveError(
             "Could not save this transfer. Tap Edit to review its details.",
@@ -321,6 +348,12 @@ function ChatWithKaiModalContent({
             targetMsg.id,
             typeof res === "string" ? res : undefined,
           );
+        }
+        if (proposal.name && proposal.categoryId) {
+          void teachMerchantCategoryLearning(
+            proposal.name,
+            proposal.categoryId,
+          ).then(() => reloadKeywords());
         }
       } else {
         setSaveError(

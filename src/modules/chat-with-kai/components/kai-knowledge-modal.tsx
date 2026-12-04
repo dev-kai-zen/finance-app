@@ -917,7 +917,7 @@ function KaiKnowledgeModalContent({
           contentContainerStyle={styles.tabBarScrollContent}
         >
           <Pressable
-            accessibilityLabel="Actions Tab"
+            accessibilityLabel={t("chatWithKai.a11yTabActions")}
             accessibilityRole="button"
             onPress={() => {
               setActiveTab("actions");
@@ -947,7 +947,7 @@ function KaiKnowledgeModalContent({
           </Pressable>
 
           <Pressable
-            accessibilityLabel="Categories Tab"
+            accessibilityLabel={t("chatWithKai.a11yTabCategories")}
             accessibilityRole="button"
             onPress={() => {
               setActiveTab("categories");
@@ -977,7 +977,7 @@ function KaiKnowledgeModalContent({
           </Pressable>
 
           <Pressable
-            accessibilityLabel="Accounts Tab"
+            accessibilityLabel={t("chatWithKai.a11yTabAccounts")}
             accessibilityRole="button"
             onPress={() => {
               setActiveTab("accounts");
@@ -1007,7 +1007,7 @@ function KaiKnowledgeModalContent({
           </Pressable>
 
           <Pressable
-            accessibilityLabel="Merchants Tab"
+            accessibilityLabel={t("chatWithKai.a11yTabMerchants")}
             accessibilityRole="button"
             onPress={() => {
               setActiveTab("merchants");
@@ -1415,7 +1415,7 @@ function KaiKnowledgeModalContent({
                 />
 
                 <Pressable
-                  accessibilityLabel="Add Merchant"
+                  accessibilityLabel={t("chatWithKai.a11yAddMerchant")}
                   accessibilityRole="button"
                   disabled={processing || !newMerchantName.trim()}
                   onPress={handleAddMerchant}
@@ -1553,7 +1553,7 @@ function KaiKnowledgeModalContent({
                 />
 
                 <Pressable
-                  accessibilityLabel="Add Keyword"
+                  accessibilityLabel={t("chatWithKai.a11yAddKeyword")}
                   accessibilityRole="button"
                   disabled={processing || !inputVal.trim()}
                   onPress={handleAddKeyword}
@@ -1607,7 +1607,7 @@ function KaiKnowledgeModalContent({
 
               {activeTab === "actions" && (
                 <Pressable
-                  accessibilityLabel="Restore Defaults"
+                  accessibilityLabel={t("chatWithKai.a11yRestoreDefaults")}
                   accessibilityRole="button"
                   disabled={processing}
                   onPress={handleResetActionKeywords}
@@ -1690,7 +1690,7 @@ function KaiKnowledgeModalContent({
 
                     <View style={styles.rowActionsCell}>
                       <Pressable
-                        accessibilityLabel="Edit keyword"
+                        accessibilityLabel={t("chatWithKai.a11yEditKeyword")}
                         accessibilityRole="button"
                         hitSlop={6}
                         onPress={() => handleOpenEdit(item, "action")}
@@ -1700,7 +1700,7 @@ function KaiKnowledgeModalContent({
                       </Pressable>
 
                       <Pressable
-                        accessibilityLabel="Delete keyword"
+                        accessibilityLabel={t("chatWithKai.a11yDeleteKeyword")}
                         accessibilityRole="button"
                         hitSlop={6}
                         onPress={() =>
@@ -1747,7 +1747,7 @@ function KaiKnowledgeModalContent({
 
                     <View style={styles.rowActionsCell}>
                       <Pressable
-                        accessibilityLabel="Edit keyword"
+                        accessibilityLabel={t("chatWithKai.a11yEditKeyword")}
                         accessibilityRole="button"
                         hitSlop={6}
                         onPress={() => handleOpenEdit(item, "category")}
@@ -1757,7 +1757,7 @@ function KaiKnowledgeModalContent({
                       </Pressable>
 
                       <Pressable
-                        accessibilityLabel="Delete keyword"
+                        accessibilityLabel={t("chatWithKai.a11yDeleteKeyword")}
                         accessibilityRole="button"
                         hitSlop={6}
                         onPress={() =>
@@ -1804,7 +1804,7 @@ function KaiKnowledgeModalContent({
 
                     <View style={styles.rowActionsCell}>
                       <Pressable
-                        accessibilityLabel="Edit keyword"
+                        accessibilityLabel={t("chatWithKai.a11yEditKeyword")}
                         accessibilityRole="button"
                         hitSlop={6}
                         onPress={() => handleOpenEdit(item, "account")}
@@ -1814,7 +1814,7 @@ function KaiKnowledgeModalContent({
                       </Pressable>
 
                       <Pressable
-                        accessibilityLabel="Delete keyword"
+                        accessibilityLabel={t("chatWithKai.a11yDeleteKeyword")}
                         accessibilityRole="button"
                         hitSlop={6}
                         onPress={() =>
@@ -1914,7 +1914,9 @@ function KaiKnowledgeModalContent({
 
                       <View style={styles.cellAliasesCol}>
                         <Pressable
-                          accessibilityLabel={`${kwCount} aliases, view keywords`}
+                          accessibilityLabel={t("chatWithKai.a11yMerchantAliasesView", {
+                            count: kwCount,
+                          })}
                           accessibilityRole="button"
                           onPress={() => {
                             setSelectedMerchantId(item.id);
@@ -1932,7 +1934,7 @@ function KaiKnowledgeModalContent({
 
                       <View style={styles.rowActionsCell}>
                         <Pressable
-                          accessibilityLabel="Edit merchant"
+                          accessibilityLabel={t("chatWithKai.a11yEditMerchant")}
                           accessibilityRole="button"
                           hitSlop={6}
                           onPress={() => handleOpenEditMerchant(item)}
@@ -1942,7 +1944,7 @@ function KaiKnowledgeModalContent({
                         </Pressable>
 
                         <Pressable
-                          accessibilityLabel="Delete merchant"
+                          accessibilityLabel={t("chatWithKai.a11yDeleteMerchant")}
                           accessibilityRole="button"
                           hitSlop={6}
                           onPress={() => handlePromptDeleteMerchant(item)}
@@ -1986,7 +1988,7 @@ function KaiKnowledgeModalContent({
 
                     <View style={styles.rowActionsCell}>
                       <Pressable
-                        accessibilityLabel="Edit keyword"
+                        accessibilityLabel={t("chatWithKai.a11yEditKeyword")}
                         accessibilityRole="button"
                         hitSlop={6}
                         onPress={() => handleOpenEdit(item, "merchant")}
@@ -1996,7 +1998,7 @@ function KaiKnowledgeModalContent({
                       </Pressable>
 
                       <Pressable
-                        accessibilityLabel="Delete keyword"
+                        accessibilityLabel={t("chatWithKai.a11yDeleteKeyword")}
                         accessibilityRole="button"
                         hitSlop={6}
                         onPress={() =>

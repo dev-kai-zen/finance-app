@@ -170,4 +170,20 @@ export const chatWithKai = {
   a11yRetryMessageHint:
     "Fills the message into the input field for editing",
   a11yTrySuggestion: "Try suggestion: %{prompt}",
+  a11yTabActions: "Actions tab",
+  a11yTabCategories: "Categories tab",
+  a11yTabAccounts: "Accounts tab",
+  a11yTabMerchants: "Merchants tab",
+  a11yAddMerchant: "Add merchant",
+  a11yAddKeyword: "Add keyword",
+  a11yRestoreDefaults: "Restore default keywords",
+  a11yEditKeyword: "Edit keyword",
+  a11yDeleteKeyword: "Delete keyword",
+  a11yEditMerchant: "Edit merchant",
+  a11yDeleteMerchant: "Delete merchant",
+  a11yMerchantAliasesView: "%{count} aliases, view keywords",
+  autoSaveSkippedDuplicate:
+    "A similar transaction was already recorded recently. Review the card before saving again.",
+  autoSaveFailed:
+    "Could not auto-save. Use Save on the card or tap Edit to review.",
 } as const;

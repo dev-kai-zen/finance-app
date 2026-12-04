@@ -132,7 +132,8 @@ Module._load = function (request, parent, ...rest) {
   if (request === "@/modules/pro") {
     return {
       PRO_LIMITS: { FREE_MAX_NOTES: 5 },
-      getCurrentProStatus: () => ({ isPro: false }),
+      // F02 probes workspace guards during attachment preparation, not Free/Pro entitlement.
+      getCurrentProStatus: () => ({ isPro: true }),
     };
   }
   if (request === "@/infrastructure/database/client") {
@@ -238,8 +239,12 @@ function countAttachments() {
     .get().total;
 }
 
-async function waitForCopyPause() {
+async function waitForCopyPause(timeoutMs = 5000) {
+  const deadline = Date.now() + timeoutMs;
   while (typeof copyResume !== "function") {
+    if (Date.now() > deadline) {
+      throw new Error("Timed out waiting for attachment copy to pause");
+    }
     await new Promise((resolve) => setTimeout(resolve, 5));
   }
 }
@@ -270,6 +275,7 @@ test("NOTE-F02: clearNoteWorkspace during paused createNote does not repopulate 
     content: "Body",
     attachments: [{ uri: sourceUri, name: "photo.jpg", mimeType: "image/jpeg" }],
   });
+  const expectRejected = assert.rejects(savePromise, /workspace changed/);
   await waitForCopyPause();
 
   database.transaction((tx) => {
@@ -279,7 +285,7 @@ test("NOTE-F02: clearNoteWorkspace during paused createNote does not repopulate 
 
   copyPaused = false;
   copyResume();
-  await assert.rejects(savePromise, /workspace changed/);
+  await expectRejected;
   assert.equal(countNotes(), 0);
   assert.equal(countAttachments(), 0);
 });
@@ -296,6 +302,7 @@ test("NOTE-F02: clearNoteWorkspace during paused updateNote does not resurrect a
     content: "Body",
     addedAttachments: [{ uri: addUri, name: "add.jpg", mimeType: "image/jpeg" }],
   });
+  const expectRejected = assert.rejects(savePromise, /workspace changed/);
   await waitForCopyPause();
 
   database.transaction((tx) => {
@@ -305,7 +312,7 @@ test("NOTE-F02: clearNoteWorkspace during paused updateNote does not resurrect a
 
   copyPaused = false;
   copyResume();
-  await assert.rejects(savePromise, /workspace changed/);
+  await expectRejected;
   assert.equal(countNotes(), 0);
   assert.equal(countAttachments(), 0);
 });
@@ -319,13 +326,14 @@ test("NOTE-F02: database replacement during preparation blocks publish", async (
     content: "",
     attachments: [{ uri: sourceUri, name: "photo.jpg", mimeType: "image/jpeg" }],
   });
+  const expectRejected = assert.rejects(savePromise, /workspace was replaced/);
   await waitForCopyPause();
 
   replacementGeneration += 1;
 
   copyPaused = false;
   copyResume();
-  await assert.rejects(savePromise, /workspace was replaced/);
+  await expectRejected;
   assert.equal(countNotes(), 0);
 });
 

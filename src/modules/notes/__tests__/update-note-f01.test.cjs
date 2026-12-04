@@ -110,7 +110,7 @@ Module._load = function (request, parent, ...rest) {
   if (request === "@/modules/pro") {
     return {
       PRO_LIMITS: { FREE_MAX_NOTES: 5 },
-      getCurrentProStatus: () => ({ isPro: false }),
+      getCurrentProStatus: () => ({ isPro: true }),
     };
   }
   if (request === "@/infrastructure/database/client") {

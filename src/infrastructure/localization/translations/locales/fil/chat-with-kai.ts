@@ -182,4 +182,20 @@ export const chatWithKai = {
   a11yRetryMessageHint:
     "Ilalagay ang mensahe sa input field para sa pag-edit",
   a11yTrySuggestion: "Subukang mungkahi: %{prompt}",
+  a11yTabActions: "Tab na Mga Aksyon",
+  a11yTabCategories: "Tab na Mga Kategorya",
+  a11yTabAccounts: "Tab na Mga Account",
+  a11yTabMerchants: "Tab na Mga Merchant",
+  a11yAddMerchant: "Magdagdag ng merchant",
+  a11yAddKeyword: "Magdagdag ng keyword",
+  a11yRestoreDefaults: "Ibalik ang default na keywords",
+  a11yEditKeyword: "I-edit ang keyword",
+  a11yDeleteKeyword: "Burahin ang keyword",
+  a11yEditMerchant: "I-edit ang merchant",
+  a11yDeleteMerchant: "Burahin ang merchant",
+  a11yMerchantAliasesView: "%{count} alias, tingnan ang keywords",
+  autoSaveSkippedDuplicate:
+    "May katulad na transaksyon na naitala kamakailan. Suriin muna ang card bago muling mag-save.",
+  autoSaveFailed:
+    "Hindi ma-auto-save. Gamitin ang Save sa card o i-tap ang Edit para suriin.",
 } satisfies TranslationCatalogShape<TranslationCatalog["chatWithKai"]>;

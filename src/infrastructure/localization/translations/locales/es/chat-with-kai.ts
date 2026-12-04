@@ -177,4 +177,20 @@ export const chatWithKai = {
   a11yRetryMessageHint:
     "Coloca el mensaje en el campo de entrada para editarlo",
   a11yTrySuggestion: "Probar sugerencia: %{prompt}",
+  a11yTabActions: "Pestaña Acciones",
+  a11yTabCategories: "Pestaña Categorías",
+  a11yTabAccounts: "Pestaña Cuentas",
+  a11yTabMerchants: "Pestaña Comercios",
+  a11yAddMerchant: "Agregar comercio",
+  a11yAddKeyword: "Agregar palabra clave",
+  a11yRestoreDefaults: "Restaurar palabras clave predeterminadas",
+  a11yEditKeyword: "Editar palabra clave",
+  a11yDeleteKeyword: "Eliminar palabra clave",
+  a11yEditMerchant: "Editar comercio",
+  a11yDeleteMerchant: "Eliminar comercio",
+  a11yMerchantAliasesView: "%{count} alias, ver palabras clave",
+  autoSaveSkippedDuplicate:
+    "Ya se registró una transacción similar recientemente. Revisa la tarjeta antes de guardar de nuevo.",
+  autoSaveFailed:
+    "No se pudo guardar automáticamente. Usa Guardar en la tarjeta o toca Editar para revisar.",
 } satisfies TranslationCatalogShape<TranslationCatalog["chatWithKai"]>;

@@ -254,6 +254,24 @@ export const invalidateChatKeywordsCache = deferFunction(
   () => require("./utils/chat-keywords-cache").invalidateChatKeywordsCache,
 ) as typeof import("./utils/chat-keywords-cache").invalidateChatKeywordsCache;
 
+export const clearKaiKnowledgeForSampleWorkspace = deferFunction(
+  () =>
+    require("./services/clear-sample-workspace-kai.service")
+      .clearKaiKnowledgeForSampleWorkspace,
+) as typeof import("./services/clear-sample-workspace-kai.service").clearKaiKnowledgeForSampleWorkspace;
+
+export const resetChatSessionAfterSampleWorkspaceExit = deferFunction(
+  () =>
+    require("./services/clear-sample-workspace-kai.service")
+      .resetChatSessionAfterSampleWorkspaceExit,
+) as typeof import("./services/clear-sample-workspace-kai.service").resetChatSessionAfterSampleWorkspaceExit;
+
+export const teachMerchantCategoryLearning = deferFunction(
+  () =>
+    require("./services/teach-merchant-category-learning.service")
+      .teachMerchantCategoryLearning,
+) as typeof import("./services/teach-merchant-category-learning.service").teachMerchantCategoryLearning;
+
 export const buildChatSavedTransactionResult = deferFunction(
   () =>
     require("./utils/chat-saved-transaction").buildChatSavedTransactionResult,

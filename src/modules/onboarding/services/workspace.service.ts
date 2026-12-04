@@ -36,6 +36,10 @@ import {
   deleteTransactionAttachmentLocalFiles,
 } from "@/modules/transactions";
 import { clearScheduledTransactionWorkspace } from "@/modules/scheduled-transactions";
+import {
+  clearKaiKnowledgeForSampleWorkspace,
+  resetChatSessionAfterSampleWorkspaceExit,
+} from "@/modules/chat-with-kai";
 import { clearGoalWorkspace } from "@/modules/goals";
 import { clearBudgetWorkspace } from "@/modules/budgets";
 import { clearLabelWorkspace } from "@/modules/labels";
@@ -394,6 +398,7 @@ function clearSampleWorkspaceRecords(
   clearCustomWorkspaceCategories(context);
   clearLabelWorkspace(context);
   const noteAttachmentStorageKeys = clearNoteWorkspace(context);
+  clearKaiKnowledgeForSampleWorkspace(context);
   setDefaultExpenseAccount(null, null, context);
   setDefaultIncomeAccount(null, null, context);
   saveOnboardingSettings(
@@ -432,6 +437,7 @@ export function finalizeSampleWorkspaceCleanup(
   if (plan.transactionAttachmentStorageKeys.length > 0) {
     deleteTransactionAttachmentLocalFiles(plan.transactionAttachmentStorageKeys);
   }
+  resetChatSessionAfterSampleWorkspaceExit();
   invalidateSubscriptionWorkspaceReminders();
 }
 

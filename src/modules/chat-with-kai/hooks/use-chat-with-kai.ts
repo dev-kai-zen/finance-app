@@ -41,13 +41,16 @@ import {
   subscribeChatKeywordsCacheInvalidation,
 } from "../utils/chat-keywords-cache";
 import {
-  addCategoryKeyword,
   getAccountKeywordMap,
   getCategoryKeywordMap,
   reassignCategoryKeyword,
 } from "../repositories/chat-knowledge.repository";
 import { getActionKeywordMap } from "../repositories/action-keywords.repository";
-import { getMerchantKeywordMap, upsertMerchant } from "../repositories/merchants.repository";
+import {
+  getMerchantKeywordMap,
+  upsertMerchant,
+} from "../repositories/merchants.repository";
+import { teachMerchantCategoryLearning } from "../services/teach-merchant-category-learning.service";
 import { ensureDefaultChatKnowledgeSeeded } from "../services/ensure-default-chat-knowledge-seeded.service";
 import type { MerchantLookupInfo } from "../services/extract-merchant-note.service";
 import {
@@ -144,6 +147,22 @@ export function useChatWithKai(
       // In-memory fallback is used if DB query fails
     }
   }, []);
+
+  const persistTeachingAfterLedgerSave = useCallback(
+    async (
+      merchantName: string | null | undefined,
+      categoryId: string | null | undefined,
+    ) => {
+      if (!merchantName || !categoryId) return;
+      try {
+        await teachMerchantCategoryLearning(merchantName, categoryId);
+        await reloadKeywords();
+      } catch {
+        // Keyword conflict or write failure; proposal stays user-selected.
+      }
+    },
+    [reloadKeywords],
+  );
 
   useEffect(() => {
     const cached = getCachedChatKeywords();
@@ -327,6 +346,10 @@ export function useChatWithKai(
                   } else {
                     explanation = `Recorded ${formatted} for ${label}.`;
                   }
+                  await persistTeachingAfterLedgerSave(
+                    proposal.name,
+                    proposal.categoryId,
+                  );
                 }
               } catch {
                 // If auto-save encounters an error, proposal remains ready to save manually
@@ -386,6 +409,7 @@ export function useChatWithKai(
       currentMode,
       onAutoSave,
       lang,
+      persistTeachingAfterLedgerSave,
     ],
   );
 
@@ -511,6 +535,10 @@ export function useChatWithKai(
                 return msg;
               }),
             );
+            await persistTeachingAfterLedgerSave(
+              candidateMerchantName,
+              category.id,
+            );
           }
         } catch {
           const saveFailureText =
@@ -528,23 +556,12 @@ export function useChatWithKai(
           );
         }
       }
-
-      // Teach-Me-Once Learning: Persist merchant -> category keyword and merchant record
-      if (candidateMerchantName) {
-        try {
-          await upsertMerchant(candidateMerchantName, category.id);
-          await addCategoryKeyword(category.id, candidateMerchantName);
-          await reloadKeywords();
-        } catch {
-          // Keyword conflict or write failure; category on the proposal stays user-selected.
-        }
-      }
     },
     [
       lang,
-      reloadKeywords,
       currentMode,
       onAutoSave,
+      persistTeachingAfterLedgerSave,
       context.findRecentDuplicateTransaction,
     ],
   );

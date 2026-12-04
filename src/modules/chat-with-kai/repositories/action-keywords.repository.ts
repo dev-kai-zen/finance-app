@@ -306,16 +306,23 @@ export async function seedDefaultActionKeywordsIfEmpty(
   return insertDefaultActionKeywordRows(client);
 }
 
+export function replaceActionKeywordsWithDefaults(
+  client: DbContext,
+  now = new Date(),
+): number {
+  client.delete(actionKeywords).run();
+  return insertDefaultActionKeywordRows(client, now);
+}
+
 /**
  * Resets action keywords back to the default seed list.
  */
 export async function resetToDefaultActionKeywords(
   client: DbContext = db,
 ): Promise<number> {
-  const seeded = client.transaction((tx) => {
-    tx.delete(actionKeywords).run();
-    return insertDefaultActionKeywordRows(tx);
-  });
+  const seeded = client.transaction((tx) =>
+    replaceActionKeywordsWithDefaults(tx),
+  );
   invalidateChatKeywordsCache();
   return seeded;
 }
