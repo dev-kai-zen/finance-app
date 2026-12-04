@@ -45,7 +45,7 @@ export function ProGate({
     isStoreSubmitting,
     offering,
     restorePurchases,
-  } = useProStatus();
+  } = useProStatus({ loadOffering: true });
   const [paywallOpen, setPaywallOpen] = useState(false);
   const [notificationState, setNotificationState] = useState<{
     visible: boolean;

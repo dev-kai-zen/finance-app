@@ -12,13 +12,14 @@ import type {
 } from "../types/pro.types";
 import { logTelemetryEvent } from "@/infrastructure/telemetry";
 
-let isConfigured = false;
-
 type StoreOfferSnapshot = {
   info: ProPackageInfo;
   package: PurchasesPackage | null;
 };
 
+let isConfigured = false;
+let revenueCatConfigurePromise: Promise<boolean> | null = null;
+let storeOfferSnapshotPromise: Promise<StoreOfferSnapshot> | null = null;
 let currentOfferSnapshot: StoreOfferSnapshot | null = null;
 
 export const PRO_BILLING_OPERATION_BUSY_ERROR =
@@ -113,8 +114,7 @@ export function isRevenueCatAvailable(): boolean {
   return true;
 }
 
-export async function initializeRevenueCat(): Promise<boolean> {
-  if (isConfigured) return true;
+async function configureRevenueCatOnce(): Promise<boolean> {
   if (Platform.OS !== "android" && Platform.OS !== "ios") {
     return false;
   }
@@ -152,6 +152,19 @@ export async function initializeRevenueCat(): Promise<boolean> {
   }
 }
 
+export async function initializeRevenueCat(): Promise<boolean> {
+  if (isConfigured) return true;
+  if (revenueCatConfigurePromise) {
+    return revenueCatConfigurePromise;
+  }
+
+  revenueCatConfigurePromise = configureRevenueCatOnce().finally(() => {
+    revenueCatConfigurePromise = null;
+  });
+
+  return revenueCatConfigurePromise;
+}
+
 function isApprovedLifetimeProductId(productId: string): boolean {
   return productId === PRO_CONSTANTS.LIFETIME_PRODUCT_ID;
 }
@@ -181,7 +194,7 @@ function selectApprovedLifetimePackage(
   return null;
 }
 
-async function resolveStoreOfferSnapshot(): Promise<StoreOfferSnapshot> {
+async function fetchStoreOfferSnapshotFromStore(): Promise<StoreOfferSnapshot> {
   const configured = await initializeRevenueCat();
   if (!configured) {
     if (typeof __DEV__ !== "undefined" && __DEV__) {
@@ -214,9 +227,30 @@ async function resolveStoreOfferSnapshot(): Promise<StoreOfferSnapshot> {
   };
 }
 
-export async function fetchProPackage(): Promise<ProPackageInfo> {
-  const snapshot = await resolveStoreOfferSnapshot();
+async function resolveStoreOfferSnapshot(options?: {
+  force?: boolean;
+}): Promise<StoreOfferSnapshot> {
+  if (!options?.force && currentOfferSnapshot) {
+    return currentOfferSnapshot;
+  }
+
+  if (!options?.force && storeOfferSnapshotPromise) {
+    return storeOfferSnapshotPromise;
+  }
+
+  storeOfferSnapshotPromise = fetchStoreOfferSnapshotFromStore().finally(() => {
+    storeOfferSnapshotPromise = null;
+  });
+
+  const snapshot = await storeOfferSnapshotPromise;
   currentOfferSnapshot = snapshot;
+  return snapshot;
+}
+
+export async function fetchProPackage(options?: {
+  force?: boolean;
+}): Promise<ProPackageInfo> {
+  const snapshot = await resolveStoreOfferSnapshot(options);
   return snapshot.info;
 }
 
@@ -231,6 +265,8 @@ function hasProEntitlement(customerInfo: CustomerInfo): boolean {
 /** Test-only reset of module-level RevenueCat configuration and cached package. */
 export function resetProBillingStateForTesting(): void {
   isConfigured = false;
+  revenueCatConfigurePromise = null;
+  storeOfferSnapshotPromise = null;
   currentOfferSnapshot = null;
   proStoreOperationInFlight = null;
 }

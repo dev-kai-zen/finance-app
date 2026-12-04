@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   getCurrentProStatus,
-  getProPackage,
   initializeProStatus,
+  loadProOffering,
   purchasePro,
+  refreshProOffering,
   resetProStatusForTesting,
   restorePro,
   setDevSimulationMode,
+  subscribeToProOffering,
   subscribeToProStatus,
 } from "../services/pro-status.service";
 import type {
@@ -16,7 +18,13 @@ import type {
   ProRestoreResult,
 } from "../types/pro.types";
 
-export function useProStatus() {
+export interface UseProStatusOptions {
+  /** When true, loads the shared storefront offering snapshot (purchase surfaces only). */
+  loadOffering?: boolean;
+}
+
+export function useProStatus(options: UseProStatusOptions = {}) {
+  const loadOffering = options.loadOffering === true;
   const [state, setState] = useState<ProEntitlementState>(getCurrentProStatus());
   const [isLoading, setIsLoading] = useState(true);
   const [isPurchasing, setIsPurchasing] = useState(false);
@@ -45,21 +53,34 @@ export function useProStatus() {
         }
       });
 
-    getProPackage()
-      .then((pkg) => {
-        if (mounted) {
-          setOffering(pkg);
-        }
-      })
-      .catch(() => {
-        // Fallback already handled
-      });
-
     return () => {
       mounted = false;
       unsubscribe();
     };
   }, []);
+
+  useEffect(() => {
+    if (!loadOffering) {
+      return;
+    }
+
+    let mounted = true;
+
+    const unsubscribeOffering = subscribeToProOffering((pkg) => {
+      if (mounted) {
+        setOffering(pkg);
+      }
+    });
+
+    loadProOffering().catch(() => {
+      // Fallback defaults are resolved inside billing services.
+    });
+
+    return () => {
+      mounted = false;
+      unsubscribeOffering();
+    };
+  }, [loadOffering]);
 
   const purchaseLifetime = useCallback(async (): Promise<ProPurchaseResult> => {
     setIsPurchasing(true);
@@ -88,7 +109,7 @@ export function useProStatus() {
   }, []);
 
   const refreshOffering = useCallback(async (): Promise<ProPackageInfo> => {
-    const pkg = await getProPackage();
+    const pkg = await refreshProOffering();
     setOffering(pkg);
     return pkg;
   }, []);

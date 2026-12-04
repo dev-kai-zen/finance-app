@@ -66,7 +66,7 @@ export function ProFeatureModal({
     refreshOffering,
     purchaseLifetime,
     restorePurchases,
-  } = useProStatus();
+  } = useProStatus({ loadOffering: true });
 
   const priceText = resolveProPriceText(offering);
   const purchaseLabelKey = resolveProFeatureModalPurchaseLabelKey(offering);

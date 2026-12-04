@@ -33,8 +33,72 @@ let currentState: ProEntitlementState = {
 };
 
 let isInitialized = false;
+let initializationPromise: Promise<ProEntitlementState> | null = null;
 /** Bumps when purchase/restore starts so stale startup store reads cannot revoke newer unlocks. */
 let reconciliationEpoch = 0;
+
+type ProOfferingListener = (offering: ProPackageInfo | null) => void;
+
+const offeringListeners = new Set<ProOfferingListener>();
+
+let cachedOffering: ProPackageInfo | null = null;
+let offeringLoadPromise: Promise<ProPackageInfo> | null = null;
+
+function notifyOfferingListeners(): void {
+  for (const listener of offeringListeners) {
+    try {
+      listener(cachedOffering);
+    } catch (err) {
+      console.warn("[ProStatusService] Offering listener error:", err);
+    }
+  }
+}
+
+export function subscribeToProOffering(
+  listener: ProOfferingListener,
+): () => void {
+  offeringListeners.add(listener);
+  listener(cachedOffering);
+  return () => {
+    offeringListeners.delete(listener);
+  };
+}
+
+export async function loadProOffering(): Promise<ProPackageInfo> {
+  if (cachedOffering) {
+    return cachedOffering;
+  }
+
+  if (offeringLoadPromise) {
+    return offeringLoadPromise;
+  }
+
+  offeringLoadPromise = getProPackage()
+    .then((pkg) => {
+      cachedOffering = pkg;
+      notifyOfferingListeners();
+      return pkg;
+    })
+    .finally(() => {
+      offeringLoadPromise = null;
+    });
+
+  return offeringLoadPromise;
+}
+
+export async function refreshProOffering(): Promise<ProPackageInfo> {
+  cachedOffering = null;
+  const pkg = await getProPackage({ force: true });
+  cachedOffering = pkg;
+  notifyOfferingListeners();
+  return pkg;
+}
+
+function resetProOfferingStateForTesting(): void {
+  cachedOffering = null;
+  offeringLoadPromise = null;
+  notifyOfferingListeners();
+}
 
 async function grantLifetimeProFromStore(): Promise<boolean> {
   const productId = "kaizen_pro_lifetime";
@@ -88,11 +152,7 @@ export function getCurrentProStatus(): ProEntitlementState {
   return currentState;
 }
 
-export async function initializeProStatus(): Promise<ProEntitlementState> {
-  if (isInitialized) {
-    return currentState;
-  }
-
+async function runProStatusInitialization(): Promise<ProEntitlementState> {
   // 1. Immediately read offline cached state from SecureStore (0ms)
   const cached = await readCachedProState();
 
@@ -156,6 +216,22 @@ export async function initializeProStatus(): Promise<ProEntitlementState> {
   }
 
   return currentState;
+}
+
+export async function initializeProStatus(): Promise<ProEntitlementState> {
+  if (isInitialized) {
+    return currentState;
+  }
+
+  if (initializationPromise) {
+    return initializationPromise;
+  }
+
+  initializationPromise = runProStatusInitialization().finally(() => {
+    initializationPromise = null;
+  });
+
+  return initializationPromise;
 }
 
 export async function purchasePro(): Promise<ProPurchaseResult> {
@@ -256,7 +332,9 @@ export async function resetProStatusForTesting(): Promise<void> {
   await writeDevSimulatedPro(false);
 
   isInitialized = false;
+  initializationPromise = null;
   reconciliationEpoch = 0;
+  resetProOfferingStateForTesting();
 
   currentState = {
     isPro: false,
@@ -269,6 +347,8 @@ export async function resetProStatusForTesting(): Promise<void> {
   notifyListeners();
 }
 
-export async function getProPackage(): Promise<ProPackageInfo> {
-  return await fetchProPackage();
+export async function getProPackage(options?: {
+  force?: boolean;
+}): Promise<ProPackageInfo> {
+  return await fetchProPackage(options);
 }

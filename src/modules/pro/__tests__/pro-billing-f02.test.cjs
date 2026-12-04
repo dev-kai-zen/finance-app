@@ -134,7 +134,7 @@ test("PRO-F02: removed offering shows unavailable UI snapshot and skips purchase
   await proBilling.fetchProPackage();
   revenueCatOfferings = { current: null };
 
-  const refreshed = await proBilling.fetchProPackage();
+  const refreshed = await proBilling.fetchProPackage({ force: true });
   assert.equal(refreshed.isCheckoutReady, false);
   assert.equal(refreshed.priceString, "");
   assert.equal(refreshed.showPhpLaunchPromo, false);

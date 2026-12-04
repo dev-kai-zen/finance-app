@@ -31,6 +31,14 @@ export interface ProPaywallModalProps {
 }
 
 export function ProPaywallModal({ visible, onClose }: ProPaywallModalProps) {
+  if (!visible) {
+    return null;
+  }
+
+  return <ProPaywallModalContent onClose={onClose} />;
+}
+
+function ProPaywallModalContent({ onClose }: { onClose: () => void }) {
   const insets = useSafeAreaInsets();
   const theme = useAppTheme();
   const styles = useThemeStyles(createStyles);
@@ -59,7 +67,7 @@ export function ProPaywallModal({ visible, onClose }: ProPaywallModalProps) {
     refreshOffering,
     purchaseLifetime,
     restorePurchases,
-  } = useProStatus();
+  } = useProStatus({ loadOffering: true });
 
   const priceText = resolveProPriceText(offering);
   const purchaseLabelKey = resolveProPurchaseLabelKey(offering);
@@ -137,7 +145,7 @@ export function ProPaywallModal({ visible, onClose }: ProPaywallModalProps) {
       animationType="slide"
       onRequestClose={onClose}
       transparent
-      visible={visible}
+      visible
     >
       <View style={styles.overlay}>
         <BlurView
