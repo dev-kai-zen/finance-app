@@ -34,6 +34,7 @@ export async function prepareNoteAttachments(
   const directory = getNotesAttachmentsDirectory();
   directory.create({ idempotent: true, intermediates: true });
   const prepared: PreparedNoteAttachment[] = [];
+  const stagedDestinations: string[] = [];
 
   try {
     for (const draft of drafts) {
@@ -54,6 +55,7 @@ export async function prepareNoteAttachments(
       const storageKey = `${id}${resolveExtension(draft.name, draft.mimeType)}`;
       const destination = new File(directory, storageKey);
       await source.copy(destination, { overwrite: false });
+      stagedDestinations.push(destination.uri);
       const createdAt = new Date();
       prepared.push({
         localUri: destination.uri,
@@ -71,7 +73,7 @@ export async function prepareNoteAttachments(
     }
     return prepared;
   } catch (error) {
-    await discardPreparedNoteAttachments(prepared);
+    await discardStagedNoteAttachmentFiles(stagedDestinations);
     throw error;
   }
 }
@@ -79,8 +81,20 @@ export async function prepareNoteAttachments(
 export async function discardPreparedNoteAttachments(
   prepared: readonly PreparedNoteAttachment[],
 ): Promise<void> {
-  for (const attachment of prepared) {
-    deleteAttachmentFileByUri(attachment.localUri);
+  await discardStagedNoteAttachmentFiles(
+    prepared.map((attachment) => attachment.localUri),
+  );
+}
+
+async function discardStagedNoteAttachmentFiles(
+  localUris: readonly string[],
+): Promise<void> {
+  for (const localUri of localUris) {
+    try {
+      deleteAttachmentFileByUri(localUri);
+    } catch {
+      // Continue cleaning up remaining staged files
+    }
   }
 }
 
