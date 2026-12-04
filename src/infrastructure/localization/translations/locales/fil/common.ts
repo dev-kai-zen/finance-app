@@ -22,4 +22,5 @@ export const common = {
   account: "Account",
   uncategorized: "Walang kategorya",
   retry: "Subukan Muli",
+  sponsoredAdLabel: "May Sponsor",
 } satisfies TranslationCatalogShape<TranslationCatalog["common"]>;

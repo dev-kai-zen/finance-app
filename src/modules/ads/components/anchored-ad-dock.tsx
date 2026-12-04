@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import type { AppTheme } from "@/constants/theme";
 import { useThemeStyles } from "@/hooks/use-app-theme";
+import { useLocalization } from "@/infrastructure/localization";
 import { useProStatus } from "@/modules/pro";
 import type { AdBannerPlacement } from "../types/ads.types";
 import { AdBanner } from "./ad-banner";
@@ -30,6 +31,7 @@ export function AnchoredAdDock({
   const { isPro, isLoading: isProStatusLoading } = useProStatus();
   const insets = useSafeAreaInsets();
   const styles = useThemeStyles(createStyles);
+  const { t } = useLocalization();
   const [isLoaded, setIsLoaded] = useState(false);
   const [bannerHeight, setBannerHeight] = useState(0);
   const [isKeyboardVisible, setIsKeyboardVisible] = useState(() => Keyboard.isVisible());
@@ -100,7 +102,7 @@ export function AnchoredAdDock({
     >
       {isVisible ? (
         <View style={styles.labelRow}>
-          <Text style={styles.sponsoredBadge}>SPONSORED</Text>
+          <Text style={styles.sponsoredBadge}>{t("common.sponsoredAdLabel")}</Text>
         </View>
       ) : null}
       <View style={isVisible ? { minHeight: bannerHeight } : undefined}>

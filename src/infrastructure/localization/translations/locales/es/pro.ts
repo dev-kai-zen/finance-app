@@ -74,6 +74,84 @@ export const pro = {
   restoreErrorTitle: "Fallo al Restaurar",
   restoreErrorMsg:
     "No se pudieron restaurar las compras. Por favor intenta de nuevo.",
+  purchaseErrorTitle: "Compra Fallida",
+  purchaseErrorMsg:
+    "No pudimos completar tu compra. Inténtalo de nuevo en un momento.",
+  billingBusyMsg:
+    "Espera a que termine la solicitud actual de la tienda y vuelve a intentarlo.",
+  storeUnavailableMsg:
+    "La tienda no está disponible ahora. Revisa tu conexión e inténtalo de nuevo.",
+  purchaseEntitlementErrorMsg:
+    "El pago se completó, pero Pro no se activó. Prueba Restaurar compras o contacta soporte.",
+  featureModalDefaultDescription:
+    "Desbloquea herramientas avanzadas, entidades ilimitadas y una experiencia sin anuncios para siempre con un solo pago.",
+  carousel: {
+    analytics: {
+      badge: "INFORMACIÓN E INFORMES",
+      title: "Análisis Financiero Profundo",
+      subtitle: "Mira a dónde va cada peso",
+      description:
+        "Tendencias interactivas de flujo de caja, comparaciones de balance, crecimiento del patrimonio neto y desglose detallado de gastos al alcance de tu mano.",
+      highlights: {
+        cashFlow: "Picos de Flujo de Caja",
+        netWorth: "Crecimiento del Patrimonio",
+        balanceSheets: "Balances",
+        categories: "Desglose por Categoría",
+      },
+    },
+    backup: {
+      badge: "SINCRONIZACIÓN EN LA NUBE",
+      title: "Copia de Seguridad en Google Drive",
+      subtitle: "No pierdas ni una transacción",
+      description:
+        "Copias de seguridad cifradas automáticas en tu cuenta personal de Google Drive. Cambia de teléfono o restaura todas tus finanzas en segundos.",
+      highlights: {
+        schedule: "Programación Automática",
+        restore: "Restauración Rápida en 1 Toque",
+        encrypted: "Cifrado y Privado",
+        multiDevice: "Seguro en Varios Dispositivos",
+      },
+    },
+    unlimited: {
+      badge: "SIN RESTRICCIONES",
+      title: "Cuentas y Planificación Ilimitadas",
+      subtitle: "Libertad financiera total",
+      description:
+        "Libérate de los límites del plan gratuito. Crea cuentas bancarias, sub-bolsillos, presupuestos con rollover, facturas recurrentes y metas de ahorro ilimitados.",
+      highlights: {
+        accounts: "Cuentas Ilimitadas",
+        pockets: "Sub-bolsillos Ilimitados",
+        budgets: "Presupuestos con Rollover Inteligente",
+        goals: "Metas Ilimitadas",
+      },
+    },
+    security: {
+      badge: "PRIVACIDAD PRIMERO",
+      title: "Biometría y Privacidad Local",
+      subtitle: "Solo para tus ojos",
+      description:
+        "Protege tus finanzas con huella dactilar o Face ID y un código maestro seguro. Arquitectura 100% offline-first.",
+      highlights: {
+        biometrics: "Huella / Face ID",
+        passcode: "Código Maestro de la App",
+        hideBalances: "Ocultar Saldos Sensibles",
+        local: "100% Almacenamiento Local",
+      },
+    },
+    widgets: {
+      badge: "PANTALLA DE INICIO Y HERRAMIENTAS",
+      title: "Widgets en Vivo y Herramientas Pro",
+      subtitle: "Sigue sin abrir la app",
+      description:
+        "Fija widgets interactivos de presupuesto y patrimonio neto en tu pantalla de inicio de Android. Adjunta fotos de recibos y controla ciclos de tarjetas de crédito.",
+      highlights: {
+        androidWidgets: "Widgets de Android",
+        receipts: "Adjuntos de Recibos",
+        creditCards: "Ciclos de Tarjetas de Crédito",
+        colors: "Colores Hex Personalizados",
+      },
+    },
+  },
   purchasePersistWarningTitle: "Pro activo por ahora — el guardado puede estar incompleto",
   purchasePersistWarningMsg:
     "Tu compra se completó, pero este dispositivo no pudo guardar Pro de forma segura. Mantente en línea y toca Restaurar compras antes de cerrar la app.",

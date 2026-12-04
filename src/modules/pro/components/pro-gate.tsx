@@ -19,6 +19,7 @@ import { ProLaunchPriceSection } from "./pro-launch-price-section";
 import { useProStatus } from "../hooks/use-pro-status";
 import { ProPaywallModal } from "../screens/pro-paywall-modal";
 import { resolveProPriceText } from "../utils/pro-offer-display";
+import { resolveProStoreUserMessage } from "../utils/pro-store-user-message";
 
 export interface ProGateProps {
   children: React.ReactNode;
@@ -101,11 +102,28 @@ export function ProGate({
       setNotificationState({
         visible: true,
         title: t("pro.restoreErrorTitle"),
-        message: result.error,
+        message: resolveProStoreUserMessage(result.error, t, "restore"),
         variant: "error",
       });
     }
   };
+
+  const paywallModal = (
+    <ProPaywallModal
+      onClose={() => setPaywallOpen(false)}
+      visible={paywallOpen}
+    />
+  );
+
+  const feedbackModal = (
+    <NotificationModal
+      message={notificationState.message}
+      onClose={() => setNotificationState((prev) => ({ ...prev, visible: false }))}
+      title={notificationState.title}
+      variant={notificationState.variant}
+      visible={notificationState.visible}
+    />
+  );
 
   const renderLaunchDealBox = () => (
     <View style={styles.launchDealBox}>
@@ -199,10 +217,8 @@ export function ProGate({
           </View>
         </BlurView>
 
-        <ProPaywallModal
-          onClose={() => setPaywallOpen(false)}
-          visible={paywallOpen}
-        />
+        {paywallModal}
+        {feedbackModal}
       </View>
     );
   }
@@ -295,18 +311,8 @@ export function ProGate({
         </Text>
       </View>
 
-      <ProPaywallModal
-        onClose={() => setPaywallOpen(false)}
-        visible={paywallOpen}
-      />
-
-      <NotificationModal
-        message={notificationState.message}
-        onClose={() => setNotificationState((prev) => ({ ...prev, visible: false }))}
-        title={notificationState.title}
-        variant={notificationState.variant}
-        visible={notificationState.visible}
-      />
+      {paywallModal}
+      {feedbackModal}
     </ScrollView>
   );
 }

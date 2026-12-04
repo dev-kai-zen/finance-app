@@ -23,7 +23,7 @@ import {
 
 import type { AppTheme } from "@/constants/theme";
 import { useAppTheme, useThemeStyles } from "@/hooks/use-app-theme";
-import { useLocalization } from "@/infrastructure/localization";
+import { useLocalization, type TranslationKey } from "@/infrastructure/localization";
 
 import {
   PRO_CAROUSEL_CARDS,
@@ -141,7 +141,7 @@ export function ProCardsCarousel({
                       { color: card.accentColor },
                     ]}
                   >
-                    {card.badge}
+                    {t(card.badgeKey as TranslationKey)}
                   </Text>
                 </View>
                 <View
@@ -158,21 +158,23 @@ export function ProCardsCarousel({
               </View>
 
               {/* Title & Subtitle */}
-              <Text style={styles.cardTitle}>{card.title}</Text>
+              <Text style={styles.cardTitle}>
+                {t(card.titleKey as TranslationKey)}
+              </Text>
               <Text
                 style={[styles.cardSubtitle, { color: card.accentColor }]}
               >
-                {card.subtitle}
+                {t(card.subtitleKey as TranslationKey)}
               </Text>
 
               {/* Description */}
               <Text style={styles.cardDescription}>
-                {card.description}
+                {t(card.descriptionKey as TranslationKey)}
               </Text>
 
               {/* Highlight Chips */}
               <View style={styles.highlightsContainer}>
-                {card.highlights.map((highlight, hIdx) => (
+                {card.highlightKeys.map((highlightKey, hIdx) => (
                   <View
                     key={hIdx}
                     style={[
@@ -187,7 +189,9 @@ export function ProCardsCarousel({
                     ]}
                   >
                     <Check color={card.accentColor} size={12} strokeWidth={2.5} />
-                    <Text style={styles.highlightText}>{highlight}</Text>
+                    <Text style={styles.highlightText}>
+                      {t(highlightKey as TranslationKey)}
+                    </Text>
                   </View>
                 ))}
               </View>

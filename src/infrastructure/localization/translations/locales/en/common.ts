@@ -20,4 +20,5 @@ export const common = {
   account: "Account",
   uncategorized: "Uncategorized",
   retry: "Retry",
+  sponsoredAdLabel: "Sponsored",
 } as const;

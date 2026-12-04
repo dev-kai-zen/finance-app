@@ -1,8 +1,10 @@
 import { useState } from "react";
 import {
   ActivityIndicator,
+  Keyboard,
   Modal,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -22,6 +24,7 @@ import {
   resolveProFeatureModalPurchaseLabelKey,
   resolveProPriceText,
 } from "../utils/pro-offer-display";
+import { resolveProStoreUserMessage } from "../utils/pro-store-user-message";
 
 export interface ProFeatureModalProps {
   visible: boolean;
@@ -30,13 +33,23 @@ export interface ProFeatureModalProps {
   featureDescription?: string;
 }
 
-export function ProFeatureModal({
+export function ProFeatureModal(props: ProFeatureModalProps) {
+  if (!props.visible) {
+    return null;
+  }
+  return <ProFeatureModalContent {...props} />;
+}
+
+function ProFeatureModalContent({
   visible,
   onClose,
   featureTitle,
   featureDescription,
 }: ProFeatureModalProps) {
-  if (!visible) return null;
+  const dismiss = () => {
+    Keyboard.dismiss();
+    onClose();
+  };
 
   const theme = useAppTheme();
   const styles = useThemeStyles(createStyles);
@@ -107,8 +120,8 @@ export function ProFeatureModal({
     } else if (!result.success && !result.userCancelled && result.error) {
       setNotificationState({
         visible: true,
-        title: t("pro.restoreErrorTitle"),
-        message: result.error,
+        title: t("pro.purchaseErrorTitle"),
+        message: resolveProStoreUserMessage(result.error, t, "purchase"),
         variant: "error",
       });
     }
@@ -135,7 +148,7 @@ export function ProFeatureModal({
       setNotificationState({
         visible: true,
         title: t("pro.restoreErrorTitle"),
-        message: result.error,
+        message: resolveProStoreUserMessage(result.error, t, "restore"),
         variant: "error",
       });
     }
@@ -143,14 +156,13 @@ export function ProFeatureModal({
 
   const title = featureTitle ?? t("pro.reportsLockedTitle");
   const description =
-    featureDescription ??
-    "Unlock all advanced tools, unlimited entities, and an ad-free experience forever with a one-time purchase.";
+    featureDescription ?? t("pro.featureModalDefaultDescription");
 
   return (
     <>
       <Modal
         animationType="fade"
-        onRequestClose={onClose}
+        onRequestClose={dismiss}
         transparent
         visible={visible}
       >
@@ -162,17 +174,23 @@ export function ProFeatureModal({
           />
           <Pressable
             accessibilityLabel={t("common.close")}
-            onPress={onClose}
+            onPress={dismiss}
             style={styles.backdrop}
           />
 
+          <ScrollView
+            contentContainerStyle={styles.sheetScrollContent}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+            style={styles.sheetScroll}
+          >
           <View style={styles.compactGateCard}>
             {/* Top Close Button */}
             <Pressable
               accessibilityLabel={t("common.close")}
               accessibilityRole="button"
               hitSlop={10}
-              onPress={onClose}
+              onPress={dismiss}
               style={styles.closeBtn}
             >
               <X color={theme.colors.textSecondary} size={20} />
@@ -270,6 +288,7 @@ export function ProFeatureModal({
               )}
             </Pressable>
           </View>
+          </ScrollView>
         </View>
       </Modal>
 
@@ -284,7 +303,7 @@ export function ProFeatureModal({
         onClose={() => {
           const shouldClose = notificationState.closeOnDismiss;
           setNotificationState((prev) => ({ ...prev, visible: false }));
-          if (shouldClose) onClose();
+          if (shouldClose) dismiss();
         }}
         title={notificationState.title}
         variant={notificationState.variant}
@@ -301,6 +320,14 @@ function createStyles(theme: AppTheme) {
       alignItems: "center",
       justifyContent: "center",
       padding: theme.spacing.lg,
+    },
+    sheetScroll: {
+      maxHeight: "88%",
+      width: "100%",
+    },
+    sheetScrollContent: {
+      flexGrow: 1,
+      justifyContent: "center",
     },
     backdrop: {
       ...StyleSheet.absoluteFill,

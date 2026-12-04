@@ -73,6 +73,8 @@ const createStyles = (theme: AppTheme) =>
     launchRibbon: {
       alignItems: "center",
       flexDirection: "row",
+      flexWrap: "wrap",
+      gap: 8,
       justifyContent: "space-between",
       marginBottom: 12,
     },
@@ -99,13 +101,16 @@ const createStyles = (theme: AppTheme) =>
       fontWeight: "800",
     },
     priceRow: {
-      alignItems: "flex-end",
+      alignItems: "flex-start",
       flexDirection: "row",
+      flexWrap: "wrap",
       gap: 12,
       justifyContent: "space-between",
     },
     priceLeft: {
+      flexGrow: 1,
       flexShrink: 1,
+      minWidth: 0,
     },
     strikeWrapper: {
       position: "relative",
@@ -130,8 +135,11 @@ const createStyles = (theme: AppTheme) =>
       marginTop: 2,
     },
     savingsPill: {
+      alignSelf: "flex-start",
       backgroundColor: "rgba(16, 185, 129, 0.12)",
       borderRadius: 10,
+      flexShrink: 0,
+      maxWidth: "100%",
       paddingHorizontal: 10,
       paddingVertical: 6,
     },

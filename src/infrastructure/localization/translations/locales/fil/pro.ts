@@ -72,6 +72,84 @@ export const pro = {
   restoreErrorTitle: "Nabigo ang Pag-restore",
   restoreErrorMsg:
     "Hindi maibalik ang mga binili ngayon. Pakisubukan muli mamaya.",
+  purchaseErrorTitle: "Nabigo ang Pagbili",
+  purchaseErrorMsg:
+    "Hindi namin makumpleto ang pagbili mo. Pakisubukan muli sa ilang sandali.",
+  billingBusyMsg:
+    "Hintayin munang matapos ang kasalukuyang kahilingan sa store, pagkatapos subukan muli.",
+  storeUnavailableMsg:
+    "Hindi available ang store ngayon. Suriin ang koneksyon mo at subukan muli.",
+  purchaseEntitlementErrorMsg:
+    "Natapos ang bayad, pero hindi na-activate ang Pro. Subukan ang Restore Purchases o makipag-ugnayan sa suporta.",
+  featureModalDefaultDescription:
+    "I-unlock ang advanced na tools, walang limitasyong entities, at ad-free na karanasan habambuhay sa isang beses na bayad.",
+  carousel: {
+    analytics: {
+      badge: "INSIGHTS AT MGA ULAT",
+      title: "Malalim na Financial Analytics",
+      subtitle: "Alamin kung saan napupunta ang bawat piso",
+      description:
+        "Interactive na Cash Flow trends, Balance Sheet comparisons, Net Worth Growth, at detalyadong expense breakdowns sa iyong mga daliri.",
+      highlights: {
+        cashFlow: "Cash Flow Spikes",
+        netWorth: "Net Worth Growth",
+        balanceSheets: "Balance Sheets",
+        categories: "Category Breakdowns",
+      },
+    },
+    backup: {
+      badge: "CLOUD SYNC",
+      title: "Google Drive Cloud Backup",
+      subtitle: "Huwag mawalan ng kahit isang transaksyon",
+      description:
+        "Awtomatikong naka-encrypt na backup sa personal mong Google Drive account. Magpalit ng phone o ibalik ang buong finances mo sa ilang segundo.",
+      highlights: {
+        schedule: "Awtomatikong Iskedyul",
+        restore: "1-Tap na Mabilis na Restore",
+        encrypted: "Naka-encrypt at Pribado",
+        multiDevice: "Ligtas sa Maraming Device",
+      },
+    },
+    unlimited: {
+      badge: "WALANG LIMITASYON",
+      title: "Walang Limitasyong Accounts at Planning",
+      subtitle: "Kumpletong financial freedom",
+      description:
+        "Lumaya sa free tier limits. Gumawa ng walang limitasyong bank accounts, sub-pockets, category rollover budgets, recurring bills, at savings goals.",
+      highlights: {
+        accounts: "Walang Limitasyong Accounts",
+        pockets: "Walang Limitasyong Sub-Pockets",
+        budgets: "Smart Rollover Budgets",
+        goals: "Walang Limitasyong Goals",
+      },
+    },
+    security: {
+      badge: "PRIVACY MUNA",
+      title: "Biometric at Lokal na Privacy",
+      subtitle: "Para sa iyong mga mata lamang",
+      description:
+        "Protektahan ang finances mo gamit ang Fingerprint o Face ID at secure na master passcode. 100% offline-first na arkitektura.",
+      highlights: {
+        biometrics: "Fingerprint / Face ID",
+        passcode: "Master App Passcode",
+        hideBalances: "Itago ang Sensitibong Balanse",
+        local: "100% Lokal na Storage",
+      },
+    },
+    widgets: {
+      badge: "HOME SCREEN AT TOOLS",
+      title: "Live Widgets at Power Tools",
+      subtitle: "Subaybayan nang hindi binubuksan ang app",
+      description:
+        "I-pin ang interactive na budget at net worth chart widgets sa Android home screen mo. Mag-attach ng receipt photos at subaybayan ang credit card cycles.",
+      highlights: {
+        androidWidgets: "Android Home Widgets",
+        receipts: "Receipt Attachments",
+        creditCards: "Credit Card Cycles",
+        colors: "Custom Hex Colors",
+      },
+    },
+  },
   purchasePersistWarningTitle: "Pro muna sa session — maaaring hindi na-save nang ligtas",
   purchasePersistWarningMsg:
     "Na-unlock na ang purchase mo, pero hindi na-save nang secure sa device na ito. Manatiling online at i-tap ang Restore Purchases bago isara ang app.",

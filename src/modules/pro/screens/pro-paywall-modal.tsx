@@ -1,6 +1,7 @@
 import { useState } from "react";
 import {
   ActivityIndicator,
+  Keyboard,
   Modal,
   Pressable,
   ScrollView,
@@ -24,6 +25,7 @@ import {
   resolveProPriceText,
   resolveProPurchaseLabelKey,
 } from "../utils/pro-offer-display";
+import { resolveProStoreUserMessage } from "../utils/pro-store-user-message";
 
 export interface ProPaywallModalProps {
   visible: boolean;
@@ -39,6 +41,10 @@ export function ProPaywallModal({ visible, onClose }: ProPaywallModalProps) {
 }
 
 function ProPaywallModalContent({ onClose }: { onClose: () => void }) {
+  const dismiss = () => {
+    Keyboard.dismiss();
+    onClose();
+  };
   const insets = useSafeAreaInsets();
   const theme = useAppTheme();
   const styles = useThemeStyles(createStyles);
@@ -106,8 +112,8 @@ function ProPaywallModalContent({ onClose }: { onClose: () => void }) {
     } else if (!result.success && !result.userCancelled && result.error) {
       setNotificationState({
         visible: true,
-        title: t("pro.restoreErrorTitle"),
-        message: result.error,
+        title: t("pro.purchaseErrorTitle"),
+        message: resolveProStoreUserMessage(result.error, t, "purchase"),
         variant: "error",
       });
     }
@@ -134,7 +140,7 @@ function ProPaywallModalContent({ onClose }: { onClose: () => void }) {
       setNotificationState({
         visible: true,
         title: t("pro.restoreErrorTitle"),
-        message: result.error,
+        message: resolveProStoreUserMessage(result.error, t, "restore"),
         variant: "error",
       });
     }
@@ -143,7 +149,7 @@ function ProPaywallModalContent({ onClose }: { onClose: () => void }) {
   return (
     <Modal
       animationType="slide"
-      onRequestClose={onClose}
+      onRequestClose={dismiss}
       transparent
       visible
     >
@@ -155,7 +161,7 @@ function ProPaywallModalContent({ onClose }: { onClose: () => void }) {
         />
         <Pressable
           accessibilityLabel={t("common.close")}
-          onPress={onClose}
+          onPress={dismiss}
           style={styles.backdrop}
         />
         <View
@@ -181,7 +187,9 @@ function ProPaywallModalContent({ onClose }: { onClose: () => void }) {
             </View>
             <Pressable
               accessibilityLabel={t("common.close")}
-              onPress={onClose}
+              accessibilityRole="button"
+              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+              onPress={dismiss}
               style={styles.closeBtn}
             >
               <X color={theme.colors.textSecondary} size={22} />
@@ -295,7 +303,7 @@ function ProPaywallModalContent({ onClose }: { onClose: () => void }) {
         onClose={() => {
           const shouldClose = notificationState.closeOnDismiss;
           setNotificationState((prev) => ({ ...prev, visible: false }));
-          if (shouldClose) onClose();
+          if (shouldClose) dismiss();
         }}
         title={notificationState.title}
         variant={notificationState.variant}
@@ -362,10 +370,12 @@ function createStyles(theme: AppTheme) {
     closeBtn: {
       alignItems: "center",
       borderRadius: theme.borderRadius.round,
-      height: 36,
+      height: 44,
       justifyContent: "center",
       marginTop: 2,
-      width: 36,
+      minHeight: 44,
+      minWidth: 44,
+      width: 44,
     },
     scrollContent: {
       paddingVertical: theme.spacing.md,

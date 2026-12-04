@@ -104,94 +104,89 @@ export const PRO_FEATURES: ProFeatureItem[] = [
 
 export interface ProCarouselCardItem {
   id: string;
-  badge: string;
-  title: string;
-  subtitle: string;
-  description: string;
+  badgeKey: string;
+  titleKey: string;
+  subtitleKey: string;
+  descriptionKey: string;
   accentColor: string;
   iconName: "TrendingUp" | "Cloud" | "Infinity" | "ShieldCheck" | "Smartphone";
-  highlights: string[];
+  highlightKeys: string[];
 }
 
 export const PRO_CAROUSEL_CARDS: ProCarouselCardItem[] = [
   {
     id: "analytics",
-    badge: "INSIGHTS & REPORTS",
-    title: "Deep Financial Analytics",
-    subtitle: "See where every single peso goes",
-    description:
-      "Interactive Cash Flow trends, Balance Sheet comparisons, Net Worth Growth, and detailed expense breakdowns at your fingertips.",
+    badgeKey: "pro.carousel.analytics.badge",
+    titleKey: "pro.carousel.analytics.title",
+    subtitleKey: "pro.carousel.analytics.subtitle",
+    descriptionKey: "pro.carousel.analytics.description",
     accentColor: "#3B82F6",
     iconName: "TrendingUp",
-    highlights: [
-      "Cash Flow Spikes",
-      "Net Worth Growth",
-      "Balance Sheets",
-      "Category Breakdowns",
+    highlightKeys: [
+      "pro.carousel.analytics.highlights.cashFlow",
+      "pro.carousel.analytics.highlights.netWorth",
+      "pro.carousel.analytics.highlights.balanceSheets",
+      "pro.carousel.analytics.highlights.categories",
     ],
   },
   {
     id: "backup",
-    badge: "CLOUD SYNC",
-    title: "Google Drive Cloud Backup",
-    subtitle: "Never lose a single transaction",
-    description:
-      "Automatic encrypted backups to your personal Google Drive account. Switch phones or restore your entire finances in seconds.",
+    badgeKey: "pro.carousel.backup.badge",
+    titleKey: "pro.carousel.backup.title",
+    subtitleKey: "pro.carousel.backup.subtitle",
+    descriptionKey: "pro.carousel.backup.description",
     accentColor: "#10B981",
     iconName: "Cloud",
-    highlights: [
-      "Automatic Schedule",
-      "1-Tap Fast Restore",
-      "Encrypted & Private",
-      "Multi-Device Safe",
+    highlightKeys: [
+      "pro.carousel.backup.highlights.schedule",
+      "pro.carousel.backup.highlights.restore",
+      "pro.carousel.backup.highlights.encrypted",
+      "pro.carousel.backup.highlights.multiDevice",
     ],
   },
   {
     id: "unlimited",
-    badge: "ZERO RESTRICTIONS",
-    title: "Unlimited Accounts & Planning",
-    subtitle: "Complete financial freedom",
-    description:
-      "Break free from free tier limits. Create unlimited bank accounts, sub-pockets, category rollover budgets, recurring bills, and savings goals.",
+    badgeKey: "pro.carousel.unlimited.badge",
+    titleKey: "pro.carousel.unlimited.title",
+    subtitleKey: "pro.carousel.unlimited.subtitle",
+    descriptionKey: "pro.carousel.unlimited.description",
     accentColor: "#F59E0B",
     iconName: "Infinity",
-    highlights: [
-      "Unlimited Accounts",
-      "Unlimited Sub-Pockets",
-      "Smart Rollover Budgets",
-      "Unlimited Goals",
+    highlightKeys: [
+      "pro.carousel.unlimited.highlights.accounts",
+      "pro.carousel.unlimited.highlights.pockets",
+      "pro.carousel.unlimited.highlights.budgets",
+      "pro.carousel.unlimited.highlights.goals",
     ],
   },
   {
     id: "security",
-    badge: "PRIVACY FIRST",
-    title: "Biometric & Local Privacy",
-    subtitle: "Your eyes only",
-    description:
-      "Protect your finances with Fingerprint or Face ID biometric unlock and a secure master passcode. 100% offline-first architecture.",
+    badgeKey: "pro.carousel.security.badge",
+    titleKey: "pro.carousel.security.title",
+    subtitleKey: "pro.carousel.security.subtitle",
+    descriptionKey: "pro.carousel.security.description",
     accentColor: "#8B5CF6",
     iconName: "ShieldCheck",
-    highlights: [
-      "Fingerprint / Face ID",
-      "Master App Passcode",
-      "Hide Sensitive Balances",
-      "100% Local Storage",
+    highlightKeys: [
+      "pro.carousel.security.highlights.biometrics",
+      "pro.carousel.security.highlights.passcode",
+      "pro.carousel.security.highlights.hideBalances",
+      "pro.carousel.security.highlights.local",
     ],
   },
   {
     id: "widgets",
-    badge: "HOME SCREEN & TOOLS",
-    title: "Live Widgets & Power Tools",
-    subtitle: "Track without opening the app",
-    description:
-      "Pin interactive budget and net worth chart widgets directly to your Android home screen. Attach receipt photos and track credit card cycles.",
+    badgeKey: "pro.carousel.widgets.badge",
+    titleKey: "pro.carousel.widgets.title",
+    subtitleKey: "pro.carousel.widgets.subtitle",
+    descriptionKey: "pro.carousel.widgets.description",
     accentColor: "#EC4899",
     iconName: "Smartphone",
-    highlights: [
-      "Android Home Widgets",
-      "Receipt Attachments",
-      "Credit Card Cycles",
-      "Custom Hex Colors",
+    highlightKeys: [
+      "pro.carousel.widgets.highlights.androidWidgets",
+      "pro.carousel.widgets.highlights.receipts",
+      "pro.carousel.widgets.highlights.creditCards",
+      "pro.carousel.widgets.highlights.colors",
     ],
   },
 ];

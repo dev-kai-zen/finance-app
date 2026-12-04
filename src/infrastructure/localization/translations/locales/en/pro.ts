@@ -71,6 +71,84 @@ export const pro = {
   restoreErrorTitle: "Restore Failed",
   restoreErrorMsg:
     "Unable to restore purchases at this time. Please try again later.",
+  purchaseErrorTitle: "Purchase Failed",
+  purchaseErrorMsg:
+    "We could not complete your purchase. Please try again in a moment.",
+  billingBusyMsg:
+    "Please wait for the current store request to finish, then try again.",
+  storeUnavailableMsg:
+    "The store is unavailable right now. Check your connection and try again.",
+  purchaseEntitlementErrorMsg:
+    "Payment completed, but Pro did not activate. Try Restore Purchases or contact support.",
+  featureModalDefaultDescription:
+    "Unlock advanced tools, unlimited entities, and an ad-free experience forever with a one-time purchase.",
+  carousel: {
+    analytics: {
+      badge: "INSIGHTS & REPORTS",
+      title: "Deep Financial Analytics",
+      subtitle: "See where every peso goes",
+      description:
+        "Interactive Cash Flow trends, Balance Sheet comparisons, Net Worth Growth, and detailed expense breakdowns at your fingertips.",
+      highlights: {
+        cashFlow: "Cash Flow Spikes",
+        netWorth: "Net Worth Growth",
+        balanceSheets: "Balance Sheets",
+        categories: "Category Breakdowns",
+      },
+    },
+    backup: {
+      badge: "CLOUD SYNC",
+      title: "Google Drive Cloud Backup",
+      subtitle: "Never lose a single transaction",
+      description:
+        "Automatic encrypted backups to your personal Google Drive account. Switch phones or restore your entire finances in seconds.",
+      highlights: {
+        schedule: "Automatic Schedule",
+        restore: "1-Tap Fast Restore",
+        encrypted: "Encrypted & Private",
+        multiDevice: "Multi-Device Safe",
+      },
+    },
+    unlimited: {
+      badge: "ZERO RESTRICTIONS",
+      title: "Unlimited Accounts & Planning",
+      subtitle: "Complete financial freedom",
+      description:
+        "Break free from free tier limits. Create unlimited bank accounts, sub-pockets, category rollover budgets, recurring bills, and savings goals.",
+      highlights: {
+        accounts: "Unlimited Accounts",
+        pockets: "Unlimited Sub-Pockets",
+        budgets: "Smart Rollover Budgets",
+        goals: "Unlimited Goals",
+      },
+    },
+    security: {
+      badge: "PRIVACY FIRST",
+      title: "Biometric & Local Privacy",
+      subtitle: "Your eyes only",
+      description:
+        "Protect your finances with Fingerprint or Face ID biometric unlock and a secure master passcode. 100% offline-first architecture.",
+      highlights: {
+        biometrics: "Fingerprint / Face ID",
+        passcode: "Master App Passcode",
+        hideBalances: "Hide Sensitive Balances",
+        local: "100% Local Storage",
+      },
+    },
+    widgets: {
+      badge: "HOME SCREEN & TOOLS",
+      title: "Live Widgets & Power Tools",
+      subtitle: "Track without opening the app",
+      description:
+        "Pin interactive budget and net worth chart widgets directly to your Android home screen. Attach receipt photos and track credit card cycles.",
+      highlights: {
+        androidWidgets: "Android Home Widgets",
+        receipts: "Receipt Attachments",
+        creditCards: "Credit Card Cycles",
+        colors: "Custom Hex Colors",
+      },
+    },
+  },
   purchasePersistWarningTitle: "Pro unlocked for now — save may be incomplete",
   purchasePersistWarningMsg:
     "Your purchase went through, but this device could not save Pro securely. Stay online and tap Restore Purchases to fix it before closing the app.",

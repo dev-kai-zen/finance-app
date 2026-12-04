@@ -4,6 +4,7 @@ import { useFocusEffect } from "expo-router";
 import { BannerAd, BannerAdSize } from "react-native-google-mobile-ads";
 import type { AppTheme } from "@/constants/theme";
 import { useThemeStyles } from "@/hooks/use-app-theme";
+import { useLocalization } from "@/infrastructure/localization";
 import { useProStatus } from "@/modules/pro";
 import { scheduleAfterPaint } from "@/utils/schedule-after-paint";
 import { getBannerAdUnitId } from "../constants/ads.constants";
@@ -22,6 +23,7 @@ export function AdBanner({
   const { isPro, isLoading: isProStatusLoading } = useProStatus();
   const { isForceTestAds } = useAdsDevMode();
   const styles = useThemeStyles(createStyles);
+  const { t } = useLocalization();
   const [hasError, setHasError] = useState(false);
   const [isScreenFocused, setIsScreenFocused] = useState(false);
   const canShowBanner = isBannerAdEligible({
@@ -107,7 +109,7 @@ export function AdBanner({
   return (
     <View style={[styles.cardContainer, style]}>
       <View style={styles.cardHeader}>
-        <Text style={styles.sponsoredBadge}>SPONSORED</Text>
+        <Text style={styles.sponsoredBadge}>{t("common.sponsoredAdLabel")}</Text>
       </View>
       {bannerContent}
     </View>

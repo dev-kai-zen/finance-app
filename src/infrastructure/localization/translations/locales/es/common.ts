@@ -22,4 +22,5 @@ export const common = {
   account: "Cuenta",
   uncategorized: "Sin categoría",
   retry: "Reintentar",
+  sponsoredAdLabel: "Patrocinado",
 } satisfies TranslationCatalogShape<TranslationCatalog["common"]>;
