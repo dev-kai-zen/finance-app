@@ -56,6 +56,56 @@ function saveHarness() {
   return { context, flushBudgetChecks: () => { const jobs=[...budgetChecks]; budgetChecks.clear(); jobs.forEach(run=>run()); }, save: context.exports.save, requestClose: context.exports.requestClose, unmount: context.exports.unmount, proceed: context.exports.proceed, cancel: context.exports.cancel, finish: value => finish(value), get calls() { return calls; }, get closed() { return closed; } };
 }
 
+function loadHaveSameLabelIds() {
+  const file = path.resolve(__dirname, '../components/transaction-form-modal.tsx');
+  const source = fs.readFileSync(file, 'utf8');
+  const marker = 'function haveSameLabelIds';
+  const start = source.indexOf(marker);
+  assert.notEqual(start, -1);
+  const bodyStart = source.indexOf('{', start);
+  let depth = 0;
+  let end = bodyStart;
+  for (; end < source.length; end++) {
+    if (source[end] === '{') depth++;
+    else if (source[end] === '}') {
+      depth--;
+      if (depth === 0) {
+        end++;
+        break;
+      }
+    }
+  }
+  const fn = ts.transpileModule(source.slice(start, end), {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
+  }).outputText;
+  const context = { exports: {} };
+  vm.runInNewContext(fn + '; exports.haveSameLabelIds = haveSameLabelIds;', context);
+  return context.exports.haveSameLabelIds;
+}
+
+test('LAB-F01: save forwards every selected label ID even when the catalog snapshot is stale', async () => {
+  for (const mode of ['expense', 'transfer']) {
+    const h = saveHarness();
+    let saved;
+    h.context.mode = mode;
+    h.context.selectedLabelIds = ['lbl_old', 'lbl_new'];
+    h.context.labels = [{ id: 'lbl_old', name: 'Old' }];
+    Object.assign(h.context, mode === 'expense'
+      ? { onSaveTransaction(input) { saved = input; return Promise.resolve(true); } }
+      : { onSaveTransfer(input) { saved = input; return Promise.resolve(true); } });
+    await h.save({ bypassCreditLimit: true, bypassMaintainingBalance: true, bypassBudget: true });
+    assert.deepEqual(saved.labelIds, ['lbl_old', 'lbl_new']);
+  }
+});
+
+test('LAB-F01: edit dirty state compares label membership, not only selection count', () => {
+  const haveSameLabelIds = loadHaveSameLabelIds();
+  assert.equal(haveSameLabelIds(['a', 'b'], ['b', 'a']), true);
+  assert.equal(haveSameLabelIds(['a', 'b'], ['a', 'c']), false);
+  assert.equal(haveSameLabelIds(['a'], ['a', 'b']), false);
+  assert.equal(haveSameLabelIds([], []), true);
+});
+
 test('P2-11b: same-frame transfer and transaction saves are mutually exclusive and release on completion', async () => {
   for (const mode of ['transfer', 'expense']) {
     const h = saveHarness(); h.context.mode = mode;

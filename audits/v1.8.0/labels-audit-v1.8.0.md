@@ -4,7 +4,7 @@
 
 **Reviewed commit** `602067537575c8d28ea7ac90f04ae308231adbe1`, clean Git working tree at intake.
 
-**Result** Source and host audit complete. Nine findings remain open, including a save path that can silently drop a selected label. No release APK was rebuilt. Native layout, accessibility, modal interaction and frame-rate verification remain pending. [Audit checklist](../AUDIT_CHECKLIST.md) · [Project rules](../../AGENTS.md) · [Expo SDK 57](https://docs.expo.dev/versions/v57.0.0/)
+**Result** Source and host audit complete. Eight findings remain open. LAB-F01 (stale catalog dropping selected labels on save) is fixed in code with automated regression coverage; native layout, accessibility, modal interaction and frame-rate verification remain pending. No release APK was rebuilt. [Audit checklist](../AUDIT_CHECKLIST.md) · [Project rules](../../AGENTS.md) · [Expo SDK 57](https://docs.expo.dev/versions/v57.0.0/)
 
 ## Coverage and priority
 
@@ -38,12 +38,14 @@ The public Labels barrel exposes catalog repository reads. Transactions also wri
 
 Each finding records the problem, its cause, a focused candidate fix and regression proof. Host probes ran production services on migrated SQLite and used the existing callback harness for Transaction Form. Layout and device behavior remain explicitly unverified.
 
-### LAB-F01 · P1 · Saving with a stale catalog drops newly selected labels
+### LAB-F01 · P1 [FIXED] · Saving with a stale catalog drops newly selected labels
 
 1. **Problem.** In the actual Transaction Form save-handler fixture, an existing tag and a newly created tag were selected. The new tag already existed in SQLite but was missing from the form's current catalog snapshot. Save sent only the original tag and returned success. The ledger amounts stayed equal and the new link was absent. A separate probe replaced one tag with another while keeping the same number of tags, and the form reported the draft as clean.
-2. **Cause.** The rendered chips can fetch missing IDs, while both save payloads filter against `labels.some(...)` from the deferred catalog snapshot. Picker close starts that refresh without waiting for it. The edit dirty-state expression compares selection lengths rather than membership. [Chip hydration](../../src/modules/transactions/components/transaction-form-modal.tsx#L528) · [Transfer save](../../src/modules/transactions/components/transaction-form-modal.tsx#L1718) · [Expense/income save](../../src/modules/transactions/components/transaction-form-modal.tsx#L1931) · [Dirty state](../../src/modules/transactions/components/transaction-form-modal.tsx#L2036)
-3. **Smallest candidate fix.** Submit the selected IDs and validate them at the write boundary, with explicit handling of stale/deleted IDs and retained archived IDs. Compare tag sets for dirty state and preserve the existing deliberate-clear behavior from P1-27.
-4. **Regression proof.** Save immediately after picker quick-create or archive/restore with refresh held pending. Cover expense, income, transfer with fee, and an edited split. Verify exact links, the equal-count dirty prompt and the deliberate removal of all tags.
+2. **Cause.** The rendered chips can fetch missing IDs, while both save payloads filtered against `labels.some(...)` from the deferred catalog snapshot. Picker close starts that refresh without waiting for it. The edit dirty-state expression compared selection lengths rather than membership. [Chip hydration](../../src/modules/transactions/components/transaction-form-modal.tsx#L537) · [Transfer save](../../src/modules/transactions/components/transaction-form-modal.tsx#L1724) · [Expense/income save](../../src/modules/transactions/components/transaction-form-modal.tsx#L1937) · [Dirty state](../../src/modules/transactions/components/transaction-form-modal.tsx#L2042)
+3. **Fix (December 4, 2026).** Expense/income and transfer saves now pass `selectedLabelIds` unchanged; `setTransactionLabels` already keeps only existing label IDs at the write boundary. Edit-mode dirty detection uses `haveSameLabelIds` set membership instead of length-only comparison. P1-27 `hasInitializedLabelsRef` behavior is unchanged. Release notes intentionally skipped per user instruction.
+4. **Regression proof.** [form-integrity.test.cjs](../../src/modules/transactions/__tests__/form-integrity.test.cjs): save harness asserts expense and transfer payloads retain `lbl_new` when `labels` only lists `lbl_old`; extracted `haveSameLabelIds` rejects equal-count swaps. `npx tsc --noEmit` exit 0.
+5. **Pending manual verification.** Edit a tagged transaction, quick-create a label in the picker, tap Save immediately before the catalog refresh finishes — both tags should persist on the saved row. Swap one label for another without changing count and confirm the unsaved-changes prompt appears. Repeat P1-27 deliberate clear-all after creating a label in the picker.
+6. **Shortest reproduction (pre-fix).** Edit a transaction with label A → open Label Picker → quick-create label B → Done → Save while `useLabels` still omits B → only A was written.
 
 ### LAB-F02 · P2 · A label on a historical transfer's incoming leg can disappear from details, filters and CSV
 

@@ -181,6 +181,12 @@ function deferredMonthsToFormState(deferredMonths: number): {
   return { option: "custom", custom: String(deferredMonths) };
 }
 
+function haveSameLabelIds(selected: string[], initial: string[]): boolean {
+  if (selected.length !== initial.length) return false;
+  const initialSet = new Set(initial);
+  return selected.every((id) => initialSet.has(id));
+}
+
 export interface TransactionFormModalProps {
   visible: boolean;
   onClose: () => void;
@@ -1715,7 +1721,7 @@ function TransactionFormModalInner({
         note: note.trim() || null,
         occurredAt: transactionOccurredAt,
         fee: feeInput,
-        labelIds: selectedLabelIds.filter((id) => labels.some((lbl) => lbl.id === id)),
+        labelIds: selectedLabelIds,
       };
       const success =
         isEditing && initialTransaction && onUpdateTransfer
@@ -1928,7 +1934,7 @@ function TransactionFormModalInner({
             : canConfigureInstallments
               ? null
               : undefined,
-        labelIds: selectedLabelIds.filter((id) => labels.some((lbl) => lbl.id === id)),
+        labelIds: selectedLabelIds,
       };
       const success =
         isEditing && initialTransaction && onUpdateTransaction
@@ -2033,7 +2039,10 @@ function TransactionFormModalInner({
         installmentEnabled ||
         splitEnabled ||
         feeEnabled ||
-        selectedLabelIds.length !== (initialTransaction.labels?.length ?? 0) ||
+        !haveSameLabelIds(
+          selectedLabelIds,
+          (initialTransaction.labels ?? []).map((label) => label.id),
+        ) ||
         hasAttachmentChanges
       );
     }
