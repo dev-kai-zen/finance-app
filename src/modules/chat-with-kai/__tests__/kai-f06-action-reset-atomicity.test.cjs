@@ -246,3 +246,62 @@ test("KAI-F06: successful action reset replaces custom verbs with defaults and i
   );
   assert.equal(cacheInvalidations, 1);
 });
+
+const {
+  clearKaiKnowledgeForSampleWorkspace,
+} = require("../services/clear-sample-workspace-kai.service.ts");
+
+test("KAI-F06: sample Kai cleanup participates in caller-owned import transaction", () => {
+  const now = Date.now();
+  sqlite
+    .prepare(
+      "INSERT INTO merchants (id, name, created_at, updated_at) VALUES (?, ?, ?, ?)",
+    )
+    .run("merch_sample", "Sample Merchant", now, now);
+  sqlite
+    .prepare(
+      "INSERT INTO merchant_keywords (id, merchant_id, keyword, created_at) VALUES (?, ?, ?, ?)",
+    )
+    .run("mkw_sample", "merch_sample", "coffee shop", now);
+
+  database.transaction((tx) => {
+    clearKaiKnowledgeForSampleWorkspace(tx);
+  });
+
+  assert.equal(
+    sqlite.prepare("SELECT COUNT(*) AS count FROM merchants").get().count,
+    0,
+  );
+  assert.equal(
+    sqlite.prepare("SELECT COUNT(*) AS count FROM merchant_keywords").get()
+      .count,
+    0,
+  );
+  assert.ok(actionKeywordCount() > 0);
+  assert.equal(cacheInvalidations, 1);
+
+  const stickyAt = Date.now();
+  sqlite
+    .prepare(
+      "INSERT INTO merchants (id, name, created_at, updated_at) VALUES (?, ?, ?, ?)",
+    )
+    .run("merch_sticky", "Sticky Merchant", stickyAt, stickyAt);
+
+  assert.throws(() => {
+    database.transaction((tx) => {
+      clearKaiKnowledgeForSampleWorkspace(tx);
+      throw new Error("import aborted");
+    });
+  }, /import aborted/);
+
+  assert.equal(
+    sqlite.prepare("SELECT COUNT(*) AS count FROM merchants").get().count,
+    1,
+  );
+  assert.equal(
+    sqlite
+      .prepare("SELECT COUNT(*) AS count FROM merchants WHERE id = ?")
+      .get("merch_sticky").count,
+    1,
+  );
+});

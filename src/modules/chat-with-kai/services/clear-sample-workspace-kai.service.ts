@@ -10,6 +10,14 @@ import { replaceActionKeywordsWithDefaults } from "../repositories/action-keywor
 import { invalidateChatKeywordsCache } from "../utils/chat-keywords-cache";
 import { resetChatSession } from "../utils/chat-session-store";
 
+function clearKaiKnowledgeInContext(client: DbContext): void {
+  client.delete(merchantKeywords).run();
+  client.delete(merchants).run();
+  client.delete(categoryKeywords).run();
+  client.delete(accountKeywords).run();
+  replaceActionKeywordsWithDefaults(client);
+}
+
 /**
  * Discards practice Kai vocabulary when leaving the sample workspace (Option A:
  * practice records do not carry into personal setup).
@@ -17,13 +25,13 @@ import { resetChatSession } from "../utils/chat-session-store";
 export function clearKaiKnowledgeForSampleWorkspace(
   context: DbContext = db,
 ): void {
-  context.transaction((tx) => {
-    tx.delete(merchantKeywords).run();
-    tx.delete(merchants).run();
-    tx.delete(categoryKeywords).run();
-    tx.delete(accountKeywords).run();
-    replaceActionKeywordsWithDefaults(tx);
-  });
+  if (context === db) {
+    db.transaction((tx) => {
+      clearKaiKnowledgeInContext(tx);
+    });
+  } else {
+    clearKaiKnowledgeInContext(context);
+  }
   invalidateChatKeywordsCache();
 }
 
