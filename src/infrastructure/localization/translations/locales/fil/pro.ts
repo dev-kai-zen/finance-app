@@ -24,6 +24,9 @@ export const pro = {
   launchDiscountBadge: "60% OFF",
   launchSavingsText: "TIPID ₱300",
   launchSubtext: "Isang bayad · Habambuhay na access · Libreng updates",
+  offerUnavailable:
+    "Hindi available ang presyo sa store ngayon. Suriin ang koneksyon at subukang muli.",
+  offerRetry: "Subukang muli",
   launchUpgradeBtn: "Kunin ang Promo Offer (%{price})",
   featureModalUpgradeBtn: "Kunin ang Promo Offer (%{price}) · 60% OFF",
   exploreAllFeatures: "Tingnan ang Lahat ng Pro Features →",

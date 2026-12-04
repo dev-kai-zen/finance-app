@@ -13,7 +13,55 @@ import type {
 import { logTelemetryEvent } from "@/infrastructure/telemetry";
 
 let isConfigured = false;
-let cachedCurrentPackage: PurchasesPackage | null = null;
+
+type StoreOfferSnapshot = {
+  info: ProPackageInfo;
+  package: PurchasesPackage | null;
+};
+
+let currentOfferSnapshot: StoreOfferSnapshot | null = null;
+
+function shouldShowPhpLaunchPromo(priceString: string): boolean {
+  return priceString.trimStart().startsWith("₱");
+}
+
+function buildStorePackageInfo(pkg: PurchasesPackage): ProPackageInfo {
+  const product = pkg.product;
+  const priceString = product.priceString;
+  return {
+    identifier: pkg.identifier,
+    productId: product.identifier,
+    priceString,
+    title: product.title || PRO_CONSTANTS.FALLBACK_TITLE,
+    description: product.description || PRO_CONSTANTS.FALLBACK_DESCRIPTION,
+    isCheckoutReady: true,
+    showPhpLaunchPromo: shouldShowPhpLaunchPromo(priceString),
+  };
+}
+
+function buildDevSandboxPackageInfo(): ProPackageInfo {
+  return {
+    identifier: "$rc_lifetime",
+    productId: PRO_CONSTANTS.LIFETIME_PRODUCT_ID,
+    priceString: PRO_CONSTANTS.FALLBACK_PRICE,
+    title: PRO_CONSTANTS.FALLBACK_TITLE,
+    description: PRO_CONSTANTS.FALLBACK_DESCRIPTION,
+    isCheckoutReady: true,
+    showPhpLaunchPromo: true,
+  };
+}
+
+function buildUnavailableStorePackageInfo(): ProPackageInfo {
+  return {
+    identifier: "",
+    productId: PRO_CONSTANTS.LIFETIME_PRODUCT_ID,
+    priceString: "",
+    title: PRO_CONSTANTS.FALLBACK_TITLE,
+    description: PRO_CONSTANTS.FALLBACK_DESCRIPTION,
+    isCheckoutReady: false,
+    showPhpLaunchPromo: false,
+  };
+}
 
 function getRevenueCatApiKeyEnvName(): string {
   return Platform.OS === "ios"
@@ -110,19 +158,15 @@ function selectApprovedLifetimePackage(
   return null;
 }
 
-export async function fetchProPackage(): Promise<ProPackageInfo> {
-  const fallbackPackage: ProPackageInfo = {
-    identifier: "$rc_lifetime",
-    productId: PRO_CONSTANTS.LIFETIME_PRODUCT_ID,
-    priceString: PRO_CONSTANTS.FALLBACK_PRICE,
-    title: PRO_CONSTANTS.FALLBACK_TITLE,
-    description: PRO_CONSTANTS.FALLBACK_DESCRIPTION,
-  };
-
+async function resolveStoreOfferSnapshot(): Promise<StoreOfferSnapshot> {
   const configured = await initializeRevenueCat();
   if (!configured) {
-    cachedCurrentPackage = null;
-    return fallbackPackage;
+    if (typeof __DEV__ !== "undefined" && __DEV__) {
+      const info = buildDevSandboxPackageInfo();
+      return { info, package: null };
+    }
+    const info = buildUnavailableStorePackageInfo();
+    return { info, package: null };
   }
 
   try {
@@ -130,26 +174,27 @@ export async function fetchProPackage(): Promise<ProPackageInfo> {
     const current = offerings.current;
     if (current) {
       const lifetimePkg = selectApprovedLifetimePackage(current);
-
       if (lifetimePkg) {
-        cachedCurrentPackage = lifetimePkg;
-        const product = lifetimePkg.product;
         return {
-          identifier: lifetimePkg.identifier,
-          productId: product.identifier,
-          priceString: product.priceString,
-          title: product.title || PRO_CONSTANTS.FALLBACK_TITLE,
-          description: product.description || PRO_CONSTANTS.FALLBACK_DESCRIPTION,
+          info: buildStorePackageInfo(lifetimePkg),
+          package: lifetimePkg,
         };
       }
     }
-    cachedCurrentPackage = null;
   } catch (error) {
-    console.warn("[ProBilling] Failed to load offerings, using fallback:", error);
-    cachedCurrentPackage = null;
+    console.warn("[ProBilling] Failed to load offerings:", error);
   }
 
-  return fallbackPackage;
+  return {
+    info: buildUnavailableStorePackageInfo(),
+    package: null,
+  };
+}
+
+export async function fetchProPackage(): Promise<ProPackageInfo> {
+  const snapshot = await resolveStoreOfferSnapshot();
+  currentOfferSnapshot = snapshot;
+  return snapshot.info;
 }
 
 function hasProEntitlement(customerInfo: CustomerInfo): boolean {
@@ -163,7 +208,7 @@ function hasProEntitlement(customerInfo: CustomerInfo): boolean {
 /** Test-only reset of module-level RevenueCat configuration and cached package. */
 export function resetProBillingStateForTesting(): void {
   isConfigured = false;
-  cachedCurrentPackage = null;
+  currentOfferSnapshot = null;
 }
 
 export async function purchaseLifetimePackage(): Promise<ProPurchaseResult> {
@@ -185,28 +230,25 @@ export async function purchaseLifetimePackage(): Promise<ProPurchaseResult> {
   }
 
   try {
-    // If we haven't loaded the package yet, fetch it
-    if (!cachedCurrentPackage) {
-      await fetchProPackage();
-    }
+    const snapshot = await resolveStoreOfferSnapshot();
+    currentOfferSnapshot = snapshot;
 
-    if (!cachedCurrentPackage) {
+    if (!snapshot.info.isCheckoutReady || !snapshot.package) {
       return {
         success: false,
         userCancelled: false,
-        error: "Product package not found in store.",
+        error: "The lifetime offer is not available right now. Please try again.",
       };
     }
 
-    const { customerInfo } = await Purchases.purchasePackage(
-      cachedCurrentPackage,
-    );
+    const checkoutPackage = snapshot.package;
+    const { customerInfo } = await Purchases.purchasePackage(checkoutPackage);
 
     const hasEntitlement = hasProEntitlement(customerInfo);
 
     if (hasEntitlement) {
       logTelemetryEvent("pro_purchase_completed", {
-        product_id: cachedCurrentPackage?.product.identifier ?? "lifetime",
+        product_id: checkoutPackage.product.identifier ?? "lifetime",
       });
       return { success: true, isPro: true };
     }

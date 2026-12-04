@@ -8,16 +8,20 @@ import {
   View,
 } from "react-native";
 import { BlurView } from "expo-blur";
-import { Crown, Flame, Lock, X } from "lucide-react-native";
+import { Crown, Lock, X } from "lucide-react-native";
 
 import type { AppTheme } from "@/constants/theme";
 import { useAppTheme, useThemeStyles } from "@/hooks/use-app-theme";
 import { useLocalization } from "@/infrastructure/localization";
 import { NotificationModal } from "@/components";
 
-import { PRO_CONSTANTS } from "../constants/pro.constants";
+import { ProLaunchPriceSection } from "./pro-launch-price-section";
 import { useProStatus } from "../hooks/use-pro-status";
 import { ProPaywallModal } from "../screens/pro-paywall-modal";
+import {
+  resolveProFeatureModalPurchaseLabelKey,
+  resolveProPriceText,
+} from "../utils/pro-offer-display";
 
 export interface ProFeatureModalProps {
   visible: boolean;
@@ -56,12 +60,16 @@ export function ProFeatureModal({
     isPro,
     isPurchasing,
     isRestoring,
+    isCheckoutReady,
     offering,
+    refreshOffering,
     purchaseLifetime,
     restorePurchases,
   } = useProStatus();
 
-  const priceText = offering?.priceString || PRO_CONSTANTS.FALLBACK_PRICE;
+  const priceText = resolveProPriceText(offering);
+  const purchaseLabelKey = resolveProFeatureModalPurchaseLabelKey(offering);
+  const canPurchase = isCheckoutReady;
 
   const handlePurchase = async () => {
     if (isPro) {
@@ -176,50 +184,23 @@ export function ProFeatureModal({
               <Text style={styles.featureInfoText}>{description}</Text>
             </View>
 
-            {/* Launch Deal Promo Box */}
             <View style={styles.launchDealBox}>
-              <View style={styles.launchDealHeader}>
-                <View style={styles.launchDealHeaderLeft}>
-                  <Flame color="#F59E0B" size={14} />
-                  <Text style={styles.launchDealBadge}>
-                    {t("pro.launchSpecialBadge")}
-                  </Text>
-                </View>
-                <View style={styles.discountPill}>
-                  <Text style={styles.discountPillText}>
-                    {t("pro.launchDiscountBadge")}
-                  </Text>
-                </View>
-              </View>
-
-              <View style={styles.priceRow}>
-                <View style={styles.priceLeft}>
-                  <View style={styles.strikeWrapper}>
-                    <Text style={styles.strikePrice}>
-                      {t("pro.launchRegularPrice")}
-                    </Text>
-                    <View style={styles.strikeLine} />
-                  </View>
-                  <Text style={styles.promoPrice}>{priceText}</Text>
-                </View>
-
-                <View style={styles.savingsPill}>
-                  <Text style={styles.savingsPillText}>
-                    {t("pro.launchSavingsText")}
-                  </Text>
-                </View>
-              </View>
+              <ProLaunchPriceSection
+                offering={offering}
+                priceText={priceText}
+                promoPriceStyle={styles.promoPrice}
+                unavailableTextStyle={styles.unavailableOfferText}
+              />
             </View>
 
-            {/* Upgrade Button */}
             <Pressable
               accessibilityRole="button"
-              disabled={isPurchasing}
+              disabled={isPurchasing || !canPurchase}
               onPress={handlePurchase}
               style={({ pressed }) => [
                 styles.upgradeButton,
                 pressed && styles.upgradeButtonPressed,
-                isPurchasing && styles.upgradeButtonDisabled,
+                (isPurchasing || !canPurchase) && styles.upgradeButtonDisabled,
               ]}
             >
               {isPurchasing ? (
@@ -228,11 +209,23 @@ export function ProFeatureModal({
                 <>
                   <Crown color="#000000" size={17} />
                   <Text style={styles.upgradeButtonText}>
-                    {t("pro.featureModalUpgradeBtn", { price: priceText })}
+                    {t(purchaseLabelKey, { price: priceText })}
                   </Text>
                 </>
               )}
             </Pressable>
+            {!canPurchase ? (
+              <Pressable
+                accessibilityRole="button"
+                disabled={isPurchasing}
+                onPress={() => {
+                  void refreshOffering();
+                }}
+                style={styles.retryBtn}
+              >
+                <Text style={styles.retryText}>{t("pro.offerRetry")}</Text>
+              </Pressable>
+            ) : null}
 
             {/* Explore All Features Link */}
             <Pressable
@@ -452,6 +445,11 @@ function createStyles(theme: AppTheme) {
       fontSize: 20,
       fontWeight: theme.typography.fontWeight.bold,
     },
+    unavailableOfferText: {
+      fontSize: theme.typography.fontSize.sm,
+      lineHeight: 20,
+      textAlign: "center",
+    },
     savingsPill: {
       backgroundColor: "rgba(16, 185, 129, 0.15)",
       paddingHorizontal: 7,
@@ -482,6 +480,16 @@ function createStyles(theme: AppTheme) {
     },
     upgradeButtonDisabled: {
       opacity: 0.65,
+    },
+    retryBtn: {
+      alignItems: "center",
+      marginBottom: 8,
+      paddingVertical: 6,
+    },
+    retryText: {
+      color: theme.colors.primary,
+      fontSize: theme.typography.fontSize.sm,
+      fontWeight: theme.typography.fontWeight.semibold,
     },
     upgradeButtonText: {
       color: "#000000",

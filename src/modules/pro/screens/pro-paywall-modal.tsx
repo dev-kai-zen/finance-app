@@ -9,7 +9,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Crown, Flame, ShieldCheck, Sparkles, X } from "lucide-react-native";
+import { Crown, ShieldCheck, Sparkles, X } from "lucide-react-native";
 import { BlurView } from "expo-blur";
 
 import type { AppTheme } from "@/constants/theme";
@@ -18,8 +18,12 @@ import { useLocalization } from "@/infrastructure/localization";
 import { NotificationModal } from "@/components";
 
 import { ProCardsCarousel } from "../components/pro-cards-carousel";
-import { PRO_CONSTANTS } from "../constants/pro.constants";
+import { ProLaunchPriceSection } from "../components/pro-launch-price-section";
 import { useProStatus } from "../hooks/use-pro-status";
+import {
+  resolveProPriceText,
+  resolveProPurchaseLabelKey,
+} from "../utils/pro-offer-display";
 
 export interface ProPaywallModalProps {
   visible: boolean;
@@ -49,12 +53,16 @@ export function ProPaywallModal({ visible, onClose }: ProPaywallModalProps) {
     isPro,
     isPurchasing,
     isRestoring,
+    isCheckoutReady,
     offering,
+    refreshOffering,
     purchaseLifetime,
     restorePurchases,
   } = useProStatus();
 
-  const priceText = offering?.priceString || PRO_CONSTANTS.FALLBACK_PRICE;
+  const priceText = resolveProPriceText(offering);
+  const purchaseLabelKey = resolveProPurchaseLabelKey(offering);
+  const canPurchase = isCheckoutReady;
 
   const handlePurchase = async () => {
     if (isPro) {
@@ -179,39 +187,7 @@ export function ProPaywallModal({ visible, onClose }: ProPaywallModalProps) {
 
             {/* Launching Price & Conversion Card */}
             <View style={styles.launchCard}>
-              {/* Top Urgency Ribbon */}
-              <View style={styles.launchRibbon}>
-                <View style={styles.launchRibbonLeft}>
-                  <Flame color="#F59E0B" size={16} />
-                  <Text style={styles.launchRibbonTitle}>
-                    {t("pro.launchSpecialBadge")}
-                  </Text>
-                </View>
-                <View style={styles.discountPill}>
-                  <Text style={styles.discountPillText}>
-                    {t("pro.launchDiscountBadge")}
-                  </Text>
-                </View>
-              </View>
-
-              {/* Price comparison row */}
-              <View style={styles.priceRow}>
-                <View style={styles.priceLeft}>
-                  <View style={styles.strikeWrapper}>
-                    <Text style={styles.strikePrice}>
-                      {t("pro.launchRegularPrice")}
-                    </Text>
-                    <View style={styles.strikeLine} />
-                  </View>
-                  <Text style={styles.promoPrice}>{priceText}</Text>
-                </View>
-
-                <View style={styles.savingsPill}>
-                  <Text style={styles.savingsPillText}>
-                    {t("pro.launchSavingsText")}
-                  </Text>
-                </View>
-              </View>
+              <ProLaunchPriceSection offering={offering} priceText={priceText} />
 
               <Text style={styles.launchSubtext}>
                 {t("pro.launchSubtext")}
@@ -226,27 +202,43 @@ export function ProPaywallModal({ visible, onClose }: ProPaywallModalProps) {
                   </Text>
                 </View>
               ) : (
-                <Pressable
-                  accessibilityRole="button"
-                  disabled={isPurchasing}
-                  onPress={handlePurchase}
-                  style={({ pressed }) => [
-                    styles.purchaseButton,
-                    pressed && styles.purchaseButtonPressed,
-                    isPurchasing && styles.purchaseButtonDisabled,
-                  ]}
-                >
-                  {isPurchasing ? (
-                    <ActivityIndicator color="#000000" size="small" />
-                  ) : (
-                    <>
-                      <Crown color="#000000" size={18} />
-                      <Text style={styles.purchaseButtonText}>
-                        {t("pro.launchUpgradeBtn", { price: priceText })}
-                      </Text>
-                    </>
-                  )}
-                </Pressable>
+                <>
+                  <Pressable
+                    accessibilityRole="button"
+                    disabled={isPurchasing || !canPurchase}
+                    onPress={handlePurchase}
+                    style={({ pressed }) => [
+                      styles.purchaseButton,
+                      pressed && styles.purchaseButtonPressed,
+                      (isPurchasing || !canPurchase) && styles.purchaseButtonDisabled,
+                    ]}
+                  >
+                    {isPurchasing ? (
+                      <ActivityIndicator color="#000000" size="small" />
+                    ) : (
+                      <>
+                        <Crown color="#000000" size={18} />
+                        <Text style={styles.purchaseButtonText}>
+                          {canPurchase
+                            ? t(purchaseLabelKey, { price: priceText })
+                            : t("pro.paywallUpgradeBtn", { price: "—" })}
+                        </Text>
+                      </>
+                    )}
+                  </Pressable>
+                  {!canPurchase ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      disabled={isPurchasing}
+                      onPress={() => {
+                        void refreshOffering();
+                      }}
+                      style={styles.retryBtn}
+                    >
+                      <Text style={styles.retryText}>{t("pro.offerRetry")}</Text>
+                    </Pressable>
+                  ) : null}
+                </>
               )}
 
               {/* Guarantees */}
@@ -495,6 +487,16 @@ function createStyles(theme: AppTheme) {
       fontSize: theme.typography.fontSize.sm,
       fontWeight: theme.typography.fontWeight.bold,
       letterSpacing: 0.3,
+    },
+    retryBtn: {
+      alignItems: "center",
+      marginTop: 10,
+      paddingVertical: 8,
+    },
+    retryText: {
+      color: theme.colors.primary,
+      fontSize: theme.typography.fontSize.sm,
+      fontWeight: theme.typography.fontWeight.semibold,
     },
     proActiveNotice: {
       flexDirection: "row",

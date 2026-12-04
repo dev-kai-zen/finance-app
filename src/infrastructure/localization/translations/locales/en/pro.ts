@@ -22,6 +22,9 @@ export const pro = {
   launchDiscountBadge: "60% OFF",
   launchSavingsText: "SAVE ₱300",
   launchSubtext: "Pay once · Lifetime access · Forever updates",
+  offerUnavailable:
+    "Store pricing is unavailable right now. Check your connection and try again.",
+  offerRetry: "Retry",
   launchUpgradeBtn: "Claim Launch Offer (%{price})",
   featureModalUpgradeBtn: "Claim Launch Offer (%{price}) · 60% OFF",
   exploreAllFeatures: "Explore All Pro Features →",

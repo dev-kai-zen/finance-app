@@ -12,6 +12,10 @@ export interface ProPackageInfo {
   priceString: string;
   title: string;
   description: string;
+  /** Store-backed package is bound to `priceString` and checkout may proceed. */
+  isCheckoutReady: boolean;
+  /** Show catalog PHP launch strike/savings only when price is verified PHP. */
+  showPhpLaunchPromo: boolean;
 }
 
 export type ProPurchaseResult =

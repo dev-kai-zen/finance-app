@@ -177,6 +177,8 @@ test("pro billing: returns fallback offering package when remote is unconfigured
   const pkg = await proBilling.fetchProPackage();
   assert.equal(pkg.productId, PRO_CONSTANTS.LIFETIME_PRODUCT_ID);
   assert.equal(pkg.priceString, PRO_CONSTANTS.FALLBACK_PRICE);
+  assert.equal(pkg.isCheckoutReady, true);
+  assert.equal(pkg.showPhpLaunchPromo, true);
 });
 
 test("pro service: initializes and notifies listeners of pro status changes", async () => {

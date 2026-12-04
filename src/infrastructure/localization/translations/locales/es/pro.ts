@@ -25,6 +25,9 @@ export const pro = {
   launchSavingsText: "AHORRA ₱300",
   launchSubtext:
     "Pago único · Acceso de por vida · Actualizaciones para siempre",
+  offerUnavailable:
+    "El precio de la tienda no está disponible ahora. Comprueba tu conexión e inténtalo otra vez.",
+  offerRetry: "Reintentar",
   launchUpgradeBtn: "Aprovechar Oferta (%{price})",
   featureModalUpgradeBtn: "Aprovechar Oferta (%{price}) · 60% OFF",
   exploreAllFeatures: "Ver Todas las Funciones Pro →",

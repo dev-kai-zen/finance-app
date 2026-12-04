@@ -157,8 +157,8 @@ test("PRO-F01: monthly-only offering does not cache a purchasable package", asyn
   revenueCatOfferings = monthlyOnlyOffering();
 
   const pkg = await proBilling.fetchProPackage();
-  assert.equal(pkg.productId, PRO_CONSTANTS.LIFETIME_PRODUCT_ID);
-  assert.equal(pkg.priceString, PRO_CONSTANTS.FALLBACK_PRICE);
+  assert.equal(pkg.isCheckoutReady, false);
+  assert.equal(pkg.priceString, "");
 
   const purchase = await proBilling.purchaseLifetimePackage();
   assert.equal(purchase.success, false);

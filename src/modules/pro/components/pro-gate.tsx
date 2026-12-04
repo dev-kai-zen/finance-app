@@ -7,7 +7,7 @@ import {
   Text,
   View,
 } from "react-native";
-import { Crown, Flame, Sparkles, Check, Lock } from "lucide-react-native";
+import { Crown, Sparkles, Check, Lock } from "lucide-react-native";
 import { BlurView } from "expo-blur";
 
 import { IconHelper, NotificationModal } from "@/components";
@@ -15,9 +15,10 @@ import type { AppTheme } from "@/constants/theme";
 import { useAppTheme, useThemeStyles } from "@/hooks/use-app-theme";
 import { useLocalization } from "@/infrastructure/localization";
 
-import { PRO_CONSTANTS } from "../constants/pro.constants";
+import { ProLaunchPriceSection } from "./pro-launch-price-section";
 import { useProStatus } from "../hooks/use-pro-status";
 import { ProPaywallModal } from "../screens/pro-paywall-modal";
+import { resolveProPriceText } from "../utils/pro-offer-display";
 
 export interface ProGateProps {
   children: React.ReactNode;
@@ -71,7 +72,7 @@ export function ProGate({
   ];
 
   const displayBenefits = benefits ?? defaultBenefits;
-  const priceText = offering?.priceString || PRO_CONSTANTS.FALLBACK_PRICE;
+  const priceText = resolveProPriceText(offering);
 
   const handleRestore = async () => {
     const result = await restorePurchases();
@@ -101,37 +102,12 @@ export function ProGate({
 
   const renderLaunchDealBox = () => (
     <View style={styles.launchDealBox}>
-      <View style={styles.launchDealHeader}>
-        <View style={styles.launchDealHeaderLeft}>
-          <Flame color="#F59E0B" size={14} />
-          <Text style={styles.launchDealBadge}>
-            {t("pro.launchSpecialBadge")}
-          </Text>
-        </View>
-        <View style={styles.discountPill}>
-          <Text style={styles.discountPillText}>
-            {t("pro.launchDiscountBadge")}
-          </Text>
-        </View>
-      </View>
-
-      <View style={styles.priceRow}>
-        <View style={styles.priceLeft}>
-          <View style={styles.strikeWrapper}>
-            <Text style={styles.strikePrice}>
-              {t("pro.launchRegularPrice")}
-            </Text>
-            <View style={styles.strikeLine} />
-          </View>
-          <Text style={styles.promoPrice}>{priceText}</Text>
-        </View>
-
-        <View style={styles.savingsPill}>
-          <Text style={styles.savingsPillText}>
-            {t("pro.launchSavingsText")}
-          </Text>
-        </View>
-      </View>
+      <ProLaunchPriceSection
+        offering={offering}
+        priceText={priceText}
+        promoPriceStyle={styles.promoPrice}
+        unavailableTextStyle={styles.unavailableOfferText}
+      />
     </View>
   );
 
@@ -481,6 +457,11 @@ function createStyles(theme: AppTheme) {
       color: "#F59E0B",
       fontSize: 20,
       fontWeight: theme.typography.fontWeight.bold,
+    },
+    unavailableOfferText: {
+      fontSize: theme.typography.fontSize.sm,
+      lineHeight: 20,
+      textAlign: "center",
     },
     savingsPill: {
       backgroundColor: "rgba(16, 185, 129, 0.15)",

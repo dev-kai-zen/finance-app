@@ -87,6 +87,14 @@ export function useProStatus() {
     await resetProStatusForTesting();
   }, []);
 
+  const refreshOffering = useCallback(async (): Promise<ProPackageInfo> => {
+    const pkg = await getProPackage();
+    setOffering(pkg);
+    return pkg;
+  }, []);
+
+  const isCheckoutReady = offering?.isCheckoutReady === true;
+
   return {
     isPro: state.isPro,
     unlockedAt: state.unlockedAt,
@@ -96,6 +104,8 @@ export function useProStatus() {
     isPurchasing,
     isRestoring,
     offering,
+    isCheckoutReady,
+    refreshOffering,
     purchaseLifetime,
     restorePurchases,
     toggleDevSimulation,
