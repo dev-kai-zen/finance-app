@@ -79,6 +79,19 @@ Module._load = function (request, parent, ...rest) {
     };
   }
   if (request === "react-native") return rnMock;
+  if (request.startsWith("react-native-")) {
+    return new Proxy(
+      { scheduleOnRN: (callback) => callback() },
+      {
+        get(target, prop) {
+          if (prop in target) return target[prop];
+          if (prop === "__esModule") return true;
+          if (prop === "default") return target;
+          return makeHost(String(prop));
+        },
+      },
+    );
+  }
   if (request === "react-native-safe-area-context") {
     return { useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) };
   }
@@ -182,6 +195,15 @@ Module._load = function (request, parent, ...rest) {
   }
   if (request === "@/modules/data-import") {
     return { DataImportScreenContent: makeHost("DataImportScreenContent") };
+  }
+  if (request === "@/modules/accounts") {
+    const accountInput = originalLoad.call(
+      this,
+      path.join(root, "modules/accounts/utils/account-input.ts"),
+      parent,
+      ...rest,
+    );
+    return { openingAmountInput: accountInput.openingAmountInput };
   }
   if (request === "@/modules/notifications") {
     return {
