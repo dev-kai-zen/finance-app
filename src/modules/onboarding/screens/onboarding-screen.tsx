@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   Image,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -277,18 +278,27 @@ export function OnboardingScreen() {
                   />
                 </View>
               ) : (
-                <WelcomeStep
-                  disabled={workspace.busy}
-                  personalOnly
-                  onBrowseAllSetupOptions={() => {
-                    workspace.clearError();
-                    setSampleExitHubOpen(true);
-                  }}
-                  onChoose={(nextStep) => {
-                    workspace.clearError();
-                    setStep(nextStep);
-                  }}
-                />
+                <View style={styles.guidedStepHost}>
+                  <ScrollView
+                    contentContainerStyle={styles.sampleExitScrollContent}
+                    keyboardShouldPersistTaps="handled"
+                    showsVerticalScrollIndicator={false}
+                    style={styles.sampleExitScroll}
+                  >
+                    <WelcomeStep
+                      disabled={workspace.busy}
+                      personalOnly
+                      onBrowseAllSetupOptions={() => {
+                        workspace.clearError();
+                        setSampleExitHubOpen(true);
+                      }}
+                      onChoose={(nextStep) => {
+                        workspace.clearError();
+                        setStep(nextStep);
+                      }}
+                    />
+                  </ScrollView>
+                </View>
               )
             ) : (
               <View style={styles.guidedStepHost}>
@@ -797,6 +807,13 @@ function createStyles(theme: AppTheme) {
       flex: 1,
       minHeight: 0,
       width: "100%",
+    },
+    sampleExitScroll: {
+      flex: 1,
+    },
+    sampleExitScrollContent: {
+      flexGrow: 1,
+      paddingBottom: theme.spacing.md,
     },
     container: {
       gap: theme.spacing.xl,

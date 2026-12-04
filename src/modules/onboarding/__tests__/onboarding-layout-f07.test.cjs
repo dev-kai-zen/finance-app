@@ -31,6 +31,16 @@ test("ONB-F07: Welcome step scrolls title, bullets, and footer actions together 
   );
 });
 
+test("ONB-F07: Sample exit hub scrolls setup choices when the guided host cannot fit them", () => {
+  const screen = read("screens/onboarding-screen.tsx");
+  assert.match(screen, /sampleExitScrollContent/);
+  assert.match(
+    screen,
+    /<ScrollView[\s\S]*sampleExitScroll[\s\S]*<WelcomeStep[\s\S]*personalOnly/,
+    "Sample → personal setup hub must scroll option cards at large text",
+  );
+});
+
 test("ONB-F07: Sample banner and notification row allow reflow at narrow widths", () => {
   const banner = read("components/sample-workspace-banner.tsx");
   assert.doesNotMatch(
