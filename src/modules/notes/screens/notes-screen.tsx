@@ -13,6 +13,7 @@ import { FloatingActionButton } from "@/components/floating-action-button";
 import {
   PageContainer,
   PageEmptyState,
+  PageErrorState,
   PageLoadingState,
 } from "@/components/page-container";
 import { isTabletOrDesktop } from "@/constants/layout";
@@ -79,8 +80,11 @@ function NotesScreenContent({
     createNote,
     updateNote,
     deleteNote,
+    error: loadError,
     refresh,
     cancelRefresh,
+    clearError,
+    resolveNoteById,
   } = useNotes({ autoRefresh: false });
   const { guardAction, paywallVisible, closePaywall, guardMeta } =
     useProGuard();
@@ -88,6 +92,8 @@ function NotesScreenContent({
   const [editorVisible, setEditorVisible] = useState(false);
   const [selectedNote, setSelectedNote] = useState<Note | null>(null);
   const [noteToDelete, setNoteToDelete] = useState<Note | null>(null);
+  const [deletePending, setDeletePending] = useState(false);
+  const [deleteModalError, setDeleteModalError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const handledActionRef = useRef<string | null>(null);
   const handledNoteIdRef = useRef<string | null>(null);
@@ -133,14 +139,16 @@ function NotesScreenContent({
   );
 
   const [isPullRefreshing, setIsPullRefreshing] = useState(false);
-  const handlePullRefresh = useCallback(async () => {
+  const handlePullRefresh = useCallback(() => {
     setIsPullRefreshing(true);
-    try {
-      refresh();
-    } finally {
-      setTimeout(() => setIsPullRefreshing(false), 500);
-    }
+    refresh();
   }, [refresh]);
+
+  useEffect(() => {
+    if (isPullRefreshing && !loading) {
+      setIsPullRefreshing(false);
+    }
+  }, [isPullRefreshing, loading]);
 
   const walkthrough = useNotesWalkthrough({
     hasAnyNotes,
@@ -216,22 +224,40 @@ function NotesScreenContent({
   }, [handleOpenNewNote, initialAction, loading, router]);
 
   useEffect(() => {
-    if (
-      !loading &&
-      initialNoteId &&
-      handledNoteIdRef.current !== initialNoteId
-    ) {
-      const found = notes.find((n) => n.id === initialNoteId);
-      if (found) {
-        handledNoteIdRef.current = initialNoteId;
-        setSelectedNote(found);
-        setEditorVisible(true);
-        router.setParams({ noteId: undefined });
-      }
-    } else if (!initialNoteId) {
+    if (!initialNoteId) {
       handledNoteIdRef.current = null;
+      return;
     }
-  }, [initialNoteId, loading, notes, router]);
+    if (loading || handledNoteIdRef.current === initialNoteId) {
+      return;
+    }
+
+    const openResolvedNote = (note: Note) => {
+      handledNoteIdRef.current = initialNoteId;
+      setSelectedNote(note);
+      setEditorVisible(true);
+      router.setParams({ noteId: undefined });
+    };
+
+    const found = notes.find((n) => n.id === initialNoteId);
+    if (found) {
+      openResolvedNote(found);
+      return;
+    }
+
+    const cancel = resolveNoteById(initialNoteId, (note) => {
+      if (handledNoteIdRef.current === initialNoteId) {
+        return;
+      }
+      handledNoteIdRef.current = initialNoteId;
+      router.setParams({ noteId: undefined });
+      if (note) {
+        setSelectedNote(note);
+        setEditorVisible(true);
+      }
+    });
+    return cancel;
+  }, [initialNoteId, loading, notes, resolveNoteById, router]);
 
   const handleSelectNote = (note: Note) => {
     setSelectedNote(note);
@@ -239,15 +265,29 @@ function NotesScreenContent({
   };
 
   const handleConfirmDeleteFromRow = (note: Note) => {
+    setDeleteModalError(null);
     setNoteToDelete(note);
   };
 
   const handleExecuteDelete = async () => {
-    if (!noteToDelete) return;
+    if (!noteToDelete || deletePending) return;
     const id = noteToDelete.id;
-    setNoteToDelete(null);
-    await deleteNote(id);
+    setDeletePending(true);
+    setDeleteModalError(null);
+    try {
+      await deleteNote(id);
+      setNoteToDelete(null);
+    } catch {
+      setDeleteModalError(t("notesScreen.deleteFailed"));
+    } finally {
+      setDeletePending(false);
+    }
   };
+
+  const handleRetryLoad = useCallback(() => {
+    clearError();
+    refresh();
+  }, [clearError, refresh]);
 
   const handleSaveNote = async (payload: {
     title: string;
@@ -332,6 +372,11 @@ function NotesScreenContent({
           )}
           {loading ? (
             <PageLoadingState message="Loading notes..." variant="cards" />
+          ) : loadError ? (
+            <PageErrorState
+              message={loadError ?? t("notesScreen.loadFailed")}
+              onRetry={handleRetryLoad}
+            />
           ) : hasNoNotes && !isSearchActive ? (
             /* Empty state when user hasn't created any notes yet */
             <PageEmptyState
@@ -406,8 +451,14 @@ function NotesScreenContent({
           cancelLabel="Cancel"
           confirmLabel="Delete"
           message={`Are you sure you want to permanently delete "${noteToDelete?.title ?? "this note"}"? This action cannot be undone.`}
-          onCancel={() => setNoteToDelete(null)}
+          error={deleteModalError}
+          onCancel={() => {
+            if (deletePending) return;
+            setNoteToDelete(null);
+            setDeleteModalError(null);
+          }}
           onConfirm={handleExecuteDelete}
+          pending={deletePending}
           title="Delete Note"
           variant="destructive"
           visible={Boolean(noteToDelete)}

@@ -1,5 +1,10 @@
 import type { TranslationCatalog, TranslationCatalogShape } from "../../types";
 
+export const notesScreen = {
+  loadFailed: "Hindi ma-load ang mga tala.",
+  deleteFailed: "Hindi matanggal ang talang ito. Subukang muli.",
+} satisfies TranslationCatalogShape<TranslationCatalog["notesScreen"]>;
+
 export const notesWalkthrough = {
   introTitle: "Maligayang pagdating sa Mga Tala!",
   introSubtitle: "Checklists at mga paalala sa pananalapi",

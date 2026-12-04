@@ -1,3 +1,8 @@
+export const notesScreen = {
+  loadFailed: "Unable to load notes.",
+  deleteFailed: "Could not delete this note. Try again.",
+} as const;
+
 export const notesWalkthrough = {
   introTitle: "Welcome to Notes!",
   introSubtitle: "Financial checklists & memos",

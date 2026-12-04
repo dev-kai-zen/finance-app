@@ -52,7 +52,7 @@ import {
   scheduleFormWalkthrough,
   scheduleCongratulations,
 } from "./scheduled-transactions";
-import { notesWalkthrough, noteEditorWalkthrough } from "./notes";
+import { notesScreen, notesWalkthrough, noteEditorWalkthrough } from "./notes";
 import { creditCardMonitoring, creditCardsWalkthrough } from "./credit-cards";
 import { reports, reportsWalkthrough } from "./reports";
 import { settings, settingsWalkthrough, themePicker, resetData } from "./settings";
@@ -138,6 +138,7 @@ export const es = {
   goalsWalkthrough,
   subscriptionCongratulations,
   subscriptionsWalkthrough,
+  notesScreen,
   notesWalkthrough,
   creditCardsWalkthrough,
   creditCardMonitoring,

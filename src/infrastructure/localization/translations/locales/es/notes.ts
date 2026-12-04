@@ -1,5 +1,10 @@
 import type { TranslationCatalog, TranslationCatalogShape } from "../../types";
 
+export const notesScreen = {
+  loadFailed: "No se pudieron cargar las notas.",
+  deleteFailed: "No se pudo eliminar esta nota. Inténtalo de nuevo.",
+} satisfies TranslationCatalogShape<TranslationCatalog["notesScreen"]>;
+
 export const notesWalkthrough = {
   introTitle: "¡Te damos la bienvenida a Notas!",
   introSubtitle: "Listas y notas financieras",

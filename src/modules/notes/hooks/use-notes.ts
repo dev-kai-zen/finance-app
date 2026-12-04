@@ -5,7 +5,11 @@ import {
   DEFAULT_NOTE_SORT_OPTION,
   DEFAULT_NOTE_VIEW_MODE,
 } from "../constants/notes.constants";
-import { countNotes, listNotes } from "../repositories/notes.repository";
+import {
+  countNotes,
+  findNoteById,
+  listNotes,
+} from "../repositories/notes.repository";
 import { createNote as createNoteService } from "../services/create-note.service";
 import { updateNote as updateNoteService } from "../services/update-note.service";
 import { deleteNote as deleteNoteService } from "../services/delete-note.service";
@@ -59,6 +63,7 @@ export function useNotes(options?: {
       () => {
         cancelPendingRef.current = null;
         try {
+          setError(null);
           const trimmedSearch = debouncedSearch.trim();
           const items = listNotes({
             search: trimmedSearch || undefined,
@@ -67,8 +72,8 @@ export function useNotes(options?: {
           const total = trimmedSearch ? countNotes() : items.length;
           setNotes(items);
           setTotalNotesCount(total);
-          setError(null);
         } catch (err) {
+          setNotes([]);
           setError(err instanceof Error ? err.message : "Failed to load notes.");
         } finally {
           setResolvedQuery({ search: debouncedSearch.trim(), sortBy });
@@ -130,6 +135,22 @@ export function useNotes(options?: {
     setError(null);
   }, []);
 
+  const resolveNoteById = useCallback(
+    (id: string, onResolved: (note: Note | null) => void) => {
+      return runDeferredSyncQuery(
+        { hasCachedResult: true, setLoading: () => {} },
+        () => {
+          try {
+            onResolved(findNoteById(id));
+          } catch {
+            onResolved(null);
+          }
+        },
+      );
+    },
+    [],
+  );
+
   return {
     notes,
     totalNotesCount,
@@ -148,5 +169,6 @@ export function useNotes(options?: {
     refresh,
     cancelRefresh,
     clearError,
+    resolveNoteById,
   };
 }
