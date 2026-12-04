@@ -38,8 +38,10 @@ import {
 import { useNotificationSettings } from "@/modules/notifications";
 import { useWorkspace } from "@/modules/onboarding/providers/workspace-provider";
 import { useCurrencyPreferences } from "@/modules/currencies";
-import type { InitialAccountTemplate } from "@/modules/accounts";
-import { openingAmountInput } from "@/modules/accounts/utils/account-input";
+import {
+  openingAmountInput,
+  type InitialAccountTemplate,
+} from "@/modules/accounts";
 import { useLocalization } from "@/infrastructure/localization";
 import { useRouter } from "expo-router";
 import { DataImportScreenContent } from "@/modules/data-import";

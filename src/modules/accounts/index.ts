@@ -146,6 +146,10 @@ export {
   isSystemOthersAccountTypeId,
 } from "./constants/account-types.constants";
 export { accountColor } from "./constants/account-appearance.constants";
+export {
+  openingAmountInput,
+  parseOpeningAmount,
+} from "./utils/account-input";
 export type {
   Account,
   AccountType,

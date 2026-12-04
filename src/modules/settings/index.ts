@@ -120,6 +120,7 @@ export {
   applyDashboardLayoutPreset,
   resolveDashboardLayoutPreset,
   applyGuidedWorkspaceSimpleDefaults,
+  invalidateExperiencePreferencesCache,
   getDashboardLayoutPreferences,
   getDeveloperModeEnabled,
   getGeneralSearchEnabled,

@@ -21,12 +21,10 @@ import type { CurrencyPreferences } from "@/utils/currency";
 import {
   applyGuidedWorkspaceSimpleDefaults,
   invalidateExperiencePreferencesCache,
-} from "@/modules/settings/services/experience-preferences.service";
-import {
   setDefaultExpenseAccount,
   setDefaultIncomeAccount,
-} from "@/modules/settings/services/default-accounts.service";
-import { setUserNickname } from "@/modules/settings/services/user-profile.service";
+  setUserNickname,
+} from "@/modules/settings";
 import { logTelemetryEvent } from "@/infrastructure/telemetry";
 import {
   clearCustomWorkspaceCategories,
