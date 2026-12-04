@@ -21,6 +21,9 @@ import { useLabels } from "../hooks/use-labels";
 import { useLabelMutations } from "../hooks/use-label-mutations";
 import type { CreateLabelInput, Label, UpdateLabelInput } from "../types/label.types";
 
+const HEADER_CLOSE_HIT_SLOP = { top: 12, bottom: 12, left: 12, right: 12 } as const;
+const ROW_ACTION_HIT_SLOP = { top: 12, bottom: 12, left: 12, right: 12 } as const;
+
 export interface LabelsManagerModalProps {
   visible: boolean;
   onClose: () => void;
@@ -157,11 +160,11 @@ function LabelsManagerModalContent({
         <View style={styles.container}>
           {/* Header */}
           <View style={styles.header}>
-            <Text style={styles.title}>Manage Labels</Text>
+            <Text style={styles.title}>{t("labels.managerTitle")}</Text>
             <Pressable
-              accessibilityLabel="Close"
+              accessibilityLabel={t("labels.closeManager")}
               accessibilityRole="button"
-              hitSlop={8}
+              hitSlop={HEADER_CLOSE_HIT_SLOP}
               onPress={handleClose}
               style={({ pressed }) => [
                 styles.closeBtn,
@@ -173,7 +176,7 @@ function LabelsManagerModalContent({
           </View>
 
           {loading ? (
-            <PageLoadingState message="Loading labels..." variant="list" />
+            <PageLoadingState message={t("labels.loading")} variant="list" />
           ) : loadError && labels.length === 0 ? (
             <View style={styles.errorState}>
               <Text style={styles.errorText}>{loadError}</Text>
@@ -209,7 +212,7 @@ function LabelsManagerModalContent({
           {labels.length > 0 && (
             <View style={styles.filterBar}>
               <Pressable
-                accessibilityLabel="Show archived labels"
+                accessibilityLabel={t("labels.showArchived")}
                 accessibilityRole="checkbox"
                 accessibilityState={{ checked: showArchived }}
                 onPress={() => setShowArchived((prev) => !prev)}
@@ -225,7 +228,7 @@ function LabelsManagerModalContent({
                     <Check size={12} color="#FFFFFF" strokeWidth={3} />
                   )}
                 </View>
-                <Text style={styles.checkboxLabel}>Show archived</Text>
+                <Text style={styles.checkboxLabel}>{t("labels.showArchived")}</Text>
                 {archivedLabels.length > 0 && (
                   <Text style={styles.archivedCountBadge}>
                     ({archivedLabels.length})
@@ -250,12 +253,12 @@ function LabelsManagerModalContent({
           >
             {labels.length === 0 ? (
               <View style={styles.emptyContainer}>
-                <Text style={styles.emptyTitle}>No Labels Yet</Text>
+                <Text style={styles.emptyTitle}>{t("labels.emptyTitle")}</Text>
                 <Text style={styles.emptySubtitle}>
-                  Create labels to tag and organize transactions.
+                  {t("labels.emptySubtitle")}
                 </Text>
                 <Pressable
-                  accessibilityLabel="Create New Label"
+                  accessibilityLabel={t("labels.createNewLabel")}
                   accessibilityRole="button"
                   onPress={handleNew}
                   style={({ pressed }) => [
@@ -265,7 +268,7 @@ function LabelsManagerModalContent({
                   ]}
                 >
                   <Plus color={theme.colors.onPrimary} size={14} />
-                  <Text style={styles.addBtnText}>New Label</Text>
+                  <Text style={styles.addBtnText}>{t("labels.newLabel")}</Text>
                 </Pressable>
               </View>
             ) : (
@@ -275,10 +278,10 @@ function LabelsManagerModalContent({
                   <View style={styles.section}>
                     <View style={styles.sectionHeaderRow}>
                       <Text style={styles.sectionHeader}>
-                        Active Labels ({activeLabels.length})
+                        {t("labels.activeSection", { count: activeLabels.length })}
                       </Text>
                       <Pressable
-                        accessibilityLabel="Create New Label"
+                        accessibilityLabel={t("labels.createNewLabel")}
                         accessibilityRole="button"
                         onPress={handleNew}
                         style={({ pressed }) => [
@@ -287,32 +290,34 @@ function LabelsManagerModalContent({
                         ]}
                       >
                         <Plus color={theme.colors.onPrimary} size={14} />
-                        <Text style={styles.addBtnText}>New</Text>
+                        <Text style={styles.addBtnText}>{t("labels.newLabelShort")}</Text>
                       </Pressable>
                     </View>
                     {activeLabels.map((lbl) => (
                       <View key={lbl.id} style={styles.row}>
                         <View style={styles.rowLeft}>
-                          <LabelBadge label={lbl} size="md" />
+                          <View style={styles.badgeWrap}>
+                            <LabelBadge label={lbl} size="md" />
+                          </View>
                           <Text style={styles.usageText}>
-                            {lbl.usageCount ?? 0} used
+                            {t("labels.usageCount", { count: lbl.usageCount ?? 0 })}
                           </Text>
                         </View>
                         <View style={styles.rowActions}>
                           <Pressable
                             onPress={() => handleEdit(lbl)}
-                            hitSlop={8}
+                            hitSlop={ROW_ACTION_HIT_SLOP}
                             style={styles.actionBtn}
-                            accessibilityLabel={`Edit label ${lbl.name}`}
+                            accessibilityLabel={t("labels.editLabel", { name: lbl.name })}
                             accessibilityRole="button"
                           >
                             <Edit2 size={16} color={theme.colors.textMuted} />
                           </Pressable>
                           <Pressable
                             onPress={() => setPendingArchiveLabel(lbl)}
-                            hitSlop={8}
+                            hitSlop={ROW_ACTION_HIT_SLOP}
                             style={styles.actionBtn}
-                            accessibilityLabel={`Archive label ${lbl.name}`}
+                            accessibilityLabel={t("labels.archiveLabel", { name: lbl.name })}
                             accessibilityRole="button"
                           >
                             <Archive size={16} color={theme.colors.textMuted} />
@@ -320,9 +325,9 @@ function LabelsManagerModalContent({
                           {(lbl.usageCount ?? 0) === 0 ? (
                             <Pressable
                               onPress={() => handleDelete(lbl)}
-                              hitSlop={8}
+                              hitSlop={ROW_ACTION_HIT_SLOP}
                               style={styles.actionBtn}
-                              accessibilityLabel={`Delete label ${lbl.name}`}
+                              accessibilityLabel={t("labels.deleteLabel", { name: lbl.name })}
                               accessibilityRole="button"
                             >
                               <Trash2 size={16} color={theme.colors.danger} />
@@ -334,12 +339,12 @@ function LabelsManagerModalContent({
                   </View>
                 ) : !showArchived ? (
                   <View style={styles.emptyContainer}>
-                    <Text style={styles.emptyTitle}>All labels are archived</Text>
+                    <Text style={styles.emptyTitle}>{t("labels.allArchivedTitle")}</Text>
                     <Text style={styles.emptySubtitle}>
-                      Check "Show archived" above to view or restore them, or create a new active label.
+                      {t("labels.allArchivedSubtitle")}
                     </Text>
                     <Pressable
-                      accessibilityLabel="Create New Label"
+                      accessibilityLabel={t("labels.createNewLabel")}
                       accessibilityRole="button"
                       onPress={handleNew}
                       style={({ pressed }) => [
@@ -349,17 +354,17 @@ function LabelsManagerModalContent({
                       ]}
                     >
                       <Plus color={theme.colors.onPrimary} size={14} />
-                      <Text style={styles.addBtnText}>New Label</Text>
+                      <Text style={styles.addBtnText}>{t("labels.newLabel")}</Text>
                     </Pressable>
                   </View>
                 ) : (
                   <View style={styles.section}>
                     <View style={styles.sectionHeaderRow}>
                       <Text style={styles.sectionHeader}>
-                        Active Labels (0)
+                        {t("labels.activeSectionZero")}
                       </Text>
                       <Pressable
-                        accessibilityLabel="Create New Label"
+                        accessibilityLabel={t("labels.createNewLabel")}
                         accessibilityRole="button"
                         onPress={handleNew}
                         style={({ pressed }) => [
@@ -368,7 +373,7 @@ function LabelsManagerModalContent({
                         ]}
                       >
                         <Plus color={theme.colors.onPrimary} size={14} />
-                        <Text style={styles.addBtnText}>New</Text>
+                        <Text style={styles.addBtnText}>{t("labels.newLabelShort")}</Text>
                       </Pressable>
                     </View>
                   </View>
@@ -378,29 +383,31 @@ function LabelsManagerModalContent({
                 {showArchived && (
                   <View style={styles.section}>
                     <Text style={styles.sectionHeader}>
-                      Archived Labels ({archivedLabels.length})
+                      {t("labels.archivedSection", { count: archivedLabels.length })}
                     </Text>
                     {archivedLabels.length === 0 ? (
                       <View style={styles.emptyArchivedContainer}>
                         <Text style={styles.emptyArchivedText}>
-                          No archived labels
+                          {t("labels.noArchived")}
                         </Text>
                       </View>
                     ) : (
                       archivedLabels.map((lbl) => (
                         <View key={lbl.id} style={[styles.row, styles.archivedRow]}>
                           <View style={styles.rowLeft}>
-                            <LabelBadge label={lbl} size="md" />
+                            <View style={styles.badgeWrap}>
+                              <LabelBadge label={lbl} size="md" />
+                            </View>
                             <Text style={styles.usageText}>
-                              {lbl.usageCount ?? 0} used
+                              {t("labels.usageCount", { count: lbl.usageCount ?? 0 })}
                             </Text>
                           </View>
                           <View style={styles.rowActions}>
                             <Pressable
                               onPress={() => setPendingRestoreLabel(lbl)}
-                              hitSlop={8}
+                              hitSlop={ROW_ACTION_HIT_SLOP}
                               style={styles.actionBtn}
-                              accessibilityLabel={`Restore label ${lbl.name}`}
+                              accessibilityLabel={t("labels.restoreLabel", { name: lbl.name })}
                               accessibilityRole="button"
                             >
                               <ArchiveRestore size={16} color={theme.colors.primary} />
@@ -408,9 +415,9 @@ function LabelsManagerModalContent({
                             {(lbl.usageCount ?? 0) === 0 ? (
                               <Pressable
                                 onPress={() => handleDelete(lbl)}
-                                hitSlop={8}
+                                hitSlop={ROW_ACTION_HIT_SLOP}
                                 style={styles.actionBtn}
-                                accessibilityLabel={`Delete label ${lbl.name}`}
+                                accessibilityLabel={t("labels.deleteLabel", { name: lbl.name })}
                                 accessibilityRole="button"
                               >
                                 <Trash2 size={16} color={theme.colors.danger} />
@@ -439,10 +446,12 @@ function LabelsManagerModalContent({
 
       <ConfirmModal
         visible={!!pendingArchiveLabel}
-        title="Archive Label?"
-        message={`Are you sure you want to archive #${pendingArchiveLabel?.name}? It will be hidden from the label picker, but existing transactions will keep this label.`}
-        confirmLabel="Archive"
-        cancelLabel="Cancel"
+        title={t("labels.archiveTitle")}
+        message={t("labels.archiveMessage", {
+          name: pendingArchiveLabel?.name ?? "",
+        })}
+        confirmLabel={t("labels.archive")}
+        cancelLabel={t("common.cancel")}
         variant="destructive"
         pending={archivePending}
         error={pendingArchiveLabel ? mutationError : null}
@@ -455,10 +464,12 @@ function LabelsManagerModalContent({
 
       <ConfirmModal
         visible={!!pendingRestoreLabel}
-        title="Unarchive Label?"
-        message={`Are you sure you want to unarchive #${pendingRestoreLabel?.name}? It will appear in the label picker again.`}
-        confirmLabel="Unarchive"
-        cancelLabel="Cancel"
+        title={t("labels.restoreTitle")}
+        message={t("labels.restoreMessage", {
+          name: pendingRestoreLabel?.name ?? "",
+        })}
+        confirmLabel={t("labels.unarchive")}
+        cancelLabel={t("common.cancel")}
         variant="restore"
         pending={archivePending}
         error={pendingRestoreLabel ? mutationError : null}
@@ -471,10 +482,12 @@ function LabelsManagerModalContent({
 
       <ConfirmModal
         visible={!!pendingDeleteLabel}
-        title="Delete Label"
-        message={`Are you sure you want to delete #${pendingDeleteLabel?.name}?`}
-        confirmLabel="Delete"
-        cancelLabel="Cancel"
+        title={t("labels.deleteTitle")}
+        message={t("labels.deleteMessage", {
+          name: pendingDeleteLabel?.name ?? "",
+        })}
+        confirmLabel={t("labels.delete")}
+        cancelLabel={t("common.cancel")}
         variant="destructive"
         pending={deletePending}
         error={pendingDeleteLabel ? mutationError : null}
@@ -692,17 +705,29 @@ function createStyles(theme: AppTheme) {
       flex: 1,
       flexDirection: "row",
       gap: theme.spacing.sm,
+      minWidth: 0,
+    },
+    badgeWrap: {
+      flexShrink: 1,
+      maxWidth: "58%",
+      minWidth: 0,
     },
     usageText: {
       color: theme.colors.textMuted,
+      flexShrink: 0,
       fontSize: theme.typography.fontSize.xs,
     },
     rowActions: {
       alignItems: "center",
       flexDirection: "row",
+      flexShrink: 0,
       gap: theme.spacing.md,
     },
     actionBtn: {
+      alignItems: "center",
+      justifyContent: "center",
+      minHeight: 44,
+      minWidth: 44,
       padding: 4,
     },
   });

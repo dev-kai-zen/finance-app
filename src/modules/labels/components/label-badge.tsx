@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { X } from "lucide-react-native";
 import type { AppTheme } from "@/constants/theme";
 import { useAppTheme, useThemeStyles } from "@/hooks/use-app-theme";
+import { useLocalization } from "@/infrastructure/localization";
 import type { LabelBadgeItem } from "../types/label.types";
 
 export interface LabelBadgeProps {
@@ -20,6 +21,7 @@ export function LabelBadge({
 }: LabelBadgeProps) {
   const theme = useAppTheme();
   const styles = useThemeStyles(createStyles);
+  const { t } = useLocalization();
   const isSm = size === "sm";
 
   const color = label.color;
@@ -43,14 +45,15 @@ export function LabelBadge({
           customText ? { color: customText } : null,
         ]}
         numberOfLines={1}
+        ellipsizeMode="tail"
       >
         #{label.name}
       </Text>
       {onRemove && (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`Remove ${label.name}`}
-          hitSlop={8}
+          accessibilityLabel={t("labels.removeBadge", { name: label.name })}
+          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           onPress={(e) => {
             e.stopPropagation();
             onRemove();
@@ -86,7 +89,10 @@ function createStyles(theme: AppTheme) {
       borderRadius: theme.borderRadius.round,
       borderWidth: 1,
       flexDirection: "row",
+      flexShrink: 1,
       justifyContent: "center",
+      maxWidth: "100%",
+      minWidth: 0,
     },
     badgeSm: {
       gap: 3,
@@ -100,6 +106,7 @@ function createStyles(theme: AppTheme) {
     },
     text: {
       color: theme.colors.textSecondary,
+      flexShrink: 1,
       fontWeight: theme.typography.fontWeight.medium,
     },
     textSm: {
@@ -112,8 +119,11 @@ function createStyles(theme: AppTheme) {
     },
     removeBtn: {
       alignItems: "center",
+      flexShrink: 0,
       justifyContent: "center",
       marginLeft: 1,
+      minHeight: 44,
+      minWidth: 28,
     },
   });
 }

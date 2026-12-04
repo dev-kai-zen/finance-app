@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import {
+  Keyboard,
   Modal,
   Pressable,
   ScrollView,
@@ -18,7 +19,10 @@ import {
   type HexColorInput,
   useHexColors,
 } from "@/modules/hex-colors";
+import { useLocalization } from "@/infrastructure/localization";
 import type { CreateLabelInput, Label, UpdateLabelInput } from "../types/label.types";
+
+const HEADER_CLOSE_HIT_SLOP = { top: 12, bottom: 12, left: 12, right: 12 } as const;
 
 export interface LabelFormModalProps {
   visible: boolean;
@@ -41,6 +45,7 @@ function LabelFormModalContent({
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
   const styles = useThemeStyles(createStyles);
+  const { t } = useLocalization();
 
   const {
     colors: hexColorsList,
@@ -74,10 +79,15 @@ function LabelFormModalContent({
     return false;
   };
 
+  const handleClose = () => {
+    Keyboard.dismiss();
+    onClose();
+  };
+
   const handleSave = async () => {
     const trimmed = name.trim();
     if (!trimmed) {
-      setError("Label name cannot be empty.");
+      setError(t("labels.errors.nameEmpty"));
       return;
     }
 
@@ -88,9 +98,9 @@ function LabelFormModalContent({
         name: trimmed,
         color: selectedColor,
       });
-      onClose();
+      handleClose();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to save label.");
+      setError(e instanceof Error ? e.message : t("labels.errors.saveFailed"));
     } finally {
       setSaving(false);
     }
@@ -101,26 +111,26 @@ function LabelFormModalContent({
       visible={visible}
       animationType="slide"
       transparent
-      onRequestClose={onClose}
+      onRequestClose={handleClose}
     >
       <KeyboardAvoidingView
         automaticOffset
         behavior="height"
         style={styles.backdrop}
       >
-        <Pressable style={styles.scrim} onPress={onClose} />
+        <Pressable style={styles.scrim} onPress={handleClose} />
         <View style={styles.container}>
           {/* Header */}
           <View style={styles.header}>
             <Text style={styles.title}>
-              {label ? "Edit Label" : "New Label"}
+              {label ? t("labels.formEditTitle") : t("labels.formNewTitle")}
             </Text>
             <Pressable
-              onPress={onClose}
-              hitSlop={8}
+              onPress={handleClose}
+              hitSlop={HEADER_CLOSE_HIT_SLOP}
               style={styles.closeBtn}
               accessibilityRole="button"
-              accessibilityLabel="Close"
+              accessibilityLabel={t("labels.closeForm")}
             >
               <X size={20} color={theme.colors.textMuted} />
             </Pressable>
@@ -139,12 +149,13 @@ function LabelFormModalContent({
 
             {/* Name Input */}
             <View style={styles.field}>
-              <Text style={styles.label}>Name</Text>
+              <Text style={styles.label}>{t("labels.nameField")}</Text>
               <View style={styles.inputWrapper}>
                 <Text style={styles.hashPrefix}>#</Text>
                 <TextInput
+                  accessibilityLabel={t("labels.nameAccessibility")}
                   style={styles.input}
-                  placeholder="e.g. vacation, reimbursable"
+                  placeholder={t("labels.namePlaceholder")}
                   placeholderTextColor={theme.colors.textMuted}
                   value={name}
                   onChangeText={(text) => {
@@ -162,7 +173,7 @@ function LabelFormModalContent({
             <View style={styles.field}>
               <View style={styles.fieldHeader}>
                 <View style={styles.fieldTitleRow}>
-                  <Text style={styles.label}>Badge Color</Text>
+                  <Text style={styles.label}>{t("labels.badgeColor")}</Text>
                   {selectedColor && (
                     <View style={styles.selectedColorBadge}>
                       <View
@@ -182,13 +193,11 @@ function LabelFormModalContent({
                     onPress={() => setSelectedColor(null)}
                     hitSlop={8}
                   >
-                    <Text style={styles.clearColorText}>Clear (Default)</Text>
+                    <Text style={styles.clearColorText}>{t("labels.clearColor")}</Text>
                   </Pressable>
                 )}
               </View>
-              <Text style={styles.colorHelperText}>
-                Select a palette color or create your own custom color.
-              </Text>
+              <Text style={styles.colorHelperText}>{t("labels.colorHelper")}</Text>
               <View style={styles.colorsGrid}>
                 {hexColorsList.map((entry) => {
                   const isSelected =
@@ -196,7 +205,10 @@ function LabelFormModalContent({
                   return (
                     <Pressable
                       key={entry.id}
-                      accessibilityLabel={`Color ${entry.name} (${entry.hex})`}
+                      accessibilityLabel={t("labels.colorOption", {
+                        name: entry.name,
+                        hex: entry.hex,
+                      })}
                       accessibilityRole="button"
                       onPress={() =>
                         setSelectedColor(isSelected ? null : entry.hex)
@@ -214,7 +226,7 @@ function LabelFormModalContent({
                   );
                 })}
                 <Pressable
-                  accessibilityLabel="Add custom color"
+                  accessibilityLabel={t("labels.addCustomColor")}
                   accessibilityRole="button"
                   onPress={() => setIsColorFormOpen(true)}
                   style={({ pressed }) => [
@@ -238,11 +250,12 @@ function LabelFormModalContent({
             ]}
           >
             <Pressable
-              onPress={onClose}
-              style={[styles.btn, styles.cancelBtn]}
+              accessibilityLabel={t("common.cancel")}
               accessibilityRole="button"
+              onPress={handleClose}
+              style={[styles.btn, styles.cancelBtn]}
             >
-              <Text style={styles.cancelBtnText}>Cancel</Text>
+              <Text style={styles.cancelBtnText}>{t("common.cancel")}</Text>
             </Pressable>
             <Pressable
               onPress={handleSave}
@@ -255,7 +268,11 @@ function LabelFormModalContent({
               accessibilityRole="button"
             >
               <Text style={styles.saveBtnText}>
-                {saving ? "Saving..." : label ? "Save Changes" : "Create Label"}
+                {saving
+                  ? t("labels.saving")
+                  : label
+                    ? t("labels.saveChanges")
+                    : t("labels.createLabel")}
               </Text>
             </Pressable>
           </View>

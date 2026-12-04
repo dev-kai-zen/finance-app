@@ -23,6 +23,8 @@ import { useLabelMutations } from "../hooks/use-label-mutations";
 import type { Label } from "../types/label.types";
 import { normalizeLabelNameKey } from "../utils/label-name";
 
+const HEADER_CLOSE_HIT_SLOP = { top: 12, bottom: 12, left: 12, right: 12 } as const;
+
 export interface LabelPickerModalProps {
   visible: boolean;
   onClose: () => void;
@@ -41,13 +43,14 @@ function LabelPickerModalContent({
   onClose,
   selectedLabelIds,
   onSelectLabels,
-  title = "Select Labels",
+  title,
 }: LabelPickerModalProps) {
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
   const styles = useThemeStyles(createStyles);
 
   const { t } = useLocalization();
+  const resolvedTitle = title ?? t("labels.pickerTitle");
   const { labels, refresh, loading, error: loadError } = useLabels({
     includeArchived: true,
     includeUsageCount: false,
@@ -146,16 +149,16 @@ function LabelPickerModalContent({
         <View style={styles.container}>
           {/* Header */}
           <View style={styles.header}>
-            <Text style={styles.title}>{title}</Text>
+            <Text style={styles.title}>{resolvedTitle}</Text>
             <Pressable
               onPress={handleClose}
-              hitSlop={8}
+              hitSlop={HEADER_CLOSE_HIT_SLOP}
               style={({ pressed }) => [
                 styles.closeButton,
                 pressed && styles.closeButtonPressed,
               ]}
               accessibilityRole="button"
-              accessibilityLabel="Close"
+              accessibilityLabel={t("labels.closePicker")}
             >
               <X size={18} color={theme.colors.textSecondary} />
             </Pressable>
@@ -170,10 +173,10 @@ function LabelPickerModalContent({
                 pressed && styles.manageChipPressed,
               ]}
               accessibilityRole="button"
-              accessibilityLabel="Manage Labels"
+              accessibilityLabel={t("labels.manageLabels")}
             >
               <Tag size={13} color={theme.colors.textSecondary} />
-              <Text style={styles.manageChipText}>Manage Labels</Text>
+              <Text style={styles.manageChipText}>{t("labels.manageLabels")}</Text>
             </Pressable>
           </View>
 
@@ -182,7 +185,7 @@ function LabelPickerModalContent({
             <Search size={18} color={theme.colors.textMuted} />
             <TextInput
               style={styles.searchInput}
-              placeholder="Search or create label..."
+              placeholder={t("labels.searchPlaceholder")}
               placeholderTextColor={theme.colors.textMuted}
               value={searchQuery}
               onChangeText={setSearchQuery}
@@ -190,7 +193,12 @@ function LabelPickerModalContent({
               autoCorrect={false}
             />
             {searchQuery.length > 0 && (
-              <Pressable onPress={() => setSearchQuery("")} hitSlop={8}>
+              <Pressable
+                accessibilityLabel={t("labels.clearSearch")}
+                accessibilityRole="button"
+                hitSlop={HEADER_CLOSE_HIT_SLOP}
+                onPress={() => setSearchQuery("")}
+              >
                 <X size={16} color={theme.colors.textMuted} />
               </Pressable>
             )}
@@ -199,15 +207,19 @@ function LabelPickerModalContent({
           {/* Create quick button if not exact match */}
           {cleanQuery.length > 0 && !exactMatchExists && (
             <Pressable
-              onPress={handleCreateQuickLabel}
+              accessibilityLabel={t("labels.createQuickAccessibility", {
+                name: cleanQuery,
+              })}
+              accessibilityRole="button"
               disabled={creating}
+              onPress={handleCreateQuickLabel}
               style={styles.createQuickRow}
             >
               <View style={styles.createQuickIcon}>
                 <Plus size={16} color={theme.colors.primary} />
               </View>
               <Text style={styles.createQuickText}>
-                Create <Text style={styles.createQuickBold}>#{cleanQuery}</Text>
+                {t("labels.createQuick", { name: `#${cleanQuery}` })}
               </Text>
             </Pressable>
           )}
@@ -220,7 +232,7 @@ function LabelPickerModalContent({
 
           {/* List of labels */}
           {loading ? (
-            <PageLoadingState message="Loading labels..." variant="list" />
+            <PageLoadingState message={t("labels.loading")} variant="list" />
           ) : loadError && labels.length === 0 ? (
             <View style={styles.errorState}>
               <Text style={styles.errorText}>{loadError}</Text>
@@ -257,15 +269,29 @@ function LabelPickerModalContent({
             {filteredLabels.length === 0 && (exactMatchExists || !cleanQuery) ? (
               <View style={styles.emptyContainer}>
                 <Text style={styles.emptyText}>
-                  {searchQuery ? "No matching labels found" : "No labels yet"}
+                  {searchQuery ? t("labels.emptySearch") : t("labels.empty")}
                 </Text>
               </View>
             ) : (
               filteredLabels.map((lbl) => {
                 const isSelected = localSelectedIds.includes(lbl.id);
+                const rowLabel = lbl.isArchived
+                  ? t(
+                      isSelected
+                        ? "labels.rowArchivedSelected"
+                        : "labels.rowArchivedUnselected",
+                      { name: lbl.name },
+                    )
+                  : t(
+                      isSelected ? "labels.rowSelected" : "labels.rowUnselected",
+                      { name: lbl.name },
+                    );
                 return (
                   <Pressable
                     key={lbl.id}
+                    accessibilityLabel={rowLabel}
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: isSelected }}
                     onPress={() => handleToggleLabel(lbl.id)}
                     style={[
                       styles.row,
@@ -273,10 +299,14 @@ function LabelPickerModalContent({
                     ]}
                   >
                     <View style={styles.rowLeft}>
-                      <LabelBadge label={lbl} size="md" />
-                      {lbl.isArchived && (
-                        <Text style={styles.archivedTag}>(Archived)</Text>
-                      )}
+                      <View style={styles.badgeWrap}>
+                        <LabelBadge label={lbl} size="md" />
+                      </View>
+                      {lbl.isArchived ? (
+                        <Text style={styles.archivedTag}>
+                          ({t("labels.archivedTag")})
+                        </Text>
+                      ) : null}
                     </View>
                     <View
                       style={[
@@ -301,14 +331,15 @@ function LabelPickerModalContent({
             ]}
           >
             <Text style={styles.countText}>
-              {localSelectedIds.length} selected
+              {t("labels.selectedCount", { count: localSelectedIds.length })}
             </Text>
             <Pressable
+              accessibilityLabel={t("labels.done")}
+              accessibilityRole="button"
               onPress={handleDone}
               style={styles.doneBtn}
-              accessibilityRole="button"
             >
-              <Text style={styles.doneBtnText}>Done</Text>
+              <Text style={styles.doneBtnText}>{t("labels.done")}</Text>
             </Pressable>
           </View>
         </View>
@@ -530,15 +561,24 @@ function createStyles(theme: AppTheme) {
     },
     rowLeft: {
       alignItems: "center",
+      flex: 1,
       flexDirection: "row",
       gap: theme.spacing.sm,
+      minWidth: 0,
+    },
+    badgeWrap: {
+      flexShrink: 1,
+      maxWidth: "78%",
+      minWidth: 0,
     },
     archivedTag: {
       color: theme.colors.textMuted,
+      flexShrink: 0,
       fontSize: theme.typography.fontSize.xs,
       fontStyle: "italic",
     },
     checkbox: {
+      flexShrink: 0,
       alignItems: "center",
       borderColor: theme.colors.border,
       borderRadius: theme.borderRadius.small,
