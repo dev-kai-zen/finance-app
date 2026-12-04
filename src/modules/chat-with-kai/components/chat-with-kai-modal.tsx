@@ -33,15 +33,14 @@ import { isChatAutoSaveScopeValid } from "../utils/chat-session-store";
 import {
   buildChatProposalUpdateFromSaved,
   resolveChatEditTarget,
-  resolveChatProposalSignedAmount,
 } from "../utils/chat-saved-transaction";
+import {
+  buildChatTransactionInputFromProposal,
+  buildChatTransferInputFromProposal,
+} from "../utils/build-chat-save-input-from-proposal";
 import { validateProposalReferences } from "../utils/validate-proposal-references";
 import { ChatMessageBubble } from "./chat-message-bubble";
-import {
-  getTransactionById,
-  type CreateTransactionInput,
-  type CreateTransferInput,
-} from "@/modules/transactions";
+import { getTransactionById } from "@/modules/transactions";
 import { CategoryPickerModal } from "@/modules/categories";
 import {
   KaiChatSettingsModal,
@@ -110,19 +109,24 @@ function ChatWithKaiModalContent({
       if (!isChatAutoSaveScopeValid()) {
         return null;
       }
+
+      const referenceError = validateProposalReferences(
+        proposal,
+        accounts,
+        pockets,
+        categories,
+      );
+      if (referenceError) {
+        return null;
+      }
+
       if (proposal.type === "transfer") {
-        if (!onSaveTransfer || !proposal.transferAccountId) return null;
+        if (!onSaveTransfer) return null;
         if (!isChatAutoSaveScopeValid()) {
           return null;
         }
-        const transferInput: CreateTransferInput = {
-          fromAccountId: proposal.accountId,
-          toAccountId: proposal.transferAccountId,
-          amountMinorUnits: proposal.amountMinorUnits,
-          name: proposal.name ?? null,
-          note: proposal.note ?? null,
-          occurredAt: proposal.occurredAt ?? new Date(),
-        };
+        const transferInput = buildChatTransferInputFromProposal(proposal);
+        if (!transferInput) return null;
         const res = await onSaveTransfer(transferInput);
         if (typeof res === "string" && res.length > 0) return res;
         return null;
@@ -131,17 +135,8 @@ function ChatWithKaiModalContent({
       if (!isChatAutoSaveScopeValid()) {
         return null;
       }
-      const txInput: CreateTransactionInput = {
-        accountId: proposal.accountId,
-        pocketId: proposal.pocketId ?? null,
-        categoryId: proposal.categoryId ?? null,
-        type: proposal.type as "expense" | "income",
-        amountMinorUnits: resolveChatProposalSignedAmount(proposal),
-        currencyCode: proposal.currencyCode,
-        name: proposal.name ?? null,
-        note: proposal.note ?? null,
-        occurredAt: proposal.occurredAt ?? new Date(),
-      };
+      const txInput = buildChatTransactionInputFromProposal(proposal);
+      if (!txInput || !onSaveTransaction) return null;
       const res = await onSaveTransaction(txInput);
       if (typeof res === "string" && res.length > 0) return res;
       return null;
@@ -267,21 +262,11 @@ function ChatWithKaiModalContent({
 
     try {
       if (proposal.type === "transfer") {
-        if (!onSaveTransfer || !proposal.transferAccountId) {
+        const transferInput = buildChatTransferInputFromProposal(proposal);
+        if (!transferInput || !onSaveTransfer) {
           handleEdit(proposal);
           return false;
         }
-
-        const transferInput: CreateTransferInput = {
-          fromAccountId: proposal.accountId,
-          toAccountId: proposal.transferAccountId,
-          fromPocketId: proposal.pocketId ?? null,
-          toPocketId: proposal.transferPocketId ?? null,
-          amountMinorUnits: proposal.amountMinorUnits,
-          name: proposal.name ?? null,
-          note: proposal.note ?? null,
-          occurredAt: proposal.occurredAt ?? new Date(),
-        };
 
         const res = await onSaveTransfer(transferInput);
         const success = Boolean(res);
@@ -301,18 +286,11 @@ function ChatWithKaiModalContent({
         return success;
       }
 
-      // Expense or Income
-      const txInput: CreateTransactionInput = {
-        accountId: proposal.accountId,
-        pocketId: proposal.pocketId ?? null,
-        categoryId: proposal.categoryId ?? null,
-        type: proposal.type as "expense" | "income",
-        amountMinorUnits: resolveChatProposalSignedAmount(proposal),
-        currencyCode: proposal.currencyCode,
-        name: proposal.name ?? null,
-        note: proposal.note ?? null,
-        occurredAt: proposal.occurredAt ?? new Date(),
-      };
+      const txInput = buildChatTransactionInputFromProposal(proposal);
+      if (!txInput || !onSaveTransaction) {
+        handleEdit(proposal);
+        return false;
+      }
 
       const res = await onSaveTransaction(txInput);
       const success = Boolean(res);
