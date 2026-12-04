@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Keyboard,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -195,14 +196,19 @@ function NoteEditorModalContent({
     removedAttachmentIds.length,
   ]);
 
+  const closeEditor = useCallback(() => {
+    Keyboard.dismiss();
+    onClose();
+  }, [onClose]);
+
   const handleRequestClose = useCallback(() => {
     if (saving || picking) return;
     if (isDirty) {
       setShowUnsavedPrompt(true);
     } else {
-      onClose();
+      closeEditor();
     }
-  }, [isDirty, onClose, picking, saving]);
+  }, [closeEditor, isDirty, picking, saving]);
 
   const handleSave = useCallback(async () => {
     if (saving || picking || saveInFlightRef.current) {
@@ -224,7 +230,7 @@ function NoteEditorModalContent({
         drafts,
         removedAttachmentIds,
       });
-      onClose();
+      closeEditor();
     } catch (err) {
       setValidationError(
         err instanceof Error && err.message
@@ -239,7 +245,7 @@ function NoteEditorModalContent({
     content,
     drafts,
     isPinned,
-    onClose,
+    closeEditor,
     onSave,
     picking,
     removedAttachmentIds,
@@ -253,7 +259,7 @@ function NoteEditorModalContent({
     try {
       setDeleteConfirmOpen(false);
       await onDelete(note.id);
-      onClose();
+      closeEditor();
     } catch (err) {
       setValidationError(
         err instanceof Error && err.message
@@ -287,7 +293,7 @@ function NoteEditorModalContent({
             <Pressable
               accessibilityLabel={t("notesEditor.goBackA11y")}
               accessibilityRole="button"
-              hitSlop={8}
+              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
               onPress={handleRequestClose}
               style={styles.headerButton}
             >
@@ -311,7 +317,7 @@ function NoteEditorModalContent({
                   }
                   accessibilityRole="button"
                   accessibilityState={{ selected: isPinned }}
-                  hitSlop={8}
+                  hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                   onPress={() => setIsPinned((prev) => !prev)}
                   style={[styles.pinButton, isPinned && styles.pinButtonActive]}
                 >
@@ -332,6 +338,7 @@ function NoteEditorModalContent({
                   accessibilityLabel={t("notesEditor.deleteNoteA11y")}
                   accessibilityRole="button"
                   disabled={saving || picking}
+                  hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                   onPress={() => setDeleteConfirmOpen(true)}
                   style={[
                     styles.deleteHeaderButton,
@@ -613,7 +620,7 @@ function NoteEditorModalContent({
           }}
           onDiscard={() => {
             setShowUnsavedPrompt(false);
-            onClose();
+            closeEditor();
           }}
           onKeepEditing={() => {
             setShowUnsavedPrompt(false);
@@ -641,9 +648,9 @@ function createStyles(theme: AppTheme) {
     },
     headerButton: {
       alignItems: "center",
-      height: 40,
+      height: 44,
       justifyContent: "center",
-      width: 40,
+      width: 44,
     },
     titleCol: {
       alignItems: "center",
@@ -662,14 +669,15 @@ function createStyles(theme: AppTheme) {
     headerRight: {
       alignItems: "center",
       flexDirection: "row",
-      gap: theme.spacing.sm,
+      flexShrink: 0,
+      gap: theme.spacing.xs,
     },
     pinButton: {
       alignItems: "center",
       borderRadius: theme.borderRadius.round,
-      height: 36,
+      height: 44,
       justifyContent: "center",
-      width: 36,
+      width: 44,
     },
     pinButtonActive: {
       backgroundColor: theme.colors.surfaceMuted,
@@ -680,9 +688,9 @@ function createStyles(theme: AppTheme) {
       borderColor: `${theme.colors.danger}40`,
       borderRadius: theme.borderRadius.round,
       borderWidth: 1,
-      height: 36,
+      height: 44,
       justifyContent: "center",
-      width: 36,
+      width: 44,
     },
     saveButton: {
       alignItems: "center",

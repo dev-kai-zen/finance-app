@@ -173,13 +173,16 @@ function createStyles(theme: AppTheme) {
       alignItems: "flex-start",
       flexDirection: "row",
       justifyContent: "space-between",
+      minWidth: 0,
     },
     title: {
       color: theme.colors.textPrimary,
       flex: 1,
+      flexShrink: 1,
       fontSize: theme.typography.fontSize.xs + 1,
       fontWeight: theme.typography.fontWeight.bold,
       lineHeight: 16,
+      minWidth: 0,
     },
     pinBadge: {
       marginLeft: 3,
@@ -201,6 +204,7 @@ function createStyles(theme: AppTheme) {
       backgroundColor: theme.colors.surfaceMuted,
       borderRadius: theme.borderRadius.small,
       flexDirection: "row",
+      flexShrink: 0,
       gap: 3,
       paddingHorizontal: 4,
       paddingVertical: 1.5,
@@ -212,7 +216,11 @@ function createStyles(theme: AppTheme) {
     },
     dateText: {
       color: theme.colors.textMuted,
+      flexShrink: 1,
       fontSize: 10,
+      marginLeft: theme.spacing.xs,
+      minWidth: 0,
+      textAlign: "right",
     },
   });
 }

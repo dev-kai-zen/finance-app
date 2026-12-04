@@ -163,20 +163,17 @@ export const NoteTableRow = memo(function NoteTableRow({
               ) : null}
             </View>
 
-            {/* Attachments counter */}
-            {hasAttachments ? (
-              <View style={styles.attachmentChip}>
-                <ImageIcon color={theme.colors.textSecondary} size={12} />
-                <Text style={styles.attachmentText}>
-                  {attachmentCount}
-                </Text>
-              </View>
-            ) : null}
-
-            {/* Timestamp */}
-            <Text style={styles.dateText}>
-              {formatNoteRelativeDate(note.updatedAt, t, locale)}
-            </Text>
+            <View style={styles.metaColumn}>
+              {hasAttachments ? (
+                <View style={styles.attachmentChip}>
+                  <ImageIcon color={theme.colors.textSecondary} size={12} />
+                  <Text style={styles.attachmentText}>{attachmentCount}</Text>
+                </View>
+              ) : null}
+              <Text numberOfLines={1} style={styles.dateText}>
+                {formatNoteRelativeDate(note.updatedAt, t, locale)}
+              </Text>
+            </View>
           </Pressable>
         </Animated.View>
       </GestureDetector>
@@ -256,12 +253,22 @@ function createStyles(theme: AppTheme) {
       alignItems: "center",
       flexDirection: "row",
       gap: 4,
+      minWidth: 0,
     },
     title: {
       color: theme.colors.textPrimary,
+      flex: 1,
       flexShrink: 1,
       fontSize: theme.typography.fontSize.sm,
       fontWeight: theme.typography.fontWeight.semibold,
+      minWidth: 0,
+    },
+    metaColumn: {
+      alignItems: "flex-end",
+      flexShrink: 0,
+      gap: 2,
+      justifyContent: "center",
+      maxWidth: 88,
     },
     snippet: {
       color: theme.colors.textSecondary,
@@ -283,9 +290,10 @@ function createStyles(theme: AppTheme) {
     },
     dateText: {
       color: theme.colors.textMuted,
+      flexShrink: 1,
       fontSize: 11,
+      maxWidth: 88,
       textAlign: "right",
-      width: 65,
     },
   });
 }

@@ -175,7 +175,7 @@ export function NoteAttachmentsGrid({
               </Pressable>
               <Pressable
                 accessibilityLabel={t("notesAttachments.removePhotoA11y")}
-                hitSlop={6}
+                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                 onPress={() => onRemoveExisting(attachment.id)}
                 style={styles.removeBadge}
               >
@@ -211,7 +211,7 @@ export function NoteAttachmentsGrid({
               </Pressable>
               <Pressable
                 accessibilityLabel={t("notesAttachments.removePhotoA11y")}
-                hitSlop={6}
+                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                 onPress={() => onRemoveDraft(idx)}
                 style={styles.removeBadge}
               >
@@ -282,14 +282,20 @@ function createStyles(theme: AppTheme) {
       marginTop: theme.spacing.md,
     },
     header: {
-      alignItems: "center",
+      alignItems: "flex-start",
       flexDirection: "row",
+      flexWrap: "wrap",
+      gap: theme.spacing.sm,
       justifyContent: "space-between",
     },
     titleRow: {
       alignItems: "center",
+      flex: 1,
       flexDirection: "row",
+      flexShrink: 1,
+      flexWrap: "wrap",
       gap: theme.spacing.xs,
+      minWidth: 0,
     },
     proChip: {
       flexDirection: "row",
@@ -329,6 +335,7 @@ function createStyles(theme: AppTheme) {
     addButton: {
       alignItems: "center",
       flexDirection: "row",
+      flexShrink: 0,
       gap: 4,
       paddingHorizontal: theme.spacing.xs,
       paddingVertical: 4,

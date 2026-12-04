@@ -83,7 +83,7 @@ export function NoteSortFilterBar({
         {search.length > 0 ? (
           <Pressable
             accessibilityLabel={t("notesSort.clearSearchA11y")}
-            hitSlop={6}
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
             onPress={() => onSearchChange("")}
           >
             <X color={theme.colors.textMuted} size={16} />
@@ -107,6 +107,7 @@ export function NoteSortFilterBar({
             }
             accessibilityRole="button"
             accessibilityState={{ selected: viewMode === "tiles" }}
+            hitSlop={{ top: 6, bottom: 6, left: 2, right: 2 }}
             onPress={() => onViewModeChange("tiles")}
             style={[
               styles.segmentButton,
@@ -130,6 +131,7 @@ export function NoteSortFilterBar({
             }
             accessibilityRole="button"
             accessibilityState={{ selected: viewMode === "table" }}
+            hitSlop={{ top: 6, bottom: 6, left: 2, right: 2 }}
             onPress={() => onViewModeChange("table")}
             style={[
               styles.segmentButton,
@@ -200,18 +202,22 @@ function createStyles(theme: AppTheme) {
       borderWidth: 1,
       flexDirection: "row",
       gap: theme.spacing.xs,
-      height: 42,
+      minHeight: 42,
       paddingHorizontal: theme.spacing.md,
+      paddingVertical: theme.spacing.xs,
     },
     searchInput: {
       color: theme.colors.textPrimary,
       flex: 1,
       fontSize: theme.typography.fontSize.sm,
-      height: "100%",
+      minHeight: 28,
+      paddingVertical: 0,
     },
     controlsRow: {
       alignItems: "center",
       flexDirection: "row",
+      flexWrap: "wrap",
+      gap: theme.spacing.sm,
       justifyContent: "space-between",
     },
     segmentedControl: {
@@ -223,9 +229,9 @@ function createStyles(theme: AppTheme) {
     segmentButton: {
       alignItems: "center",
       borderRadius: theme.borderRadius.medium - 2,
-      height: 32,
+      height: 36,
       justifyContent: "center",
-      width: 40,
+      width: 44,
     },
     segmentButtonActive: {
       backgroundColor: theme.colors.surface,

@@ -45,7 +45,11 @@ export function NoteImageViewerModal({
             { paddingTop: Math.max(insets.top, theme.spacing.md) },
           ]}
         >
-          <Text numberOfLines={1} style={styles.title}>
+          <Text
+            accessibilityLabel={imageName ?? t("notesViewer.fallbackTitle")}
+            numberOfLines={1}
+            style={styles.title}
+          >
             {imageName ?? t("notesViewer.fallbackTitle")}
           </Text>
           <View style={styles.headerActions}>
@@ -53,7 +57,7 @@ export function NoteImageViewerModal({
               <Pressable
                 accessibilityLabel={t("notesViewer.deleteImageA11y")}
                 accessibilityRole="button"
-                hitSlop={8}
+                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                 onPress={onDelete}
                 style={styles.actionButton}
               >
@@ -63,7 +67,7 @@ export function NoteImageViewerModal({
             <Pressable
               accessibilityLabel={t("notesViewer.closeA11y")}
               accessibilityRole="button"
-              hitSlop={8}
+              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
               onPress={onClose}
               style={styles.actionButton}
             >
@@ -102,9 +106,11 @@ function createStyles(theme: AppTheme) {
     title: {
       color: "#ffffff",
       flex: 1,
+      flexShrink: 1,
       fontSize: theme.typography.fontSize.md,
       fontWeight: theme.typography.fontWeight.semibold,
       marginRight: theme.spacing.md,
+      minWidth: 0,
     },
     headerActions: {
       alignItems: "center",
@@ -115,9 +121,9 @@ function createStyles(theme: AppTheme) {
       alignItems: "center",
       backgroundColor: "rgba(255, 255, 255, 0.15)",
       borderRadius: theme.borderRadius.round,
-      height: 38,
+      height: 44,
       justifyContent: "center",
-      width: 38,
+      width: 44,
     },
     imageContainer: {
       alignItems: "center",
