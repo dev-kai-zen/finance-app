@@ -3,8 +3,8 @@ import { noteInputSchema } from "../schemas/note.schema";
 import type { Note, UpdateNoteInput } from "../types/note.types";
 import { findNoteById, updateNoteRecord } from "../repositories/notes.repository";
 import {
-  deleteNoteAttachmentRecord,
-  findNoteAttachmentById,
+  deleteNoteAttachmentForNote,
+  findActiveNoteAttachmentForNote,
   insertNoteAttachment,
   listNoteAttachmentsByNoteId,
 } from "../repositories/note-attachments.repository";
@@ -64,10 +64,14 @@ export async function updateNote(input: UpdateNoteInput): Promise<Note> {
       // Handle removed attachments
       if (input.removedAttachmentIds && input.removedAttachmentIds.length > 0) {
         for (const attachmentId of input.removedAttachmentIds) {
-          const attachment = findNoteAttachmentById(attachmentId, tx);
+          const attachment = findActiveNoteAttachmentForNote(
+            attachmentId,
+            input.id,
+            tx,
+          );
           if (attachment) {
             filesToDeleteLocally.push(attachment.storageKey);
-            deleteNoteAttachmentRecord(attachmentId, tx);
+            deleteNoteAttachmentForNote(attachmentId, input.id, tx);
           }
         }
       }

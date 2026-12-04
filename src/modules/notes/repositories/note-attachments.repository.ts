@@ -91,6 +91,25 @@ export function findNoteAttachmentById(
   return row ? mapAttachment(row) : null;
 }
 
+export function findActiveNoteAttachmentForNote(
+  attachmentId: string,
+  noteId: string,
+  context: DbContext = db,
+): NoteAttachment | null {
+  const row = context
+    .select()
+    .from(noteAttachments)
+    .where(
+      and(
+        eq(noteAttachments.id, attachmentId),
+        eq(noteAttachments.noteId, noteId),
+        isNull(noteAttachments.deletedAt),
+      ),
+    )
+    .get();
+  return row ? mapAttachment(row) : null;
+}
+
 export function insertNoteAttachment(
   attachment: NewNoteAttachmentRecord,
   context: DbContext = db,
@@ -142,6 +161,19 @@ export function deleteNoteAttachmentRecord(
   context: DbContext = db,
 ): void {
   context.delete(noteAttachments).where(eq(noteAttachments.id, id)).run();
+}
+
+export function deleteNoteAttachmentForNote(
+  attachmentId: string,
+  noteId: string,
+  context: DbContext = db,
+): void {
+  context
+    .delete(noteAttachments)
+    .where(
+      and(eq(noteAttachments.id, attachmentId), eq(noteAttachments.noteId, noteId)),
+    )
+    .run();
 }
 
 export function deleteNoteAttachmentsByNoteId(
