@@ -31,6 +31,33 @@ let currentState: ProEntitlementState = {
 };
 
 let isInitialized = false;
+/** Bumps when purchase/restore starts so stale startup store reads cannot revoke newer unlocks. */
+let reconciliationEpoch = 0;
+
+async function grantLifetimeProFromStore(): Promise<void> {
+  const productId = "kaizen_pro_lifetime";
+  await writeCachedProUnlock(productId);
+  currentState = {
+    isPro: true,
+    unlockedAt: new Date().toISOString(),
+    productId,
+    isLifetime: true,
+    source: "revenuecat",
+  };
+  notifyListeners();
+}
+
+async function revokeLifetimeProFromVerifiedStore(): Promise<void> {
+  await clearCachedProUnlock();
+  currentState = {
+    isPro: false,
+    unlockedAt: null,
+    productId: null,
+    isLifetime: true,
+    source: "none",
+  };
+  notifyListeners();
+}
 
 function notifyListeners(): void {
   for (const listener of listeners) {
@@ -96,35 +123,27 @@ export async function initializeProStatus(): Promise<ProEntitlementState> {
 
   // 2. Perform background verification with store if online
   if (!cached.isDevSimulated) {
+    const epochAtQueryStart = reconciliationEpoch;
     queryStoreEntitlementStatus()
       .then(async (remoteStatus) => {
         if (remoteStatus === null) {
           // Offline or not configured - keep local cached status
           return;
         }
+        if (epochAtQueryStart !== reconciliationEpoch) {
+          return;
+        }
 
-        if (remoteStatus && !currentState.isPro) {
-          // User purchased on another device or reinstalled without manual restore
-          await writeCachedProUnlock("kaizen_pro_lifetime");
-          currentState = {
-            isPro: true,
-            unlockedAt: new Date().toISOString(),
-            productId: "kaizen_pro_lifetime",
-            isLifetime: true,
-            source: "revenuecat",
-          };
-          notifyListeners();
-        } else if (!remoteStatus && currentState.isPro && currentState.source === "revenuecat") {
-          // Remote revoked (refunded or chargeback)
-          await clearCachedProUnlock();
-          currentState = {
-            isPro: false,
-            unlockedAt: null,
-            productId: null,
-            isLifetime: true,
-            source: "none",
-          };
-          notifyListeners();
+        if (remoteStatus) {
+          if (!currentState.isPro) {
+            await grantLifetimeProFromStore();
+          }
+          return;
+        }
+
+        if (currentState.isPro) {
+          reconciliationEpoch++;
+          await revokeLifetimeProFromVerifiedStore();
         }
       })
       .catch(() => {
@@ -136,50 +155,41 @@ export async function initializeProStatus(): Promise<ProEntitlementState> {
 }
 
 export async function purchasePro(): Promise<ProPurchaseResult> {
+  reconciliationEpoch++;
   const result = await purchaseLifetimePackage();
 
   if (result.success && result.isPro) {
-    const productId = "kaizen_pro_lifetime";
-    await writeCachedProUnlock(productId);
-
-    currentState = {
-      isPro: true,
-      unlockedAt: new Date().toISOString(),
-      productId,
-      isLifetime: true,
-      source: "revenuecat",
-    };
-    notifyListeners();
+    await grantLifetimeProFromStore();
   }
 
   return result;
 }
 
 export async function restorePro(): Promise<ProRestoreResult> {
+  reconciliationEpoch++;
   const result = await restorePurchasesFromStore();
 
   if (result.success && result.isPro) {
-    const productId = "kaizen_pro_lifetime";
-    await writeCachedProUnlock(productId);
-
-    currentState = {
-      isPro: true,
-      unlockedAt: new Date().toISOString(),
-      productId,
-      isLifetime: true,
-      source: "revenuecat",
-    };
-    notifyListeners();
+    await grantLifetimeProFromStore();
     return { success: true, isPro: true, restored: true };
   }
 
   if (result.success && !result.isPro) {
-    // If user restored but store has no purchases, verify if we had dev simulation active
     const cached = await readCachedProState();
     if (cached.isDevSimulated) {
       return { success: true, isPro: true, restored: true };
     }
-    return { success: true, isPro: false, restored: false };
+
+    const hadUnlock = currentState.isPro || cached.isPro;
+    if (hadUnlock) {
+      await revokeLifetimeProFromVerifiedStore();
+    }
+
+    return {
+      success: true,
+      isPro: getCurrentProStatus().isPro,
+      restored: false,
+    };
   }
 
   return result;
@@ -216,6 +226,9 @@ export async function setDevSimulationMode(enabled: boolean): Promise<void> {
 export async function resetProStatusForTesting(): Promise<void> {
   await clearCachedProUnlock();
   await writeDevSimulatedPro(false);
+
+  isInitialized = false;
+  reconciliationEpoch = 0;
 
   currentState = {
     isPro: false,
