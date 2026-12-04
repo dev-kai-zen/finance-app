@@ -402,7 +402,7 @@ function NotesScreenContent({
         floatingAction={
           totalNotesCount > 0 ? (
             <FloatingActionButton
-              accessibilityLabel="Add new note"
+              accessibilityLabel={t("notesScreen.fabAddA11y")}
               fabRef={fabRef}
               onPress={handleOpenNewNote}
               style={isBottomAdVisible ? styles.fabAboveAdDock : undefined}
@@ -426,7 +426,10 @@ function NotesScreenContent({
             />
           )}
           {loading ? (
-            <PageLoadingState message="Loading notes..." variant="cards" />
+            <PageLoadingState
+              message={t("notesScreen.loading")}
+              variant="cards"
+            />
           ) : loadError ? (
             <PageErrorState
               message={loadError ?? t("notesScreen.loadFailed")}
@@ -435,18 +438,18 @@ function NotesScreenContent({
           ) : hasNoNotes && !isSearchActive ? (
             /* Empty state when user hasn't created any notes yet */
             <PageEmptyState
-              actionLabel="+ Create First Note"
+              actionLabel={t("notesScreen.emptyAction")}
               actionRef={emptyCreateRef}
-              description="Capture your financial goals, checklists, memos, and receipt photos."
+              description={t("notesScreen.emptyDescription")}
               onAction={handleOpenNewNote}
-              title="No Notes Yet"
+              title={t("notesScreen.emptyTitle")}
             />
           ) : hasNoNotes && isSearchActive ? (
             <PageEmptyState
-              actionLabel="Clear Search"
-              description={`No notes found matching "${search}".`}
+              actionLabel={t("notesScreen.noMatchClear")}
+              description={t("notesScreen.noMatchDescription", { query: search })}
               onAction={() => setSearch("")}
-              title="No Matching Notes"
+              title={t("notesScreen.noMatchTitle")}
             />
           ) : (
             <FlatList
@@ -500,9 +503,12 @@ function NotesScreenContent({
 
       {Boolean(noteToDelete) ? (
         <ConfirmModal
-          cancelLabel="Cancel"
-          confirmLabel="Delete"
-          message={`Are you sure you want to permanently delete "${noteToDelete?.title ?? "this note"}"? This action cannot be undone.`}
+          cancelLabel={t("common.cancel")}
+          confirmLabel={t("common.delete")}
+          message={t("notesScreen.deleteMessage", {
+            title:
+              noteToDelete?.title ?? t("notesScreen.deleteFallbackTitle"),
+          })}
           error={deleteModalError}
           onCancel={() => {
             if (deletePending) return;
@@ -511,7 +517,7 @@ function NotesScreenContent({
           }}
           onConfirm={handleExecuteDelete}
           pending={deletePending}
-          title="Delete Note"
+          title={t("notesScreen.deleteTitle")}
           variant="destructive"
           visible={Boolean(noteToDelete)}
         />

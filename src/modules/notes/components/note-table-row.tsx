@@ -11,9 +11,10 @@ import Animated, {
 
 import { useAppTheme, useThemeStyles } from "@/hooks/use-app-theme";
 import type { AppTheme } from "@/constants/theme";
+import { useLocalization } from "@/infrastructure/localization";
 import { resolveHexColor, useHexColors } from "@/modules/hex-colors";
 import type { Note } from "../types/note.types";
-import { extractSnippet, formatRelativeDate } from "../utils/note-formatters";
+import { extractSnippet, formatNoteRelativeDate } from "../utils/note-formatters";
 
 export interface NoteTableRowProps {
   note: Note;
@@ -34,6 +35,7 @@ export const NoteTableRow = memo(function NoteTableRow({
 }: NoteTableRowProps) {
   const theme = useAppTheme();
   const styles = useThemeStyles(createStyles);
+  const { t, locale } = useLocalization();
   const { colors: hexColorsList } = useHexColors();
 
   const resolvedColor = note.color
@@ -97,13 +99,13 @@ export const NoteTableRow = memo(function NoteTableRow({
       {/* Background Delete Button revealed upon swipe */}
       <View style={styles.actionsContainer}>
         <Pressable
-          accessibilityLabel={`Delete ${note.title}`}
+          accessibilityLabel={t("notesRow.deleteA11y", { title: note.title })}
           accessibilityRole="button"
           onPress={handleDeletePress}
           style={styles.deleteButton}
         >
           <Trash2 color="#ffffff" size={18} />
-          <Text style={styles.deleteText}>Delete</Text>
+          <Text style={styles.deleteText}>{t("notesRow.deleteSwipeLabel")}</Text>
         </Pressable>
       </View>
 
@@ -111,7 +113,7 @@ export const NoteTableRow = memo(function NoteTableRow({
       <GestureDetector gesture={panGesture}>
         <Animated.View style={animatedRowStyle}>
           <Pressable
-            accessibilityLabel={`Note: ${note.title}`}
+            accessibilityLabel={t("notesRow.noteA11y", { title: note.title })}
             accessibilityRole="button"
             onLongPress={() => onLongPress?.(note)}
             onPress={handleRowPress}
@@ -173,7 +175,7 @@ export const NoteTableRow = memo(function NoteTableRow({
 
             {/* Timestamp */}
             <Text style={styles.dateText}>
-              {formatRelativeDate(note.updatedAt)}
+              {formatNoteRelativeDate(note.updatedAt, t, locale)}
             </Text>
           </Pressable>
         </Animated.View>

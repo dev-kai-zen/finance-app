@@ -1,33 +1,60 @@
-export function formatRelativeDate(date: Date | number): string {
+import type { TranslationKey } from "@/infrastructure/localization/translations";
+import type { SupportedLocale } from "@/infrastructure/localization/types/localization.types";
+
+const INTL_LOCALE: Record<SupportedLocale, string> = {
+  en: "en-US",
+  fil: "fil-PH",
+  es: "es",
+};
+
+type TranslateFn = (
+  key: TranslationKey,
+  options?: Record<string, string | number | boolean | null | undefined>,
+) => string;
+
+export function formatNoteRelativeDate(
+  date: Date | number,
+  t: TranslateFn,
+  locale: SupportedLocale,
+): string {
   const d = typeof date === "number" ? new Date(date) : date;
   const now = new Date();
   const diffMs = now.getTime() - d.getTime();
 
-  if (diffMs < 0) return "Just now";
+  if (diffMs < 0) return t("notesDates.justNow");
 
   const diffSecs = Math.floor(diffMs / 1000);
-  if (diffSecs < 60) return "Just now";
+  if (diffSecs < 60) return t("notesDates.justNow");
 
   const diffMins = Math.floor(diffSecs / 60);
-  if (diffMins < 60) return `${diffMins}m ago`;
+  if (diffMins < 60) {
+    return t("notesDates.minutesAgo", { count: diffMins });
+  }
 
   const diffHours = Math.floor(diffMins / 60);
-  if (diffHours < 24) return `${diffHours}h ago`;
+  if (diffHours < 24) {
+    return t("notesDates.hoursAgo", { count: diffHours });
+  }
 
   const diffDays = Math.floor(diffHours / 24);
-  if (diffDays === 1) return "Yesterday";
-  if (diffDays < 7) return `${diffDays}d ago`;
+  if (diffDays === 1) return t("notesDates.yesterday");
+  if (diffDays < 7) {
+    return t("notesDates.daysAgo", { count: diffDays });
+  }
 
-  return d.toLocaleDateString(undefined, {
+  return d.toLocaleDateString(INTL_LOCALE[locale], {
     month: "short",
     day: "numeric",
     year: d.getFullYear() !== now.getFullYear() ? "numeric" : undefined,
   });
 }
 
-export function formatFullDateTime(date: Date | number): string {
+export function formatNoteFullDateTime(
+  date: Date | number,
+  locale: SupportedLocale,
+): string {
   const d = typeof date === "number" ? new Date(date) : date;
-  return d.toLocaleString(undefined, {
+  return d.toLocaleString(INTL_LOCALE[locale], {
     month: "short",
     day: "numeric",
     year: "numeric",

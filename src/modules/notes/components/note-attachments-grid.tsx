@@ -99,11 +99,11 @@ export function NoteAttachmentsGrid({
     <View style={styles.container}>
       <View style={styles.header}>
         <View style={styles.titleRow}>
-          <Text style={styles.label}>Photos & Attachments</Text>
+          <Text style={styles.label}>{t("notesAttachments.sectionTitle")}</Text>
           {!isPro && (
             <View style={styles.proChip}>
               <Crown color="#D97706" size={10} />
-              <Text style={styles.proChipText}>PRO</Text>
+              <Text style={styles.proChipText}>{t("notesAttachments.proBadge")}</Text>
             </View>
           )}
           {totalCount > 0 ? (
@@ -114,7 +114,7 @@ export function NoteAttachmentsGrid({
         </View>
 
         <Pressable
-          accessibilityLabel="Add photos"
+          accessibilityLabel={t("notesAttachments.addPhotosA11y")}
           accessibilityRole="button"
           disabled={picking}
           onPress={handleOpenPickSheet}
@@ -125,7 +125,9 @@ export function NoteAttachmentsGrid({
           ) : (
             <>
               <Plus color={theme.colors.primary} size={16} />
-              <Text style={styles.addButtonText}>Add Photo</Text>
+              <Text style={styles.addButtonText}>
+                {t("notesAttachments.addPhotoButton")}
+              </Text>
             </>
           )}
         </Pressable>
@@ -133,7 +135,7 @@ export function NoteAttachmentsGrid({
 
       {totalCount === 0 ? (
         <Pressable
-          accessibilityLabel="Add attachment photo"
+          accessibilityLabel={t("notesAttachments.addEmptyA11y")}
           accessibilityRole="button"
           disabled={picking}
           onPress={handleOpenPickSheet}
@@ -141,7 +143,7 @@ export function NoteAttachmentsGrid({
         >
           <ImageIcon color={theme.colors.textMuted} size={28} />
           <Text style={styles.emptyText}>
-            Attach photos, receipts, or documents to this note
+            {t("notesAttachments.emptyHint")}
           </Text>
         </Pressable>
       ) : (
@@ -150,7 +152,9 @@ export function NoteAttachmentsGrid({
           {existingAttachments.map((attachment) => (
             <View key={attachment.id} style={styles.thumbnailWrapper}>
               <Pressable
-                accessibilityLabel={`View ${attachment.originalName}`}
+                accessibilityLabel={t("notesAttachments.viewPhotoA11y", {
+                  name: attachment.originalName,
+                })}
                 onPress={() =>
                   setActiveViewer({
                     uri: attachment.uri ?? "",
@@ -170,7 +174,7 @@ export function NoteAttachmentsGrid({
                 />
               </Pressable>
               <Pressable
-                accessibilityLabel="Remove photo"
+                accessibilityLabel={t("notesAttachments.removePhotoA11y")}
                 hitSlop={6}
                 onPress={() => onRemoveExisting(attachment.id)}
                 style={styles.removeBadge}
@@ -184,7 +188,9 @@ export function NoteAttachmentsGrid({
           {drafts.map((draft, idx) => (
             <View key={`${draft.uri}-${idx}`} style={styles.thumbnailWrapper}>
               <Pressable
-                accessibilityLabel={`View ${draft.name}`}
+                accessibilityLabel={t("notesAttachments.viewPhotoA11y", {
+                  name: draft.name,
+                })}
                 onPress={() =>
                   setActiveViewer({
                     uri: draft.uri,
@@ -204,7 +210,7 @@ export function NoteAttachmentsGrid({
                 />
               </Pressable>
               <Pressable
-                accessibilityLabel="Remove photo"
+                accessibilityLabel={t("notesAttachments.removePhotoA11y")}
                 hitSlop={6}
                 onPress={() => onRemoveDraft(idx)}
                 style={styles.removeBadge}
@@ -222,7 +228,7 @@ export function NoteAttachmentsGrid({
           items={[
             {
               id: "camera",
-              label: "Take Photo",
+              label: t("notesAttachments.takePhoto"),
               icon: <Camera color={theme.colors.primary} size={20} />,
               onPress: () => {
                 schedulePick(onPickCamera);
@@ -230,7 +236,7 @@ export function NoteAttachmentsGrid({
             },
             {
               id: "library",
-              label: "Choose from Photos",
+              label: t("notesAttachments.chooseFromLibrary"),
               icon: <ImageIcon color={theme.colors.primary} size={20} />,
               onPress: () => {
                 schedulePick(onPickLibrary);
@@ -241,7 +247,7 @@ export function NoteAttachmentsGrid({
             clearPickDelay();
             setSheetOpen(false);
           }}
-          title="Attach Photo"
+          title={t("notesAttachments.sheetTitle")}
           visible={sheetOpen}
         />
       ) : null}

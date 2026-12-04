@@ -3,7 +3,101 @@ import type { TranslationCatalog, TranslationCatalogShape } from "../../types";
 export const notesScreen = {
   loadFailed: "No se pudieron cargar las notas.",
   deleteFailed: "No se pudo eliminar esta nota. Inténtalo de nuevo.",
+  loading: "Cargando notas...",
+  emptyTitle: "Aún no hay notas",
+  emptyDescription:
+    "Guarda tus metas financieras, listas, notas y fotos de recibos.",
+  emptyAction: "+ Crear la primera nota",
+  noMatchTitle: "No hay notas coincidentes",
+  noMatchDescription: 'No se encontraron notas que coincidan con "{{query}}".',
+  noMatchClear: "Borrar búsqueda",
+  fabAddA11y: "Agregar nota nueva",
+  deleteTitle: "Eliminar nota",
+  deleteMessage:
+    '¿Seguro que quieres eliminar permanentemente "{{title}}"? Esta acción no se puede deshacer.',
+  deleteFallbackTitle: "esta nota",
 } satisfies TranslationCatalogShape<TranslationCatalog["notesScreen"]>;
+
+export const notesSort = {
+  searchA11y: "Buscar notas",
+  searchPlaceholder: "Buscar notas...",
+  clearSearchA11y: "Borrar búsqueda",
+  tilesViewA11y: "Vista de mosaicos",
+  tilesViewSelectedA11y: "Vista de mosaicos, seleccionada",
+  tableViewA11y: "Vista de tabla",
+  tableViewSelectedA11y: "Vista de tabla, seleccionada",
+  sortOptionsA11y: "Opciones de orden",
+  sortSheetTitle: "Ordenar notas por",
+  sortModifiedNewest: "Última modificación (más reciente primero)",
+  sortModifiedOldest: "Última modificación (más antigua primero)",
+  sortTitleAsc: "Título (A → Z)",
+  sortTitleDesc: "Título (Z → A)",
+  chipModified: "Modificada",
+  chipTitle: "Título",
+} satisfies TranslationCatalogShape<TranslationCatalog["notesSort"]>;
+
+export const notesRow = {
+  noteA11y: "Nota: {{title}}",
+  deleteA11y: "Eliminar {{title}}",
+  deleteSwipeLabel: "Eliminar",
+} satisfies TranslationCatalogShape<TranslationCatalog["notesRow"]>;
+
+export const notesDates = {
+  justNow: "Justo ahora",
+  minutesAgo: "Hace {{count}} min",
+  hoursAgo: "Hace {{count}} h",
+  yesterday: "Ayer",
+  daysAgo: "Hace {{count}} d",
+} satisfies TranslationCatalogShape<TranslationCatalog["notesDates"]>;
+
+export const notesEditor = {
+  newTitle: "Nota nueva",
+  editTitle: "Editar nota",
+  goBackA11y: "Volver",
+  pinNoteA11y: "Fijar nota",
+  pinNoteSelectedA11y: "Fijar nota, fijada",
+  deleteNoteA11y: "Eliminar nota",
+  saveNoteA11y: "Guardar nota",
+  saveButton: "Guardar",
+  defaultColorA11y: "Color predeterminado (sin acento)",
+  defaultColorSelectedA11y: "Color predeterminado (sin acento), seleccionado",
+  customColorA11y: "Agregar color personalizado",
+  accentColorSelectedA11y: "Color de acento, seleccionado",
+  colorOptionA11y: "Color {{name}} ({{hex}})",
+  legacyColorSelectedA11y: "Color de nota {{color}}, seleccionado",
+  titleA11y: "Título de la nota",
+  titlePlaceholder: "Título",
+  contentA11y: "Contenido de la nota",
+  contentPlaceholder:
+    "Escribe tus ideas, metas financieras, listas o notas de recibos aquí...",
+  titleRequired: "Introduce un título para la nota.",
+  saveFailed: "No se pudo guardar la nota.",
+  deleteFailed: "No se pudo eliminar la nota.",
+  deleteConfirmTitle: "Eliminar nota",
+  deleteConfirmMessage:
+    "¿Seguro que quieres eliminar permanentemente esta nota y sus archivos adjuntos? Esta acción no se puede deshacer.",
+  noticeTitle: "Aviso",
+} satisfies TranslationCatalogShape<TranslationCatalog["notesEditor"]>;
+
+export const notesAttachments = {
+  sectionTitle: "Fotos y archivos adjuntos",
+  proBadge: "PRO",
+  addPhotosA11y: "Agregar fotos",
+  addPhotoButton: "Agregar foto",
+  addEmptyA11y: "Agregar foto adjunta",
+  emptyHint: "Adjunta fotos, recibos o documentos a esta nota",
+  viewPhotoA11y: "Ver {{name}}",
+  removePhotoA11y: "Quitar foto",
+  sheetTitle: "Adjuntar foto",
+  takePhoto: "Tomar foto",
+  chooseFromLibrary: "Elegir de Fotos",
+} satisfies TranslationCatalogShape<TranslationCatalog["notesAttachments"]>;
+
+export const notesViewer = {
+  fallbackTitle: "Adjunto",
+  deleteImageA11y: "Eliminar imagen",
+  closeA11y: "Cerrar visor de imágenes",
+} satisfies TranslationCatalogShape<TranslationCatalog["notesViewer"]>;
 
 export const notesWalkthrough = {
   introTitle: "¡Te damos la bienvenida a Notas!",
@@ -33,14 +127,14 @@ export const notesWalkthrough = {
 export const noteEditorWalkthrough = {
   stepTitleTitle: "Título de la nota",
   stepTitleDesc:
-    "Añade un título breve para organizar tus notas financieras o recordatorios.",
+    "Agrega un título breve para organizar tus pensamientos financieros, recibos o recordatorios.",
   stepContentTitle: "Contenido de la nota",
   stepContentDesc:
-    "Escribe notas detalladas, planes financieros o listas de verificación.",
-  stepColorTitle: "Código de color",
+    "Escribe notas detalladas, planes financieros, listas o resúmenes de transacciones.",
+  stepColorTitle: "Codificación por color",
   stepColorDesc:
-    "Elige un color para organizar visualmente notas relacionadas.",
-  stepPinTitle: "Fijar al principio",
+    "Elige un color de acento para agrupar visualmente notas relacionadas en tu cuaderno.",
+  stepPinTitle: "Fijar arriba",
   stepPinDesc:
     "Mantén tus notas más importantes fijadas en la parte superior.",
   stepAttachmentsTitle: "Archivos adjuntos",

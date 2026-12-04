@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import {
   ArrowUpDown,
@@ -10,6 +10,7 @@ import {
 } from "lucide-react-native";
 
 import { ActionBottomSheet } from "@/components";
+import { useLocalization } from "@/infrastructure/localization";
 import { useAppTheme, useThemeStyles } from "@/hooks/use-app-theme";
 import type { AppTheme } from "@/constants/theme";
 import type { NoteSortOption, NoteViewMode } from "../types/note.types";
@@ -26,13 +27,6 @@ export interface NoteSortFilterBarProps {
   sortFilterRef?: React.Ref<View>;
 }
 
-const SORT_OPTIONS: { id: NoteSortOption; label: string }[] = [
-  { id: "last_modified_desc", label: "Last Modified (Newest First)" },
-  { id: "last_modified_asc", label: "Last Modified (Oldest First)" },
-  { id: "title_asc", label: "Title (A → Z)" },
-  { id: "title_desc", label: "Title (Z → A)" },
-];
-
 export function NoteSortFilterBar({
   search,
   onSearchChange,
@@ -46,12 +40,27 @@ export function NoteSortFilterBar({
 }: NoteSortFilterBarProps) {
   const theme = useAppTheme();
   const styles = useThemeStyles(createStyles);
+  const { t } = useLocalization();
   const [sortSheetOpen, setSortSheetOpen] = useState(false);
+
+  const sortOptions = useMemo(
+    () =>
+      [
+        { id: "last_modified_desc" as const, labelKey: "notesSort.sortModifiedNewest" as const },
+        { id: "last_modified_asc" as const, labelKey: "notesSort.sortModifiedOldest" as const },
+        { id: "title_asc" as const, labelKey: "notesSort.sortTitleAsc" as const },
+        { id: "title_desc" as const, labelKey: "notesSort.sortTitleDesc" as const },
+      ].map((option) => ({
+        id: option.id,
+        label: t(option.labelKey),
+      })),
+    [t],
+  );
 
   const currentSortLabel =
     sortBy === "title_asc" || sortBy === "title_desc"
-      ? "Title"
-      : "Modified";
+      ? t("notesSort.chipTitle")
+      : t("notesSort.chipModified");
 
   return (
     <View style={styles.container}>
@@ -63,17 +72,17 @@ export function NoteSortFilterBar({
       >
         <Search color={theme.colors.textMuted} size={16} />
         <TextInput
-          accessibilityLabel="Search notes"
+          accessibilityLabel={t("notesSort.searchA11y")}
           clearButtonMode="while-editing"
           onChangeText={onSearchChange}
-          placeholder="Search notes..."
+          placeholder={t("notesSort.searchPlaceholder")}
           placeholderTextColor={theme.colors.textMuted}
           style={styles.searchInput}
           value={search}
         />
         {search.length > 0 ? (
           <Pressable
-            accessibilityLabel="Clear search"
+            accessibilityLabel={t("notesSort.clearSearchA11y")}
             hitSlop={6}
             onPress={() => onSearchChange("")}
           >
@@ -91,8 +100,13 @@ export function NoteSortFilterBar({
           style={styles.segmentedControl}
         >
           <Pressable
-            accessibilityLabel="Tiles View"
+            accessibilityLabel={
+              viewMode === "tiles"
+                ? t("notesSort.tilesViewSelectedA11y")
+                : t("notesSort.tilesViewA11y")
+            }
             accessibilityRole="button"
+            accessibilityState={{ selected: viewMode === "tiles" }}
             onPress={() => onViewModeChange("tiles")}
             style={[
               styles.segmentButton,
@@ -109,8 +123,13 @@ export function NoteSortFilterBar({
             />
           </Pressable>
           <Pressable
-            accessibilityLabel="Table View"
+            accessibilityLabel={
+              viewMode === "table"
+                ? t("notesSort.tableViewSelectedA11y")
+                : t("notesSort.tableViewA11y")
+            }
             accessibilityRole="button"
+            accessibilityState={{ selected: viewMode === "table" }}
             onPress={() => onViewModeChange("table")}
             style={[
               styles.segmentButton,
@@ -131,7 +150,7 @@ export function NoteSortFilterBar({
         {/* Sort Button */}
         <View collapsable={false} ref={sortFilterRef}>
           <Pressable
-            accessibilityLabel="Sort options"
+            accessibilityLabel={t("notesSort.sortOptionsA11y")}
             accessibilityRole="button"
             onPress={() => setSortSheetOpen(true)}
             style={styles.sortButton}
@@ -144,7 +163,7 @@ export function NoteSortFilterBar({
 
       {/* Sort selection action bottom sheet */}
       <ActionBottomSheet
-        items={SORT_OPTIONS.map((opt) => ({
+        items={sortOptions.map((opt) => ({
           id: opt.id,
           label: opt.label,
           icon:
@@ -160,7 +179,7 @@ export function NoteSortFilterBar({
           selected: sortBy === opt.id,
         }))}
         onClose={() => setSortSheetOpen(false)}
-        title="Sort Notes By"
+        title={t("notesSort.sortSheetTitle")}
         visible={sortSheetOpen}
       />
     </View>

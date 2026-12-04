@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useLocalization } from "@/infrastructure/localization";
 import { runDeferredSyncQuery } from "@/utils/run-deferred-sync-query";
 
 import {
@@ -31,6 +32,7 @@ export function useNotes(options?: {
   const autoRefresh = options?.autoRefresh ?? true;
   const skipQuery = options?.skipQuery ?? false;
   const pageSize = options?.pageSize ?? NOTES_LIST_PAGE_SIZE;
+  const { t } = useLocalization();
 
   const [notes, setNotes] = useState<Note[]>([]);
   const [totalNotesCount, setTotalNotesCount] = useState(0);
@@ -119,13 +121,17 @@ export function useNotes(options?: {
           setHasMore(false);
           hasMoreRef.current = false;
           nextCursorRef.current = null;
-          setError(err instanceof Error ? err.message : "Failed to load notes.");
+          setError(
+            err instanceof Error && err.message
+              ? err.message
+              : t("notesScreen.loadFailed"),
+          );
         } finally {
           setResolvedQuery({ search: trimmedSearch, sortBy });
         }
       },
     );
-  }, [applyPageResult, cancelRefresh, debouncedSearch, pageSize, skipQuery, sortBy]);
+  }, [applyPageResult, cancelRefresh, debouncedSearch, pageSize, skipQuery, sortBy, t]);
 
   const loadMore = useCallback(() => {
     if (
@@ -158,14 +164,18 @@ export function useNotes(options?: {
           });
           applyPageResult(page, "append");
         } catch (err) {
-          setError(err instanceof Error ? err.message : "Failed to load notes.");
+          setError(
+            err instanceof Error && err.message
+              ? err.message
+              : t("notesScreen.loadFailed"),
+          );
         } finally {
           loadingMoreRef.current = false;
           setLoadingMore(false);
         }
       },
     );
-  }, [applyPageResult, debouncedSearch, pageSize, skipQuery, sortBy]);
+  }, [applyPageResult, debouncedSearch, pageSize, skipQuery, sortBy, t]);
 
   useEffect(() => {
     if (autoRefresh && !skipQuery) refresh();
@@ -179,12 +189,15 @@ export function useNotes(options?: {
         refresh();
         return created;
       } catch (err) {
-        const msg = err instanceof Error ? err.message : "Failed to create note.";
+        const msg =
+          err instanceof Error && err.message
+            ? err.message
+            : t("notesEditor.saveFailed");
         setError(msg);
         throw err;
       }
     },
-    [refresh],
+    [refresh, t],
   );
 
   const updateNote = useCallback(
@@ -194,12 +207,15 @@ export function useNotes(options?: {
         refresh();
         return updated;
       } catch (err) {
-        const msg = err instanceof Error ? err.message : "Failed to update note.";
+        const msg =
+          err instanceof Error && err.message
+            ? err.message
+            : t("notesEditor.saveFailed");
         setError(msg);
         throw err;
       }
     },
-    [refresh],
+    [refresh, t],
   );
 
   const deleteNote = useCallback(
@@ -208,12 +224,15 @@ export function useNotes(options?: {
         await deleteNoteService(id);
         refresh();
       } catch (err) {
-        const msg = err instanceof Error ? err.message : "Failed to delete note.";
+        const msg =
+          err instanceof Error && err.message
+            ? err.message
+            : t("notesScreen.deleteFailed");
         setError(msg);
         throw err;
       }
     },
-    [refresh],
+    [refresh, t],
   );
 
   const clearError = useCallback(() => {

@@ -5,9 +5,10 @@ import { Image as ImageIcon, Pin } from "lucide-react-native";
 
 import { useAppTheme, useThemeStyles } from "@/hooks/use-app-theme";
 import type { AppTheme } from "@/constants/theme";
+import { useLocalization } from "@/infrastructure/localization";
 import { resolveHexColor, useHexColors } from "@/modules/hex-colors";
 import type { Note } from "../types/note.types";
-import { extractSnippet, formatRelativeDate } from "../utils/note-formatters";
+import { extractSnippet, formatNoteRelativeDate } from "../utils/note-formatters";
 
 export interface NoteCardTileProps {
   note: Note;
@@ -24,6 +25,7 @@ export const NoteCardTile = memo(function NoteCardTile({
 }: NoteCardTileProps) {
   const theme = useAppTheme();
   const styles = useThemeStyles(createStyles);
+  const { t, locale } = useLocalization();
   const { colors: hexColorsList } = useHexColors();
 
   const attachmentCount = note.attachmentCount ?? note.attachments.length;
@@ -45,7 +47,7 @@ export const NoteCardTile = memo(function NoteCardTile({
     <Pressable
       ref={tileRef as any}
       collapsable={false}
-      accessibilityLabel={`Note: ${note.title}`}
+      accessibilityLabel={t("notesRow.noteA11y", { title: note.title })}
       accessibilityRole="button"
       onLongPress={() => onLongPress?.(note)}
       onPress={() => onPress(note)}
@@ -115,7 +117,7 @@ export const NoteCardTile = memo(function NoteCardTile({
           )}
 
           <Text numberOfLines={1} style={styles.dateText}>
-            {formatRelativeDate(note.updatedAt)}
+            {formatNoteRelativeDate(note.updatedAt, t, locale)}
           </Text>
         </View>
       </View>

@@ -41,6 +41,7 @@ import {
   useHexColors,
   type HexColorInput,
 } from "@/modules/hex-colors";
+import { useLocalization } from "@/infrastructure/localization";
 import { isLightColor } from "@/utils/color-contrast";
 import { useNoteAttachments } from "../hooks/use-note-attachments";
 import type { Note, NoteAttachmentDraft } from "../types/note.types";
@@ -83,6 +84,7 @@ function NoteEditorModalContent({
   const insets = useSafeAreaInsets();
   const theme = useAppTheme();
   const styles = useThemeStyles(createStyles);
+  const { t } = useLocalization();
   const walkthrough = useNoteEditorWalkthrough();
 
   const [title, setTitle] = useState("");
@@ -208,7 +210,7 @@ function NoteEditorModalContent({
     }
     const trimmedTitle = title.trim();
     if (!trimmedTitle) {
-      setValidationError("Please enter a note title.");
+      setValidationError(t("notesEditor.titleRequired"));
       return;
     }
 
@@ -225,7 +227,9 @@ function NoteEditorModalContent({
       onClose();
     } catch (err) {
       setValidationError(
-        err instanceof Error ? err.message : "Failed to save note.",
+        err instanceof Error && err.message
+          ? err.message
+          : t("notesEditor.saveFailed"),
       );
     } finally {
       saveInFlightRef.current = false;
@@ -240,6 +244,7 @@ function NoteEditorModalContent({
     picking,
     removedAttachmentIds,
     saving,
+    t,
     title,
   ]);
 
@@ -251,7 +256,9 @@ function NoteEditorModalContent({
       onClose();
     } catch (err) {
       setValidationError(
-        err instanceof Error ? err.message : "Failed to delete note.",
+        err instanceof Error && err.message
+          ? err.message
+          : t("notesEditor.deleteFailed"),
       );
     }
   };
@@ -278,7 +285,7 @@ function NoteEditorModalContent({
           {/* Header */}
           <View style={styles.header}>
             <Pressable
-              accessibilityLabel="Go back"
+              accessibilityLabel={t("notesEditor.goBackA11y")}
               accessibilityRole="button"
               hitSlop={8}
               onPress={handleRequestClose}
@@ -289,7 +296,7 @@ function NoteEditorModalContent({
 
             <View style={styles.titleCol}>
               <Text numberOfLines={1} style={styles.headerTitle}>
-                {note ? "Edit Note" : "New Note"}
+                {note ? t("notesEditor.editTitle") : t("notesEditor.newTitle")}
               </Text>
             </View>
 
@@ -297,8 +304,13 @@ function NoteEditorModalContent({
               {/* Pin Toggle */}
               <WalkthroughTarget id="noteEditorPin">
                 <Pressable
-                  accessibilityLabel="Pin note"
+                  accessibilityLabel={
+                    isPinned
+                      ? t("notesEditor.pinNoteSelectedA11y")
+                      : t("notesEditor.pinNoteA11y")
+                  }
                   accessibilityRole="button"
+                  accessibilityState={{ selected: isPinned }}
                   hitSlop={8}
                   onPress={() => setIsPinned((prev) => !prev)}
                   style={[styles.pinButton, isPinned && styles.pinButtonActive]}
@@ -317,7 +329,7 @@ function NoteEditorModalContent({
 
               {note && onDelete ? (
                 <Pressable
-                  accessibilityLabel="Delete note"
+                  accessibilityLabel={t("notesEditor.deleteNoteA11y")}
                   accessibilityRole="button"
                   disabled={saving || picking}
                   onPress={() => setDeleteConfirmOpen(true)}
@@ -333,7 +345,7 @@ function NoteEditorModalContent({
               {/* Save Button */}
               <WalkthroughTarget id="noteEditorSave">
                 <Pressable
-                  accessibilityLabel="Save note"
+                  accessibilityLabel={t("notesEditor.saveNoteA11y")}
                   accessibilityRole="button"
                   disabled={saving || picking}
                   onPress={handleSave}
@@ -350,7 +362,9 @@ function NoteEditorModalContent({
                   ) : (
                     <>
                       <Check color={theme.colors.onPrimary} size={16} />
-                      <Text style={styles.saveButtonText}>Save</Text>
+                      <Text style={styles.saveButtonText}>
+                        {t("notesEditor.saveButton")}
+                      </Text>
                     </>
                   )}
                 </Pressable>
@@ -373,8 +387,13 @@ function NoteEditorModalContent({
                 >
                   {/* Default (no accent) */}
                   <Pressable
-                    accessibilityLabel="Default color (no accent)"
+                    accessibilityLabel={
+                      color === null
+                        ? t("notesEditor.defaultColorSelectedA11y")
+                        : t("notesEditor.defaultColorA11y")
+                    }
                     accessibilityRole="button"
+                    accessibilityState={{ selected: color === null }}
                     onPress={() => setColor(null)}
                     style={[
                       styles.colorChip,
@@ -414,8 +433,16 @@ function NoteEditorModalContent({
                     return (
                       <Pressable
                         key={c.id}
-                        accessibilityLabel={`Color ${c.name} (${c.hex})`}
+                        accessibilityLabel={
+                          isSelected
+                            ? t("notesEditor.accentColorSelectedA11y")
+                            : t("notesEditor.colorOptionA11y", {
+                                name: c.name,
+                                hex: c.hex,
+                              })
+                        }
                         accessibilityRole="button"
+                        accessibilityState={{ selected: isSelected }}
                         onPress={() => setColor(c.hex)}
                         style={[
                           styles.colorChip,
@@ -441,8 +468,11 @@ function NoteEditorModalContent({
                   {/* Legacy Note Color if not in the hexColorsList */}
                   {hasLegacyColor && color ? (
                     <Pressable
-                      accessibilityLabel={`Current note color (${color})`}
+                      accessibilityLabel={t("notesEditor.legacyColorSelectedA11y", {
+                        color,
+                      })}
                       accessibilityRole="button"
+                      accessibilityState={{ selected: true }}
                       onPress={() => setColor(color)}
                       style={[
                         styles.colorChip,
@@ -464,7 +494,7 @@ function NoteEditorModalContent({
 
                   {/* Add Custom Color (+) button */}
                   <Pressable
-                    accessibilityLabel="Add custom color"
+                    accessibilityLabel={t("notesEditor.customColorA11y")}
                     accessibilityRole="button"
                     onPress={() => setIsColorFormOpen(true)}
                     style={({ pressed }) => [
@@ -485,9 +515,9 @@ function NoteEditorModalContent({
             {/* Title Input */}
             <WalkthroughTarget id="noteEditorTitle">
               <TextInput
-                accessibilityLabel="Note title"
+                accessibilityLabel={t("notesEditor.titleA11y")}
                 onChangeText={setTitle}
-                placeholder="Title"
+                placeholder={t("notesEditor.titlePlaceholder")}
                 placeholderTextColor={theme.colors.textMuted}
                 style={styles.titleInput}
                 value={title}
@@ -497,10 +527,10 @@ function NoteEditorModalContent({
             {/* Content Input */}
             <WalkthroughTarget id="noteEditorContent">
               <TextInput
-                accessibilityLabel="Note content"
+                accessibilityLabel={t("notesEditor.contentA11y")}
                 multiline
                 onChangeText={setContent}
-                placeholder="Write your thoughts, financial goals, checklist, or receipt notes here..."
+                placeholder={t("notesEditor.contentPlaceholder")}
                 placeholderTextColor={theme.colors.textMuted}
                 scrollEnabled={false}
                 style={styles.contentInput}
@@ -539,12 +569,12 @@ function NoteEditorModalContent({
       {/* Delete Confirmation Modal */}
       {deleteConfirmOpen ? (
         <ConfirmModal
-          cancelLabel="Cancel"
-          confirmLabel="Delete"
-          message="Are you sure you want to permanently delete this note and its attachments? This action cannot be undone."
+          cancelLabel={t("common.cancel")}
+          confirmLabel={t("common.delete")}
+          message={t("notesEditor.deleteConfirmMessage")}
           onCancel={() => setDeleteConfirmOpen(false)}
           onConfirm={handleDelete}
-          title="Delete Note"
+          title={t("notesEditor.deleteConfirmTitle")}
           variant="destructive"
           visible={deleteConfirmOpen}
         />
@@ -558,7 +588,7 @@ function NoteEditorModalContent({
             setValidationError(null);
             clearAttachmentError();
           }}
-          title="Notice"
+          title={t("notesEditor.noticeTitle")}
           variant="error"
           visible={Boolean(validationError || attachmentError)}
         />

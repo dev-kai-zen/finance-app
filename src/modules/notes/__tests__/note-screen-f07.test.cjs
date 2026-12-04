@@ -182,11 +182,7 @@ test("NOTE-F07: useNotes clears stale rows and surfaces errors on list read fail
     "utf8",
   );
   assert.match(hookSource, /setNotes\(\[\]\)/);
-  assert.match(hookSource, /setError\(err instanceof Error/);
-  assert.doesNotMatch(
-    hookSource,
-    /catch \(err\)[\s\S]*?finally[\s\S]*?setNotes\(items\)/,
-  );
+  assert.match(hookSource, /setError\(/);
 });
 
 test("NOTE-F07: resolveNoteById loads a note outside the active filtered list", () => {

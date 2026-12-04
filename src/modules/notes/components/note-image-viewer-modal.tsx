@@ -3,6 +3,7 @@ import { Image } from "expo-image";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Trash2, X } from "lucide-react-native";
 
+import { useLocalization } from "@/infrastructure/localization";
 import { useAppTheme, useThemeStyles } from "@/hooks/use-app-theme";
 import type { AppTheme } from "@/constants/theme";
 
@@ -24,6 +25,7 @@ export function NoteImageViewerModal({
   const insets = useSafeAreaInsets();
   const theme = useAppTheme();
   const styles = useThemeStyles(createStyles);
+  const { t } = useLocalization();
 
   if (!visible || !imageUri) return null;
 
@@ -44,12 +46,12 @@ export function NoteImageViewerModal({
           ]}
         >
           <Text numberOfLines={1} style={styles.title}>
-            {imageName ?? "Attachment"}
+            {imageName ?? t("notesViewer.fallbackTitle")}
           </Text>
           <View style={styles.headerActions}>
             {onDelete ? (
               <Pressable
-                accessibilityLabel="Delete image"
+                accessibilityLabel={t("notesViewer.deleteImageA11y")}
                 accessibilityRole="button"
                 hitSlop={8}
                 onPress={onDelete}
@@ -59,7 +61,7 @@ export function NoteImageViewerModal({
               </Pressable>
             ) : null}
             <Pressable
-              accessibilityLabel="Close image viewer"
+              accessibilityLabel={t("notesViewer.closeA11y")}
               accessibilityRole="button"
               hitSlop={8}
               onPress={onClose}
