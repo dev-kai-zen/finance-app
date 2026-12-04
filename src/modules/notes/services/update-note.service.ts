@@ -17,6 +17,7 @@ import {
   assertNoteWriteOriginStillValid,
   captureNoteWriteOrigin,
 } from "./note-workspace-write-guard.service";
+import { assertCanPublishNewNoteAttachments } from "./note-attachment-entitlement.service";
 
 export async function updateNote(input: UpdateNoteInput): Promise<Note> {
   const writeOrigin = captureNoteWriteOrigin();
@@ -32,9 +33,10 @@ export async function updateNote(input: UpdateNoteInput): Promise<Note> {
     isPinned: input.isPinned ?? false,
   });
 
-  const preparedAttachments = await prepareNoteAttachments(
-    input.addedAttachments ?? [],
-  );
+  const addedDrafts = input.addedAttachments ?? [];
+  assertCanPublishNewNoteAttachments(addedDrafts.length);
+
+  const preparedAttachments = await prepareNoteAttachments(addedDrafts);
 
   const filesToDeleteLocally: string[] = [];
   let committed: Note;

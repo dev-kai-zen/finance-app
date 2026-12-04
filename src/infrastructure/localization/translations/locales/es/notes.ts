@@ -71,6 +71,8 @@ export const notesEditor = {
   contentPlaceholder:
     "Escribe tus ideas, metas financieras, listas o notas de recibos aquí...",
   titleRequired: "Introduce un título para la nota.",
+  attachmentsRequirePro:
+    "Los archivos adjuntos de fotos requieren Pro. Actualiza para guardar fotos nuevas o quítalas y guarda solo el texto.",
   saveFailed: "No se pudo guardar la nota.",
   deleteFailed: "No se pudo eliminar la nota.",
   deleteConfirmTitle: "Eliminar nota",

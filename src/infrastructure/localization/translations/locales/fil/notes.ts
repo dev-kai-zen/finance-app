@@ -71,6 +71,8 @@ export const notesEditor = {
   contentPlaceholder:
     "Isulat ang iyong mga saloobin, layunin sa pera, checklist, o tala sa resibo dito...",
   titleRequired: "Maglagay ng pamagat ng tala.",
+  attachmentsRequirePro:
+    "Kailangan ng Pro para sa mga larawan. Mag-upgrade para ma-save ang mga bagong larawan, o alisin muna ang mga ito at i-save ang teksto.",
   saveFailed: "Hindi ma-save ang tala.",
   deleteFailed: "Hindi mabura ang tala.",
   deleteConfirmTitle: "Burahin ang Tala",

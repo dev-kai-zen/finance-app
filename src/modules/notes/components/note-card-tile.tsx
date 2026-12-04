@@ -7,6 +7,7 @@ import { useAppTheme, useThemeStyles } from "@/hooks/use-app-theme";
 import type { AppTheme } from "@/constants/theme";
 import { useLocalization } from "@/infrastructure/localization";
 import { resolveHexColor, useHexColors } from "@/modules/hex-colors";
+import { usePrivacyMode } from "@/modules/settings";
 import type { Note } from "../types/note.types";
 import { extractSnippet, formatNoteRelativeDate } from "../utils/note-formatters";
 
@@ -26,13 +27,18 @@ export const NoteCardTile = memo(function NoteCardTile({
   const theme = useAppTheme();
   const styles = useThemeStyles(createStyles);
   const { t, locale } = useLocalization();
+  const { isPrivate } = usePrivacyMode();
   const { colors: hexColorsList } = useHexColors();
 
   const attachmentCount = note.attachmentCount ?? note.attachments.length;
   const hasAttachments = attachmentCount > 0;
-  const coverAttachment = hasAttachments ? note.attachments[0] : null;
+  const coverAttachment =
+    hasAttachments && !isPrivate ? note.attachments[0] : null;
   const hasCoverImage = Boolean(coverAttachment?.uri);
-  const snippet = extractSnippet(note.content, hasCoverImage ? 45 : 80);
+  const snippet = isPrivate
+    ? ""
+    : extractSnippet(note.content, hasCoverImage ? 45 : 80);
+  const showAttachmentChip = hasAttachments && !isPrivate;
 
   const resolvedColor = note.color
     ? resolveHexColor(note.color, { colors: hexColorsList, theme })
@@ -105,7 +111,7 @@ export const NoteCardTile = memo(function NoteCardTile({
 
         {/* Footer: Attachments badge + Relative Date */}
         <View style={styles.footer}>
-          {hasAttachments ? (
+          {showAttachmentChip ? (
             <View style={styles.attachmentChip}>
               <ImageIcon color={theme.colors.textSecondary} size={10} />
               <Text style={styles.attachmentText}>

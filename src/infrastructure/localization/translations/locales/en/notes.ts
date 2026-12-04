@@ -69,6 +69,8 @@ export const notesEditor = {
   contentPlaceholder:
     "Write your thoughts, financial goals, checklist, or receipt notes here...",
   titleRequired: "Please enter a note title.",
+  attachmentsRequirePro:
+    "Photo attachments require Pro. Upgrade to save new photos, or remove them and save the note text.",
   saveFailed: "Failed to save note.",
   deleteFailed: "Failed to delete note.",
   deleteConfirmTitle: "Delete Note",

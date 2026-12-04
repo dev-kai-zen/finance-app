@@ -13,6 +13,7 @@ import { useAppTheme, useThemeStyles } from "@/hooks/use-app-theme";
 import type { AppTheme } from "@/constants/theme";
 import { useLocalization } from "@/infrastructure/localization";
 import { resolveHexColor, useHexColors } from "@/modules/hex-colors";
+import { usePrivacyMode } from "@/modules/settings";
 import type { Note } from "../types/note.types";
 import { extractSnippet, formatNoteRelativeDate } from "../utils/note-formatters";
 
@@ -36,6 +37,7 @@ export const NoteTableRow = memo(function NoteTableRow({
   const theme = useAppTheme();
   const styles = useThemeStyles(createStyles);
   const { t, locale } = useLocalization();
+  const { isPrivate } = usePrivacyMode();
   const { colors: hexColorsList } = useHexColors();
 
   const resolvedColor = note.color
@@ -47,8 +49,11 @@ export const NoteTableRow = memo(function NoteTableRow({
 
   const attachmentCount = note.attachmentCount ?? note.attachments.length;
   const hasAttachments = attachmentCount > 0;
-  const coverAttachment = hasAttachments ? note.attachments[0] : null;
-  const snippet = extractSnippet(note.content, 60);
+  const showListPreviews = !isPrivate;
+  const coverAttachment =
+    showListPreviews && hasAttachments ? note.attachments[0] : null;
+  const snippet = showListPreviews ? extractSnippet(note.content, 60) : "";
+  const showAttachmentChip = hasAttachments && showListPreviews;
 
   const panGesture = useMemo(
     () =>
@@ -127,7 +132,7 @@ export const NoteTableRow = memo(function NoteTableRow({
           >
             {/* Thumbnail or placeholder */}
             <View style={styles.thumbnailContainer}>
-              {coverAttachment?.uri ? (
+              {showListPreviews && coverAttachment?.uri ? (
                 <Image
                   contentFit="cover"
                   source={{ uri: coverAttachment.uri }}
@@ -164,7 +169,7 @@ export const NoteTableRow = memo(function NoteTableRow({
             </View>
 
             <View style={styles.metaColumn}>
-              {hasAttachments ? (
+              {showAttachmentChip ? (
                 <View style={styles.attachmentChip}>
                   <ImageIcon color={theme.colors.textSecondary} size={12} />
                   <Text style={styles.attachmentText}>{attachmentCount}</Text>

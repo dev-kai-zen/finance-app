@@ -14,6 +14,7 @@ import {
   assertNoteWriteOriginStillValid,
   captureNoteWriteOrigin,
 } from "./note-workspace-write-guard.service";
+import { assertCanPublishNewNoteAttachments } from "./note-attachment-entitlement.service";
 
 export async function createNote(input: CreateNoteInput): Promise<Note> {
   const writeOrigin = captureNoteWriteOrigin();
@@ -24,7 +25,10 @@ export async function createNote(input: CreateNoteInput): Promise<Note> {
     isPinned: input.isPinned ?? false,
   });
 
-  const preparedAttachments = await prepareNoteAttachments(input.attachments ?? []);
+  const attachmentDrafts = input.attachments ?? [];
+  assertCanPublishNewNoteAttachments(attachmentDrafts.length);
+
+  const preparedAttachments = await prepareNoteAttachments(attachmentDrafts);
 
   try {
     assertNoteWriteOriginStillValid(writeOrigin);

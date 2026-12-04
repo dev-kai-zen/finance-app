@@ -46,6 +46,7 @@ import { useLocalization } from "@/infrastructure/localization";
 import { isLightColor } from "@/utils/color-contrast";
 import { useNoteAttachments } from "../hooks/use-note-attachments";
 import type { Note, NoteAttachmentDraft } from "../types/note.types";
+import { NOTE_ATTACHMENTS_PRO_REQUIRED } from "../services/note-attachment-entitlement.service";
 import { NoteAttachmentsGrid } from "./note-attachments-grid";
 
 export interface NoteEditorModalProps {
@@ -224,7 +225,7 @@ function NoteEditorModalContent({
     try {
       await onSave({
         title: trimmedTitle,
-        content: content.trim(),
+        content,
         color,
         isPinned,
         drafts,
@@ -232,11 +233,18 @@ function NoteEditorModalContent({
       });
       closeEditor();
     } catch (err) {
-      setValidationError(
-        err instanceof Error && err.message
-          ? err.message
-          : t("notesEditor.saveFailed"),
-      );
+      if (
+        err instanceof Error &&
+        err.message === NOTE_ATTACHMENTS_PRO_REQUIRED
+      ) {
+        setValidationError(t("notesEditor.attachmentsRequirePro"));
+      } else {
+        setValidationError(
+          err instanceof Error && err.message
+            ? err.message
+            : t("notesEditor.saveFailed"),
+        );
+      }
     } finally {
       saveInFlightRef.current = false;
     }

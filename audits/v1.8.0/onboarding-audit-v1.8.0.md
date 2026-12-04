@@ -24,7 +24,7 @@ Reviewed all 23 existing documents under `audits/` for scope, recorded results, 
 
 Also reviewed the [checklist](../AUDIT_CHECKLIST.md), the [localization refactor record](localization-refactor-v1.8.0.md), and the historical [text-layout review](text-layout-review-v1.8.0.md). Onboarding is the first uncovered feature explicitly named by Security. Earlier reviews cover its language step, reset, and sample-to-personal import as consumer paths. The broader [screen-by-screen audit](../../V1_8_0_v4_SCREEN_BY_SCREEN_FLOW_AUDIT.md#20-reset-and-onboarding--settings-action--startup-gate--import-setup) and [remediation plan](../../V1_8_0_REMEDIATION_PLAN.md) supply historical baselines, particularly P1-06 and P1-16.
 
-The next fresh feature in the established queue is **Notes**, followed by Chat with Kai, Pro / Ads and Support Development, then Labels, Hex Colors, App Updates, Monitor, Developer Message, Version History and Walkthrough. This pass takes the first uncovered priority. Earlier reports retain their own acceptance records.
+**Notes** is **READY FOR FEATURE AUDIT SIGN-OFF** ([notes-audit-v1.8.0.md](notes-audit-v1.8.0.md)). The next fresh feature in the established queue is **Chat with Kai**, followed by Pro / Ads and Support Development, then Labels, Hex Colors, App Updates, Monitor, Developer Message, Version History and Walkthrough. Earlier reports retain their own acceptance records.
 
 ## 2. Contracts, ownership and action review
 
