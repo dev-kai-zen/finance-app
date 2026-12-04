@@ -10,6 +10,7 @@ import type { AppTheme } from "@/constants/theme";
 import { useThemeStyles } from "@/hooks/use-app-theme";
 import { useCurrencyPreferences } from "@/modules/currencies";
 import { useResolveEntityColor } from "@/modules/hex-colors";
+import { useLocalization } from "@/infrastructure/localization";
 import { formatPrivacyAmount, usePrivacyMode } from "@/modules/settings";
 import { formatCurrency } from "@/utils/currency";
 import type { IncomeExpenseMode } from "../../types/income-expense.types";
@@ -40,6 +41,7 @@ export function LabelsSummaryTable({
   selectedLabelId,
   onSelectLabel,
 }: LabelsSummaryTableProps) {
+  const { t } = useLocalization();
   const styles = useThemeStyles(createStyles);
   const { preferences } = useCurrencyPreferences();
   const { isPrivate } = usePrivacyMode();
@@ -58,6 +60,14 @@ export function LabelsSummaryTable({
     totalMinorUnits > 0 && unlabeledMinorUnits > 0
       ? Number(((unlabeledMinorUnits / totalMinorUnits) * 100).toFixed(1))
       : 0;
+
+  const formatLabelShare = (percentage: number) =>
+    t(
+      mode === "expense"
+        ? "reports.labelsSummary.percentOfNetSpending"
+        : "reports.labelsSummary.percentOfNetIncome",
+      { percentage },
+    );
 
   return (
     <View style={styles.container}>
@@ -108,6 +118,10 @@ export function LabelsSummaryTable({
         </View>
       )}
 
+      <Text style={styles.sharesHint}>
+        {t("reports.labelsSummary.overlappingSharesHint")}
+      </Text>
+
       {/* Label List */}
       <View style={styles.list}>
         {labels.map((item, index) => {
@@ -128,7 +142,11 @@ export function LabelsSummaryTable({
               accessibilityLabel={`${displayName}, ${formatPrivacyAmount(
                 formatCurrency(item.totalMinorUnits, currencyCode),
                 isPrivate,
-              )}, ${item.percentage}% of total`}
+              )}, ${
+                item.totalMinorUnits < 0
+                  ? t("reports.labelsSummary.netRefund")
+                  : formatLabelShare(item.percentage)
+              }`}
               onPress={() => {
                 if (isSelected) {
                   onSelectLabel(null);
@@ -192,8 +210,8 @@ export function LabelsSummaryTable({
                 <View style={styles.metaRow}>
                   <Text style={styles.percentageText}>
                     {item.totalMinorUnits < 0
-                      ? "Net refund"
-                      : `${item.percentage}% of total`}
+                      ? t("reports.labelsSummary.netRefund")
+                      : formatLabelShare(item.percentage)}
                   </Text>
                   <Text style={styles.countText}>
                     {item.transactionCount}{" "}
@@ -258,9 +276,15 @@ function createStyles(theme: AppTheme) {
       backgroundColor: theme.colors.surfaceMuted,
       borderRadius: 12,
       padding: 12,
-      marginBottom: 14,
+      marginBottom: 10,
       borderWidth: 1,
       borderColor: theme.colors.border,
+    },
+    sharesHint: {
+      color: theme.colors.textMuted,
+      fontSize: theme.typography.fontSize.xs,
+      lineHeight: 16,
+      marginBottom: 14,
     },
     coverageRow: {
       flexDirection: "row",

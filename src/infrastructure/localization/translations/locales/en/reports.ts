@@ -73,6 +73,13 @@ export const reports = {
     txCount: "TX COUNT",
     label: "LABEL",
   },
+  labelsSummary: {
+    percentOfNetSpending: "{{percentage}}% of net spending",
+    percentOfNetIncome: "{{percentage}}% of net income",
+    netRefund: "Net refund",
+    overlappingSharesHint:
+      "Shares use net spending or income for the period. Multi-tagged entries may add above 100%.",
+  },
 } as const;
 
 export const reportsWalkthrough = {

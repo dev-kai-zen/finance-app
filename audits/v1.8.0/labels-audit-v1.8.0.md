@@ -4,7 +4,7 @@
 
 **Reviewed commit** `602067537575c8d28ea7ac90f04ae308231adbe1`, clean Git working tree at intake.
 
-**Result** Source and host audit complete. Four findings remain open. LAB-F01 through LAB-F05 are fixed in code with automated regression coverage; native layout, accessibility, modal interaction and frame-rate verification remain pending. No release APK was rebuilt. [Audit checklist](../AUDIT_CHECKLIST.md) · [Project rules](../../AGENTS.md) · [Expo SDK 57](https://docs.expo.dev/versions/v57.0.0/)
+**Result** Source and host audit complete. Three findings remain open. LAB-F01 through LAB-F06 are fixed in code with automated regression coverage; native layout, accessibility, modal interaction and frame-rate verification remain pending. No release APK was rebuilt. [Audit checklist](../AUDIT_CHECKLIST.md) · [Project rules](../../AGENTS.md) · [Expo SDK 57](https://docs.expo.dev/versions/v57.0.0/)
 
 ## Coverage and priority
 
@@ -83,12 +83,14 @@ Each finding records the problem, its cause, a focused candidate fix and regress
 5. **Pending manual verification.** **Pending:** programmatic reorder from any future manager UI after a mid-sequence failure — catalog order should be unchanged. Transaction save/edit label changes on device (still caller-owned) should behave as before.
 6. **Shortest reproduction (pre-fix).** Attach `Work` to a transaction → call `assignTransactionLabels` at root context with a failing second label → `Work` link was already deleted.
 
-### LAB-F06 · P2 · Labels Summary describes attributed share as a share of net spending
+### LAB-F06 · P2 [FIXED] · Labels Summary describes attributed share as a share of net spending
 
 1. **Problem.** An executed report fixture had a PHP 100 expense with Work and Reimbursable, a PHP 60 Work expense, a PHP 20 Work refund and PHP 40 untagged. A separate PHP 90 Work expense was in Trash. The live report correctly returned **PHP 180 net**, **PHP 140 labeled** and **PHP 40 unlabeled**. Work accounted for **PHP 140**, or **77.8%** of the net total, while the UI-facing percentage was **50%** and rendered and announced as “of total”.
-2. **Cause.** The breakdown credits each applicable tag in full, then divides by the sum of positive tag totals and positive untagged value. In this case the denominator was PHP 280 because the PHP 100 expense appeared in two tags. Both chart and table use a generic total label for that percentage. [Denominator](../../src/modules/transactions/services/get-label-breakdown.service.ts#L129) · [Chart copy](../../src/modules/reports/components/labels-summary/labels-summary-donut-chart.tsx#L123) · [Table and spoken copy](../../src/modules/reports/components/labels-summary/labels-summary-table.tsx#L125)
-3. **Smallest candidate fix.** Identify the denominator explicitly and explain overlapping tags in localized copy, or change the measure after choosing a report policy. Keep the distinct ledger totals and the established net refund behavior.
-4. **Regression proof.** Compare independent arithmetic for multi-tagged entries, net refunds/reversals, unlabeled and archived tags, zero/negative net periods, multiple currencies and date boundaries. Confirm chart, table and accessibility text agree.
+2. **Cause.** The breakdown credited each applicable tag in full, then divided by the sum of positive tag totals and positive untagged value. In this case the denominator was PHP 280 because the PHP 100 expense appeared in two tags. Both chart and table used a generic total label for that percentage. [Denominator](../../src/modules/transactions/services/get-label-breakdown.service.ts#L129) · [Chart copy](../../src/modules/reports/components/labels-summary/labels-summary-donut-chart.tsx#L123) · [Table and spoken copy](../../src/modules/reports/components/labels-summary/labels-summary-table.tsx#L125)
+3. **Fix (December 4, 2026).** Tag share now divides each tag total by the period **net** total (same basis as ledger totals). Labels Summary table and donut use localized “% of net spending/income” copy, net-refund wording, and a footnote that multi-tagged entries may exceed 100%. Donut slice sizing still uses positive tag totals for relative wedges. Release notes intentionally skipped per user instruction.
+4. **Regression proof.** [labels-summary.test.cjs](../../src/modules/reports/__tests__/labels-summary.test.cjs) **LAB-F06**: audit fixture asserts Work **77.8%**, Reimbursable **55.6%**, unlabeled **22.2%** on net **180**. [category-expense-refunds.test.cjs](../../src/modules/transactions/__tests__/category-expense-refunds.test.cjs): `getLabelBreakdown` multi-tag percentages vs net (**72.7%** / **90.9%** / **27.3%**). `npm run validate:translations` and `npx tsc --noEmit` exit 0.
+5. **Pending manual verification.** Open Labels Summary with multi-tagged spending — Work should read **~78% of net spending** (not 50% of total). Confirm Filipino/Spanish copy and VoiceOver/TalkBack read the new net-share strings. **Pending:** visual donut wedge proportions vs displayed net percentages when tags overlap.
+6. **Shortest reproduction (pre-fix).** Audit expense fixture above → Work showed **50% of total** instead of **77.8%** of net spending.
 
 ### LAB-F07 · P2 · Label picker and manager can suppress save or load failures
 

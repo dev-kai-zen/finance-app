@@ -75,6 +75,13 @@ export const reports = {
     txCount: "CANT. TX",
     label: "ETIQUETA",
   },
+  labelsSummary: {
+    percentOfNetSpending: "{{percentage}}% del gasto neto",
+    percentOfNetIncome: "{{percentage}}% del ingreso neto",
+    netRefund: "Reembolso neto",
+    overlappingSharesHint:
+      "Las participaciones usan el gasto o ingreso neto del período. Las entradas con varias etiquetas pueden sumar más de 100%.",
+  },
 } satisfies TranslationCatalogShape<TranslationCatalog["reports"]>;
 
 export const reportsWalkthrough = {

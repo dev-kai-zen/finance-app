@@ -5,6 +5,7 @@ import type { AppTheme } from "@/constants/theme";
 import { useThemeStyles } from "@/hooks/use-app-theme";
 import { useCurrencyPreferences } from "@/modules/currencies";
 import { useResolveEntityColor } from "@/modules/hex-colors";
+import { useLocalization } from "@/infrastructure/localization";
 import { formatPrivacyAmount, usePrivacyMode } from "@/modules/settings";
 import { formatCurrency } from "@/utils/currency";
 import type { IncomeExpenseMode } from "../../types/income-expense.types";
@@ -44,6 +45,7 @@ export function LabelsSummaryDonutChart({
   selectedLabelId,
   onSelectLabel,
 }: LabelsSummaryDonutChartProps) {
+  const { t } = useLocalization();
   const styles = useThemeStyles(createStyles);
   const { preferences } = useCurrencyPreferences();
   const { isPrivate } = usePrivacyMode();
@@ -51,6 +53,14 @@ export function LabelsSummaryDonutChart({
   const resolveEntityColor = useResolveEntityColor();
 
   const selectedLabel = labels.find((l) => l.labelId === selectedLabelId);
+
+  const formatLabelShare = (percentage: number) =>
+    t(
+      mode === "expense"
+        ? "reports.labelsSummary.percentOfNetSpending"
+        : "reports.labelsSummary.percentOfNetIncome",
+      { percentage },
+    );
 
   const positiveLabels = labels.filter((it) => it.totalMinorUnits > 0);
   const sliceSum = positiveLabels.reduce((acc, it) => acc + it.totalMinorUnits, 0);
@@ -121,8 +131,8 @@ export function LabelsSummaryDonutChart({
                 </Text>
                 <Text style={styles.centerMeta}>
                   {selectedLabel.totalMinorUnits < 0
-                    ? "Net refund"
-                    : `${selectedLabel.percentage}% of total`}
+                    ? t("reports.labelsSummary.netRefund")
+                    : formatLabelShare(selectedLabel.percentage)}
                 </Text>
               </>
             ) : (
@@ -231,8 +241,8 @@ export function LabelsSummaryDonutChart({
               </Text>
               <Text style={styles.centerMeta}>
                 {selectedLabel.totalMinorUnits < 0
-                  ? "Net refund"
-                  : `${selectedLabel.percentage}% of total`}
+                  ? t("reports.labelsSummary.netRefund")
+                  : formatLabelShare(selectedLabel.percentage)}
               </Text>
             </>
           ) : (

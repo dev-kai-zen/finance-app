@@ -75,6 +75,13 @@ export const reports = {
     txCount: "BILANG NG TX",
     label: "LABEL",
   },
+  labelsSummary: {
+    percentOfNetSpending: "{{percentage}}% ng netong gastos",
+    percentOfNetIncome: "{{percentage}}% ng netong kita",
+    netRefund: "Netong refund",
+    overlappingSharesHint:
+      "Ang mga bahagi ay batay sa netong gastos o kita sa panahon. Maaaring lumampas sa 100% ang multi-tag na entry.",
+  },
 } satisfies TranslationCatalogShape<TranslationCatalog["reports"]>;
 
 export const reportsWalkthrough = {

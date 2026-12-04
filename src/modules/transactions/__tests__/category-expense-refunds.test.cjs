@@ -478,6 +478,12 @@ test("REP-F01: getLabelBreakdown accurately nets expense refunds and income reve
   assert.ok(travelItem);
   assert.equal(travelItem.totalMinorUnits, 100000);
   assert.equal(travelItem.transactionCount, 1);
+  assert.equal(workItem.percentage, 72.7);
+  assert.equal(travelItem.percentage, 90.9);
+
+  const unlabeledItem = expenseResult.items.find((i) => i.labelId === "unlabeled");
+  assert.ok(unlabeledItem);
+  assert.equal(unlabeledItem.percentage, 27.3);
 
   // 2. Income Breakdown with reversal:
   sqlite.prepare(`

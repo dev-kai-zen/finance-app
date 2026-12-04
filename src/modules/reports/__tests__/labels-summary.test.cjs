@@ -316,3 +316,50 @@ test("REP-F01: Labels summary nets income reversals instead of inflating them", 
   assert.equal(result.items[0].totalMinorUnits, 190000);
   assert.equal(result.items[0].percentage, 100);
 });
+
+test("LAB-F06: overlapping tags share net period total, not summed tag slices", () => {
+  const labels = [
+    { id: "lbl-work", name: "Work", color: "#10B981" },
+    { id: "lbl-reimb", name: "Reimbursable", color: "#3B82F6" },
+  ];
+
+  const transactions = [
+    { id: "tx-1", type: "expense", amountMinorUnits: -10000, occurredAt: "2026-10-01T10:00:00Z" },
+    { id: "tx-2", type: "expense", amountMinorUnits: -6000, occurredAt: "2026-10-02T10:00:00Z" },
+    { id: "tx-3", type: "expense", amountMinorUnits: 2000, occurredAt: "2026-10-03T10:00:00Z" },
+    { id: "tx-4", type: "expense", amountMinorUnits: -4000, occurredAt: "2026-10-04T10:00:00Z" },
+    { id: "tx-trash", type: "expense", amountMinorUnits: -9000, occurredAt: "2026-10-05T10:00:00Z", deletedAt: "2026-10-05T11:00:00Z" },
+  ];
+
+  const transactionLabels = [
+    { transactionId: "tx-1", labelId: "lbl-work" },
+    { transactionId: "tx-1", labelId: "lbl-reimb" },
+    { transactionId: "tx-2", labelId: "lbl-work" },
+    { transactionId: "tx-3", labelId: "lbl-work" },
+    { transactionId: "tx-trash", labelId: "lbl-work" },
+  ];
+
+  const result = aggregateLabelBreakdown({
+    type: "expense",
+    startDate: new Date("2026-10-01T00:00:00Z"),
+    endDate: new Date("2026-10-31T23:59:59Z"),
+    transactions,
+    transactionLabels,
+    labels,
+  });
+
+  assert.equal(result.totalMinorUnits, 18000);
+  assert.equal(result.labeledMinorUnits, 14000);
+  assert.equal(result.unlabeledMinorUnits, 4000);
+
+  const work = result.items.find((item) => item.labelId === "lbl-work");
+  const reimb = result.items.find((item) => item.labelId === "lbl-reimb");
+  const unlabeled = result.items.find((item) => item.labelId === "unlabeled");
+
+  assert.equal(work.totalMinorUnits, 14000);
+  assert.equal(work.percentage, 77.8);
+  assert.equal(reimb.totalMinorUnits, 10000);
+  assert.equal(reimb.percentage, 55.6);
+  assert.equal(unlabeled.totalMinorUnits, 4000);
+  assert.equal(unlabeled.percentage, 22.2);
+});
