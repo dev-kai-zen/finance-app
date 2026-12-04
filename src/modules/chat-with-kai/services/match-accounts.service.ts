@@ -138,6 +138,31 @@ const STRONG_ACCOUNT_PREPS = new Set([
 const FINANCIAL_KEYWORDS_REGEX =
   /\b(wallet|account|bank|card|cash|savings|checking|payroll|credit|debit|bdo|bpi|metrobank|gcash|maya|gotyme|unionbank|seabank|paypal|billetera|tarjeta|cuenta)\b/i;
 
+function findExplicitTransferEndpoint(
+  text: string,
+  accounts: AccountListItem[],
+  prepositions: string[],
+  accountKeywordsMap?: Map<string, string>,
+): { account: AccountListItem; matchedText: string } | null {
+  const sortedPreps = [...prepositions].sort((a, b) => b.length - a.length);
+  for (const prep of sortedPreps) {
+    const prepRegex = new RegExp(
+      `\\b${prep.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`,
+      "gi",
+    );
+    let match: RegExpExecArray | null = prepRegex.exec(text);
+    while (match) {
+      const afterPrep = text.slice(match.index + match[0].length);
+      const found = findAccountInSegment(afterPrep, accounts, accountKeywordsMap);
+      if (found) {
+        return found;
+      }
+      match = prepRegex.exec(text);
+    }
+  }
+  return null;
+}
+
 /**
  * Resolves source and destination accounts based on user prompt, transaction type,
  * and available accounts in SQLite.
@@ -216,6 +241,46 @@ export function matchAccounts(
       }
     }
 
+    const explicitSource = findExplicitTransferEndpoint(
+      text,
+      accounts,
+      PREPOSITIONS.from,
+      accountKeywordsMap,
+    );
+    const explicitDestination = findExplicitTransferEndpoint(
+      text,
+      accounts,
+      PREPOSITIONS.to,
+      accountKeywordsMap,
+    );
+
+    if (explicitSource && explicitDestination) {
+      return {
+        sourceAccount: explicitSource.account,
+        destinationAccount: explicitDestination.account,
+        matchedTexts: [
+          explicitSource.matchedText,
+          explicitDestination.matchedText,
+        ],
+      };
+    }
+
+    if (explicitSource) {
+      return {
+        sourceAccount: explicitSource.account,
+        destinationAccount: null,
+        matchedTexts: [explicitSource.matchedText],
+      };
+    }
+
+    if (explicitDestination) {
+      return {
+        sourceAccount: null,
+        destinationAccount: explicitDestination.account,
+        matchedTexts: [explicitDestination.matchedText],
+      };
+    }
+
     // Try finding any two accounts mentioned
     const foundAccounts: AccountListItem[] = [];
     const sorted = sortAccountsByPriority(accounts);
@@ -248,9 +313,6 @@ export function matchAccounts(
     if (foundAccounts.length >= 2) {
       sourceAccount = foundAccounts[0];
       destinationAccount = foundAccounts[1];
-    } else if (foundAccounts.length === 1) {
-      sourceAccount = foundAccounts[0];
-      destinationAccount = accounts.find((a) => a.id !== sourceAccount?.id) ?? null;
     }
   } else {
     // 2. Expense or Income: Look for account prepositions
