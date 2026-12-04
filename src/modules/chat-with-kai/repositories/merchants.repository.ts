@@ -181,8 +181,6 @@ const DEFAULT_SEED_MERCHANTS: DefaultSeedMerchant[] = [
 export async function listMerchants(
   client: DbContext = db,
 ): Promise<MerchantItem[]> {
-  await seedDefaultMerchantsIfEmpty(client);
-
   const rows = await client
     .select({
       id: merchants.id,
@@ -211,8 +209,6 @@ export async function listMerchants(
 export async function getMerchantKeywordMap(
   client: DbContext = db,
 ): Promise<Map<string, MerchantLookupResult>> {
-  await seedDefaultMerchantsIfEmpty(client);
-
   const [allMerchants, allKeywords] = await Promise.all([
     client
       .select({
@@ -472,8 +468,6 @@ export async function listMerchantKeywords(
   merchantId?: string,
   client: DbContext = db,
 ): Promise<MerchantKeywordItem[]> {
-  await seedDefaultMerchantsIfEmpty(client);
-
   const query = client
     .select({
       id: merchantKeywords.id,

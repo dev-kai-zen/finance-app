@@ -22,8 +22,6 @@ export { DuplicateKeywordError };
 export async function listCategoryKeywords(
   client: DbContext = db,
 ): Promise<CategoryKeywordItem[]> {
-  await seedDefaultChatKnowledgeIfEmpty(client);
-
   const rows = await client
     .select({
       id: categoryKeywords.id,
@@ -51,8 +49,6 @@ export async function getCategoryKeywordsByCategoryId(
   categoryId: string,
   client: DbContext = db,
 ): Promise<CategoryKeywordItem[]> {
-  await seedDefaultChatKnowledgeIfEmpty(client);
-
   const rows = await client
     .select({
       id: categoryKeywords.id,
@@ -80,8 +76,6 @@ export async function getCategoryKeywordsByCategoryId(
 export async function getCategoryKeywordMap(
   client: DbContext = db,
 ): Promise<Map<string, string>> {
-  await seedDefaultChatKnowledgeIfEmpty(client);
-
   const rows = await client
     .select({
       categoryId: categoryKeywords.categoryId,

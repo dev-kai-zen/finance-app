@@ -13,8 +13,6 @@ import { DuplicateKeywordError } from "./chat-knowledge.repository";
 export async function listActionKeywords(
   client: DbContext = db,
 ): Promise<ActionKeywordItem[]> {
-  await seedDefaultActionKeywordsIfEmpty(client);
-
   const rows = await client
     .select({
       id: actionKeywords.id,
@@ -42,8 +40,6 @@ export async function getActionKeywordsByType(
   actionType: TransactionType,
   client: DbContext = db,
 ): Promise<ActionKeywordItem[]> {
-  await seedDefaultActionKeywordsIfEmpty(client);
-
   const rows = await client
     .select({
       id: actionKeywords.id,
@@ -71,8 +67,6 @@ export async function getActionKeywordsByType(
 export async function getActionKeywordMap(
   client: DbContext = db,
 ): Promise<Map<string, TransactionType>> {
-  await seedDefaultActionKeywordsIfEmpty(client);
-
   const rows = await client
     .select({
       actionType: actionKeywords.actionType,

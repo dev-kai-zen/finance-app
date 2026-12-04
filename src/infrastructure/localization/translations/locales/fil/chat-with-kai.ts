@@ -56,6 +56,8 @@ export const chatWithKai = {
   knowledgeHubTitle: "Pamahalaan ang Kaalaman ni Kai",
   knowledgeHubSubtitle:
     "Turuan si Kai na matukoy ang mga aksyon, kategorya, at mga account",
+  knowledgeLoadFailed:
+    "Hindi ma-load ang bokabularyo ni Kai. Suriin ang iyong data at subukang muli.",
   selectorTitle: "Mga Keyword (Kaalaman ni Kai)",
   selectorSubtitle: "%{count} mga keyword",
   selectorSubtitleSingle: "1 keyword",

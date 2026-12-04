@@ -54,6 +54,8 @@ export const chatWithKai = {
   knowledgeHubTitle: "Administrar Conocimiento de Kai",
   knowledgeHubSubtitle:
     "Enseña a Kai a reconocer acciones, categorías y cuentas",
+  knowledgeLoadFailed:
+    "No se pudo cargar el vocabulario de Kai. Revisa tus datos e inténtalo de nuevo.",
   selectorTitle: "Palabras clave (Conocimiento de Kai)",
   selectorSubtitle: "%{count} palabras clave",
   selectorSubtitleSingle: "1 palabra clave",

@@ -98,15 +98,15 @@ export function KaiKnowledgeSelectorRow({
         )}
       </Pressable>
 
-      {isConfigured && (
+      {isConfigured && modalVisible ? (
         <KaiKnowledgeModal
           initialSelectedId={entityId}
           initialTab={entityType === "category" ? "categories" : "accounts"}
           onClose={() => setModalVisible(false)}
           onKeywordsUpdated={onKeywordsUpdated}
-          visible={modalVisible}
+          visible
         />
-      )}
+      ) : null}
 
       <InfoModal
         message={

@@ -81,6 +81,8 @@ import { KaiKnowledgeHelpModal } from "./kai-knowledge-help-modal";
 import { KaiCategoryPickerModal } from "./kai-category-picker-modal";
 import { KaiAccountPickerModal } from "./kai-account-picker-modal";
 import { KaiMerchantPickerModal } from "./kai-merchant-picker-modal";
+import { ensureDefaultChatKnowledgeSeeded } from "../services/ensure-default-chat-knowledge-seeded.service";
+import { scheduleAfterPaint } from "@/utils/schedule-after-paint";
 
 export type KnowledgeTab = "actions" | "categories" | "accounts" | "merchants";
 export type MerchantSubTab = "merchants" | "keywords";
@@ -113,7 +115,14 @@ interface DeleteTarget {
   name: string;
 }
 
-export function KaiKnowledgeModal({
+export function KaiKnowledgeModal(props: KaiKnowledgeModalProps) {
+  if (!props.visible) {
+    return null;
+  }
+  return <KaiKnowledgeModalContent {...props} />;
+}
+
+function KaiKnowledgeModalContent({
   visible,
   onClose,
   initialTab = "actions",
@@ -251,35 +260,72 @@ export function KaiKnowledgeModal({
 
   // Ref to track if modal just opened to prevent unwanted resets
   const prevVisibleRef = useRef(false);
+  const tabLoadRequestIdRef = useRef(0);
+  const loadedTabsRef = useRef<Set<KnowledgeTab>>(new Set());
+  const [knowledgeListLoading, setKnowledgeListLoading] = useState(false);
+  const [knowledgeListLoadError, setKnowledgeListLoadError] = useState<
+    string | null
+  >(null);
 
-  // Load knowledge
-  const loadData = useCallback(async () => {
-    try {
-      const [actRows, catRows, accRows, merchRows, mkwRows] =
-        await Promise.all([
-          listActionKeywords(),
-          listCategoryKeywords(),
-          listAccountKeywords(),
-          listMerchants(),
-          listMerchantKeywords(),
-        ]);
-      setActionKeywords(actRows);
-      setCategoryKeywords(catRows);
-      setAccountKeywords(accRows);
-      setMerchants(merchRows);
-      setMerchantKeywords(mkwRows);
-    } catch (err) {
-      console.error("[KaiKnowledgeModal] Failed to load data:", err);
-    }
-  }, []);
+  const loadTabData = useCallback(
+    async (tab: KnowledgeTab, options: { force?: boolean } = {}) => {
+      if (!options.force && loadedTabsRef.current.has(tab)) {
+        return;
+      }
+
+      const requestId = ++tabLoadRequestIdRef.current;
+      setKnowledgeListLoading(true);
+      setKnowledgeListLoadError(null);
+
+      try {
+        await ensureDefaultChatKnowledgeSeeded();
+        if (requestId !== tabLoadRequestIdRef.current) {
+          return;
+        }
+
+        if (tab === "actions") {
+          setActionKeywords(await listActionKeywords());
+        } else if (tab === "categories") {
+          setCategoryKeywords(await listCategoryKeywords());
+        } else if (tab === "accounts") {
+          setAccountKeywords(await listAccountKeywords());
+        } else {
+          const [merchRows, mkwRows] = await Promise.all([
+            listMerchants(),
+            listMerchantKeywords(),
+          ]);
+          setMerchants(merchRows);
+          setMerchantKeywords(mkwRows);
+        }
+
+        if (requestId !== tabLoadRequestIdRef.current) {
+          return;
+        }
+        loadedTabsRef.current.add(tab);
+      } catch (err) {
+        if (requestId !== tabLoadRequestIdRef.current) {
+          return;
+        }
+        console.error("[KaiKnowledgeModal] Failed to load data:", err);
+        setKnowledgeListLoadError(t("chatWithKai.knowledgeLoadFailed"));
+      } finally {
+        if (requestId === tabLoadRequestIdRef.current) {
+          setKnowledgeListLoading(false);
+        }
+      }
+    },
+    [t],
+  );
 
   // Initialize ONLY on modal visibility transition (false -> true)
   useEffect(() => {
     if (visible && !prevVisibleRef.current) {
+      loadedTabsRef.current = new Set();
+      tabLoadRequestIdRef.current += 1;
       setActiveTab(initialTab);
-      loadData();
       setInputVal("");
       setErrorMessage(null);
+      setKnowledgeListLoadError(null);
       setSearchQuery("");
       setEditingItem(null);
       setEditingMerchant(null);
@@ -308,8 +354,23 @@ export function KaiKnowledgeModal({
     initialSelectedId,
     flatCategories,
     accounts,
-    loadData,
   ]);
+
+  useEffect(() => {
+    if (!visible) {
+      return;
+    }
+    let cancelled = false;
+    const cancelScheduled = scheduleAfterPaint(() => {
+      if (!cancelled) {
+        void loadTabData(activeTab);
+      }
+    });
+    return () => {
+      cancelled = true;
+      cancelScheduled();
+    };
+  }, [visible, activeTab, loadTabData]);
 
   // If categories, accounts, or merchants loaded after initial mount, ensure selection is set
   useEffect(() => {
@@ -795,8 +856,8 @@ export function KaiKnowledgeModal({
     setProcessing(true);
     try {
       await resetToDefaultActionKeywords();
-      const actRows = await listActionKeywords();
-      setActionKeywords(actRows);
+      loadedTabsRef.current.delete("actions");
+      await loadTabData("actions", { force: true });
       onKeywordsUpdated?.();
       setResetConfirmVisible(false);
     } catch (err: any) {
@@ -832,6 +893,23 @@ export function KaiKnowledgeModal({
           onPressHelp={() => setHelpModalVisible(true)}
           title={t("chatWithKai.knowledgeHubTitle")}
         />
+
+        {knowledgeListLoadError ? (
+          <View style={styles.loadErrorBanner}>
+            <Text style={styles.loadErrorText}>{knowledgeListLoadError}</Text>
+            <Pressable
+              accessibilityLabel={t("common.retry")}
+              accessibilityRole="button"
+              hitSlop={8}
+              onPress={() => {
+                void loadTabData(activeTab, { force: true });
+              }}
+              style={styles.loadErrorRetry}
+            >
+              <Text style={styles.loadErrorRetryText}>{t("common.retry")}</Text>
+            </Pressable>
+          </View>
+        ) : null}
 
         {/* Top 4-Tab Segmented Control */}
         <HorizontalScrollView
@@ -2304,6 +2382,33 @@ const createStyles = (theme: AppTheme) =>
     fullScreenContainer: {
       flex: 1,
       backgroundColor: theme.colors.background,
+    },
+    loadErrorBanner: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      marginHorizontal: 16,
+      marginBottom: 8,
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+      borderRadius: 10,
+      backgroundColor: `${theme.colors.danger}12`,
+      borderWidth: 1,
+      borderColor: theme.colors.danger,
+    },
+    loadErrorText: {
+      flex: 1,
+      fontSize: 13,
+      color: theme.colors.danger,
+    },
+    loadErrorRetry: {
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+    },
+    loadErrorRetryText: {
+      fontSize: 13,
+      fontWeight: "600",
+      color: theme.colors.primary,
     },
     tabBarScroll: {
       flexGrow: 0,

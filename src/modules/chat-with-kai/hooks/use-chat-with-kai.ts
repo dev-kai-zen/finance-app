@@ -45,17 +45,10 @@ import {
   getAccountKeywordMap,
   getCategoryKeywordMap,
   reassignCategoryKeyword,
-  seedDefaultChatKnowledgeIfEmpty,
 } from "../repositories/chat-knowledge.repository";
-import {
-  getActionKeywordMap,
-  seedDefaultActionKeywordsIfEmpty,
-} from "../repositories/action-keywords.repository";
-import {
-  getMerchantKeywordMap,
-  seedDefaultMerchantsIfEmpty,
-  upsertMerchant,
-} from "../repositories/merchants.repository";
+import { getActionKeywordMap } from "../repositories/action-keywords.repository";
+import { getMerchantKeywordMap, upsertMerchant } from "../repositories/merchants.repository";
+import { ensureDefaultChatKnowledgeSeeded } from "../services/ensure-default-chat-knowledge-seeded.service";
 import type { MerchantLookupInfo } from "../services/extract-merchant-note.service";
 import {
   findRecentDuplicateTransaction,
@@ -109,21 +102,28 @@ export function useChatWithKai(
   const hasCategories = context.categories.length > 0;
   const hasCategoriesRef = useRef(hasCategories);
   hasCategoriesRef.current = hasCategories;
+  const reloadKeywordsRequestIdRef = useRef(0);
 
   const reloadKeywords = useCallback(async () => {
+    const requestId = ++reloadKeywordsRequestIdRef.current;
     const requestVersion = getChatKeywordsCacheVersion();
     try {
-      await Promise.all([
-        seedDefaultChatKnowledgeIfEmpty(),
-        seedDefaultActionKeywordsIfEmpty(),
-        seedDefaultMerchantsIfEmpty(),
-      ]);
+      await ensureDefaultChatKnowledgeSeeded();
+      if (
+        requestId !== reloadKeywordsRequestIdRef.current ||
+        !isMountedRef.current
+      ) {
+        return;
+      }
       const [catMap, accMap, actMap, merchMap] = await Promise.all([
         getCategoryKeywordMap(),
         getAccountKeywordMap(),
         getActionKeywordMap(),
         getMerchantKeywordMap(),
       ]);
+      if (requestId !== reloadKeywordsRequestIdRef.current) {
+        return;
+      }
       if (
         hasCategoriesRef.current &&
         getChatKeywordsCacheVersion() === requestVersion
