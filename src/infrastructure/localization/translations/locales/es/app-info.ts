@@ -40,7 +40,7 @@ export const supportDevelopment = {
     "¡Gracias por apoyar a Kaizen! Todas las funciones Pro están desbloqueadas.",
   rateTitle: "Valorar en Google Play",
   rateSubtitle:
-    "Deja una reseña de 5 estrellas para apoyar a un desarrollador independiente",
+    "Comparte tu experiencia en Google Play para apoyar a un desarrollador independiente",
   rateAction: "Valorar Kaizen",
   shareTitle: "Compartir con Amigos",
   shareSubtitle:

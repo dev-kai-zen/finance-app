@@ -37,7 +37,7 @@ export const supportDevelopment = {
   proActiveSubtitle:
     "Thank you for backing Kaizen! All Pro features are unlocked.",
   rateTitle: "Rate on Google Play",
-  rateSubtitle: "Leave a 5-star review to support an independent developer",
+  rateSubtitle: "Share your experience on Google Play to support an independent developer",
   rateAction: "Rate Kaizen",
   shareTitle: "Share with Friends",
   shareSubtitle: "Help others track their finances offline & privately",
