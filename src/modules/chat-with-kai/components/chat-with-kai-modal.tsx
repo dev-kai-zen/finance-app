@@ -160,6 +160,7 @@ function ChatWithKaiModalContent({
     updateProposalCategory,
     confirmReassignKeyword,
     dismissReassignKeyword,
+    resolveSuggestedAmount,
     clearConversation,
     reloadKeywords,
   } = useChatWithKai(
@@ -348,9 +349,18 @@ function ChatWithKaiModalContent({
         if (targetMsg) {
           markProposalDeleted(targetMsg.id);
         }
+      } else {
+        setSaveError(
+          "Could not delete this transaction. Try again or remove it from the ledger.",
+        );
       }
       return ok;
-    } catch {
+    } catch (error) {
+      setSaveError(
+        error instanceof Error && error.message
+          ? error.message
+          : "Could not delete this transaction. Try again or remove it from the ledger.",
+      );
       return false;
     }
   };
@@ -454,7 +464,9 @@ function ChatWithKaiModalContent({
                 }}
                 onRetryUserMessage={handleRetryUserMessage}
                 onSave={handleSave}
-                onSelectAmount={(amount) => sendMessage(amount.toString())}
+                onSelectAmount={(amount, messageId) =>
+                  resolveSuggestedAmount(messageId, amount)
+                }
                 onSelectCategoryForProposal={(msgId, cat) => {
                   void assignCategoryToProposal(msgId, cat);
                 }}

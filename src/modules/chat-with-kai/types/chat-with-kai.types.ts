@@ -104,6 +104,8 @@ export interface ChatMessage {
   failureReason?: ParseChatTransactionFailureReason | null;
   suggestedPrompts?: string[];
   suggestedAmounts?: number[];
+  /** Original user phrase when Kai asked the user to choose among multiple amounts. */
+  amountResolutionSourceText?: string | null;
   partialProposal?: ParsedTransactionProposal | null;
   pendingKeywordReassignment?: PendingKeywordReassignment | null;
 }

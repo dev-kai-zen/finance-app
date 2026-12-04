@@ -19,6 +19,30 @@ import type { TransactionType } from "@/modules/transactions";
 import type { Category } from "@/modules/categories";
 import { getCurrencyMinorUnitExponent } from "@/utils/currency";
 
+function findCategoryByIdForTransactionType(
+  categories: Category[],
+  categoryId: string,
+  transactionType: TransactionType,
+): Category | null {
+  if (transactionType === "transfer") {
+    return null;
+  }
+  const targetType = transactionType === "income" ? "income" : "expense";
+  for (const cat of categories) {
+    if (cat.id === categoryId && cat.type === targetType) {
+      return cat;
+    }
+    if (cat.subcategories?.length) {
+      for (const sub of cat.subcategories) {
+        if (sub.id === categoryId && sub.type === targetType) {
+          return sub;
+        }
+      }
+    }
+  }
+  return null;
+}
+
 /**
  * Main Orchestrator: Parses a natural language sentence into a structured transaction proposal.
  */
@@ -172,15 +196,10 @@ export function parseChatTransaction(
   // 5b. Default Category/Account from matched Merchant Table
   if (detectedType !== "transfer" && merchantNoteResult.matchedMerchant) {
     if (!categoryResult.category && merchantNoteResult.matchedMerchant.defaultCategoryId) {
-      const allCats: Category[] = [];
-      for (const cat of context.categories) {
-        allCats.push(cat);
-        if (cat.subcategories?.length) {
-          allCats.push(...cat.subcategories);
-        }
-      }
-      const defaultCat = allCats.find(
-        (c) => c.id === merchantNoteResult.matchedMerchant!.defaultCategoryId,
+      const defaultCat = findCategoryByIdForTransactionType(
+        context.categories,
+        merchantNoteResult.matchedMerchant.defaultCategoryId,
+        detectedType,
       );
       if (defaultCat) {
         categoryResult = {
@@ -213,15 +232,10 @@ export function parseChatTransaction(
       if (history) {
         // If category is not yet matched, infer from history frequency
         if (!categoryResult.category && history.mostFrequentCategoryId) {
-          const allCats: Category[] = [];
-          for (const cat of context.categories) {
-            allCats.push(cat);
-            if (cat.subcategories?.length) {
-              allCats.push(...cat.subcategories);
-            }
-          }
-          const inferredCat = allCats.find(
-            (c) => c.id === history.mostFrequentCategoryId,
+          const inferredCat = findCategoryByIdForTransactionType(
+            context.categories,
+            history.mostFrequentCategoryId,
+            detectedType,
           );
           if (inferredCat) {
             categoryResult = {
@@ -305,6 +319,22 @@ export function parseChatTransaction(
     amountResult,
     resolvedAmountMinorUnits,
   );
+
+  if (
+    detectedType !== "transfer" &&
+    categoryResult.category &&
+    !findCategoryByIdForTransactionType(
+      context.categories,
+      categoryResult.category.id,
+      detectedType,
+    )
+  ) {
+    categoryResult = {
+      category: null,
+      matchedKeyword: categoryResult.matchedKeyword,
+      confidence: 0,
+    };
+  }
 
   // If expense or income and category wasn't found, require category selection
   if (detectedType !== "transfer" && !categoryResult.category) {

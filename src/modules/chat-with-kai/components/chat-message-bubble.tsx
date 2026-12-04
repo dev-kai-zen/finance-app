@@ -23,7 +23,7 @@ interface ChatMessageBubbleProps {
   onSave: (proposal: ParsedTransactionProposal) => Promise<boolean>;
   onDelete?: (proposal: ParsedTransactionProposal) => Promise<boolean>;
   onSelectPrompt: (prompt: string) => void;
-  onSelectAmount?: (amount: number) => void;
+  onSelectAmount?: (amount: number, messageId: string) => void;
   onSelectCategoryForProposal?: (messageId: string, category: Category) => void;
   onRequestCategoryPicker?: (messageId: string) => void;
   onConfirmReassignKeyword?: (messageId: string) => void;
@@ -167,7 +167,7 @@ export function ChatMessageBubble({
                 return (
                   <Pressable
                     key={amt}
-                    onPress={() => onSelectAmount?.(amt)}
+                    onPress={() => onSelectAmount?.(amt, message.id)}
                     style={({ pressed }) => [
                       styles.amountChip,
                       pressed && styles.buttonPressed,

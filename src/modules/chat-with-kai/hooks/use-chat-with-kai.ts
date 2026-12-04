@@ -10,7 +10,9 @@ import type {
   ChatMessage,
   ParseChatTransactionContext,
   ParsedTransactionProposal,
+  PendingKeywordReassignment,
 } from "../types/chat-with-kai.types";
+import { applySelectedAmountToUserText } from "../services/extract-amount.service";
 import { parseChatTransaction } from "../services/parse-chat-transaction.service";
 import { buildSuggestedPrompts } from "../services/build-suggested-prompts.service";
 import {
@@ -360,6 +362,8 @@ export function useChatWithKai(
               failureReason: result.reason,
               suggestedPrompts: result.suggestedPrompts,
               suggestedAmounts: result.suggestedAmounts,
+              amountResolutionSourceText:
+                result.reason === "multiple_amounts" ? textToSend : null,
               partialProposal: result.partialProposal,
             };
             appendChatSessionMessage(assistantMsg);
@@ -397,6 +401,12 @@ export function useChatWithKai(
       const partialMessage = getChatSessionSnapshot().messages.find(
         (msg) => msg.id === messageId,
       );
+      if (
+        partialMessage?.partialProposal &&
+        category.type !== partialMessage.partialProposal.type
+      ) {
+        return;
+      }
       if (partialMessage?.partialProposal) {
         candidateMerchantName = partialMessage.partialProposal.name;
         const completedProposal: ParsedTransactionProposal = {
@@ -503,7 +513,19 @@ export function useChatWithKai(
             );
           }
         } catch {
-          // If auto-save encounters an error, proposal remains ready to save manually
+          const saveFailureText =
+            lang === "fil"
+              ? "Hindi ma-auto-save. Subukan ang Save sa card."
+              : lang === "es"
+                ? "No se pudo guardar automáticamente. Usa Guardar en la tarjeta."
+                : "Could not auto-save. Use Save on the card.";
+          updateChatSessionMessages((prev) =>
+            prev.map((msg) =>
+              msg.id === messageId && msg.proposal
+                ? { ...msg, text: saveFailureText }
+                : msg,
+            ),
+          );
         }
       }
 
@@ -514,7 +536,7 @@ export function useChatWithKai(
           await addCategoryKeyword(category.id, candidateMerchantName);
           await reloadKeywords();
         } catch {
-          // If keyword is already assigned or conflicts, ignore gracefully
+          // Keyword conflict or write failure; category on the proposal stays user-selected.
         }
       }
     },
@@ -534,6 +556,9 @@ export function useChatWithKai(
       updateChatSessionMessages((prev) =>
         prev.map((msg) => {
           if (msg.id === messageId && msg.proposal) {
+            if (category.type !== msg.proposal.type) {
+              return msg;
+            }
             const originalCatId =
               msg.proposal.originalCategoryId ?? msg.proposal.categoryId;
             const matchedKw = msg.proposal.matchedKeyword;
@@ -583,14 +608,16 @@ export function useChatWithKai(
 
   const confirmReassignKeyword = useCallback(
     async (messageId: string) => {
-      let kwToReassign: string | null = null;
-      let newCatId: string | null = null;
+      let keywordToReassign: string | null = null;
+      let newCategoryId: string | null = null;
+      let newCategoryName: string | null = null;
 
       updateChatSessionMessages((prev) =>
         prev.map((msg) => {
           if (msg.id === messageId && msg.pendingKeywordReassignment) {
-            kwToReassign = msg.pendingKeywordReassignment.keyword;
-            newCatId = msg.pendingKeywordReassignment.newCategoryId;
+            keywordToReassign = msg.pendingKeywordReassignment.keyword;
+            newCategoryId = msg.pendingKeywordReassignment.newCategoryId;
+            newCategoryName = msg.pendingKeywordReassignment.newCategoryName;
             return {
               ...msg,
               pendingKeywordReassignment: null,
@@ -600,16 +627,60 @@ export function useChatWithKai(
         }),
       );
 
-      if (kwToReassign && newCatId) {
+      if (keywordToReassign && newCategoryId && newCategoryName) {
+        const restorePending: PendingKeywordReassignment = {
+          keyword: keywordToReassign,
+          newCategoryId,
+          newCategoryName,
+        };
         try {
-          await reassignCategoryKeyword(kwToReassign, newCatId);
+          await reassignCategoryKeyword(keywordToReassign, newCategoryId);
           await reloadKeywords();
         } catch {
-          // Ignore
+          updateChatSessionMessages((prev) =>
+            prev.map((msg) =>
+              msg.id === messageId
+                ? {
+                    ...msg,
+                    pendingKeywordReassignment: restorePending,
+                  }
+                : msg,
+            ),
+          );
         }
       }
     },
     [reloadKeywords],
+  );
+
+  const resolveSuggestedAmount = useCallback(
+    (assistantMessageId: string, selectedAmount: number) => {
+      const snapshot = getChatSessionSnapshot();
+      const assistantMessage = snapshot.messages.find(
+        (msg) => msg.id === assistantMessageId,
+      );
+      const assistantIndex = snapshot.messages.findIndex(
+        (msg) => msg.id === assistantMessageId,
+      );
+      const sourceText =
+        assistantMessage?.amountResolutionSourceText ??
+        (assistantIndex > 0
+          ? [...snapshot.messages]
+              .slice(0, assistantIndex)
+              .reverse()
+              .find((msg) => msg.role === "user")?.text
+          : undefined);
+      if (!sourceText) {
+        sendMessage(selectedAmount.toString());
+        return;
+      }
+      sendMessage(
+        applySelectedAmountToUserText(sourceText, selectedAmount, {
+          language: lang,
+        }),
+      );
+    },
+    [lang, sendMessage],
   );
 
   const dismissReassignKeyword = useCallback((messageId: string) => {
@@ -640,6 +711,7 @@ export function useChatWithKai(
     updateProposalCategory,
     confirmReassignKeyword,
     dismissReassignKeyword,
+    resolveSuggestedAmount,
     clearConversation,
     categoryKeywordsMap,
     accountKeywordsMap,

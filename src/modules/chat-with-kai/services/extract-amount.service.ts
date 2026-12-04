@@ -168,3 +168,34 @@ export function extractAmount(
 ): ExtractedAmount | null {
   return extractAmounts(text, options).primaryAmount;
 }
+
+function escapeRegExp(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/**
+ * When the user picks one amount from a multiple-amount prompt, rebuild the original
+ * phrase with only that amount so parsers keep merchant, account, and intent context.
+ */
+export function applySelectedAmountToUserText(
+  sourceText: string,
+  selectedAmount: number,
+  options?: ExtractAmountsOptions,
+): string {
+  const { allAmounts, hasMultipleAmounts } = extractAmounts(sourceText, options);
+  if (!hasMultipleAmounts) {
+    return sourceText;
+  }
+  if (!allAmounts.some((amount) => amount.rawAmount === selectedAmount)) {
+    return sourceText;
+  }
+
+  let text = sourceText;
+  for (const amount of allAmounts) {
+    if (amount.rawAmount === selectedAmount) {
+      continue;
+    }
+    text = text.replace(new RegExp(escapeRegExp(amount.matchedText), "i"), " ");
+  }
+  return text.replace(/\s+/g, " ").trim();
+}
