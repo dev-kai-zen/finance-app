@@ -31,6 +31,9 @@ export const pro = {
   featureModalUpgradeBtn: "Kunin ang Promo Offer (%{price}) · 60% OFF",
   exploreAllFeatures: "Tingnan ang Lahat ng Pro Features →",
   swipeCardsHint: "I-swipe pakaliwa o pakanan para sa mga feature",
+  carouselPreviousCard: "Nakaraang card",
+  carouselNextCard: "Susunod na card",
+  carouselGoToCard: "Pumunta sa card %{index}",
   guaranteeText: "Isang beses na bayad · 100% Pribado · Ibalik anumang oras",
   limits: {
     accountsTitle: "Lumalago ang iyong portfolio!",

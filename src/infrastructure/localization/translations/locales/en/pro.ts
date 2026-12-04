@@ -29,6 +29,9 @@ export const pro = {
   featureModalUpgradeBtn: "Claim Launch Offer (%{price}) · 60% OFF",
   exploreAllFeatures: "Explore All Pro Features →",
   swipeCardsHint: "Swipe left or right to explore Pro features",
+  carouselPreviousCard: "Previous card",
+  carouselNextCard: "Next card",
+  carouselGoToCard: "Go to card %{index}",
   guaranteeText: "One-time purchase · 100% Private · Restore anytime",
   limits: {
     accountsTitle: "You're expanding your portfolio!",

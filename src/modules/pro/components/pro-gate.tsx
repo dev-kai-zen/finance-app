@@ -153,6 +153,12 @@ export function ProGate({
           tint={theme.mode === "dark" ? "dark" : "light"}
           style={styles.blurOverlay}
         >
+          <ScrollView
+            contentContainerStyle={styles.blurGateScrollContent}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+            style={styles.blurGateScroll}
+          >
           <View style={styles.compactGateCard}>
             <View style={styles.compactHeroIconWrapper}>
               <Crown color="#D97706" size={26} />
@@ -215,6 +221,7 @@ export function ProGate({
               )}
             </Pressable>
           </View>
+          </ScrollView>
         </BlurView>
 
         {paywallModal}
@@ -495,6 +502,7 @@ function createStyles(theme: AppTheme) {
       paddingVertical: 14,
       paddingHorizontal: theme.spacing.xl,
       flexDirection: "row",
+      flexWrap: "wrap",
       alignItems: "center",
       justifyContent: "center",
       width: "100%",
@@ -506,9 +514,11 @@ function createStyles(theme: AppTheme) {
     },
     upgradeButtonText: {
       color: "#000000",
+      flexShrink: 1,
       fontSize: theme.typography.fontSize.sm,
       fontWeight: theme.typography.fontWeight.bold,
       letterSpacing: 0.3,
+      textAlign: "center",
     },
     exploreLink: {
       paddingVertical: 4,
@@ -555,6 +565,15 @@ function createStyles(theme: AppTheme) {
         theme.mode === "dark"
           ? "rgba(13, 15, 14, 0.45)"
           : "rgba(255, 255, 255, 0.50)",
+    },
+    blurGateScroll: {
+      maxHeight: "100%",
+      width: "100%",
+    },
+    blurGateScrollContent: {
+      alignItems: "center",
+      flexGrow: 1,
+      paddingBottom: theme.spacing.lg,
     },
     compactGateCard: {
       width: "100%",

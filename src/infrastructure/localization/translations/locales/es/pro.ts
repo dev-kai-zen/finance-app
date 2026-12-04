@@ -32,6 +32,9 @@ export const pro = {
   featureModalUpgradeBtn: "Aprovechar Oferta (%{price}) · 60% OFF",
   exploreAllFeatures: "Ver Todas las Funciones Pro →",
   swipeCardsHint: "Desliza a la izquierda o derecha para ver las funciones",
+  carouselPreviousCard: "Tarjeta anterior",
+  carouselNextCard: "Tarjeta siguiente",
+  carouselGoToCard: "Ir a la tarjeta %{index}",
   guaranteeText: "Pago único · 100% Privado · Restaura en cualquier momento",
   limits: {
     accountsTitle: "¡Tu portafolio está creciendo!",

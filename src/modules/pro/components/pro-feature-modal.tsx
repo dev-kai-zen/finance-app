@@ -508,6 +508,7 @@ function createStyles(theme: AppTheme) {
       paddingVertical: 13,
       paddingHorizontal: theme.spacing.md,
       flexDirection: "row",
+      flexWrap: "wrap",
       alignItems: "center",
       justifyContent: "center",
       width: "100%",
@@ -532,9 +533,11 @@ function createStyles(theme: AppTheme) {
     },
     upgradeButtonText: {
       color: "#000000",
+      flexShrink: 1,
       fontSize: theme.typography.fontSize.sm,
       fontWeight: theme.typography.fontWeight.bold,
       letterSpacing: 0.3,
+      textAlign: "center",
     },
     exploreLink: {
       paddingVertical: 4,

@@ -203,7 +203,7 @@ export function ProCardsCarousel({
       {/* Pagination row: arrow buttons + animated dots */}
       <View style={styles.paginationRow}>
         <Pressable
-          accessibilityLabel="Previous card"
+          accessibilityLabel={t("pro.carouselPreviousCard")}
           accessibilityRole="button"
           disabled={activeIndex === 0}
           hitSlop={8}
@@ -229,7 +229,7 @@ export function ProCardsCarousel({
             return (
               <Pressable
                 key={card.id}
-                accessibilityLabel={`Go to card ${idx + 1}`}
+                accessibilityLabel={t("pro.carouselGoToCard", { index: idx + 1 })}
                 accessibilityRole="button"
                 hitSlop={6}
                 onPress={() => scrollToIndex(idx)}
@@ -251,7 +251,7 @@ export function ProCardsCarousel({
         </View>
 
         <Pressable
-          accessibilityLabel="Next card"
+          accessibilityLabel={t("pro.carouselNextCard")}
           accessibilityRole="button"
           disabled={activeIndex === cards.length - 1}
           hitSlop={8}
@@ -295,17 +295,23 @@ function createStyles(theme: AppTheme) {
       justifyContent: "space-between",
     },
     cardHeader: {
+      alignItems: "flex-start",
       flexDirection: "row",
+      flexWrap: "wrap",
+      gap: 8,
       justifyContent: "space-between",
-      alignItems: "center",
       marginBottom: 8,
     },
     badgePill: {
+      borderRadius: theme.borderRadius.round,
+      flexGrow: 1,
+      flexShrink: 1,
+      minWidth: 0,
       paddingHorizontal: 10,
       paddingVertical: 4,
-      borderRadius: theme.borderRadius.round,
     },
     badgePillText: {
+      flexShrink: 1,
       fontSize: 10,
       fontWeight: theme.typography.fontWeight.bold,
       letterSpacing: 0.8,

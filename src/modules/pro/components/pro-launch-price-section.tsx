@@ -145,8 +145,10 @@ const createStyles = (theme: AppTheme) =>
     },
     savingsPillText: {
       color: "#10B981",
+      flexShrink: 1,
       fontSize: 12,
       fontWeight: "800",
+      textAlign: "center",
     },
     unavailableText: {
       color: theme.colors.textSecondary,

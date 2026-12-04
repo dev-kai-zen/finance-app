@@ -95,6 +95,21 @@ test("PRO-F09: store errors map to localized user messaging", () => {
   );
 });
 
+test("PRO-F09: blur report gate scrolls locked preview content", () => {
+  const gatePath = path.resolve(__dirname, "../components/pro-gate.tsx");
+  const source = fs.readFileSync(gatePath, "utf8");
+  const blurSection = source.slice(source.indexOf('if (mode === "blur")'));
+  assert.match(blurSection, /blurGateScroll/);
+  assert.match(blurSection, /<ScrollView/);
+});
+
+test("PRO-F09: purchase CTAs allow multi-line labels on narrow widths", () => {
+  const paywallPath = path.resolve(__dirname, "../screens/pro-paywall-modal.tsx");
+  const source = fs.readFileSync(paywallPath, "utf8");
+  assert.match(source, /purchaseButton:[\s\S]*flexWrap: "wrap"/);
+  assert.match(source, /purchaseButtonText:[\s\S]*flexShrink: 1/);
+});
+
 test("PRO-F09: compact feature modal scrolls and gates hooks when closed", () => {
   const featurePath = path.resolve(__dirname, "../components/pro-feature-modal.tsx");
   const source = fs.readFileSync(featurePath, "utf8");
