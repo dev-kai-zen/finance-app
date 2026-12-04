@@ -168,4 +168,18 @@ export const chatWithKai = {
     "Palagiang i-tag ang '%{keyword}' bilang '%{category}'?",
   yesAlways: "Oo, Palagi",
   justThisTime: "Ngayon lang",
+  saveButton: "I-save",
+  readyToRecord: "Handa nang itala",
+  accountGroupAsset: "Asset",
+  accountGroupLiability: "Pananagutan",
+  a11yResetConversation: "I-reset ang usapan",
+  a11yClose: "Isara",
+  a11yDismissError: "I-dismiss ang error",
+  a11ySendMessage: "Magpadala ng mensahe",
+  a11yMessageInput: "I-type ang mensahe ng transaksyon",
+  a11ySaveTransaction: "I-save ang transaksyon",
+  a11yRetryMessage: "I-edit o subukang muli ang mensahe",
+  a11yRetryMessageHint:
+    "Ilalagay ang mensahe sa input field para sa pag-edit",
+  a11yTrySuggestion: "Subukang mungkahi: %{prompt}",
 } satisfies TranslationCatalogShape<TranslationCatalog["chatWithKai"]>;

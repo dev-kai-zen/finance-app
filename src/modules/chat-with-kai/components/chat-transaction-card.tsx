@@ -22,6 +22,7 @@ import { useAppTheme, useThemeStyles } from "@/hooks/use-app-theme";
 import { useLocalization } from "@/infrastructure/localization";
 import { ConfirmModal, IconHelper } from "@/components";
 import { useResolveEntityColor } from "@/modules/hex-colors";
+import { formatPrivacyAmount, usePrivacyMode } from "@/modules/settings";
 import { formatCurrency } from "@/utils/currency";
 import type { ParsedTransactionProposal } from "../types/chat-with-kai.types";
 import { resolveChatProposalSignedAmount } from "../utils/chat-saved-transaction";
@@ -44,6 +45,7 @@ export function ChatTransactionCard({
   const styles = useThemeStyles(createStyles);
   const theme = useAppTheme();
   const { t } = useLocalization();
+  const { isPrivate } = usePrivacyMode();
   const resolveEntityColor = useResolveEntityColor();
   const [saving, setSaving] = useState(false);
   const saveInFlightRef = useRef(false);
@@ -70,6 +72,7 @@ export function ChatTransactionCard({
     : isIncomeReversal
       ? `-${formattedMagnitude}`
       : formattedMagnitude;
+  const displayAmount = formatPrivacyAmount(formattedAmount, isPrivate);
 
   const categoryColor = resolveEntityColor(proposal.categoryColor);
 
@@ -103,21 +106,13 @@ export function ChatTransactionCard({
 
   const accountGroupLabel =
     proposal.accountGroup === "liability"
-      ? "Liability"
-      : proposal.accountGroup === "asset"
-        ? "Asset"
-        : proposal.accountGroup
-          ? proposal.accountGroup.charAt(0).toUpperCase() + proposal.accountGroup.slice(1)
-          : "Asset";
+      ? t("chatWithKai.accountGroupLiability")
+      : t("chatWithKai.accountGroupAsset");
 
   const transferDestGroupLabel =
     proposal.transferAccountGroup === "liability"
-      ? "Liability"
-      : proposal.transferAccountGroup === "asset"
-        ? "Asset"
-        : proposal.transferAccountGroup
-          ? proposal.transferAccountGroup.charAt(0).toUpperCase() + proposal.transferAccountGroup.slice(1)
-          : "Asset";
+      ? t("chatWithKai.accountGroupLiability")
+      : t("chatWithKai.accountGroupAsset");
 
   return (
     <View style={styles.card}>
@@ -161,7 +156,7 @@ export function ChatTransactionCard({
             </Text>
           </View>
         ) : (
-          <Text style={styles.dateText}>Ready to record</Text>
+          <Text style={styles.dateText}>{t("chatWithKai.readyToRecord")}</Text>
         )}
       </View>
 
@@ -179,8 +174,11 @@ export function ChatTransactionCard({
       {/* Body: Two-Column Layout (Amount, Merchant, Category on Left; Group, Account on Right) */}
       {isTransfer ? (
         <View style={styles.transferSection}>
-          <Text style={[styles.amountText, styles.transferAmount]}>
-            {formattedAmount}
+          <Text
+            accessibilityLabel={displayAmount}
+            style={[styles.amountText, styles.transferAmount]}
+          >
+            {displayAmount}
           </Text>
 
           <View style={styles.transferAccountsRow}>
@@ -236,7 +234,7 @@ export function ChatTransactionCard({
                 isIncomeReversal && styles.expenseAmount,
               ]}
             >
-              {formattedAmount}
+              {displayAmount}
             </Text>
 
             {proposal.name ? (
@@ -295,7 +293,7 @@ export function ChatTransactionCard({
         <View style={styles.noteBox}>
           <Text style={styles.noteLabel}>Note:</Text>
           <Text numberOfLines={2} style={styles.noteText}>
-            {proposal.note}
+            {isPrivate ? t("search.hiddenAmount") : proposal.note}
           </Text>
         </View>
       )}
@@ -366,7 +364,7 @@ export function ChatTransactionCard({
           </Pressable>
 
           <Pressable
-            accessibilityLabel="Save transaction"
+            accessibilityLabel={t("chatWithKai.a11ySaveTransaction")}
             accessibilityRole="button"
             disabled={saving}
             onPress={handleSavePress}
@@ -378,7 +376,7 @@ export function ChatTransactionCard({
             {saving ? (
               <ActivityIndicator color={theme.colors.onPrimary} size="small" />
             ) : (
-              <Text style={styles.saveButtonText}>Save</Text>
+              <Text style={styles.saveButtonText}>{t("chatWithKai.saveButton")}</Text>
             )}
           </Pressable>
         </View>
@@ -509,11 +507,13 @@ function createStyles(theme: AppTheme) {
     leftColumn: {
       flex: 1,
       gap: 3,
+      minWidth: 0,
     },
     rightColumn: {
       alignItems: "flex-end",
       flex: 1,
       gap: 4,
+      minWidth: 0,
     },
     amountText: {
       fontSize: 20,

@@ -161,6 +161,7 @@ const createStyles = (theme: AppTheme) =>
     },
     textColumn: {
       flex: 1,
+      minWidth: 0,
     },
     title: {
       fontSize: 14,

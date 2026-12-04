@@ -156,4 +156,18 @@ export const chatWithKai = {
   alwaysCategorizeAs: "Always categorize '%{keyword}' as '%{category}'?",
   yesAlways: "Yes, Always",
   justThisTime: "Just this time",
+  saveButton: "Save",
+  readyToRecord: "Ready to record",
+  accountGroupAsset: "Asset",
+  accountGroupLiability: "Liability",
+  a11yResetConversation: "Reset conversation",
+  a11yClose: "Close",
+  a11yDismissError: "Dismiss error",
+  a11ySendMessage: "Send message",
+  a11yMessageInput: "Type your transaction message",
+  a11ySaveTransaction: "Save transaction",
+  a11yRetryMessage: "Edit or retry message",
+  a11yRetryMessageHint:
+    "Fills the message into the input field for editing",
+  a11yTrySuggestion: "Try suggestion: %{prompt}",
 } as const;

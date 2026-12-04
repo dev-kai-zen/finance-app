@@ -163,4 +163,18 @@ export const chatWithKai = {
   alwaysCategorizeAs: "¿Categorizar siempre '%{keyword}' como '%{category}'?",
   yesAlways: "Sí, siempre",
   justThisTime: "Solo esta vez",
+  saveButton: "Guardar",
+  readyToRecord: "Listo para registrar",
+  accountGroupAsset: "Activo",
+  accountGroupLiability: "Pasivo",
+  a11yResetConversation: "Reiniciar conversación",
+  a11yClose: "Cerrar",
+  a11yDismissError: "Descartar error",
+  a11ySendMessage: "Enviar mensaje",
+  a11yMessageInput: "Escribe el mensaje de la transacción",
+  a11ySaveTransaction: "Guardar transacción",
+  a11yRetryMessage: "Editar o reintentar mensaje",
+  a11yRetryMessageHint:
+    "Coloca el mensaje en el campo de entrada para editarlo",
+  a11yTrySuggestion: "Probar sugerencia: %{prompt}",
 } satisfies TranslationCatalogShape<TranslationCatalog["chatWithKai"]>;

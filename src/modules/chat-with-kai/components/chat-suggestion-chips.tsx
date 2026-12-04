@@ -3,6 +3,9 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Sparkles } from "lucide-react-native";
 import type { AppTheme } from "@/constants/theme";
 import { useAppTheme, useThemeStyles } from "@/hooks/use-app-theme";
+import { useLocalization } from "@/infrastructure/localization";
+import { usePrivacyMode } from "@/modules/settings";
+import { maskChatPrivacyText } from "../utils/mask-chat-privacy-text";
 
 interface ChatSuggestionChipsProps {
   prompts: string[];
@@ -15,6 +18,8 @@ export function ChatSuggestionChips({
 }: ChatSuggestionChipsProps) {
   const styles = useThemeStyles(createStyles);
   const theme = useAppTheme();
+  const { t } = useLocalization();
+  const { isPrivate } = usePrivacyMode();
 
   if (!prompts || prompts.length === 0) return null;
 
@@ -25,10 +30,14 @@ export function ChatSuggestionChips({
         <Text style={styles.headerText}>Suggestions</Text>
       </View>
       <View style={styles.chipsContainer}>
-        {prompts.map((prompt, index) => (
+        {prompts.map((prompt, index) => {
+          const displayPrompt = maskChatPrivacyText(prompt, isPrivate);
+          return (
           <Pressable
             key={`prompt-${index}`}
-            accessibilityLabel={`Try suggestion: ${prompt}`}
+            accessibilityLabel={t("chatWithKai.a11yTrySuggestion", {
+              prompt: displayPrompt,
+            })}
             accessibilityRole="button"
             onPress={() => onSelectPrompt(prompt)}
             style={({ pressed }) => [
@@ -36,9 +45,10 @@ export function ChatSuggestionChips({
               pressed && styles.chipPressed,
             ]}
           >
-            <Text style={styles.chipText}>{prompt}</Text>
+            <Text style={styles.chipText}>{displayPrompt}</Text>
           </Pressable>
-        ))}
+        );
+        })}
       </View>
     </View>
   );

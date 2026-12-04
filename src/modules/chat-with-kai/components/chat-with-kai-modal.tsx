@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { shouldBlockChatProposalAutoSave } from "../utils/check-chat-proposal-duplicate";
 import {
   FlatList,
+  Keyboard,
   Modal,
   Platform,
   Pressable,
@@ -103,6 +104,11 @@ function ChatWithKaiModalContent({
   const inputRef = useRef<TextInput>(null);
   const saveInFlightRef = useRef(false);
   const [pickerTargetMessageId, setPickerTargetMessageId] = useState<string | null>(null);
+
+  const handleClose = () => {
+    Keyboard.dismiss();
+    onClose();
+  };
 
   const handleAutoSave = async (
     proposal: ParsedTransactionProposal,
@@ -368,7 +374,7 @@ function ChatWithKaiModalContent({
   return (
     <Modal
       animationType="slide"
-      onRequestClose={onClose}
+      onRequestClose={handleClose}
       presentationStyle="pageSheet"
       visible={visible}
     >
@@ -395,8 +401,9 @@ function ChatWithKaiModalContent({
 
           <View style={styles.headerActions}>
             <Pressable
-              accessibilityLabel="Reset conversation"
+              accessibilityLabel={t("chatWithKai.a11yResetConversation")}
               accessibilityRole="button"
+              hitSlop={4}
               onPress={clearConversation}
               style={({ pressed }) => [
                 styles.iconButton,
@@ -409,6 +416,7 @@ function ChatWithKaiModalContent({
             <Pressable
               accessibilityLabel={t("chatWithKai.settingsTitle")}
               accessibilityRole="button"
+              hitSlop={4}
               onPress={() => setIsSettingsOpen(true)}
               style={({ pressed }) => [
                 styles.iconButton,
@@ -419,9 +427,10 @@ function ChatWithKaiModalContent({
             </Pressable>
 
             <Pressable
-              accessibilityLabel="Close"
+              accessibilityLabel={t("chatWithKai.a11yClose")}
               accessibilityRole="button"
-              onPress={onClose}
+              hitSlop={4}
+              onPress={handleClose}
               style={({ pressed }) => [
                 styles.iconButton,
                 pressed && styles.buttonPressed,
@@ -480,9 +489,9 @@ function ChatWithKaiModalContent({
             <View style={styles.errorBanner}>
               <Text style={styles.errorBannerText}>{saveError}</Text>
               <Pressable
-                accessibilityLabel="Dismiss error"
+                accessibilityLabel={t("chatWithKai.a11yDismissError")}
                 accessibilityRole="button"
-                hitSlop={8}
+                hitSlop={12}
                 onPress={() => setSaveError(null)}
               >
                 <X color={theme.colors.danger} size={16} />
@@ -499,7 +508,7 @@ function ChatWithKaiModalContent({
           >
             <TextInput
               ref={inputRef}
-              accessibilityLabel="Type your transaction message"
+              accessibilityLabel={t("chatWithKai.a11yMessageInput")}
               editable={!processing}
               multiline={false}
               onChangeText={setInputText}
@@ -512,9 +521,10 @@ function ChatWithKaiModalContent({
             />
 
             <Pressable
-              accessibilityLabel="Send message"
+              accessibilityLabel={t("chatWithKai.a11ySendMessage")}
               accessibilityRole="button"
               disabled={processing || !inputText.trim()}
+              hitSlop={2}
               onPress={() => sendMessage()}
               style={({ pressed }) => [
                 styles.sendButton,
@@ -587,6 +597,7 @@ function createStyles(theme: AppTheme) {
       borderBottomWidth: 1,
       flexDirection: "row",
       justifyContent: "space-between",
+      minWidth: 0,
       paddingLeft: theme.spacing.md,
       paddingRight: theme.spacing.lg,
       paddingVertical: theme.spacing.sm,
@@ -595,8 +606,10 @@ function createStyles(theme: AppTheme) {
       alignItems: "center",
       flex: 1,
       flexDirection: "row",
+      flexShrink: 1,
       gap: theme.spacing.sm,
       marginRight: theme.spacing.sm,
+      minWidth: 0,
     },
     headerIcon: {
       alignItems: "center",
@@ -614,14 +627,15 @@ function createStyles(theme: AppTheme) {
     headerActions: {
       alignItems: "center",
       flexDirection: "row",
+      flexShrink: 0,
       gap: 6,
     },
     iconButton: {
       alignItems: "center",
       borderRadius: theme.borderRadius.round,
-      height: 36,
+      height: 44,
       justifyContent: "center",
-      width: 36,
+      width: 44,
     },
     buttonPressed: {
       opacity: 0.7,
@@ -675,9 +689,9 @@ function createStyles(theme: AppTheme) {
       alignItems: "center",
       backgroundColor: theme.colors.primary,
       borderRadius: theme.borderRadius.round,
-      height: 40,
+      height: 44,
       justifyContent: "center",
-      width: 40,
+      width: 44,
     },
     sendButtonDisabled: {
       backgroundColor: theme.colors.surfaceElevated,

@@ -6,6 +6,8 @@ import { useAppTheme, useThemeStyles } from "@/hooks/use-app-theme";
 import { IconHelper } from "@/components";
 import { formatCurrency, getCurrencyMinorUnitExponent } from "@/utils/currency";
 import { useLocalization } from "@/infrastructure/localization";
+import { formatPrivacyAmount, usePrivacyMode } from "@/modules/settings";
+import { maskChatPrivacyText } from "../utils/mask-chat-privacy-text";
 import type { Category } from "@/modules/categories";
 import type {
   ChatMessage,
@@ -50,17 +52,19 @@ export function ChatMessageBubble({
   const styles = useThemeStyles(createStyles);
   const theme = useAppTheme();
   const { t } = useLocalization();
+  const { isPrivate } = usePrivacyMode();
   const isUser = message.role === "user";
+  const displayMessageText = maskChatPrivacyText(message.text, isPrivate);
 
   if (isUser) {
     return (
       <View style={styles.userRow}>
         {onRetryUserMessage ? (
           <Pressable
-            accessibilityHint="Fills the message into the input field for editing"
-            accessibilityLabel="Edit or retry message"
+            accessibilityHint={t("chatWithKai.a11yRetryMessageHint")}
+            accessibilityLabel={t("chatWithKai.a11yRetryMessage")}
             accessibilityRole="button"
-            hitSlop={8}
+            hitSlop={12}
             onPress={() => onRetryUserMessage(message.text)}
             style={({ pressed }) => [
               styles.retryButton,
@@ -70,8 +74,11 @@ export function ChatMessageBubble({
             <RotateCcw color={theme.colors.textMuted} size={15} />
           </Pressable>
         ) : null}
-        <View style={styles.userBubble}>
-          <Text style={styles.userText}>{message.text}</Text>
+        <View
+          accessibilityLabel={displayMessageText}
+          style={styles.userBubble}
+        >
+          <Text style={styles.userText}>{displayMessageText}</Text>
         </View>
       </View>
     );
@@ -98,8 +105,11 @@ export function ChatMessageBubble({
       </View>
 
       <View style={styles.assistantContent}>
-        <View style={styles.assistantBubble}>
-          <Text style={styles.assistantText}>{message.text}</Text>
+        <View
+          accessibilityLabel={displayMessageText}
+          style={styles.assistantBubble}
+        >
+          <Text style={styles.assistantText}>{displayMessageText}</Text>
         </View>
 
         {/* Missing Category Selection Section */}
@@ -160,12 +170,17 @@ export function ChatMessageBubble({
             <View style={styles.chipsWrap}>
               {message.suggestedAmounts.map((amt) => {
                 const exponent = getCurrencyMinorUnitExponent(defaultCurrency);
-                const formatted = formatCurrency(
-                  Math.round(amt * (10 ** exponent)),
-                  defaultCurrency,
+                const formatted = formatPrivacyAmount(
+                  formatCurrency(
+                    Math.round(amt * (10 ** exponent)),
+                    defaultCurrency,
+                  ),
+                  isPrivate,
                 );
                 return (
                   <Pressable
+                    accessibilityLabel={formatted}
+                    accessibilityRole="button"
                     key={amt}
                     onPress={() => onSelectAmount?.(amt, message.id)}
                     style={({ pressed }) => [
