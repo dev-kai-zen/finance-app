@@ -55,7 +55,7 @@ import { AppToast, NotificationModal, useHeaderWalkthroughAction } from "@/compo
 import type { AppTheme } from "@/constants/theme";
 import { useThemeController, useThemeStyles } from "@/hooks/use-app-theme";
 import { ProPaywallModal, useProStatus } from "@/modules/pro";
-import { AnchoredAdDock, useAdsDevMode } from "@/modules/ads";
+import { AnchoredAdDock, useAdsConsent, useAdsDevMode } from "@/modules/ads";
 import { HexColorsModal, useHexColors } from "@/modules/hex-colors";
 import { SecuritySettingsModal, useSecuritySettings } from "@/modules/security";
 import { useLocalization } from "@/infrastructure/localization";
@@ -302,6 +302,11 @@ function SettingsScreenContent() {
   const resetData = useResetData();
   const experience = useExperiencePreferences();
   const telemetry = useTelemetryPrivacy();
+  const adsConsent = useAdsConsent({
+    enabled: Platform.OS !== "web" && !isPro,
+  });
+  const showAdPrivacyChoicesRow =
+    Platform.OS !== "web" && !isPro && adsConsent.showPrivacyOptionsEntry;
 
   useEffect(() => {
     if (!experience.error && !telemetry.error && !soundAndHaptics.error) {
@@ -1623,6 +1628,37 @@ function SettingsScreenContent() {
               </View>
               <ChevronRight color={theme.colors.textMuted} size={18} />
             </Pressable>
+
+            {showAdPrivacyChoicesRow ? (
+              <>
+                <View style={styles.rowDivider} />
+
+                <Pressable
+                  accessibilityLabel={t("settings.adPrivacyChoicesAccessibility")}
+                  accessibilityRole="button"
+                  onPress={() => {
+                    void adsConsent.openPrivacyOptions();
+                  }}
+                  style={({ pressed }) => [
+                    styles.settingRow,
+                    pressed && styles.settingRowPressed,
+                  ]}
+                >
+                  <View style={styles.iconContainer}>
+                    <ShieldCheck color={theme.colors.primary} size={20} />
+                  </View>
+                  <View style={styles.settingCopy}>
+                    <Text style={styles.settingLabel}>
+                      {t("settings.adPrivacyChoices")}
+                    </Text>
+                    <Text style={styles.settingDescription}>
+                      {t("settings.adPrivacyChoicesDescription")}
+                    </Text>
+                  </View>
+                  <ChevronRight color={theme.colors.textMuted} size={18} />
+                </Pressable>
+              </>
+            ) : null}
 
             <View style={styles.rowDivider} />
 

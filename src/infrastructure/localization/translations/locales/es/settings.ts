@@ -176,6 +176,10 @@ export const settings = {
   privacyAccessibility: "Abrir el sitio web de la política de privacidad",
   privacyOpenError:
     "No se pudo abrir el sitio web de la política de privacidad.",
+  adPrivacyChoices: "Opciones de privacidad de anuncios",
+  adPrivacyChoicesDescription:
+    "Revisa o cambia cómo los anuncios usan datos en este dispositivo.",
+  adPrivacyChoicesAccessibility: "Abrir opciones de privacidad de anuncios",
   terms: "Términos",
   termsSubtitle: "Lee los términos de uso de Kaizen Finance",
   termsAccessibility: "Abrir el sitio web de los términos",

@@ -43,8 +43,8 @@ export function AdBanner({
       setHasError(false);
       let cancelled = false;
       const cancelSchedule = scheduleAfterPaint(() => {
-        void initializeAdsSdk().then(() => {
-          if (!cancelled) {
+        void initializeAdsSdk().then((ready) => {
+          if (!cancelled && ready) {
             setIsScreenFocused(true);
           }
         });

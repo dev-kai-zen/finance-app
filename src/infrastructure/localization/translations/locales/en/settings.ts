@@ -170,6 +170,10 @@ export const settings = {
   privacySubtitle: "Read our privacy policy online",
   privacyAccessibility: "Open privacy policy website",
   privacyOpenError: "Could not open privacy policy website.",
+  adPrivacyChoices: "Ad privacy choices",
+  adPrivacyChoicesDescription:
+    "Review or change how ads use data on this device.",
+  adPrivacyChoicesAccessibility: "Open ad privacy choices",
   terms: "Terms",
   termsSubtitle: "Read the terms for using Kaizen Finance",
   termsAccessibility: "Open terms of service website",

@@ -180,6 +180,10 @@ export const settings = {
   privacySubtitle: "Basahin ang aming patakaran sa privacy online",
   privacyAccessibility: "Buksan ang website ng patakaran sa privacy",
   privacyOpenError: "Hindi mabuksan ang website ng patakaran sa privacy.",
+  adPrivacyChoices: "Mga pagpipilian sa privacy ng ad",
+  adPrivacyChoicesDescription:
+    "Suriin o baguhin kung paano ginagamit ng mga ad ang data sa device na ito.",
+  adPrivacyChoicesAccessibility: "Buksan ang mga pagpipilian sa privacy ng ad",
   terms: "Mga Tuntunin",
   termsSubtitle: "Basahin ang mga tuntunin sa paggamit ng Kaizen Finance",
   termsAccessibility: "Buksan ang website ng mga tuntunin",
