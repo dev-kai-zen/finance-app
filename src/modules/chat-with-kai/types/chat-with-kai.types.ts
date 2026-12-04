@@ -72,6 +72,7 @@ export type ParseChatTransactionFailureReason =
   | "missing_transfer_destination"
   | "missing_accounts"
   | "unknown_account"
+  | "explicit_currency_mismatch"
   | "unintelligible"
   | "empty";
 

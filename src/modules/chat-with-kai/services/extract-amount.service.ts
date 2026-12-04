@@ -1,7 +1,11 @@
+import type { ChatParseLanguage } from "./extract-transaction-date.service";
+
 export interface ExtractedAmount {
   rawAmount: number;
   amountMinorUnits: number;
   currencySymbol?: string | null;
+  explicitCurrencyCode?: string | null;
+  isExplicitlyNegative?: boolean;
   matchedText: string;
 }
 
@@ -11,59 +15,142 @@ export interface ExtractAmountsResult {
   hasMultipleAmounts: boolean;
 }
 
+export interface ExtractAmountsOptions {
+  language?: ChatParseLanguage;
+}
+
+export function normalizeCurrencyMarker(
+  marker: string | null | undefined,
+): string | null {
+  if (!marker) return null;
+  const normalized = marker.trim().toUpperCase();
+  if (normalized === "₱" || normalized === "PHP") return "PHP";
+  if (normalized === "$" || normalized === "USD") return "USD";
+  if (normalized === "€" || normalized === "EUR") return "EUR";
+  if (normalized === "£" || normalized === "GBP") return "GBP";
+  if (normalized === "¥" || normalized === "JPY") return "JPY";
+  if (/^[A-Z]{3}$/.test(normalized)) return normalized;
+  return null;
+}
+
+function rangesOverlap(
+  consumed: Array<{ start: number; end: number }>,
+  start: number,
+  end: number,
+): boolean {
+  return consumed.some((range) => start < range.end && end > range.start);
+}
+
+function pushAmount(
+  validAmounts: ExtractedAmount[],
+  consumed: Array<{ start: number; end: number }>,
+  params: {
+    text: string;
+    matchIndex: number;
+    matchedText: string;
+    symbol: string | null;
+    parsedNum: number;
+    isExplicitlyNegative: boolean;
+  },
+): void {
+  const { text, matchIndex, matchedText, symbol, parsedNum, isExplicitlyNegative } =
+    params;
+  if (isNaN(parsedNum) || parsedNum <= 0) {
+    return;
+  }
+
+  const afterMatch = text.slice(matchIndex + matchedText.length);
+  if (/^(?:st|nd|rd|th)\b/i.test(afterMatch)) {
+    return;
+  }
+
+  consumed.push({ start: matchIndex, end: matchIndex + matchedText.length });
+  validAmounts.push({
+    rawAmount: parsedNum,
+    amountMinorUnits: Math.round(parsedNum * 100),
+    currencySymbol: symbol,
+    explicitCurrencyCode: normalizeCurrencyMarker(symbol),
+    isExplicitlyNegative,
+    matchedText: matchedText.trim(),
+  });
+}
+
 /**
  * Extracts numeric transaction amounts from natural language text.
- * Handles:
- * - Direct numbers: "500", "500.50", "1,200", "1200.75"
- * - With currency symbols: "₱500", "$25", "PHP 1,500", "€80"
- * - Multipliers / Suffixes: "25k" (25,000), "1.5k" (1,500), "2m" (2,000,000)
- * - Identifies single vs multiple ambiguous amounts
  */
-export function extractAmounts(text: string): ExtractAmountsResult {
-  const regex =
-    /(?:(₱|\$|€|£|¥|PHP|USD|EUR)\s*)?([0-9]{1,3}(?:,[0-9]{3})+(?:\.[0-9]+)?|[0-9]+(?:\.[0-9]+)?)\s*(k|m|million|thousand)?(?:\s*(?:pesos|dollars|euros|cents|bucks|php|usd))?(?![a-zA-Z0-9_-])/gi;
-
-  const matches = Array.from(text.matchAll(regex));
+export function extractAmounts(
+  text: string,
+  options?: ExtractAmountsOptions,
+): ExtractAmountsResult {
+  const lang = options?.language ?? "en";
   const validAmounts: ExtractedAmount[] = [];
+  const consumed: Array<{ start: number; end: number }> = [];
 
-  for (const match of matches) {
+  if (lang === "es") {
+    const europeanRegex =
+      /(?:(₱|\$|€|£|¥|PHP|USD|EUR)\s*)?(-)?(\d{1,3}(?:\.\d{3})*|\d+),(\d{1,4})\b/gi;
+    for (const match of text.matchAll(europeanRegex)) {
+      const matchIndex = match.index ?? 0;
+      if (rangesOverlap(consumed, matchIndex, matchIndex + match[0].length)) {
+        continue;
+      }
+      const symbol = match[1] ?? null;
+      const isExplicitlyNegative = match[2] === "-";
+      const wholePart = match[3].replace(/\./g, "");
+      const fractionPart = match[4];
+      const parsedNum = parseFloat(`${wholePart}.${fractionPart}`);
+      pushAmount(validAmounts, consumed, {
+        text,
+        matchIndex,
+        matchedText: match[0],
+        symbol,
+        parsedNum,
+        isExplicitlyNegative,
+      });
+    }
+  }
+
+  const regex =
+    /(?:(₱|\$|€|£|¥|PHP|USD|EUR)\s*)?(-)?([0-9]{1,3}(?:,[0-9]{3})+(?:\.[0-9]+)?|[0-9]+(?:\.[0-9]+)?)\s*(k|m|million|thousand)?(?:\s*(?:pesos|dollars|euros|cents|bucks|php|usd))?(?![a-zA-Z0-9_-])/gi;
+
+  for (const match of text.matchAll(regex)) {
+    const matchIndex = match.index ?? 0;
+    const matchedText = match[0];
+    if (rangesOverlap(consumed, matchIndex, matchIndex + matchedText.length)) {
+      continue;
+    }
+
     const symbol = match[1] ?? null;
-    const numString = match[2].replace(/,/g, "");
+    const isExplicitlyNegative = match[2] === "-";
+    const numString = match[3].replace(/,/g, "");
     let parsedNum = parseFloat(numString);
     if (isNaN(parsedNum) || parsedNum <= 0) {
       continue;
     }
 
-    const multiplierStr = match[3]?.toLowerCase();
+    const multiplierStr = match[4]?.toLowerCase();
     if (multiplierStr === "k" || multiplierStr === "thousand") {
       parsedNum *= 1000;
     } else if (multiplierStr === "m" || multiplierStr === "million") {
       parsedNum *= 1000000;
     }
 
-    // Ignore ordinals: e.g. "13th"
-    const matchIdx = match.index ?? 0;
-    const afterMatch = text.slice(matchIdx + match[0].length);
-    if (/^(?:st|nd|rd|th)\b/i.test(afterMatch)) {
-      continue;
-    }
-
-    const amountMinorUnits = Math.round(parsedNum * 100);
-
-    validAmounts.push({
-      rawAmount: parsedNum,
-      amountMinorUnits,
-      currencySymbol: symbol,
-      matchedText: match[0].trim(),
+    pushAmount(validAmounts, consumed, {
+      text,
+      matchIndex,
+      matchedText,
+      symbol,
+      parsedNum,
+      isExplicitlyNegative,
     });
   }
 
-  // Deduplicate identical numbers (e.g. "500 pesos (500)")
   const uniqueAmounts: ExtractedAmount[] = [];
-  const seenUnits = new Set<number>();
+  const seenKeys = new Set<string>();
   for (const item of validAmounts) {
-    if (!seenUnits.has(item.amountMinorUnits)) {
-      seenUnits.add(item.amountMinorUnits);
+    const key = `${item.amountMinorUnits}:${item.isExplicitlyNegative ? "neg" : "pos"}:${item.explicitCurrencyCode ?? ""}`;
+    if (!seenKeys.has(key)) {
+      seenKeys.add(key);
       uniqueAmounts.push(item);
     }
   }
@@ -75,7 +162,9 @@ export function extractAmounts(text: string): ExtractAmountsResult {
   };
 }
 
-export function extractAmount(text: string): ExtractedAmount | null {
-  const result = extractAmounts(text);
-  return result.primaryAmount;
+export function extractAmount(
+  text: string,
+  options?: ExtractAmountsOptions,
+): ExtractedAmount | null {
+  return extractAmounts(text, options).primaryAmount;
 }

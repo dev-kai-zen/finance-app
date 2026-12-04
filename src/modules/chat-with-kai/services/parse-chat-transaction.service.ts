@@ -5,7 +5,12 @@ import type {
 } from "../types/chat-with-kai.types";
 import { INTENT_VOCABULARY } from "../constants/intent-vocabulary";
 import { buildSuggestedPrompts } from "./build-suggested-prompts.service";
-import { extractAmount, extractAmounts } from "./extract-amount.service";
+import {
+  extractAmount,
+  extractAmounts,
+  normalizeCurrencyMarker,
+} from "./extract-amount.service";
+import { extractOccurredAt } from "./extract-transaction-date.service";
 import { matchAccounts } from "./match-accounts.service";
 import { matchCategory } from "./match-category.service";
 import { extractMerchantNote } from "./extract-merchant-note.service";
@@ -39,7 +44,7 @@ export function parseChatTransaction(
   }
 
   // 1. Amount Extraction (Check single vs multiple ambiguous amounts)
-  const amountsResult = extractAmounts(text);
+  const amountsResult = extractAmounts(text, { language: lang });
   if (amountsResult.hasMultipleAmounts) {
     return {
       success: false,
@@ -272,6 +277,33 @@ export function parseChatTransaction(
   const resolvedAmountMinorUnits = Math.round(
     amountResult.rawAmount * (10 ** currencyExponent),
   );
+  const explicitCurrencyCode =
+    amountResult.explicitCurrencyCode ??
+    normalizeCurrencyMarker(amountResult.currencySymbol);
+
+  if (
+    explicitCurrencyCode &&
+    explicitCurrencyCode !== currencyCode
+  ) {
+    return {
+      success: false,
+      reason: "explicit_currency_mismatch",
+      message: getLocalizedMessage(
+        "explicit_currency_mismatch",
+        lang,
+        explicitCurrencyCode,
+        currencyCode,
+      ),
+      suggestedPrompts: defaultPrompts.slice(0, 3),
+    };
+  }
+
+  const occurredAt = extractOccurredAt(text, lang);
+  const signedAmountMinorUnits = resolveExplicitSignedAmount(
+    detectedType,
+    amountResult,
+    resolvedAmountMinorUnits,
+  );
 
   // If expense or income and category wasn't found, require category selection
   if (detectedType !== "transfer" && !categoryResult.category) {
@@ -281,12 +313,13 @@ export function parseChatTransaction(
       currencyCode,
       name: merchantNoteResult.name,
       note: merchantNoteResult.note,
-      occurredAt: new Date(),
+      occurredAt,
       accountId: effectiveSourceAccount.id,
       accountName: effectiveSourceAccount.name,
       accountGroup: effectiveSourceAccount.accountType?.accountGroup ?? null,
       pocketId: effectivePocketId,
       pocketName: effectivePocketName,
+      signedAmountMinorUnits,
       categoryId: null,
       categoryName: null,
       categoryIcon: null,
@@ -341,7 +374,8 @@ export function parseChatTransaction(
     currencyCode,
     name: merchantNoteResult.name,
     note: merchantNoteResult.note,
-    occurredAt: new Date(),
+    occurredAt,
+    signedAmountMinorUnits,
     accountId: effectiveSourceAccount.id,
     accountName: effectiveSourceAccount.name,
     accountGroup: effectiveSourceAccount.accountType?.accountGroup ?? null,
@@ -372,6 +406,23 @@ export function parseChatTransaction(
 
 function escapeRegExp(str: string): string {
   return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function resolveExplicitSignedAmount(
+  type: TransactionType,
+  amount: { isExplicitlyNegative?: boolean },
+  resolvedAmountMinorUnits: number,
+): number | undefined {
+  if (!amount.isExplicitlyNegative) {
+    return undefined;
+  }
+  if (type === "expense") {
+    return Math.abs(resolvedAmountMinorUnits);
+  }
+  if (type === "income") {
+    return -Math.abs(resolvedAmountMinorUnits);
+  }
+  return undefined;
 }
 
 /**
@@ -449,9 +500,11 @@ function getLocalizedMessage(
     | "missing_transfer_destination"
     | "need_two_accounts_for_transfer"
     | "no_accounts_available"
-    | "unknown_account",
+    | "unknown_account"
+    | "explicit_currency_mismatch",
   lang: "en" | "fil" | "es",
   param?: string,
+  secondParam?: string,
 ): string {
   const messages: Record<string, Record<"en" | "fil" | "es", string>> = {
     empty: {
@@ -510,6 +563,11 @@ function getLocalizedMessage(
       en: `I couldn't find an account matching '${param ?? "account"}'. Please check your account name or add it in Manage Kai Knowledge.`,
       fil: `Hindi ko mahanap ang account na tumutugma sa '${param ?? "account"}'. Pakitingnan ang pangalan ng iyong account o idagdag ito sa Kaalaman ni Kai.`,
       es: `No pude encontrar una cuenta que coincida con '${param ?? "cuenta"}'. Por favor verifica el nombre de tu cuenta o agrégala en Conocimiento de Kai.`,
+    },
+    explicit_currency_mismatch: {
+      en: `You wrote ${param ?? "one currency"}, but ${secondParam ?? "the selected account"} uses a different currency. Please match the amount currency to the account or open the transaction form.`,
+      fil: `Isinulat mo ang ${param ?? "isang currency"}, ngunit iba ang currency ng ${secondParam ?? "napiling account"}. Pakitugma ang currency ng halaga sa account o buksan ang form ng transaksyon.`,
+      es: `Escribiste ${param ?? "una moneda"}, pero ${secondParam ?? "la cuenta seleccionada"} usa otra moneda. Iguala la moneda del monto con la cuenta o abre el formulario de transacción.`,
     },
   };
 
