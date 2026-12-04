@@ -278,7 +278,7 @@ function createStyles(theme: AppTheme) {
     scrollContent: {
       alignItems: "center",
       flexGrow: 1,
-      justifyContent: "center",
+      justifyContent: "flex-start",
       paddingVertical: theme.spacing.xl,
     },
     card: {
@@ -329,6 +329,7 @@ function createStyles(theme: AppTheme) {
       textTransform: "uppercase",
     },
     heading: {
+      alignSelf: "stretch",
       color: theme.colors.textPrimary,
       fontSize: theme.typography.fontSize.xl,
       fontWeight: theme.typography.fontWeight.bold,
@@ -336,6 +337,7 @@ function createStyles(theme: AppTheme) {
       textAlign: "center",
     },
     subheading: {
+      alignSelf: "stretch",
       color: theme.colors.textSecondary,
       fontSize: theme.typography.fontSize.sm,
       lineHeight: theme.typography.lineHeight.base,
@@ -346,7 +348,7 @@ function createStyles(theme: AppTheme) {
       marginBottom: theme.spacing.lg,
     },
     actionCard: {
-      alignItems: "center",
+      alignItems: "flex-start",
       backgroundColor: theme.colors.surfaceMuted,
       borderColor: theme.colors.border,
       borderRadius: theme.borderRadius.medium,
@@ -366,21 +368,25 @@ function createStyles(theme: AppTheme) {
     actionIconContainer: {
       alignItems: "center",
       borderRadius: theme.borderRadius.medium,
+      flexShrink: 0,
       height: 44,
       justifyContent: "center",
       width: 44,
     },
     actionCopy: {
       flex: 1,
+      gap: 2,
+      minWidth: 0,
     },
     actionTitle: {
       color: theme.colors.textPrimary,
+      flexShrink: 1,
       fontSize: theme.typography.fontSize.base,
       fontWeight: theme.typography.fontWeight.semibold,
-      marginBottom: 2,
     },
     actionSubtitle: {
       color: theme.colors.textSecondary,
+      flexShrink: 1,
       fontSize: theme.typography.fontSize.xs,
       lineHeight: 16,
     },

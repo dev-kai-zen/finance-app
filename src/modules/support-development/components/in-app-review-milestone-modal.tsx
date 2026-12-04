@@ -139,7 +139,8 @@ function createStyles(theme: AppTheme) {
     },
     scrollContent: {
       flexGrow: 1,
-      justifyContent: "center",
+      justifyContent: "flex-start",
+      paddingVertical: theme.spacing.sm,
     },
     card: {
       backgroundColor: theme.colors.surface,
@@ -202,6 +203,7 @@ function createStyles(theme: AppTheme) {
       textTransform: "uppercase",
     },
     heading: {
+      alignSelf: "stretch",
       color: theme.colors.textPrimary,
       fontSize: theme.typography.fontSize.xl,
       fontWeight: theme.typography.fontWeight.bold,
@@ -209,6 +211,7 @@ function createStyles(theme: AppTheme) {
       textAlign: "center",
     },
     subheading: {
+      alignSelf: "stretch",
       color: theme.colors.textSecondary,
       fontSize: theme.typography.fontSize.sm,
       lineHeight: theme.typography.lineHeight.base,

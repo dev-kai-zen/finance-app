@@ -116,7 +116,9 @@ export function SupportDevelopmentScreen() {
                   {t("supportDevelopment.rateSubtitle")}
                 </Text>
               </View>
-              <ChevronRight color={theme.colors.textMuted} size={18} />
+              <View style={styles.rowAccessory}>
+                <ChevronRight color={theme.colors.textMuted} size={18} />
+              </View>
             </Pressable>
 
             <View style={styles.divider} />
@@ -150,7 +152,9 @@ export function SupportDevelopmentScreen() {
                   {t("supportDevelopment.shareSubtitle")}
                 </Text>
               </View>
-              <ChevronRight color={theme.colors.textMuted} size={18} />
+              <View style={styles.rowAccessory}>
+                <ChevronRight color={theme.colors.textMuted} size={18} />
+              </View>
             </Pressable>
           </View>
         </View>
@@ -242,7 +246,9 @@ export function SupportDevelopmentScreen() {
                     {t("supportDevelopment.proSubtitle")}
                   </Text>
                 </View>
-                <ChevronRight color="#EAB308" size={18} />
+                <View style={styles.rowAccessory}>
+                  <ChevronRight color="#EAB308" size={18} />
+                </View>
               </Pressable>
             )}
           </View>
@@ -282,7 +288,9 @@ export function SupportDevelopmentScreen() {
                   {t("supportDevelopment.feedbackSubtitle")}
                 </Text>
               </View>
-              <ChevronRight color={theme.colors.textMuted} size={18} />
+              <View style={styles.rowAccessory}>
+                <ChevronRight color={theme.colors.textMuted} size={18} />
+              </View>
             </Pressable>
           </View>
         </View>
@@ -347,6 +355,7 @@ function createStyles(theme: AppTheme) {
       textTransform: "uppercase",
     },
     heroTitle: {
+      alignSelf: "stretch",
       color: theme.colors.textPrimary,
       fontSize: theme.typography.fontSize.xl,
       fontWeight: theme.typography.fontWeight.bold,
@@ -354,6 +363,7 @@ function createStyles(theme: AppTheme) {
       textAlign: "center",
     },
     heroSubtitle: {
+      alignSelf: "stretch",
       color: theme.colors.textSecondary,
       fontSize: theme.typography.fontSize.sm,
       lineHeight: theme.typography.lineHeight.base,
@@ -378,7 +388,7 @@ function createStyles(theme: AppTheme) {
       overflow: "hidden",
     },
     itemRow: {
-      alignItems: "center",
+      alignItems: "flex-start",
       flexDirection: "row",
       gap: theme.spacing.md,
       minHeight: 64,
@@ -398,6 +408,7 @@ function createStyles(theme: AppTheme) {
     proActiveHeader: {
       alignItems: "center",
       flexDirection: "row",
+      flexWrap: "wrap",
       gap: 6,
     },
     proCheckBadge: {
@@ -411,23 +422,31 @@ function createStyles(theme: AppTheme) {
     iconContainer: {
       alignItems: "center",
       borderRadius: theme.borderRadius.medium,
+      flexShrink: 0,
       height: 40,
       justifyContent: "center",
       width: 40,
     },
     itemCopy: {
       flex: 1,
+      gap: 2,
+      minWidth: 0,
     },
     itemTitle: {
       color: theme.colors.textPrimary,
+      flexShrink: 1,
       fontSize: theme.typography.fontSize.base,
       fontWeight: theme.typography.fontWeight.semibold,
-      marginBottom: 2,
     },
     itemSubtitle: {
       color: theme.colors.textSecondary,
+      flexShrink: 1,
       fontSize: theme.typography.fontSize.xs,
       lineHeight: 16,
+    },
+    rowAccessory: {
+      alignSelf: "center",
+      flexShrink: 0,
     },
     divider: {
       backgroundColor: theme.colors.border,

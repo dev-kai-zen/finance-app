@@ -48,6 +48,40 @@ test("SUP-F08: milestone modal scrolls within the viewport and enlarges dismiss 
   assert.match(source, /hitSlop/);
 });
 
+test("SUP-F08: Support action rows allow reflow at narrow widths", () => {
+  const screenSource = fs.readFileSync(
+    path.join(
+      root,
+      "modules/support-development/screens/support-development-screen.tsx",
+    ),
+    "utf8",
+  );
+  const modalSource = fs.readFileSync(
+    path.join(
+      root,
+      "modules/support-development/components/support-development-modal.tsx",
+    ),
+    "utf8",
+  );
+
+  assert.match(
+    screenSource,
+    /itemCopy:\s*\{[\s\S]*minWidth:\s*0/,
+    "Support row copy must shrink inside the flex row",
+  );
+  assert.match(screenSource, /rowAccessory:\s*\{[\s\S]*flexShrink:\s*0/);
+  assert.match(
+    modalSource,
+    /actionCopy:\s*\{[\s\S]*minWidth:\s*0/,
+    "Legacy modal action copy must shrink inside the row",
+  );
+  assert.match(
+    modalSource,
+    /scrollContent:\s*\{[^}]*justifyContent:\s*"flex-start"/,
+    "Legacy modal scroll content must start from the top so tall cards scroll",
+  );
+});
+
 test("SUP-F08: free and pro hero copy avoids blanket ad-free claims in en", () => {
   const source = fs.readFileSync(
     path.join(
