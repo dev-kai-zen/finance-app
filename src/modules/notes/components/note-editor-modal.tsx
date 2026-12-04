@@ -94,12 +94,17 @@ function NoteEditorModalContent({
   const [isColorFormOpen, setIsColorFormOpen] = useState(false);
   const initialSnapshotRef = useRef<string>("");
   const [showUnsavedPrompt, setShowUnsavedPrompt] = useState(false);
+  const saveInFlightRef = useRef(false);
+  const [editorSessionId, setEditorSessionId] = useState(0);
 
   useEffect(() => {
     if (!visible) {
       setShowUnsavedPrompt(false);
+      saveInFlightRef.current = false;
+    } else {
+      setEditorSessionId((current) => current + 1);
     }
-  }, [visible]);
+  }, [visible, note?.id]);
 
   const { colors: hexColorsList, addColor } = useHexColors();
 
@@ -115,7 +120,17 @@ function NoteEditorModalContent({
     markExistingAttachmentForRemoval,
     reset: resetAttachments,
     clearError: clearAttachmentError,
-  } = useNoteAttachments(note?.attachments ?? []);
+    cancelInFlightPick,
+    recoverPendingPickerResults,
+  } = useNoteAttachments(note?.attachments ?? [], editorSessionId);
+
+  useEffect(() => {
+    if (!visible) {
+      cancelInFlightPick();
+      return;
+    }
+    void recoverPendingPickerResults();
+  }, [visible, editorSessionId, cancelInFlightPick, recoverPendingPickerResults]);
 
   useEffect(() => {
     if (visible) {
@@ -187,13 +202,17 @@ function NoteEditorModalContent({
     }
   }, [isDirty, onClose, picking, saving]);
 
-  const handleSave = async () => {
+  const handleSave = useCallback(async () => {
+    if (saving || picking || saveInFlightRef.current) {
+      return;
+    }
     const trimmedTitle = title.trim();
     if (!trimmedTitle) {
       setValidationError("Please enter a note title.");
       return;
     }
 
+    saveInFlightRef.current = true;
     try {
       await onSave({
         title: trimmedTitle,
@@ -208,8 +227,21 @@ function NoteEditorModalContent({
       setValidationError(
         err instanceof Error ? err.message : "Failed to save note.",
       );
+    } finally {
+      saveInFlightRef.current = false;
     }
-  };
+  }, [
+    color,
+    content,
+    drafts,
+    isPinned,
+    onClose,
+    onSave,
+    picking,
+    removedAttachmentIds,
+    saving,
+    title,
+  ]);
 
   const handleDelete = async () => {
     if (!note || !onDelete) return;

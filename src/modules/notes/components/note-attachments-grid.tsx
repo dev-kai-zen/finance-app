@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -54,10 +54,40 @@ export function NoteAttachmentsGrid({
     name: string;
     onDelete?: () => void;
   } | null>(null);
+  const pickDelayRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(
+    () => () => {
+      if (pickDelayRef.current) {
+        clearTimeout(pickDelayRef.current);
+        pickDelayRef.current = null;
+      }
+    },
+    [],
+  );
 
   const totalCount = existingAttachments.length + drafts.length;
 
+  const clearPickDelay = () => {
+    if (pickDelayRef.current) {
+      clearTimeout(pickDelayRef.current);
+      pickDelayRef.current = null;
+    }
+  };
+
+  const schedulePick = (pick: () => void) => {
+    clearPickDelay();
+    setSheetOpen(false);
+    pickDelayRef.current = setTimeout(() => {
+      pickDelayRef.current = null;
+      pick();
+    }, 200);
+  };
+
   const handleOpenPickSheet = () => {
+    if (picking) {
+      return;
+    }
     if (!isPro) {
       setProModalVisible(true);
       return;
@@ -105,8 +135,9 @@ export function NoteAttachmentsGrid({
         <Pressable
           accessibilityLabel="Add attachment photo"
           accessibilityRole="button"
+          disabled={picking}
           onPress={handleOpenPickSheet}
-          style={styles.emptyContainer}
+          style={[styles.emptyContainer, picking && styles.disabledPickTarget]}
         >
           <ImageIcon color={theme.colors.textMuted} size={28} />
           <Text style={styles.emptyText}>
@@ -194,8 +225,7 @@ export function NoteAttachmentsGrid({
               label: "Take Photo",
               icon: <Camera color={theme.colors.primary} size={20} />,
               onPress: () => {
-                setSheetOpen(false);
-                setTimeout(onPickCamera, 200);
+                schedulePick(onPickCamera);
               },
             },
             {
@@ -203,12 +233,14 @@ export function NoteAttachmentsGrid({
               label: "Choose from Photos",
               icon: <ImageIcon color={theme.colors.primary} size={20} />,
               onPress: () => {
-                setSheetOpen(false);
-                setTimeout(onPickLibrary, 200);
+                schedulePick(onPickLibrary);
               },
             },
           ]}
-          onClose={() => setSheetOpen(false)}
+          onClose={() => {
+            clearPickDelay();
+            setSheetOpen(false);
+          }}
           title="Attach Photo"
           visible={sheetOpen}
         />
@@ -315,6 +347,9 @@ function createStyles(theme: AppTheme) {
       color: theme.colors.textMuted,
       fontSize: theme.typography.fontSize.xs,
       textAlign: "center",
+    },
+    disabledPickTarget: {
+      opacity: 0.6,
     },
     scrollList: {
       flexDirection: "row",
