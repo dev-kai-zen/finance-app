@@ -10,7 +10,7 @@ const originalResolve = Module._resolveFilename;
 const originalLoad = Module._load;
 
 let personalWorkspace = true;
-let transactionCount = 10;
+let activityUnitCount = 10;
 let promptDismissed = false;
 let lastPromptedMs = null;
 
@@ -31,7 +31,10 @@ Module._load = function (request, parent, ...rest) {
   }
 
   if (request === "@/modules/transactions") {
-    return { getTransactionCount: () => transactionCount };
+    return {
+      hasReviewMilestoneActivityThreshold: (threshold) =>
+        activityUnitCount >= threshold,
+    };
   }
 
   if (request === "@/modules/settings") {
@@ -67,7 +70,7 @@ const {
 
 beforeEach(() => {
   personalWorkspace = true;
-  transactionCount = 10;
+  activityUnitCount = 10;
   promptDismissed = false;
   lastPromptedMs = null;
 });

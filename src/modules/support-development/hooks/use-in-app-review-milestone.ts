@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useFocusEffect } from "expo-router";
 
+import { hasReviewMilestoneActivityThreshold } from "@/modules/transactions";
 import { useExperiencePreferences } from "@/modules/settings";
+import { scheduleAfterPaint } from "@/utils/schedule-after-paint";
 
-import { isInAppReviewMilestoneEligible } from "../services/in-app-review-milestone-eligibility.service";
+import { MIN_TRANSACTIONS_FOR_REVIEW_PROMPT } from "../constants/support-development.constants";
+import { isInAppReviewMilestonePolicyEligible } from "../services/in-app-review-milestone-eligibility.service";
 import { launchStoreReviewWithRecovery } from "../services/launch-store-review-with-recovery.service";
 
 interface UseInAppReviewMilestoneOptions {
@@ -17,15 +20,30 @@ export function useInAppReviewMilestone({
   const [visible, setVisible] = useState(false);
   const isRateNowInFlight = useRef(false);
 
-  const readEligibility = useCallback(() => {
-    return isInAppReviewMilestoneEligible({ enabled });
+  const readPolicyEligibility = useCallback(() => {
+    return isInAppReviewMilestonePolicyEligible({ enabled });
   }, [enabled, experience]);
+
+  const meetsActivityThreshold = useCallback(() => {
+    try {
+      return hasReviewMilestoneActivityThreshold(
+        MIN_TRANSACTIONS_FOR_REVIEW_PROMPT,
+      );
+    } catch {
+      return false;
+    }
+  }, []);
+
+  const readEligibility = useCallback(() => {
+    return readPolicyEligibility() && meetsActivityThreshold();
+  }, [readPolicyEligibility, meetsActivityThreshold]);
 
   useFocusEffect(
     useCallback(() => {
       let timer: ReturnType<typeof setTimeout> | undefined;
+      let cancelled = false;
 
-      if (!readEligibility()) {
+      if (!readPolicyEligibility()) {
         setVisible(false);
         return () => {
           if (timer) {
@@ -35,19 +53,34 @@ export function useInAppReviewMilestone({
         };
       }
 
-      timer = setTimeout(() => {
-        if (readEligibility()) {
-          setVisible(true);
+      const cancelDeferred = scheduleAfterPaint(() => {
+        if (cancelled) {
+          return;
         }
-      }, 800);
+        if (!readEligibility()) {
+          setVisible(false);
+          return;
+        }
+
+        timer = setTimeout(() => {
+          if (cancelled) {
+            return;
+          }
+          if (readEligibility()) {
+            setVisible(true);
+          }
+        }, 800);
+      });
 
       return () => {
+        cancelled = true;
+        cancelDeferred();
         if (timer) {
           clearTimeout(timer);
         }
         setVisible(false);
       };
-    }, [readEligibility]),
+    }, [readEligibility, readPolicyEligibility]),
   );
 
   useEffect(() => {

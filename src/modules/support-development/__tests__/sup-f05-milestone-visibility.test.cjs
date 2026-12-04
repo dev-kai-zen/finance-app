@@ -10,7 +10,7 @@ const originalResolve = Module._resolveFilename;
 const originalLoad = Module._load;
 
 let personalWorkspace = true;
-let transactionCount = 10;
+let activityUnitCount = 10;
 let promptDismissed = false;
 let lastPromptedMs = null;
 
@@ -32,7 +32,8 @@ Module._load = function (request, parent, ...rest) {
 
   if (request === "@/modules/transactions") {
     return {
-      getTransactionCount: () => transactionCount,
+      hasReviewMilestoneActivityThreshold: (threshold) =>
+        activityUnitCount >= threshold,
     };
   }
 
@@ -69,7 +70,7 @@ const {
 
 beforeEach(() => {
   personalWorkspace = true;
-  transactionCount = 10;
+  activityUnitCount = 10;
   promptDismissed = false;
   lastPromptedMs = null;
 });
@@ -88,7 +89,7 @@ test("SUP-F05: eligibility requires enabled personal workspace and threshold", (
   assert.equal(isInAppReviewMilestoneEligible({ enabled: true }), false);
   personalWorkspace = true;
 
-  transactionCount = 9;
+  activityUnitCount = 9;
   assert.equal(isInAppReviewMilestoneEligible({ enabled: true }), false);
 });
 
@@ -105,6 +106,7 @@ test("SUP-F05: milestone hook clears visible state on focus cleanup", () => {
   assert.match(source, /clearTimeout\(timer\)/);
   assert.match(source, /if \(readEligibility\(\)\)/);
   assert.match(source, /if \(visible && !readEligibility\(\)\)/);
+  assert.match(source, /scheduleAfterPaint/);
 });
 
 test("SUP-F05: milestone modal registers with the active modal tracker", () => {

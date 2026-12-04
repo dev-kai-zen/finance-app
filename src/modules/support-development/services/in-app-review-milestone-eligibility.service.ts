@@ -1,6 +1,6 @@
 import { isPromptDismissed, getInAppReviewLastPromptedTimestamp } from "@/modules/settings";
 import { isPersonalWorkspace } from "@/modules/onboarding";
-import { getTransactionCount } from "@/modules/transactions";
+import { hasReviewMilestoneActivityThreshold } from "@/modules/transactions";
 
 import {
   MIN_TRANSACTIONS_FOR_REVIEW_PROMPT,
@@ -22,7 +22,7 @@ export function isInAppReviewCooldownActive(
   );
 }
 
-export function isInAppReviewMilestoneEligible({
+export function isInAppReviewMilestonePolicyEligible({
   enabled,
   nowMs = Date.now(),
 }: InAppReviewMilestoneEligibilityInput): boolean {
@@ -44,8 +44,20 @@ export function isInAppReviewMilestoneEligible({
     return false;
   }
 
+  return true;
+}
+
+export function isInAppReviewMilestoneEligible(
+  input: InAppReviewMilestoneEligibilityInput,
+): boolean {
+  if (!isInAppReviewMilestonePolicyEligible(input)) {
+    return false;
+  }
+
   try {
-    return getTransactionCount() >= MIN_TRANSACTIONS_FOR_REVIEW_PROMPT;
+    return hasReviewMilestoneActivityThreshold(
+      MIN_TRANSACTIONS_FOR_REVIEW_PROMPT,
+    );
   } catch {
     return false;
   }

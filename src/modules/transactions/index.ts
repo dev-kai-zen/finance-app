@@ -233,6 +233,18 @@ export const getTransactionCount = deferFunction(
   () => require("./services/get-transaction-count.service").getTransactionCount,
 ) as typeof import("./services/get-transaction-count.service").getTransactionCount;
 
+export const getReviewMilestoneActivityUnitCount = deferFunction(
+  () =>
+    require("./services/review-milestone-activity.service")
+      .getReviewMilestoneActivityUnitCount,
+) as typeof import("./services/review-milestone-activity.service").getReviewMilestoneActivityUnitCount;
+
+export const hasReviewMilestoneActivityThreshold = deferFunction(
+  () =>
+    require("./services/review-milestone-activity.service")
+      .hasReviewMilestoneActivityThreshold,
+) as typeof import("./services/review-milestone-activity.service").hasReviewMilestoneActivityThreshold;
+
 export const clearTransactionWorkspace = deferFunction(
   () =>
     require("./services/workspace-transactions.service")

@@ -1831,6 +1831,32 @@ export function restoreTransactionsByGroupId(
     .run();
 }
 
+export function countReviewMilestoneActivityUnits(
+  context: DbContext = db,
+): number {
+  const result = context
+    .select({
+      activityCount: sql<number>`
+        coalesce(sum(case
+          when ${transactions.type} = 'transfer' then 0
+          when ${transactions.transactionGroupId} is not null and exists (
+            select 1 from transactions transfer_group_leg
+            where transfer_group_leg.transaction_group_id = ${transactions.transactionGroupId}
+              and transfer_group_leg.type = 'transfer'
+              and transfer_group_leg.deleted_at is null
+          ) then 0
+          else 1
+        end), 0)
+        + count(distinct case when ${transactions.type} = 'transfer' and ${transactions.transactionGroupId} is not null then ${transactions.transactionGroupId} else null end)
+      `,
+    })
+    .from(transactions)
+    .where(isNull(transactions.deletedAt))
+    .get();
+
+  return Number(result?.activityCount ?? 0);
+}
+
 export function calculateTransactionStats(context: DbContext = db): TransactionStats {
   const result = context
     .select({
