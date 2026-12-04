@@ -15,16 +15,10 @@ export function useInAppReviewMilestone({
 }: UseInAppReviewMilestoneOptions = {}) {
   const experience = useExperiencePreferences();
   const [visible, setVisible] = useState(false);
-  const isPostponedInSession = useRef(false);
+  const isRateNowInFlight = useRef(false);
 
   const readEligibility = useCallback(() => {
-    return isInAppReviewMilestoneEligible({
-      enabled,
-      isPostponedInSession: isPostponedInSession.current,
-      isPromptDismissed: experience.isPromptDismissed(
-        "inAppReview10MilestoneDismissed",
-      ),
-    });
+    return isInAppReviewMilestoneEligible({ enabled });
   }, [enabled, experience]);
 
   useFocusEffect(
@@ -63,15 +57,26 @@ export function useInAppReviewMilestone({
   }, [readEligibility, visible]);
 
   const handleRateNow = useCallback(async () => {
+    if (isRateNowInFlight.current) {
+      return;
+    }
+    isRateNowInFlight.current = true;
     setVisible(false);
-    experience.dismissPrompt("inAppReview10MilestoneDismissed");
-    await launchStoreReviewWithRecovery();
+
+    try {
+      const result = await launchStoreReviewWithRecovery();
+      if (result.success) {
+        experience.dismissPrompt("inAppReview10MilestoneDismissed");
+      }
+    } finally {
+      isRateNowInFlight.current = false;
+    }
   }, [experience]);
 
   const handleMaybeLater = useCallback(() => {
     setVisible(false);
-    isPostponedInSession.current = true;
-  }, []);
+    experience.postponeInAppReviewMilestone();
+  }, [experience]);
 
   const handleNeverAskAgain = useCallback(() => {
     setVisible(false);

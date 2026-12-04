@@ -11,6 +11,8 @@ const originalLoad = Module._load;
 
 let personalWorkspace = true;
 let transactionCount = 10;
+let promptDismissed = false;
+let lastPromptedMs = null;
 
 Module._resolveFilename = function (request, parent, ...rest) {
   return originalResolve.call(
@@ -31,6 +33,13 @@ Module._load = function (request, parent, ...rest) {
   if (request === "@/modules/transactions") {
     return {
       getTransactionCount: () => transactionCount,
+    };
+  }
+
+  if (request === "@/modules/settings") {
+    return {
+      isPromptDismissed: () => promptDismissed,
+      getInAppReviewLastPromptedTimestamp: () => lastPromptedMs,
     };
   }
 
@@ -61,6 +70,8 @@ const {
 beforeEach(() => {
   personalWorkspace = true;
   transactionCount = 10;
+  promptDismissed = false;
+  lastPromptedMs = null;
 });
 
 afterEach(() => {
@@ -70,24 +81,15 @@ afterEach(() => {
 });
 
 test("SUP-F05: eligibility requires enabled personal workspace and threshold", () => {
-  const base = {
-    enabled: true,
-    isPostponedInSession: false,
-    isPromptDismissed: false,
-  };
+  assert.equal(isInAppReviewMilestoneEligible({ enabled: true }), true);
 
-  assert.equal(isInAppReviewMilestoneEligible(base), true);
-
-  assert.equal(
-    isInAppReviewMilestoneEligible({ ...base, enabled: false }),
-    false,
-  );
+  assert.equal(isInAppReviewMilestoneEligible({ enabled: false }), false);
   personalWorkspace = false;
-  assert.equal(isInAppReviewMilestoneEligible(base), false);
+  assert.equal(isInAppReviewMilestoneEligible({ enabled: true }), false);
   personalWorkspace = true;
 
   transactionCount = 9;
-  assert.equal(isInAppReviewMilestoneEligible(base), false);
+  assert.equal(isInAppReviewMilestoneEligible({ enabled: true }), false);
 });
 
 test("SUP-F05: milestone hook clears visible state on focus cleanup", () => {

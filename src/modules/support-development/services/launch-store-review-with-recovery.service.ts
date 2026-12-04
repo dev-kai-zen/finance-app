@@ -5,15 +5,15 @@ import {
   translateForLocale,
 } from "@/infrastructure/localization";
 
+import type { StoreReviewLaunchResult } from "../types/store-review-launch.types";
 import { openStoreReviewPage } from "./open-store-review.service";
 
-export async function launchStoreReviewWithRecovery(): Promise<void> {
+export async function launchStoreReviewWithRecovery(): Promise<StoreReviewLaunchResult> {
   const result = await openStoreReviewPage();
-  if (result.success) {
-    return;
+  if (!result.success) {
+    presentStoreReviewLaunchFailure(result.listingUrl);
   }
-
-  presentStoreReviewLaunchFailure(result.listingUrl);
+  return result;
 }
 
 function presentStoreReviewLaunchFailure(listingUrl: string): void {

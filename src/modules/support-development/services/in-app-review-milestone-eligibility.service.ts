@@ -1,26 +1,43 @@
+import { isPromptDismissed, getInAppReviewLastPromptedTimestamp } from "@/modules/settings";
 import { isPersonalWorkspace } from "@/modules/onboarding";
 import { getTransactionCount } from "@/modules/transactions";
 
-import { MIN_TRANSACTIONS_FOR_REVIEW_PROMPT } from "../constants/support-development.constants";
+import {
+  MIN_TRANSACTIONS_FOR_REVIEW_PROMPT,
+  REVIEW_PROMPT_COOLDOWN_MS,
+} from "../constants/support-development.constants";
 
 export interface InAppReviewMilestoneEligibilityInput {
   enabled: boolean;
-  isPostponedInSession: boolean;
-  isPromptDismissed: boolean;
+  nowMs?: number;
+}
+
+export function isInAppReviewCooldownActive(
+  lastPromptedMs: number | null,
+  nowMs: number,
+  cooldownMs: number = REVIEW_PROMPT_COOLDOWN_MS,
+): boolean {
+  return (
+    lastPromptedMs != null && nowMs - lastPromptedMs < cooldownMs
+  );
 }
 
 export function isInAppReviewMilestoneEligible({
   enabled,
-  isPostponedInSession,
-  isPromptDismissed,
+  nowMs = Date.now(),
 }: InAppReviewMilestoneEligibilityInput): boolean {
   if (!enabled) {
     return false;
   }
-  if (isPostponedInSession) {
+  if (isPromptDismissed("inAppReview10MilestoneDismissed")) {
     return false;
   }
-  if (isPromptDismissed) {
+  if (
+    isInAppReviewCooldownActive(
+      getInAppReviewLastPromptedTimestamp(),
+      nowMs,
+    )
+  ) {
     return false;
   }
   if (!isPersonalWorkspace()) {

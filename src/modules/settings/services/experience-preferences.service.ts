@@ -460,6 +460,33 @@ export function setPromptDismissed(
   notifyListeners();
 }
 
+export function getInAppReviewLastPromptedTimestamp(
+  context?: DbContext,
+): number | null {
+  const raw = getExperienceSettingValue(
+    PROMPT_SETTING_KEYS.inAppReviewLastPromptedTimestamp,
+    context,
+  );
+  if (!raw) {
+    return null;
+  }
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+export function setInAppReviewLastPromptedTimestamp(
+  timestampMs: number,
+  context?: DbContext,
+): void {
+  persistSettingsEntries(
+    {
+      [PROMPT_SETTING_KEYS.inAppReviewLastPromptedTimestamp]: String(timestampMs),
+    },
+    context,
+  );
+  notifyListeners();
+}
+
 function isValidWidgetId(value: unknown): value is DashboardWidgetId {
   return (
     typeof value === "string" &&

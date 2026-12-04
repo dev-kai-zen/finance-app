@@ -15,6 +15,7 @@ import {
   setGeneralSearchEnabled,
   setHomeExperienceMode,
   setNavItemVisible,
+  setInAppReviewLastPromptedTimestamp,
   setPromptDismissed,
   setTransactionFormFieldEnabled,
   setTransactionFormFieldPreferences,
@@ -414,6 +415,12 @@ export function useExperiencePreferences() {
     [scheduleWrite],
   );
 
+  const postponeInAppReviewMilestone = useCallback(() => {
+    scheduleWrite("experience.prompt.inAppReviewLastPromptedTimestamp", () => {
+      setInAppReviewLastPromptedTimestamp(Date.now());
+    });
+  }, [scheduleWrite]);
+
   const clearError = useCallback(() => {
     setError(null);
   }, []);
@@ -459,6 +466,7 @@ export function useExperiencePreferences() {
     setNavVisible,
     hiddenNavHrefs: snapshot.hiddenNavHrefs,
     dismissPrompt,
+    postponeInAppReviewMilestone,
     isPromptDismissed: isPromptDismissedState,
     applyGuidedDefaults: applyGuidedWorkspaceSimpleDefaults,
     error,
