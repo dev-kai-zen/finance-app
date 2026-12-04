@@ -1,6 +1,7 @@
-import { and, asc, count, desc, eq, isNull, like, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, isNull, sql } from "drizzle-orm";
 
 import { db, type DbContext } from "@/infrastructure/database/client";
+import { escapeSqlLikeTerm } from "@/utils/sql-like";
 import { notes, type NewNoteRecord, type NoteRecord } from "@/infrastructure/database/schema";
 import type { Note, NoteSortOption } from "../types/note.types";
 import { listNoteAttachmentsByNoteIds } from "./note-attachments.repository";
@@ -24,12 +25,12 @@ export function listNotes(
   }
 
   if (search && search.trim().length > 0) {
-    const term = `%${search.trim().toLowerCase()}%`;
+    const term = escapeSqlLikeTerm(search);
     conditions.push(
-      or(
-        like(notes.title, term),
-        like(notes.content, term),
-      ),
+      sql`(
+        lower(coalesce(${notes.title}, '')) LIKE ${term} ESCAPE '\\'
+        OR lower(coalesce(${notes.content}, '')) LIKE ${term} ESCAPE '\\'
+      )`,
     );
   }
 
