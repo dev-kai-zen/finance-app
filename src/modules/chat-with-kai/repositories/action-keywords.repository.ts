@@ -239,22 +239,13 @@ export async function updateActionKeyword(
   };
 }
 
-/**
- * Seeds default action keywords if the action_keywords table is currently empty.
- */
-export async function seedDefaultActionKeywordsIfEmpty(
-  client: DbContext = db,
-): Promise<number> {
-  const existingRows = await client
-    .select({ id: actionKeywords.id })
-    .from(actionKeywords)
-    .limit(1);
-
-  if (existingRows.length > 0) {
-    return 0;
-  }
-
-  const now = new Date();
+function buildDefaultActionKeywordInsertRows(now = new Date()): Array<{
+  id: string;
+  actionType: string;
+  keyword: string;
+  language: string;
+  createdAt: Date;
+}> {
   const seenKeywords = new Set<string>();
   const valuesToInsert: Array<{
     id: string;
@@ -274,7 +265,7 @@ export async function seedDefaultActionKeywordsIfEmpty(
 
     seenKeywords.add(lowerKw);
     valuesToInsert.push({
-      id: `actkw_seed_${i}_${Date.now()}`,
+      id: `actkw_seed_${i}_${now.getTime()}`,
       actionType: item.actionType,
       keyword: lowerKw,
       language: item.language,
@@ -282,15 +273,43 @@ export async function seedDefaultActionKeywordsIfEmpty(
     });
   }
 
-  if (valuesToInsert.length > 0) {
-    const batchSize = 50;
-    for (let i = 0; i < valuesToInsert.length; i += batchSize) {
-      const batch = valuesToInsert.slice(i, i + batchSize);
-      await client.insert(actionKeywords).values(batch);
-    }
+  return valuesToInsert;
+}
+
+function insertDefaultActionKeywordRows(
+  client: DbContext,
+  now = new Date(),
+): number {
+  const valuesToInsert = buildDefaultActionKeywordInsertRows(now);
+  if (valuesToInsert.length === 0) {
+    return 0;
+  }
+
+  const batchSize = 50;
+  for (let i = 0; i < valuesToInsert.length; i += batchSize) {
+    const batch = valuesToInsert.slice(i, i + batchSize);
+    client.insert(actionKeywords).values(batch).run();
   }
 
   return valuesToInsert.length;
+}
+
+/**
+ * Seeds default action keywords if the action_keywords table is currently empty.
+ */
+export async function seedDefaultActionKeywordsIfEmpty(
+  client: DbContext = db,
+): Promise<number> {
+  const existingRows = await client
+    .select({ id: actionKeywords.id })
+    .from(actionKeywords)
+    .limit(1);
+
+  if (existingRows.length > 0) {
+    return 0;
+  }
+
+  return insertDefaultActionKeywordRows(client);
 }
 
 /**
@@ -299,7 +318,10 @@ export async function seedDefaultActionKeywordsIfEmpty(
 export async function resetToDefaultActionKeywords(
   client: DbContext = db,
 ): Promise<number> {
-  await client.delete(actionKeywords);
+  const seeded = client.transaction((tx) => {
+    tx.delete(actionKeywords).run();
+    return insertDefaultActionKeywordRows(tx);
+  });
   invalidateChatKeywordsCache();
-  return seedDefaultActionKeywordsIfEmpty(client);
+  return seeded;
 }
