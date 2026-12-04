@@ -434,8 +434,10 @@ function createStyles(theme: AppTheme) {
     duplicateWarningText: {
       color: theme.colors.textPrimary,
       flex: 1,
+      flexShrink: 1,
       fontSize: 11,
       lineHeight: 15,
+      minWidth: 0,
     },
     typeBadge: {
       alignItems: "center",
@@ -503,6 +505,7 @@ function createStyles(theme: AppTheme) {
       flexDirection: "row",
       gap: theme.spacing.md,
       justifyContent: "space-between",
+      minWidth: 0,
     },
     leftColumn: {
       flex: 1,
@@ -531,6 +534,7 @@ function createStyles(theme: AppTheme) {
     },
     merchantText: {
       color: theme.colors.textPrimary,
+      flexShrink: 1,
       fontSize: 13,
       fontWeight: "600",
     },
@@ -569,9 +573,11 @@ function createStyles(theme: AppTheme) {
       alignItems: "center",
       flexDirection: "row",
       gap: 5,
+      minWidth: 0,
     },
     accountNameText: {
       color: theme.colors.textPrimary,
+      flexShrink: 1,
       fontSize: 13,
       fontWeight: "600",
     },
@@ -591,6 +597,7 @@ function createStyles(theme: AppTheme) {
     transferAccountCol: {
       flex: 1,
       gap: 3,
+      minWidth: 0,
     },
     transferArrowWrapper: {
       alignItems: "center",
@@ -619,6 +626,7 @@ function createStyles(theme: AppTheme) {
     },
     actionsRow: {
       flexDirection: "row",
+      flexWrap: "wrap",
       gap: theme.spacing.sm,
       marginTop: 2,
     },
@@ -629,7 +637,9 @@ function createStyles(theme: AppTheme) {
       borderRadius: theme.borderRadius.medium,
       borderWidth: 1,
       flex: 1,
+      flexBasis: 120,
       flexDirection: "row",
+      minWidth: 0,
       gap: 6,
       justifyContent: "center",
       paddingVertical: 9,
@@ -646,7 +656,9 @@ function createStyles(theme: AppTheme) {
       borderRadius: theme.borderRadius.medium,
       borderWidth: 1,
       flex: 1,
+      flexBasis: 120,
       flexDirection: "row",
+      minWidth: 0,
       gap: 6,
       justifyContent: "center",
       paddingVertical: 9,
@@ -661,7 +673,9 @@ function createStyles(theme: AppTheme) {
       backgroundColor: theme.colors.primary,
       borderRadius: theme.borderRadius.medium,
       flex: 1,
+      flexBasis: 120,
       flexDirection: "row",
+      minWidth: 0,
       gap: 6,
       justifyContent: "center",
       paddingVertical: 9,

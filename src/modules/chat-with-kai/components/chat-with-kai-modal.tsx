@@ -621,8 +621,11 @@ function createStyles(theme: AppTheme) {
     },
     headerTitle: {
       color: theme.colors.textPrimary,
+      flex: 1,
+      flexShrink: 1,
       fontSize: 16,
       fontWeight: "700",
+      minWidth: 0,
     },
     headerActions: {
       alignItems: "center",
@@ -681,7 +684,9 @@ function createStyles(theme: AppTheme) {
       borderWidth: 1,
       color: theme.colors.textPrimary,
       flex: 1,
+      flexShrink: 1,
       fontSize: 14,
+      minWidth: 0,
       paddingHorizontal: theme.spacing.md,
       paddingVertical: Platform.OS === "ios" ? 10 : 8,
     },

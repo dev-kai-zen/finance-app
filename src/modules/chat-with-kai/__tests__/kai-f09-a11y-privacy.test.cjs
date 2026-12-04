@@ -81,3 +81,21 @@ test("KAI-F09: a11y catalog keys exist in en, fil, and es", () => {
     assert.ok(catalog.accountGroupLiability);
   }
 });
+
+test("KAI-F09: chat surfaces use flex containment for narrow-width reflow", () => {
+  const bubbleSrc = fs.readFileSync(
+    path.join(__dirname, "../components/chat-message-bubble.tsx"),
+    "utf8",
+  );
+  const knowledgeSrc = fs.readFileSync(
+    path.join(__dirname, "../components/kai-knowledge-modal.tsx"),
+    "utf8",
+  );
+
+  assert.match(bubbleSrc, /userBubble:[\s\S]*flexShrink: 1/);
+  assert.match(bubbleSrc, /assistantContent:[\s\S]*minWidth: 0/);
+  assert.match(chatCardSrc, /actionsRow:[\s\S]*flexWrap: "wrap"/);
+  assert.match(chatCardSrc, /transferAccountCol:[\s\S]*minWidth: 0/);
+  assert.match(knowledgeSrc, /entitySelectorLeft:[\s\S]*minWidth: 0/);
+  assert.match(knowledgeSrc, /entityTextBox:[\s\S]*minWidth: 0/);
+});

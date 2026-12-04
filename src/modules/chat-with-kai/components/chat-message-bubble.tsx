@@ -266,6 +266,7 @@ function createStyles(theme: AppTheme) {
       gap: 6,
       justifyContent: "flex-end",
       marginVertical: 4,
+      minWidth: 0,
       paddingLeft: 40,
     },
     retryButton: {
@@ -276,9 +277,12 @@ function createStyles(theme: AppTheme) {
       width: 30,
     },
     userBubble: {
+      alignSelf: "flex-end",
       backgroundColor: theme.colors.primary,
       borderRadius: theme.borderRadius.large,
       borderTopRightRadius: 4,
+      flexShrink: 1,
+      maxWidth: "92%",
       paddingHorizontal: 14,
       paddingVertical: 10,
     },
@@ -306,6 +310,7 @@ function createStyles(theme: AppTheme) {
     assistantContent: {
       flex: 1,
       gap: 4,
+      minWidth: 0,
     },
     assistantBubble: {
       backgroundColor: theme.colors.surfaceElevated,
@@ -348,15 +353,17 @@ function createStyles(theme: AppTheme) {
       borderRadius: theme.borderRadius.round,
       borderWidth: 1,
       flexDirection: "row",
+      flexShrink: 1,
       gap: 5,
+      maxWidth: "100%",
       paddingHorizontal: 10,
       paddingVertical: 6,
     },
     categoryChipText: {
       color: theme.colors.textPrimary,
+      flexShrink: 1,
       fontSize: 12,
       fontWeight: "500",
-      maxWidth: 140,
     },
     browseChip: {
       alignItems: "center",
@@ -412,6 +419,7 @@ function createStyles(theme: AppTheme) {
     },
     teachKaiActions: {
       flexDirection: "row",
+      flexWrap: "wrap",
       gap: theme.spacing.sm,
       justifyContent: "flex-end",
       marginTop: 4,

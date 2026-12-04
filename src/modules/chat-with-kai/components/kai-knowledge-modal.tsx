@@ -2490,6 +2490,7 @@ const createStyles = (theme: AppTheme) =>
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-between",
+      minWidth: 0,
       padding: 12,
       borderRadius: 14,
       backgroundColor: theme.colors.surface,
@@ -2505,7 +2506,9 @@ const createStyles = (theme: AppTheme) =>
       flexDirection: "row",
       alignItems: "center",
       flex: 1,
+      flexShrink: 1,
       marginRight: 10,
+      minWidth: 0,
     },
     entityIconBadge: {
       width: 38,
@@ -2518,6 +2521,7 @@ const createStyles = (theme: AppTheme) =>
     },
     entityTextBox: {
       flex: 1,
+      minWidth: 0,
     },
     entitySelectorLabel: {
       fontSize: 10,
@@ -2534,13 +2538,16 @@ const createStyles = (theme: AppTheme) =>
     changeActionBadge: {
       flexDirection: "row",
       alignItems: "center",
+      flexShrink: 0,
       gap: 4,
+      maxWidth: "42%",
       paddingVertical: 6,
       paddingHorizontal: 8,
       borderRadius: 8,
       backgroundColor: `${theme.colors.primary}15`,
     },
     changeActionText: {
+      flexShrink: 1,
       fontSize: 11,
       fontWeight: "600",
       color: theme.colors.primary,
@@ -2663,6 +2670,7 @@ const createStyles = (theme: AppTheme) =>
     tableRow: {
       flexDirection: "row",
       alignItems: "center",
+      minWidth: 0,
       paddingHorizontal: 14,
       paddingVertical: 10,
       borderBottomWidth: StyleSheet.hairlineWidth,
@@ -2673,10 +2681,12 @@ const createStyles = (theme: AppTheme) =>
     },
     rowKeywordText: {
       flex: 1,
+      flexShrink: 1,
       fontSize: 13.5,
       fontWeight: "600",
       color: theme.colors.textPrimary,
       marginRight: 8,
+      minWidth: 0,
     },
     rowActionsCell: {
       width: 72,
