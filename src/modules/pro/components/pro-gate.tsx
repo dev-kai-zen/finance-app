@@ -38,7 +38,14 @@ export function ProGate({
   const styles = useThemeStyles(createStyles);
   const theme = useAppTheme();
   const { t } = useLocalization();
-  const { isPro, isLoading, isRestoring, offering, restorePurchases } = useProStatus();
+  const {
+    isPro,
+    isLoading,
+    isRestoring,
+    isStoreSubmitting,
+    offering,
+    restorePurchases,
+  } = useProStatus();
   const [paywallOpen, setPaywallOpen] = useState(false);
   const [notificationState, setNotificationState] = useState<{
     visible: boolean;
@@ -177,7 +184,7 @@ export function ProGate({
 
             <Pressable
               accessibilityRole="button"
-              disabled={isRestoring}
+              disabled={isStoreSubmitting}
               onPress={handleRestore}
               style={styles.restoreBtn}
             >
@@ -270,7 +277,7 @@ export function ProGate({
         {/* Restore Purchases Button */}
         <Pressable
           accessibilityRole="button"
-          disabled={isRestoring}
+          disabled={isStoreSubmitting}
           onPress={handleRestore}
           style={styles.restoreBtn}
         >

@@ -7,6 +7,8 @@ import {
 } from "../repositories/pro-storage.repository";
 import {
   fetchProPackage,
+  isProStoreOperationInFlight,
+  PRO_BILLING_OPERATION_BUSY_ERROR,
   purchaseLifetimePackage,
   queryStoreEntitlementStatus,
   restorePurchasesFromStore,
@@ -155,6 +157,14 @@ export async function initializeProStatus(): Promise<ProEntitlementState> {
 }
 
 export async function purchasePro(): Promise<ProPurchaseResult> {
+  if (isProStoreOperationInFlight()) {
+    return {
+      success: false,
+      userCancelled: false,
+      error: PRO_BILLING_OPERATION_BUSY_ERROR,
+    };
+  }
+
   reconciliationEpoch++;
   const result = await purchaseLifetimePackage();
 
@@ -166,6 +176,13 @@ export async function purchasePro(): Promise<ProPurchaseResult> {
 }
 
 export async function restorePro(): Promise<ProRestoreResult> {
+  if (isProStoreOperationInFlight()) {
+    return {
+      success: false,
+      error: PRO_BILLING_OPERATION_BUSY_ERROR,
+    };
+  }
+
   reconciliationEpoch++;
   const result = await restorePurchasesFromStore();
 

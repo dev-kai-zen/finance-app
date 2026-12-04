@@ -94,6 +94,7 @@ export function useProStatus() {
   }, []);
 
   const isCheckoutReady = offering?.isCheckoutReady === true;
+  const isStoreSubmitting = isPurchasing || isRestoring;
 
   return {
     isPro: state.isPro,
@@ -103,6 +104,7 @@ export function useProStatus() {
     isLoading,
     isPurchasing,
     isRestoring,
+    isStoreSubmitting,
     offering,
     isCheckoutReady,
     refreshOffering,

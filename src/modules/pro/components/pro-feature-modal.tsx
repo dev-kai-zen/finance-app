@@ -60,6 +60,7 @@ export function ProFeatureModal({
     isPro,
     isPurchasing,
     isRestoring,
+    isStoreSubmitting,
     isCheckoutReady,
     offering,
     refreshOffering,
@@ -195,7 +196,7 @@ export function ProFeatureModal({
 
             <Pressable
               accessibilityRole="button"
-              disabled={isPurchasing || !canPurchase}
+              disabled={isStoreSubmitting || !canPurchase}
               onPress={handlePurchase}
               style={({ pressed }) => [
                 styles.upgradeButton,
@@ -217,7 +218,7 @@ export function ProFeatureModal({
             {!canPurchase ? (
               <Pressable
                 accessibilityRole="button"
-                disabled={isPurchasing}
+                disabled={isStoreSubmitting}
                 onPress={() => {
                   void refreshOffering();
                 }}
@@ -242,7 +243,7 @@ export function ProFeatureModal({
             {/* Restore Purchases Button */}
             <Pressable
               accessibilityRole="button"
-              disabled={isRestoring}
+              disabled={isStoreSubmitting}
               onPress={handleRestore}
               style={styles.restoreBtn}
             >

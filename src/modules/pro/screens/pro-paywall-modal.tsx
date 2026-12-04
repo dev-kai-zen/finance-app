@@ -53,6 +53,7 @@ export function ProPaywallModal({ visible, onClose }: ProPaywallModalProps) {
     isPro,
     isPurchasing,
     isRestoring,
+    isStoreSubmitting,
     isCheckoutReady,
     offering,
     refreshOffering,
@@ -205,7 +206,7 @@ export function ProPaywallModal({ visible, onClose }: ProPaywallModalProps) {
                 <>
                   <Pressable
                     accessibilityRole="button"
-                    disabled={isPurchasing || !canPurchase}
+                    disabled={isStoreSubmitting || !canPurchase}
                     onPress={handlePurchase}
                     style={({ pressed }) => [
                       styles.purchaseButton,
@@ -229,7 +230,7 @@ export function ProPaywallModal({ visible, onClose }: ProPaywallModalProps) {
                   {!canPurchase ? (
                     <Pressable
                       accessibilityRole="button"
-                      disabled={isPurchasing}
+                      disabled={isStoreSubmitting}
                       onPress={() => {
                         void refreshOffering();
                       }}
@@ -250,7 +251,7 @@ export function ProPaywallModal({ visible, onClose }: ProPaywallModalProps) {
             {/* Restore Purchases */}
             <Pressable
               accessibilityRole="button"
-              disabled={isRestoring}
+              disabled={isStoreSubmitting}
               onPress={handleRestore}
               style={styles.restoreBtn}
             >

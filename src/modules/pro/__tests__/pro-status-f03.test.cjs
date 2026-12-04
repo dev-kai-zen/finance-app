@@ -72,6 +72,9 @@ Module._load = function (request, parent, ...rest) {
         isCheckoutReady: true,
         showPhpLaunchPromo: false,
       }),
+      isProStoreOperationInFlight: () => false,
+      PRO_BILLING_OPERATION_BUSY_ERROR:
+        "Another billing operation is already in progress.",
       purchaseLifetimePackage: async () => billingBehavior.purchaseLifetimePackage(),
       queryStoreEntitlementStatus: async () => billingBehavior.queryStoreEntitlementStatus(),
       restorePurchasesFromStore: async () => billingBehavior.restorePurchasesFromStore(),

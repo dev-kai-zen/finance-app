@@ -21,6 +21,29 @@ type StoreOfferSnapshot = {
 
 let currentOfferSnapshot: StoreOfferSnapshot | null = null;
 
+export const PRO_BILLING_OPERATION_BUSY_ERROR =
+  "Another billing operation is already in progress.";
+
+type ProStoreOperation = "purchase" | "restore";
+
+let proStoreOperationInFlight: ProStoreOperation | null = null;
+
+export function isProStoreOperationInFlight(): boolean {
+  return proStoreOperationInFlight !== null;
+}
+
+function beginProStoreOperation(kind: ProStoreOperation): boolean {
+  if (proStoreOperationInFlight !== null) {
+    return false;
+  }
+  proStoreOperationInFlight = kind;
+  return true;
+}
+
+function endProStoreOperation(): void {
+  proStoreOperationInFlight = null;
+}
+
 function shouldShowPhpLaunchPromo(priceString: string): boolean {
   return priceString.trimStart().startsWith("₱");
 }
@@ -209,9 +232,26 @@ function hasProEntitlement(customerInfo: CustomerInfo): boolean {
 export function resetProBillingStateForTesting(): void {
   isConfigured = false;
   currentOfferSnapshot = null;
+  proStoreOperationInFlight = null;
 }
 
 export async function purchaseLifetimePackage(): Promise<ProPurchaseResult> {
+  if (!beginProStoreOperation("purchase")) {
+    return {
+      success: false,
+      userCancelled: false,
+      error: PRO_BILLING_OPERATION_BUSY_ERROR,
+    };
+  }
+
+  try {
+    return await executePurchaseLifetimePackage();
+  } finally {
+    endProStoreOperation();
+  }
+}
+
+async function executePurchaseLifetimePackage(): Promise<ProPurchaseResult> {
   const configured = await initializeRevenueCat();
   if (!configured) {
     // Sandbox / Mock Mode is ONLY permitted in development
@@ -272,6 +312,21 @@ export async function purchaseLifetimePackage(): Promise<ProPurchaseResult> {
 }
 
 export async function restorePurchasesFromStore(): Promise<ProRestoreResult> {
+  if (!beginProStoreOperation("restore")) {
+    return {
+      success: false,
+      error: PRO_BILLING_OPERATION_BUSY_ERROR,
+    };
+  }
+
+  try {
+    return await executeRestorePurchasesFromStore();
+  } finally {
+    endProStoreOperation();
+  }
+}
+
+async function executeRestorePurchasesFromStore(): Promise<ProRestoreResult> {
   const configured = await initializeRevenueCat();
   if (!configured) {
     if (typeof __DEV__ !== "undefined" && __DEV__) {
