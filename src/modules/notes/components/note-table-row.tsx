@@ -43,7 +43,8 @@ export const NoteTableRow = memo(function NoteTableRow({
   const translateX = useSharedValue(0);
   const startX = useSharedValue(0);
 
-  const hasAttachments = note.attachments.length > 0;
+  const attachmentCount = note.attachmentCount ?? note.attachments.length;
+  const hasAttachments = attachmentCount > 0;
   const coverAttachment = hasAttachments ? note.attachments[0] : null;
   const snippet = extractSnippet(note.content, 60);
 
@@ -165,7 +166,7 @@ export const NoteTableRow = memo(function NoteTableRow({
               <View style={styles.attachmentChip}>
                 <ImageIcon color={theme.colors.textSecondary} size={12} />
                 <Text style={styles.attachmentText}>
-                  {note.attachments.length}
+                  {attachmentCount}
                 </Text>
               </View>
             ) : null}

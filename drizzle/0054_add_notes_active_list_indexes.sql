@@ -1,0 +1,4 @@
+CREATE INDEX IF NOT EXISTS `notes_active_modified_list_idx` ON `notes` (`is_pinned` DESC, `updated_at` DESC, `id` ASC) WHERE `deleted_at` IS NULL;--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS `notes_active_modified_asc_list_idx` ON `notes` (`is_pinned` DESC, `updated_at` ASC, `id` ASC) WHERE `deleted_at` IS NULL;--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS `notes_active_title_asc_list_idx` ON `notes` (`is_pinned` DESC, `title` COLLATE NOCASE ASC, `id` ASC) WHERE `deleted_at` IS NULL;--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS `notes_active_title_desc_list_idx` ON `notes` (`is_pinned` DESC, `title` COLLATE NOCASE DESC, `id` ASC) WHERE `deleted_at` IS NULL;

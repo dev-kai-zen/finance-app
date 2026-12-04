@@ -26,7 +26,8 @@ export const NoteCardTile = memo(function NoteCardTile({
   const styles = useThemeStyles(createStyles);
   const { colors: hexColorsList } = useHexColors();
 
-  const hasAttachments = note.attachments.length > 0;
+  const attachmentCount = note.attachmentCount ?? note.attachments.length;
+  const hasAttachments = attachmentCount > 0;
   const coverAttachment = hasAttachments ? note.attachments[0] : null;
   const hasCoverImage = Boolean(coverAttachment?.uri);
   const snippet = extractSnippet(note.content, hasCoverImage ? 45 : 80);
@@ -106,7 +107,7 @@ export const NoteCardTile = memo(function NoteCardTile({
             <View style={styles.attachmentChip}>
               <ImageIcon color={theme.colors.textSecondary} size={10} />
               <Text style={styles.attachmentText}>
-                {note.attachments.length}
+                {attachmentCount}
               </Text>
             </View>
           ) : (

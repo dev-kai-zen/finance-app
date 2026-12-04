@@ -40,6 +40,23 @@ export interface Note {
   updatedAt: Date;
   deletedAt?: Date | null;
   attachments: NoteAttachment[];
+  /** Populated on list reads when only the cover attachment is hydrated. */
+  attachmentCount?: number;
+}
+
+export interface NotePageCursor {
+  sortBy: NoteSortOption;
+  isPinned: boolean;
+  updatedAtMs: number;
+  title: string;
+  id: string;
+}
+
+export interface NoteListPageResult {
+  items: Note[];
+  nextCursor: NotePageCursor | null;
+  hasMore: boolean;
+  totalCount?: number;
 }
 
 export interface CreateNoteInput {

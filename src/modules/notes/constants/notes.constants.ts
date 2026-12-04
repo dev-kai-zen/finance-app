@@ -5,6 +5,10 @@ export const NOTES_ATTACHMENTS_FOLDER_NAME = "Notes Attachments";
 
 export const DEFAULT_NOTE_VIEW_MODE: NoteViewMode = "tiles";
 export const DEFAULT_NOTE_SORT_OPTION: NoteSortOption = "last_modified_desc";
+/** Keyset page size for Notes list reads (screen + hook). */
+export const NOTES_LIST_PAGE_SIZE = 50;
+/** Max characters of note body loaded for list/tile previews. */
+export const NOTES_LIST_CONTENT_PREVIEW_CHARS = 120;
 
 export interface NoteColorOption {
   id: string;

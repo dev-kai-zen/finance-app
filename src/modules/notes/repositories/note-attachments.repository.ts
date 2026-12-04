@@ -3,7 +3,10 @@ import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { db, type DbContext } from "@/infrastructure/database/client";
 import { noteAttachments } from "@/infrastructure/database/schema";
 import type { NoteAttachment } from "../types/note.types";
-import { getNoteAttachmentLocalUri } from "../services/note-attachment-storage.service";
+import {
+  getNoteAttachmentLocalUri,
+  resolveNoteAttachmentLocalUri,
+} from "../services/note-attachment-storage.service";
 
 export type NewNoteAttachmentRecord = {
   id: string;
@@ -32,17 +35,21 @@ export function listNoteAttachmentsByNoteId(
     )
     .orderBy(desc(noteAttachments.createdAt))
     .all()
-    .map(mapAttachment);
+    .map((row) => mapAttachment(row));
 }
 
 export function listNoteAttachmentsByNoteIds(
   noteIds: readonly string[],
   context: DbContext = db,
+  options?: { resolveUriOnly?: boolean },
 ): NoteAttachment[] {
   const uniqueIds = Array.from(new Set(noteIds.filter(Boolean)));
   if (uniqueIds.length === 0) return [];
 
   const CHUNK_SIZE = 500;
+  const mapRow = (row: typeof noteAttachments.$inferSelect) =>
+    mapAttachment(row, options);
+
   if (uniqueIds.length <= CHUNK_SIZE) {
     return context
       .select()
@@ -55,7 +62,7 @@ export function listNoteAttachmentsByNoteIds(
       )
       .orderBy(desc(noteAttachments.createdAt))
       .all()
-      .map(mapAttachment);
+      .map(mapRow);
   }
 
   const all: NoteAttachment[] = [];
@@ -72,7 +79,7 @@ export function listNoteAttachmentsByNoteIds(
       )
       .orderBy(desc(noteAttachments.createdAt))
       .all()
-      .map(mapAttachment);
+      .map(mapRow);
     all.push(...rows);
   }
 
@@ -203,10 +210,41 @@ export function deleteAllNoteAttachments(context: DbContext = db): void {
 
 function mapAttachment(
   row: typeof noteAttachments.$inferSelect,
+  options?: { resolveUriOnly?: boolean },
 ): NoteAttachment {
   return {
     ...row,
     syncStatus: row.syncStatus as NoteAttachment["syncStatus"],
-    uri: getNoteAttachmentLocalUri(row.storageKey),
+    uri: options?.resolveUriOnly
+      ? resolveNoteAttachmentLocalUri(row.storageKey)
+      : getNoteAttachmentLocalUri(row.storageKey),
   };
+}
+
+/** Cover attachment + counts for list pages (one bounded attachments query). */
+export function summarizeNoteAttachmentsForList(
+  noteIds: readonly string[],
+  context: DbContext = db,
+): Map<string, { cover: NoteAttachment | null; count: number }> {
+  const uniqueIds = Array.from(new Set(noteIds.filter(Boolean)));
+  const summary = new Map<string, { cover: NoteAttachment | null; count: number }>();
+  if (uniqueIds.length === 0) return summary;
+
+  const rows = listNoteAttachmentsByNoteIds(uniqueIds, context, {
+    resolveUriOnly: true,
+  });
+  for (const row of rows) {
+    const existing = summary.get(row.noteId);
+    if (!existing) {
+      summary.set(row.noteId, { cover: row, count: 1 });
+      continue;
+    }
+    existing.count += 1;
+  }
+  for (const id of uniqueIds) {
+    if (!summary.has(id)) {
+      summary.set(id, { cover: null, count: 0 });
+    }
+  }
+  return summary;
 }

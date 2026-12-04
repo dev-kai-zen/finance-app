@@ -98,10 +98,15 @@ async function discardStagedNoteAttachmentFiles(
   }
 }
 
+/** Read-only path join for list/detail hydration (no directory writes). */
+export function resolveNoteAttachmentLocalUri(storageKey: string): string {
+  return new File(getNotesAttachmentsDirectory(), storageKey).uri;
+}
+
 export function getNoteAttachmentLocalUri(storageKey: string): string {
   const directory = getNotesAttachmentsDirectory();
   directory.create({ idempotent: true, intermediates: true });
-  return new File(directory, storageKey).uri;
+  return resolveNoteAttachmentLocalUri(storageKey);
 }
 
 export function isNoteAttachmentAvailableLocally(

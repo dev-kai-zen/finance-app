@@ -37,6 +37,7 @@ export const deleteNoteAttachmentLocalFiles = deferFunction(
 export {
   getNotesAttachmentsDirectory,
   getNoteAttachmentLocalUri,
+  resolveNoteAttachmentLocalUri,
   prepareNoteAttachments,
   discardPreparedNoteAttachments,
   isNoteAttachmentAvailableLocally,

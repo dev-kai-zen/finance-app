@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  ScrollView,
+  FlatList,
+  RefreshControl,
   StyleSheet,
   useWindowDimensions,
   View,
+  type ListRenderItemInfo,
 } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
 
@@ -85,6 +87,9 @@ function NotesScreenContent({
     cancelRefresh,
     clearError,
     resolveNoteById,
+    hasMore,
+    loadMore,
+    loadingMore,
   } = useNotes({ autoRefresh: false });
   const { guardAction, paywallVisible, closePaywall, guardMeta } =
     useProGuard();
@@ -109,7 +114,7 @@ function NotesScreenContent({
   );
   const fabRef = useWalkthroughTarget(totalNotesCount > 0 ? "notesFab" : null);
 
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<FlatList<Note>>(null);
   const scrollContentRef = useRef<View>(null);
   const didAutoStartWalkthroughRef = useRef(false);
   const { measureTargetInAncestor } = useWalkthroughRegistry();
@@ -129,8 +134,8 @@ function NotesScreenContent({
           return;
         }
 
-        scrollRef.current?.scrollTo({
-          y: Math.max(0, layout.y - WALKTHROUGH_SCROLL_TOP_OFFSET),
+        scrollRef.current?.scrollToOffset({
+          offset: Math.max(0, layout.y - WALKTHROUGH_SCROLL_TOP_OFFSET),
           animated: true,
         });
       })();
@@ -259,10 +264,44 @@ function NotesScreenContent({
     return cancel;
   }, [initialNoteId, loading, notes, resolveNoteById, router]);
 
-  const handleSelectNote = (note: Note) => {
-    setSelectedNote(note);
-    setEditorVisible(true);
-  };
+  const handleSelectNote = useCallback(
+    (note: Note) => {
+      resolveNoteById(note.id, (full) => {
+        if (full) {
+          setSelectedNote(full);
+          setEditorVisible(true);
+        }
+      });
+    },
+    [resolveNoteById],
+  );
+
+  const renderNoteItem = useCallback(
+    ({ item, index }: ListRenderItemInfo<Note>) => {
+      if (viewMode === "tiles") {
+        return (
+          <View style={styles.tileCol}>
+            <NoteCardTile
+              note={item}
+              onPress={handleSelectNote}
+              tileRef={index === 0 ? firstNoteRef : undefined}
+            />
+          </View>
+        );
+      }
+      return (
+        <NoteTableRow
+          note={item}
+          onDelete={handleConfirmDeleteFromRow}
+          onPress={handleSelectNote}
+          rowRef={index === 0 ? firstNoteRef : undefined}
+        />
+      );
+    },
+    [firstNoteRef, handleSelectNote, viewMode, styles.tileCol],
+  );
+
+  const noteListKeyExtractor = useCallback((item: Note) => item.id, []);
 
   const handleConfirmDeleteFromRow = (note: Note) => {
     setDeleteModalError(null);
@@ -329,17 +368,33 @@ function NotesScreenContent({
 
   const isSearchActive = search.trim().length > 0;
   const hasNoNotes = notes.length === 0;
+  const showNotesList = !loading && !loadError && notes.length > 0;
   const [isBottomAdVisible, setIsBottomAdVisible] = useState(false);
 
   const contentSpacing = useThemeStyles(createContentSpacing);
+  const listRefreshControl = useMemo(
+    () => (
+      <RefreshControl
+        colors={[theme.colors.primary]}
+        onRefresh={handlePullRefresh}
+        refreshing={isPullRefreshing}
+        tintColor={theme.colors.primary}
+      />
+    ),
+    [
+      handlePullRefresh,
+      isPullRefreshing,
+      theme.colors.primary,
+    ],
+  );
 
   return (
     <View style={styles.screenWrapper}>
       <PageContainer
-        scrollRef={scrollRef}
+        scrollable={!showNotesList}
         scrollContentRef={scrollContentRef}
-        refreshing={isPullRefreshing}
-        onRefresh={handlePullRefresh}
+        refreshing={!showNotesList ? isPullRefreshing : undefined}
+        onRefresh={!showNotesList ? handlePullRefresh : undefined}
         contentContainerStyle={contentSpacing}
         scrollEnabled={
           walkthroughIntro.scrollEnabled && !walkthrough.isWalkthroughActive
@@ -386,46 +441,43 @@ function NotesScreenContent({
               onAction={handleOpenNewNote}
               title="No Notes Yet"
             />
+          ) : hasNoNotes && isSearchActive ? (
+            <PageEmptyState
+              actionLabel="Clear Search"
+              description={`No notes found matching "${search}".`}
+              onAction={() => setSearch("")}
+              title="No Matching Notes"
+            />
           ) : (
-            <>
-
-
-              {hasNoNotes && isSearchActive ? (
-                /* Empty state when search query matches nothing */
-                <PageEmptyState
-                  actionLabel="Clear Search"
-                  description={`No notes found matching "${search}".`}
-                  onAction={() => setSearch("")}
-                  title="No Matching Notes"
-                />
-              ) : viewMode === "tiles" ? (
-                /* Square Tiles View (2 Columns) */
-                <View style={styles.tilesGrid}>
-                  {notes.map((item, index) => (
-                    <View key={item.id} style={styles.tileCol}>
-                      <NoteCardTile
-                        note={item}
-                        onPress={handleSelectNote}
-                        tileRef={index === 0 ? firstNoteRef : undefined}
-                      />
-                    </View>
-                  ))}
-                </View>
-              ) : (
-                /* Table / Rows View with swipe-to-delete */
-                <View style={styles.tableList}>
-                  {notes.map((item, index) => (
-                    <NoteTableRow
-                      key={item.id}
-                      note={item}
-                      onDelete={handleConfirmDeleteFromRow}
-                      onPress={handleSelectNote}
-                      rowRef={index === 0 ? firstNoteRef : undefined}
-                    />
-                  ))}
-                </View>
-              )}
-            </>
+            <FlatList
+              ref={scrollRef}
+              columnWrapperStyle={
+                viewMode === "tiles" ? styles.tilesRow : undefined
+              }
+              contentContainerStyle={styles.listContent}
+              data={notes}
+              initialNumToRender={12}
+              key={viewMode}
+              keyExtractor={noteListKeyExtractor}
+              ListFooterComponent={
+                loadingMore ? (
+                  <ActivityIndicator
+                    color={theme.colors.primary}
+                    style={styles.listFooterSpinner}
+                  />
+                ) : null
+              }
+              maxToRenderPerBatch={8}
+              numColumns={viewMode === "tiles" ? 2 : 1}
+              onEndReached={hasMore ? loadMore : undefined}
+              onEndReachedThreshold={0.35}
+              refreshControl={listRefreshControl}
+              renderItem={renderNoteItem}
+              scrollEnabled={
+                walkthroughIntro.scrollEnabled && !walkthrough.isWalkthroughActive
+              }
+              windowSize={7}
+            />
           )}
         </View>
       </PageContainer>
@@ -542,17 +594,21 @@ function createStyles(theme: AppTheme) {
       paddingVertical: theme.spacing.xxl,
       width: "100%",
     },
-    tilesGrid: {
-      flexDirection: "row",
-      flexWrap: "wrap",
+    tilesRow: {
       gap: theme.spacing.sm,
-      width: "100%",
+      justifyContent: "space-between",
     },
     tileCol: {
-      width: "48.5%",
+      flex: 1,
+      maxWidth: "48.5%",
     },
-    tableList: {
+    listContent: {
+      gap: theme.spacing.sm,
+      paddingBottom: theme.spacing.sm,
       width: "100%",
+    },
+    listFooterSpinner: {
+      marginVertical: theme.spacing.md,
     },
   });
 }
