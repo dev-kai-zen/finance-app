@@ -45,7 +45,7 @@ export function SupportDevelopmentScreen() {
 
   const handleFeedback = () => {
     void sendFeedback({
-      subject: "Kaizen Finance - Suggestions & Feedback",
+      subject: t("feedbackHandoff.suggestionsSubject"),
     });
   };
 

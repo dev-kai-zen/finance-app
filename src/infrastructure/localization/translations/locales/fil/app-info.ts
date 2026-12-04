@@ -73,6 +73,20 @@ export const inAppReview = {
   dontAskAgain: "Huwag nang itanong muli",
 } satisfies TranslationCatalogShape<TranslationCatalog["inAppReview"]>;
 
+export const feedbackHandoff = {
+  defaultSubject: "Kaizen Finance - User Feedback",
+  suggestionsSubject: "Kaizen Finance - Mga Suhestiyon at Feedback",
+  developerSubject: "Kaizen Finance - Developer Feedback at Kaisipan",
+  bodyGreeting: "Kumusta Kaizen Team,",
+  bodyPrompt:
+    "[Isulat dito ang iyong feedback, feature request, o mga tanong]",
+  bodyAppLine: "App: Kaizen Finance v%{version}",
+  bodyPlatformLine: "Platform: %{platform}",
+  unavailableTitle: "Magpadala ng Feedback",
+  unavailableMessage:
+    "Hindi namin mabuksan ang email client nang awtomatiko. Pakipadala ang iyong feedback sa %{email}.",
+} satisfies TranslationCatalogShape<TranslationCatalog["feedbackHandoff"]>;
+
 export const appUpdates = {
   updateDownloadedTitle: "Handa nang i-install ang update",
   updateDownloadedDescription:

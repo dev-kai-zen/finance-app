@@ -44,7 +44,7 @@ export function DeveloperMessageModal({
 
   const handleFeedback = () => {
     void sendFeedback({
-      subject: "Kaizen Finance - Developer Feedback & Thoughts",
+      subject: t("feedbackHandoff.developerSubject"),
     });
   };
 

@@ -3,11 +3,23 @@ import * as Linking from "expo-linking";
 import * as Application from "expo-application";
 import Constants from "expo-constants";
 
+import {
+  getEffectiveAppLocale,
+  translateForLocale,
+} from "@/infrastructure/localization";
+import type { SupportedLocale } from "@/infrastructure/localization";
+
 export const FEEDBACK_EMAIL = "support@kaizenfinanceapp.com";
 
 export interface FeedbackOptions {
   subject?: string;
   body?: string;
+}
+
+export interface FeedbackLaunchUrls {
+  gmailAppUrl: string;
+  mailtoUrl: string;
+  webGmailUrl: string;
 }
 
 export function getAppVersionInfo(): string {
@@ -24,67 +36,78 @@ export function getAppVersionInfo(): string {
   return buildVersion ? `${marketingVersion} (${buildVersion})` : marketingVersion;
 }
 
-export function buildDefaultFeedbackBody(): string {
+export function buildDefaultFeedbackBody(
+  locale: SupportedLocale = getEffectiveAppLocale(),
+): string {
   const version = getAppVersionInfo();
   const platform = Platform.OS;
 
   return [
-    "Hi Kaizen Team,",
+    translateForLocale(locale, "feedbackHandoff.bodyGreeting"),
     "",
-    "[Please write your feedback, feature request, or questions here]",
+    translateForLocale(locale, "feedbackHandoff.bodyPrompt"),
     "",
     "---",
-    `App: Kaizen Finance v${version}`,
-    `Platform: ${platform}`,
+    translateForLocale(locale, "feedbackHandoff.bodyAppLine", { version }),
+    translateForLocale(locale, "feedbackHandoff.bodyPlatformLine", { platform }),
     "---",
   ].join("\n");
+}
+
+export function buildFeedbackLaunchUrls(
+  subject: string,
+  body: string,
+): FeedbackLaunchUrls {
+  const encodedSubject = encodeURIComponent(subject);
+  const encodedBody = encodeURIComponent(body);
+
+  return {
+    gmailAppUrl: `googlegmail:///co?to=${FEEDBACK_EMAIL}&subject=${encodedSubject}&body=${encodedBody}`,
+    mailtoUrl: `mailto:${FEEDBACK_EMAIL}?subject=${encodedSubject}&body=${encodedBody}`,
+    webGmailUrl: `https://mail.google.com/mail/?view=cm&fs=1&to=${FEEDBACK_EMAIL}&su=${encodedSubject}&body=${encodedBody}`,
+  };
+}
+
+async function tryLaunchFeedbackUrl(url: string): Promise<boolean> {
+  const canOpen = await Linking.canOpenURL(url).catch(() => false);
+  if (!canOpen) {
+    return false;
+  }
+
+  try {
+    await Linking.openURL(url);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /**
  * Opens Gmail or default email client with pre-filled feedback information.
  */
 export async function sendFeedback(options?: FeedbackOptions): Promise<void> {
-  const subject = options?.subject ?? "Kaizen Finance - User Feedback";
-  const body = options?.body ?? buildDefaultFeedbackBody();
+  const locale = getEffectiveAppLocale();
+  const subject =
+    options?.subject ??
+    translateForLocale(locale, "feedbackHandoff.defaultSubject");
+  const body = options?.body ?? buildDefaultFeedbackBody(locale);
+  const { gmailAppUrl, mailtoUrl, webGmailUrl } = buildFeedbackLaunchUrls(
+    subject,
+    body,
+  );
 
-  const encodedSubject = encodeURIComponent(subject);
-  const encodedBody = encodeURIComponent(body);
-
-  const gmailAppUrl = `googlegmail:///co?to=${FEEDBACK_EMAIL}&subject=${encodedSubject}&body=${encodedBody}`;
-  const mailtoUrl = `mailto:${FEEDBACK_EMAIL}?subject=${encodedSubject}&body=${encodedBody}`;
-  const webGmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${FEEDBACK_EMAIL}&su=${encodedSubject}&body=${encodedBody}`;
-
-  try {
-    // 1. Try direct Gmail app scheme if supported
-    const canOpenGmail = await Linking.canOpenURL(gmailAppUrl).catch(() => false);
-    if (canOpenGmail) {
-      await Linking.openURL(gmailAppUrl);
+  const candidates = [gmailAppUrl, mailtoUrl, webGmailUrl];
+  for (const url of candidates) {
+    const launched = await tryLaunchFeedbackUrl(url);
+    if (launched) {
       return;
     }
-
-    // 2. Try standard mailto: scheme (Android email chooser / default client)
-    const canOpenMailto = await Linking.canOpenURL(mailtoUrl).catch(() => false);
-    if (canOpenMailto) {
-      await Linking.openURL(mailtoUrl);
-      return;
-    }
-
-    // 3. Fallback to web Gmail compose on browser or unsupported platforms
-    const canOpenWeb = await Linking.canOpenURL(webGmailUrl).catch(() => false);
-    if (canOpenWeb) {
-      await Linking.openURL(webGmailUrl);
-      return;
-    }
-
-    // 4. If all fail, display an alert to the user
-    Alert.alert(
-      "Send Feedback",
-      `We could not open an email client automatically. Please send your feedback to ${FEEDBACK_EMAIL}.`,
-    );
-  } catch {
-    Alert.alert(
-      "Send Feedback",
-      `Please email your feedback to ${FEEDBACK_EMAIL}.`,
-    );
   }
+
+  Alert.alert(
+    translateForLocale(locale, "feedbackHandoff.unavailableTitle"),
+    translateForLocale(locale, "feedbackHandoff.unavailableMessage", {
+      email: FEEDBACK_EMAIL,
+    }),
+  );
 }

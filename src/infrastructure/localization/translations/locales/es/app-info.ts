@@ -72,6 +72,20 @@ export const inAppReview = {
   dontAskAgain: "No volver a preguntar",
 } satisfies TranslationCatalogShape<TranslationCatalog["inAppReview"]>;
 
+export const feedbackHandoff = {
+  defaultSubject: "Kaizen Finance - Comentarios del usuario",
+  suggestionsSubject: "Kaizen Finance - Sugerencias y comentarios",
+  developerSubject: "Kaizen Finance - Comentarios e ideas del desarrollador",
+  bodyGreeting: "Hola equipo Kaizen,",
+  bodyPrompt:
+    "[Escribe aquí tus comentarios, solicitudes de funciones o preguntas]",
+  bodyAppLine: "App: Kaizen Finance v%{version}",
+  bodyPlatformLine: "Platform: %{platform}",
+  unavailableTitle: "Enviar comentarios",
+  unavailableMessage:
+    "No pudimos abrir un cliente de correo automáticamente. Envía tus comentarios a %{email}.",
+} satisfies TranslationCatalogShape<TranslationCatalog["feedbackHandoff"]>;
+
 export const appUpdates = {
   updateDownloadedTitle: "Actualización lista para instalar",
   updateDownloadedDescription:

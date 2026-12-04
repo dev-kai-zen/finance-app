@@ -83,6 +83,7 @@ import {
   supportDevelopment,
   inAppReview,
   appUpdates,
+  feedbackHandoff,
 } from "./app-info";
 import { versionHistory } from "./version-history";
 import { pro } from "./pro";
@@ -115,6 +116,7 @@ export const en = {
   developerMessage,
   supportDevelopment,
   inAppReview,
+  feedbackHandoff,
   onboarding,
   transactionForm,
   dashboard,

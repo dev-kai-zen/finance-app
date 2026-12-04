@@ -66,6 +66,20 @@ export const inAppReview = {
   dontAskAgain: "Don't ask again",
 } as const;
 
+export const feedbackHandoff = {
+  defaultSubject: "Kaizen Finance - User Feedback",
+  suggestionsSubject: "Kaizen Finance - Suggestions & Feedback",
+  developerSubject: "Kaizen Finance - Developer Feedback & Thoughts",
+  bodyGreeting: "Hi Kaizen Team,",
+  bodyPrompt:
+    "[Please write your feedback, feature request, or questions here]",
+  bodyAppLine: "App: Kaizen Finance v%{version}",
+  bodyPlatformLine: "Platform: %{platform}",
+  unavailableTitle: "Send Feedback",
+  unavailableMessage:
+    "We could not open an email client automatically. Please send your feedback to %{email}.",
+} as const;
+
 export const appUpdates = {
   updateDownloadedTitle: "Update ready to install",
   updateDownloadedDescription:
