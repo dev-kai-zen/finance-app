@@ -10,8 +10,9 @@ import { useWorkspace } from "@/modules/onboarding";
 import { useAppLock } from "@/modules/security";
 import { isPromptDismissed, setPromptDismissed } from "@/modules/settings";
 import { useProStatus, ProPaywallModal } from "@/modules/pro";
-import { getTransactionCount } from "@/modules/transactions";
+import { hasReviewMilestoneActivityThreshold } from "@/modules/transactions";
 import { isVersionHistoryPending, subscribeToVersionHistory } from "@/modules/version-history";
+import { scheduleAfterPaint } from "@/utils/schedule-after-paint";
 import {
   DEVELOPER_MESSAGE_PAYWALL_HANDOFF_DELAY_MS,
   MIN_TRANSACTIONS_FOR_DEVELOPER_MESSAGE,
@@ -25,6 +26,7 @@ export function DeveloperMessageGate({ children }: PropsWithChildren) {
   const [visible, setVisible] = useState(false);
   const [isPaywallOpen, setIsPaywallOpen] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cancelAfterPaintRef = useRef<(() => void) | null>(null);
   const paywallTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const dismissedInSessionRef = useRef(false);
   const isVisibleRef = useRef(false);
@@ -33,6 +35,10 @@ export function DeveloperMessageGate({ children }: PropsWithChildren) {
   isLockedRef.current = isLocked;
 
   const clearTimer = useCallback(() => {
+    if (cancelAfterPaintRef.current) {
+      cancelAfterPaintRef.current();
+      cancelAfterPaintRef.current = null;
+    }
     if (timerRef.current) {
       clearTimeout(timerRef.current);
       timerRef.current = null;
@@ -65,28 +71,46 @@ export function DeveloperMessageGate({ children }: PropsWithChildren) {
     if (getActiveModalCount() > 0) return;
     if (isVersionHistoryPending()) return;
 
-    try {
-      const count = getTransactionCount();
-      if (count >= MIN_TRANSACTIONS_FOR_DEVELOPER_MESSAGE) {
-        // Delay to allow any active modal/screen to settle
-        timerRef.current = setTimeout(() => {
-          timerRef.current = null;
-          if (
-            dismissedInSessionRef.current ||
-            isVisibleRef.current ||
-            isPaywallOpenRef.current ||
-            isLockedRef.current ||
-            getActiveModalCount() > 0
-          ) {
-            return;
-          }
-          isVisibleRef.current = true;
-          setVisible(true);
-        }, 750);
+    cancelAfterPaintRef.current = scheduleAfterPaint(() => {
+      cancelAfterPaintRef.current = null;
+      if (
+        dismissedInSessionRef.current ||
+        isVisibleRef.current ||
+        isPaywallOpenRef.current ||
+        isLockedRef.current ||
+        getActiveModalCount() > 0 ||
+        isPromptDismissed("developerMessageSeen") ||
+        isVersionHistoryPending()
+      ) {
+        return;
       }
-    } catch {
-      // Ignore during initial SQLite migration or load
-    }
+
+      try {
+        if (
+          hasReviewMilestoneActivityThreshold(
+            MIN_TRANSACTIONS_FOR_DEVELOPER_MESSAGE,
+          )
+        ) {
+          // Delay to allow any active modal/screen to settle
+          timerRef.current = setTimeout(() => {
+            timerRef.current = null;
+            if (
+              dismissedInSessionRef.current ||
+              isVisibleRef.current ||
+              isPaywallOpenRef.current ||
+              isLockedRef.current ||
+              getActiveModalCount() > 0
+            ) {
+              return;
+            }
+            isVisibleRef.current = true;
+            setVisible(true);
+          }, 750);
+        }
+      } catch {
+        // Ignore during initial SQLite migration or load
+      }
+    });
   }, [clearTimer, isReady, isLocked, state.status, state.mode]);
 
   useEffect(() => {

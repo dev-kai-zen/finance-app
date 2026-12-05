@@ -1,6 +1,9 @@
 import { db, type DbContext } from "@/infrastructure/database/client";
 
-import { countReviewMilestoneActivityUnits } from "../repositories/transactions.repository";
+import {
+  countReviewMilestoneActivityUnits,
+  hasReviewMilestoneActivityThresholdInDb,
+} from "../repositories/transactions.repository";
 
 export function getReviewMilestoneActivityUnitCount(
   context: DbContext = db,
@@ -12,5 +15,5 @@ export function hasReviewMilestoneActivityThreshold(
   threshold: number,
   context: DbContext = db,
 ): boolean {
-  return getReviewMilestoneActivityUnitCount(context) >= threshold;
+  return hasReviewMilestoneActivityThresholdInDb(threshold, context);
 }

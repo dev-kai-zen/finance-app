@@ -293,13 +293,24 @@ Module._load = function (request, parent, ...rest) {
     };
   }
   if (request === "@/modules/transactions") {
-    const countSvc = originalLoad.call(
+    const milestoneSvc = originalLoad.call(
       this,
-      path.join(SRC_ROOT, "modules/transactions/services/get-transaction-count.service.ts"),
+      path.join(SRC_ROOT, "modules/transactions/services/review-milestone-activity.service.ts"),
       parent,
       ...rest,
     );
-    return { getTransactionCount: countSvc.getTransactionCount };
+    return {
+      hasReviewMilestoneActivityThreshold:
+        milestoneSvc.hasReviewMilestoneActivityThreshold,
+    };
+  }
+  if (request === "@/utils/schedule-after-paint") {
+    return {
+      scheduleAfterPaint(cb) {
+        cb();
+        return () => {};
+      },
+    };
   }
   return originalLoad.call(this, request, parent, ...rest);
 };

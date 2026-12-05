@@ -1872,7 +1872,7 @@ export function countReviewMilestoneActivityUnits(
           when ${transactions.type} = 'transfer' then 0
           when ${transactions.transactionGroupId} is not null and exists (
             select 1 from transactions transfer_group_leg
-            where transfer_group_leg.transaction_group_id = ${transactions.transactionGroupId}
+            where transfer_group_leg.transaction_group_id = "transactions"."transaction_group_id"
               and transfer_group_leg.type = 'transfer'
               and transfer_group_leg.deleted_at is null
           ) then 0
@@ -1886,6 +1886,57 @@ export function countReviewMilestoneActivityUnits(
     .get();
 
   return Number(result?.activityCount ?? 0);
+}
+
+export function hasReviewMilestoneActivityThresholdInDb(
+  threshold: number,
+  context: DbContext = db,
+): boolean {
+  const normalizedThreshold = Math.floor(threshold);
+  if (normalizedThreshold <= 0) {
+    return true;
+  }
+
+  const standaloneRows = context
+    .select({ id: transactions.id })
+    .from(transactions)
+    .where(
+      and(
+        isNull(transactions.deletedAt),
+        ne(transactions.type, "transfer"),
+        or(
+          isNull(transactions.transactionGroupId),
+          sql`not exists (
+            select 1 from transactions transfer_group_leg
+            where transfer_group_leg.transaction_group_id = "transactions"."transaction_group_id"
+              and transfer_group_leg.type = 'transfer'
+              and transfer_group_leg.deleted_at is null
+          )`,
+        ),
+      ),
+    )
+    .limit(normalizedThreshold)
+    .all();
+
+  if (standaloneRows.length >= normalizedThreshold) {
+    return true;
+  }
+
+  const remaining = normalizedThreshold - standaloneRows.length;
+  const transferGroups = context
+    .selectDistinct({ groupId: transactions.transactionGroupId })
+    .from(transactions)
+    .where(
+      and(
+        isNull(transactions.deletedAt),
+        eq(transactions.type, "transfer"),
+        isNotNull(transactions.transactionGroupId),
+      ),
+    )
+    .limit(remaining)
+    .all();
+
+  return standaloneRows.length + transferGroups.length >= normalizedThreshold;
 }
 
 export function calculateTransactionStats(context: DbContext = db): TransactionStats {
