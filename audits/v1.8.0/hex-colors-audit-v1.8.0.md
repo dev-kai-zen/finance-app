@@ -202,12 +202,21 @@ Priorities: P2 means correctness, recovery, access-policy, accessibility, or avo
 
 **Shortest reproduction (pre-fix).** Open Settings → Hex Color Palette → Add Custom Color, focus the name field (keyboard up), tap header ✕ or Cancel — keyboard stayed up and the first tap could be swallowed. Manager edit/delete icons were 34×34 with no hit slop; preset swatches were 32×32 without `accessibilityState.selected`. Post-fix: `handleClose` dismisses keyboard on every exit path; controls meet ≥44×44 effective targets; presets expose button role + selected state.
 
-### HEX-F09 · P2 · Palette UI and business errors bypass localization
+### HEX-F09 · P2 [FIXED] · Palette UI and business errors bypass localization
 
 1. **Problem/evidence:** Source confirms manager/form headers, loading/empty states, counts, System/Custom badges, actions, validation/error/confirmation text, accessibility labels, preset names, and service messages are English literals. Manager uses `t` only for Pro copy. Passing catalog validation does not cover these missing keys.
-2. **Cause/path:** [Manager JSX](../../src/modules/hex-colors/components/hex-colors-modal.tsx#L108), [form](../../src/modules/hex-colors/components/hex-color-form-modal.tsx#L102), provider fallbacks, and create/update/delete services construct English messages directly. Form has no localization hook.
+2. **Cause/path:** [Manager JSX](../../src/modules/hex-colors/components/hex-colors-modal.tsx#L108), [form](../../src/modules/hex-colors/components/hex-color-form-modal.tsx#L102), provider fallbacks, and create/update/delete services constructed English messages directly. Form had no localization hook.
 3. **Smallest candidate fix:** Add feature-owned palette copy in matching en/fil/es files and register namespaces. Use React localization for display and locale-aware service errors or typed error mapping for business failures. Reuse common shared keys where suitable; do not move unrelated catalogs.
 4. **Regression proof:** Literal-key/catalog coverage, plural counts 0/1/2, duplicate color/name interpolation, all validation/delete errors, selected preset announcements, and EN/FIL/ES rendered-state checks. Run translation validation, TypeScript, and actual consumer suites; repeat large-text device matrix with the translated strings.
+5. **Resolution (FIXED — December 5, 2026).**
+   - Added matching `hexColors` catalogs in [en/hex-colors.ts](../../src/infrastructure/localization/translations/locales/en/hex-colors.ts), [fil/hex-colors.ts](../../src/infrastructure/localization/translations/locales/fil/hex-colors.ts), and [es/hex-colors.ts](../../src/infrastructure/localization/translations/locales/es/hex-colors.ts); registered in each locale `index.ts`.
+   - Wired [hex-colors-modal.tsx](../../src/modules/hex-colors/components/hex-colors-modal.tsx) and [hex-color-form-modal.tsx](../../src/modules/hex-colors/components/hex-color-form-modal.tsx) through `useLocalization` for UI, a11y labels, presets, confirmations, and notifications.
+   - Introduced [hex-color-errors.ts](../../src/modules/hex-colors/constants/hex-color-errors.ts) + [resolve-hex-color-error-message.ts](../../src/modules/hex-colors/utils/resolve-hex-color-error-message.ts); create/update/delete services throw typed `HexColorError` codes with payload; manager/form map failures via `resolveHexColorErrorMessage(err, t)`.
+   - Updated [hex-colors-provider.tsx](../../src/modules/hex-colors/providers/hex-colors-provider.tsx) to localize catalog read failures via `translateForLocale` and expose `reloadWarning` as a boolean while the manager renders `hexColors.warnings.reloadAfterSave`.
+   - Reconfirmed source audit: pre-fix English literals throughout manager/form/provider/services; post-fix keys under `hexColors.*` with resolver coverage for business failures.
+   - Added [hex-colors-f09.test.cjs](../../src/modules/hex-colors/__tests__/hex-colors-f09.test.cjs); adjusted F01/F02/F05 tests for error-code contracts. Validated with `npm run validate:translations`, `npx tsc --noEmit`, and hex-colors host suites with `--test-concurrency=1`. **Pending:** device rendered-state checks in EN/FIL/ES (manager, form, delete-in-use toast/modal), plural subtitle counts 0/1/2, and large-text matrix from §6 with translated strings. Release notes intentionally skipped per user instruction.
+
+**Shortest reproduction (pre-fix).** Set app language to Spanish → open Settings → Hex Colors: title, loading, badges, and form labels remained English; deleting an in-use color showed an English-only server-style sentence. Post-fix: same path shows `hexColors` copy in the active locale; services surface localized text through the error resolver.
 
 ## 5. Runtime performance assessment: 60–120fps
 

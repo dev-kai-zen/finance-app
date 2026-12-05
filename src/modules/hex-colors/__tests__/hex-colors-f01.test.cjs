@@ -178,10 +178,24 @@ function connectAndMigrate() {
   database = drizzle(adapter, { schema });
 }
 
+const {
+  HEX_COLOR_ERROR_CODE,
+  HexColorError,
+} = require("../constants/hex-color-errors.ts");
 const { createHexColor } = require("../services/create-hex-color.service.ts");
 const { deleteHexColor } = require("../services/delete-hex-color.service.ts");
 const { countHexColorUsages } = require("../repositories/hex-colors.repository.ts");
 const { countGoalsByHexColorId } = require("@/modules/goals/services/hex-color-usage.service.ts");
+
+function assertDeleteBlockedByUsage(fn, expected) {
+  assert.throws(fn, (error) => {
+    if (!(error instanceof HexColorError)) return false;
+    if (error.code !== HEX_COLOR_ERROR_CODE.IN_USE) return false;
+    return Object.entries(expected).every(
+      ([key, value]) => error.payload[key] === value,
+    );
+  });
+}
 
 function insertGoal(id, colorId, status = "in_progress") {
   const now = Date.now();
@@ -202,7 +216,7 @@ test("HEX-F01: goal-only palette reference blocks delete and preserves goal colo
   assert.equal(catalogUsages.total, 0);
   assert.equal(countGoalsByHexColorId(custom.id), 1);
 
-  assert.throws(() => deleteHexColor(custom.id), /currently used by 1 goal/);
+  assertDeleteBlockedByUsage(() => deleteHexColor(custom.id), { goals: 1 });
   assert.ok(sqlite.prepare("SELECT id FROM hex_colors WHERE id = ?").get(custom.id));
   const goal = sqlite.prepare("SELECT hex_colors_id, target_amount_minor_units FROM goals WHERE id = ?").get("hex_f01_goal");
   assert.equal(goal.hex_colors_id, custom.id);
@@ -216,8 +230,8 @@ test("HEX-F01: paused and completed goals still block palette delete", () => {
   insertGoal("hex_f01_paused", pausedColor.id, "paused");
   insertGoal("hex_f01_completed", completedColor.id, "completed");
 
-  assert.throws(() => deleteHexColor(pausedColor.id), /1 goal/);
-  assert.throws(() => deleteHexColor(completedColor.id), /1 goal/);
+  assertDeleteBlockedByUsage(() => deleteHexColor(pausedColor.id), { goals: 1 });
+  assertDeleteBlockedByUsage(() => deleteHexColor(completedColor.id), { goals: 1 });
 });
 
 test("HEX-F01: unused custom color deletes; mixed category and goal usage reports both", () => {
@@ -239,9 +253,9 @@ test("HEX-F01: unused custom color deletes; mixed category and goal usage report
     .run("hex_f01_cat", "Audit category", "expense", mixed.id, now, now);
   insertGoal("hex_f01_mixed_goal", mixed.id);
 
-  assert.throws(
-    () => deleteHexColor(mixed.id),
-    /1 category and 1 goal/,
-  );
+  assertDeleteBlockedByUsage(() => deleteHexColor(mixed.id), {
+    categories: 1,
+    goals: 1,
+  });
   assert.ok(sqlite.prepare("SELECT id FROM hex_colors WHERE id = ?").get(mixed.id));
 });

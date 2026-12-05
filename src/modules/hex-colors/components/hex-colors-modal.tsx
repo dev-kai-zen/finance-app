@@ -20,6 +20,7 @@ import { useLocalization } from "@/infrastructure/localization";
 import { ProFeatureModal, useProStatus } from "@/modules/pro";
 import { useHexColors } from "../hooks/use-hex-colors";
 import type { HexColor, HexColorInput } from "../types/hex-color.types";
+import { resolveHexColorErrorMessage } from "../utils/resolve-hex-color-error-message";
 import { HexColorFormModal } from "./hex-color-form-modal";
 
 const HEADER_CLOSE_HIT_SLOP = { top: 12, bottom: 12, left: 12, right: 12 } as const;
@@ -92,7 +93,7 @@ function HexColorsModalContent({ visible, onClose }: HexColorsModalProps) {
       }
       return true;
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : "Failed to save color.");
+      setActionError(resolveHexColorErrorMessage(err, t));
       return false;
     }
   };
@@ -104,7 +105,7 @@ function HexColorsModalContent({ visible, onClose }: HexColorsModalProps) {
       removeColor(deletingColor.id);
       setDeletingColor(null);
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : "Failed to delete color.");
+      setActionError(resolveHexColorErrorMessage(err, t));
     }
   };
 
@@ -126,7 +127,11 @@ function HexColorsModalContent({ visible, onClose }: HexColorsModalProps) {
     <>
       <Modal animationType="slide" onRequestClose={handleClose} transparent visible={visible}>
         <View style={styles.overlay}>
-          <Pressable accessibilityLabel="Close modal" onPress={handleClose} style={styles.backdrop} />
+          <Pressable
+            accessibilityLabel={t("hexColors.closeModal")}
+            onPress={handleClose}
+            style={styles.backdrop}
+          />
 
           <View
             style={[
@@ -139,14 +144,14 @@ function HexColorsModalContent({ visible, onClose }: HexColorsModalProps) {
             <View style={styles.headerRow}>
               <View style={styles.headerTextGroup}>
                 <Text numberOfLines={2} style={styles.modalTitle}>
-                  Hex Color Palette
+                  {t("hexColors.managerTitle")}
                 </Text>
                 <Text numberOfLines={2} style={styles.modalSubtitle}>
-                  {colors.length} palette color{colors.length === 1 ? "" : "s"} for accounts & categories
+                  {t("hexColors.managerSubtitle", { count: colors.length })}
                 </Text>
               </View>
               <Pressable
-                accessibilityLabel="Close"
+                accessibilityLabel={t("hexColors.closeManager")}
                 accessibilityRole="button"
                 hitSlop={HEADER_CLOSE_HIT_SLOP}
                 onPress={handleClose}
@@ -159,13 +164,13 @@ function HexColorsModalContent({ visible, onClose }: HexColorsModalProps) {
             {/* Top Toolbar Action */}
             <View style={styles.toolbarRow}>
               <Pressable
-                accessibilityLabel="Add custom hex color"
+                accessibilityLabel={t("hexColors.addCustomAccessibility")}
                 accessibilityRole="button"
                 onPress={handleOpenCreate}
                 style={styles.addBtn}
               >
                 <Plus color={theme.colors.onPrimary} size={16} />
-                <Text style={styles.addBtnText}>Add Custom Color</Text>
+                <Text style={styles.addBtnText}>{t("hexColors.addCustom")}</Text>
                 {!isPro ? (
                   <View style={styles.proChip}>
                     <Text style={styles.proChipText}>PRO</Text>
@@ -177,31 +182,31 @@ function HexColorsModalContent({ visible, onClose }: HexColorsModalProps) {
             {/* Colors List */}
             <ScrollView showsVerticalScrollIndicator={false} style={styles.colorsList}>
               {loading ? (
-                <Text style={styles.emptyText}>Loading colors...</Text>
+                <Text style={styles.emptyText}>{t("hexColors.loading")}</Text>
               ) : error && colors.length === 0 ? (
                 <View style={styles.catalogErrorBlock}>
                   <Text style={styles.catalogErrorText}>{error}</Text>
                   <Pressable
-                    accessibilityLabel="Retry loading color palette"
+                    accessibilityLabel={t("hexColors.retryLoadAccessibility")}
                     onPress={handleRetryCatalogLoad}
                     style={styles.catalogRetryBtn}
                   >
-                    <Text style={styles.catalogRetryText}>Retry</Text>
+                    <Text style={styles.catalogRetryText}>{t("hexColors.retry")}</Text>
                   </Pressable>
                 </View>
               ) : colors.length === 0 ? (
-                <Text style={styles.emptyText}>No colors found. Tap above to add one.</Text>
+                <Text style={styles.emptyText}>{t("hexColors.empty")}</Text>
               ) : (
                 <>
                   {error ? (
                     <View style={styles.catalogStaleBanner}>
                       <Text style={styles.catalogStaleText}>{error}</Text>
                       <Pressable
-                        accessibilityLabel="Retry loading color palette"
+                        accessibilityLabel={t("hexColors.retryLoadAccessibility")}
                         onPress={handleRetryCatalogLoad}
                         style={styles.catalogRetryBtnInline}
                       >
-                        <Text style={styles.catalogRetryText}>Retry</Text>
+                        <Text style={styles.catalogRetryText}>{t("hexColors.retry")}</Text>
                       </Pressable>
                     </View>
                   ) : null}
@@ -234,7 +239,9 @@ function HexColorsModalContent({ visible, onClose }: HexColorsModalProps) {
                                   isSystem ? styles.typeBadgeTextSystem : styles.typeBadgeTextCustom,
                                 ]}
                               >
-                                {isSystem ? "System" : "Custom"}
+                                {isSystem
+                                  ? t("hexColors.badgeSystem")
+                                  : t("hexColors.badgeCustom")}
                               </Text>
                             </View>
                           </View>
@@ -245,7 +252,9 @@ function HexColorsModalContent({ visible, onClose }: HexColorsModalProps) {
                       {!isSystem ? (
                         <View style={styles.actionRow}>
                           <Pressable
-                            accessibilityLabel={`Edit color ${color.name}`}
+                            accessibilityLabel={t("hexColors.editColor", {
+                              name: color.name,
+                            })}
                             accessibilityRole="button"
                             hitSlop={ROW_ACTION_HIT_SLOP}
                             onPress={() => handleOpenEdit(color)}
@@ -254,7 +263,9 @@ function HexColorsModalContent({ visible, onClose }: HexColorsModalProps) {
                             <Pencil color={theme.colors.textSecondary} size={16} />
                           </Pressable>
                           <Pressable
-                            accessibilityLabel={`Delete color ${color.name}`}
+                            accessibilityLabel={t("hexColors.deleteColor", {
+                              name: color.name,
+                            })}
                             accessibilityRole="button"
                             hitSlop={ROW_ACTION_HIT_SLOP}
                             onPress={() => setDeletingColor(color)}
@@ -284,9 +295,16 @@ function HexColorsModalContent({ visible, onClose }: HexColorsModalProps) {
 
       {/* Confirmation Modal for Deleting Custom Color */}
       <ConfirmModal
-        confirmLabel="Delete Color"
-        message={`Are you sure you want to delete custom color "${deletingColor?.name}" (${deletingColor?.hex})?`}
-        title="Delete Hex Color?"
+        confirmLabel={t("hexColors.deleteConfirm")}
+        message={
+          deletingColor
+            ? t("hexColors.deleteMessage", {
+                name: deletingColor.name,
+                hex: deletingColor.hex,
+              })
+            : ""
+        }
+        title={t("hexColors.deleteTitle")}
         variant="destructive"
         visible={deletingColor !== null}
         onCancel={() => setDeletingColor(null)}
@@ -296,18 +314,18 @@ function HexColorsModalContent({ visible, onClose }: HexColorsModalProps) {
       <NotificationModal
         message={actionError ?? ""}
         onClose={() => setActionError(null)}
-        title="Unable to save color"
+        title={t("hexColors.saveFailedTitle")}
         variant="error"
         visible={visible && Boolean(actionError)}
       />
 
       <NotificationModal
-        message={reloadWarning ?? ""}
-        buttonLabel="Retry"
+        message={t("hexColors.warnings.reloadAfterSave")}
+        buttonLabel={t("hexColors.retry")}
         onClose={handleDismissReloadWarning}
-        title="Change saved"
+        title={t("hexColors.changeSavedTitle")}
         variant="warning"
-        visible={visible && Boolean(reloadWarning)}
+        visible={visible && reloadWarning}
       />
 
       <ProFeatureModal

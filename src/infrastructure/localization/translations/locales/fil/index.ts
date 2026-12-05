@@ -22,6 +22,7 @@ import {
   categoryFormWalkthrough,
 } from "./categories";
 import { labels } from "./labels";
+import { hexColors } from "./hex-colors";
 import { dataImport, dataImportWalkthrough } from "./data-import";
 import { search } from "./search";
 import {
@@ -96,6 +97,7 @@ import type { TranslationCatalog, TranslationCatalogShape } from "../../types";
 export const fil = {
   categories,
   labels,
+  hexColors,
   dataImport,
   privacy,
   common,

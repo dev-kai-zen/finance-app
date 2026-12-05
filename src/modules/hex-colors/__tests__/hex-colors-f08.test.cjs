@@ -24,7 +24,8 @@ test("HEX-F08: manager dismisses keyboard on all close paths and enlarges touch 
 test("HEX-F08: color form dismisses keyboard on close, cancel, and back", () => {
   assert.match(formSource, /const handleClose = \(\) => \{[\s\S]*Keyboard\.dismiss/);
   assert.match(formSource, /onRequestClose=\{handleClose\}/);
-  assert.match(formSource, /onPress=\{handleClose\}[\s\S]*Cancel/s);
+  assert.match(formSource, /accessibilityLabel=\{t\("hexColors\.form\.cancel"\)\}/);
+  assert.match(formSource, /onPress=\{handleClose\}/);
   assert.doesNotMatch(
     formSource,
     /accessibilityLabel="Close form" onPress=\{onClose\}/,

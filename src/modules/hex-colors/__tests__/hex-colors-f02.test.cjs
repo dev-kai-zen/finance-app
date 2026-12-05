@@ -129,6 +129,7 @@ function connectAndMigrate() {
   database = drizzle(adapter, { schema });
 }
 
+const { HEX_COLOR_ERROR_CODE, HexColorError } = require("../constants/hex-color-errors.ts");
 const { createHexColor, validateHexCode } = require("../services/create-hex-color.service.ts");
 const { updateHexColor } = require("../services/update-hex-color.service.ts");
 const { resolveHexColor } = require("../utils/resolve-hex-color.ts");
@@ -139,9 +140,16 @@ test("HEX-F02: new palette entries reject 8-digit transparency hex", () => {
   connectAndMigrate();
   assert.throws(
     () => createHexColor({ name: "Alpha", hex: "#12345680" }),
-    /#RRGGBB/,
+    (error) =>
+      error instanceof HexColorError &&
+      error.code === HEX_COLOR_ERROR_CODE.INVALID_FORMAT,
   );
-  assert.throws(() => validateHexCode("12345680"), /#RRGGBB/);
+  assert.throws(
+    () => validateHexCode("12345680"),
+    (error) =>
+      error instanceof HexColorError &&
+      error.code === HEX_COLOR_ERROR_CODE.INVALID_FORMAT,
+  );
   const saved = createHexColor({ name: "Solid", hex: "123abc" });
   assert.equal(saved.hex, "#123ABC");
 });
@@ -174,7 +182,9 @@ test("HEX-F02: existing saved 8-digit colors remain readable and editable by nam
   updateHexColor("hex_f02_legacy", { hex: "#12345680" });
   assert.throws(
     () => updateHexColor("hex_f02_legacy", { hex: "#AABBCCDD" }),
-    /#RRGGBB/,
+    (error) =>
+      error instanceof HexColorError &&
+      error.code === HEX_COLOR_ERROR_CODE.INVALID_FORMAT,
   );
   updateHexColor("hex_f02_legacy", { hex: "#AABBCC" });
   assert.equal(

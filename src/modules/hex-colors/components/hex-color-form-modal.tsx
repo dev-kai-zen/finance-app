@@ -18,7 +18,10 @@ import { NotificationModal } from "@/components/notification-modal";
 import { isTabletOrDesktop } from "@/constants/layout";
 import type { AppTheme } from "@/constants/theme";
 import { useAppTheme, useThemeStyles } from "@/hooks/use-app-theme";
+import { useLocalization } from "@/infrastructure/localization";
+import type { TranslationKey } from "@/infrastructure/localization";
 import type { HexColor, HexColorInput } from "../types/hex-color.types";
+import { resolveHexColorErrorMessage } from "../utils/resolve-hex-color-error-message";
 
 export interface HexColorFormModalProps {
   visible: boolean;
@@ -29,17 +32,20 @@ export interface HexColorFormModalProps {
 
 const HEADER_CLOSE_HIT_SLOP = { top: 12, bottom: 12, left: 12, right: 12 } as const;
 
-const PRESET_SWATCHES = [
-  { name: "Cyan", hex: "#06B6D4" },
-  { name: "Emerald", hex: "#10B981" },
-  { name: "Violet", hex: "#7C3AED" },
-  { name: "Rose", hex: "#F43F5E" },
-  { name: "Sky", hex: "#0EA5E9" },
-  { name: "Fuchsia", hex: "#D946EF" },
-  { name: "Mint", hex: "#059669" },
-  { name: "Coral", hex: "#FF6B6B" },
-  { name: "Gold", hex: "#EAB308" },
-  { name: "Indigo Light", hex: "#6366F1" },
+const PRESET_SWATCHES: ReadonlyArray<{
+  nameKey: TranslationKey;
+  hex: string;
+}> = [
+  { nameKey: "hexColors.presets.cyan", hex: "#06B6D4" },
+  { nameKey: "hexColors.presets.emerald", hex: "#10B981" },
+  { nameKey: "hexColors.presets.violet", hex: "#7C3AED" },
+  { nameKey: "hexColors.presets.rose", hex: "#F43F5E" },
+  { nameKey: "hexColors.presets.sky", hex: "#0EA5E9" },
+  { nameKey: "hexColors.presets.fuchsia", hex: "#D946EF" },
+  { nameKey: "hexColors.presets.mint", hex: "#059669" },
+  { nameKey: "hexColors.presets.coral", hex: "#FF6B6B" },
+  { nameKey: "hexColors.presets.gold", hex: "#EAB308" },
+  { nameKey: "hexColors.presets.indigoLight", hex: "#6366F1" },
 ];
 
 function normalizeHexInput(hex: string): string {
@@ -80,6 +86,7 @@ function HexColorFormModalContent({
   const isDesktop = isTabletOrDesktop(width);
   const theme = useAppTheme();
   const styles = useThemeStyles(createStyles);
+  const { t } = useLocalization();
 
   const [name, setName] = useState("");
   const [hex, setHex] = useState("#");
@@ -109,10 +116,10 @@ function HexColorFormModalContent({
     setHex(formatted.toUpperCase());
   };
 
-  const handleSelectPreset = (preset: { name: string; hex: string }) => {
+  const handleSelectPreset = (preset: (typeof PRESET_SWATCHES)[number]) => {
     setHex(preset.hex);
     if (!name.trim()) {
-      setName(preset.name);
+      setName(t(preset.nameKey));
     }
   };
 
@@ -125,14 +132,14 @@ function HexColorFormModalContent({
     const trimmedName = name.trim();
     if (!trimmedName) {
       setErrorVariant("warning");
-      setError("Please enter a color name.");
+      setError(t("hexColors.form.nameRequired"));
       return;
     }
 
     const formattedHex = normalizeHexInput(hex);
     if (!isValidHex(formattedHex, initialColor?.hex)) {
       setErrorVariant("warning");
-      setError("Invalid hex color format. Use 6-digit hex like #10B981.");
+      setError(t("hexColors.form.invalidFormat"));
       return;
     }
 
@@ -149,7 +156,7 @@ function HexColorFormModalContent({
       }
     } catch (err) {
       setErrorVariant("error");
-      setError(err instanceof Error ? err.message : "Failed to save hex color.");
+      setError(resolveHexColorErrorMessage(err, t));
     } finally {
       setPending(false);
     }
@@ -168,7 +175,7 @@ function HexColorFormModalContent({
         style={styles.overlay}
       >
         <Pressable
-          accessibilityLabel="Dismiss form"
+          accessibilityLabel={t("hexColors.form.dismissForm")}
           onPress={handleClose}
           style={styles.backdrop}
         />
@@ -183,10 +190,10 @@ function HexColorFormModalContent({
           {/* Header */}
           <View style={styles.headerRow}>
             <Text numberOfLines={2} style={styles.modalTitle}>
-              {initialColor ? "Edit Custom Color" : "New Custom Color"}
+              {initialColor ? t("hexColors.form.editTitle") : t("hexColors.form.newTitle")}
             </Text>
             <Pressable
-              accessibilityLabel="Close form"
+              accessibilityLabel={t("hexColors.form.closeForm")}
               accessibilityRole="button"
               hitSlop={HEADER_CLOSE_HIT_SLOP}
               onPress={handleClose}
@@ -211,22 +218,24 @@ function HexColorFormModalContent({
               />
               <View style={styles.previewInfo}>
                 <Text numberOfLines={2} style={styles.previewName}>
-                  {name.trim() || "Color Preview"}
+                  {name.trim() || t("hexColors.form.previewFallback")}
                 </Text>
                 <Text numberOfLines={1} style={styles.previewHex}>
-                  {isValidHex(hex) ? hex.toUpperCase() : "Enter valid hex code"}
+                  {isValidHex(hex, initialColor?.hex)
+                    ? hex.toUpperCase()
+                    : t("hexColors.form.previewHexInvalid")}
                 </Text>
               </View>
             </View>
 
             {/* Color Name Input */}
             <View style={styles.inputGroup}>
-              <Text style={styles.fieldLabel}>COLOR NAME</Text>
+              <Text style={styles.fieldLabel}>{t("hexColors.form.nameLabel")}</Text>
               <TextInput
                 editable={!pending}
                 maxLength={50}
                 onChangeText={setName}
-                placeholder="e.g. Emerald Green, Sunset Orange"
+                placeholder={t("hexColors.form.namePlaceholder")}
                 placeholderTextColor={theme.colors.textMuted}
                 style={styles.textInput}
                 value={name}
@@ -235,14 +244,14 @@ function HexColorFormModalContent({
 
             {/* Hex Code Input */}
             <View style={styles.inputGroup}>
-              <Text style={styles.fieldLabel}>HEX COLOR CODE</Text>
+              <Text style={styles.fieldLabel}>{t("hexColors.form.hexLabel")}</Text>
               <TextInput
                 autoCapitalize="characters"
                 autoCorrect={false}
                 editable={!pending}
                 maxLength={9}
                 onChangeText={handleHexChange}
-                placeholder="#10B981"
+                placeholder={t("hexColors.form.hexPlaceholder")}
                 placeholderTextColor={theme.colors.textMuted}
                 style={[styles.textInput, styles.hexInput]}
                 value={hex}
@@ -251,14 +260,17 @@ function HexColorFormModalContent({
 
             {/* Quick Preset Palette Swatches */}
             <View style={styles.inputGroup}>
-              <Text style={styles.fieldLabel}>QUICK PALETTE PRESETS</Text>
+              <Text style={styles.fieldLabel}>{t("hexColors.form.presetsLabel")}</Text>
               <View style={styles.presetRow}>
                 {PRESET_SWATCHES.map((preset) => {
+                  const presetName = t(preset.nameKey);
                   const isSelected = hex.toUpperCase() === preset.hex.toUpperCase();
                   return (
                     <Pressable
                       key={preset.hex}
-                      accessibilityLabel={`Select preset color ${preset.name}`}
+                      accessibilityLabel={t("hexColors.form.selectPreset", {
+                        name: presetName,
+                      })}
                       accessibilityRole="button"
                       accessibilityState={{ selected: isSelected }}
                       onPress={() => handleSelectPreset(preset)}
@@ -288,22 +300,28 @@ function HexColorFormModalContent({
           {/* Action Footer */}
           <View style={styles.footerRow}>
             <Pressable
-              accessibilityLabel="Cancel"
+              accessibilityLabel={t("hexColors.form.cancel")}
               accessibilityRole="button"
               onPress={handleClose}
               style={styles.cancelBtn}
             >
-              <Text style={styles.cancelBtnText}>Cancel</Text>
+              <Text style={styles.cancelBtnText}>{t("hexColors.form.cancel")}</Text>
             </Pressable>
 
             <Pressable
-              accessibilityLabel={pending ? "Saving..." : "Save Color"}
+              accessibilityLabel={
+                pending
+                  ? t("hexColors.form.savingAccessibility")
+                  : t("hexColors.form.saveAccessibility")
+              }
               accessibilityRole="button"
               disabled={pending}
               onPress={handleSave}
               style={[styles.saveBtn, pending && styles.saveBtnDisabled]}
             >
-              <Text style={styles.saveBtnText}>{pending ? "Saving..." : "Save Color"}</Text>
+              <Text style={styles.saveBtnText}>
+                {pending ? t("hexColors.form.saving") : t("hexColors.form.save")}
+              </Text>
             </Pressable>
           </View>
         </View>
@@ -313,7 +331,11 @@ function HexColorFormModalContent({
     <NotificationModal
       message={error ?? ""}
       onClose={() => setError(null)}
-      title={errorVariant === "warning" ? "Check color details" : "Unable to save color"}
+      title={
+        errorVariant === "warning"
+          ? t("hexColors.form.validationTitle")
+          : t("hexColors.form.saveErrorTitle")
+      }
       variant={errorVariant}
       visible={visible && Boolean(error)}
     />

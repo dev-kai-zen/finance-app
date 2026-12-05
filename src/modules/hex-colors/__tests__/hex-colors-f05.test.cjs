@@ -14,9 +14,10 @@ const modalSource = fs.readFileSync(
 
 test("HEX-F05: provider separates catalog read errors from post-write reload warning", () => {
   assert.match(providerSource, /reloadWarning/);
-  assert.match(providerSource, /HEX_COLOR_CATALOG_RELOAD_WARNING/);
+  assert.match(providerSource, /reloadWarning:\s*boolean/);
   assert.match(providerSource, /refreshAfterMutation/);
-  assert.match(providerSource, /setReloadWarning\(HEX_COLOR_CATALOG_RELOAD_WARNING\)/);
+  assert.match(providerSource, /setReloadWarning\(true\)/);
+  assert.match(providerSource, /hexColors\.errors\.loadFailed/);
   assert.doesNotMatch(
     providerSource,
     /setColors\(\[\]\)[\s\S]*catch/,
@@ -25,9 +26,9 @@ test("HEX-F05: provider separates catalog read errors from post-write reload war
 });
 
 test("HEX-F05: manager surfaces retry for catalog reads and distinct save/reload outcomes", () => {
-  assert.match(modalSource, /Retry loading color palette/);
-  assert.match(modalSource, /Unable to save color/);
-  assert.match(modalSource, /Change saved/);
+  assert.match(modalSource, /hexColors\.retryLoadAccessibility/);
+  assert.match(modalSource, /hexColors\.saveFailedTitle/);
+  assert.match(modalSource, /hexColors\.changeSavedTitle/);
   assert.match(modalSource, /reloadWarning/);
   assert.doesNotMatch(
     modalSource,

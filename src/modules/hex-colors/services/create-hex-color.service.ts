@@ -1,16 +1,22 @@
 import { getCurrentProStatus } from "@/modules/pro";
 import {
+  HEX_COLOR_ERROR_CODE,
+  HexColorError,
+} from "../constants/hex-color-errors";
+import {
   findHexColorByHex,
   insertHexColor,
 } from "../repositories/hex-colors.repository";
 import type { HexColor, HexColorInput } from "../types/hex-color.types";
 
-export const CUSTOM_HEX_COLOR_PRO_REQUIRED =
-  "CUSTOM_HEX_COLOR_PRO_REQUIRED";
+export {
+  CUSTOM_HEX_COLOR_PRO_REQUIRED,
+  HEX_COLOR_ERROR_CODE,
+} from "../constants/hex-color-errors";
 
 export function assertCanCreateCustomHexColor(): void {
   if (!getCurrentProStatus().isPro) {
-    throw new Error(CUSTOM_HEX_COLOR_PRO_REQUIRED);
+    throw new HexColorError(HEX_COLOR_ERROR_CODE.PRO_REQUIRED);
   }
 }
 
@@ -46,7 +52,7 @@ export function validateHexCode(
     return preservedWithHash;
   }
 
-  throw new Error("Invalid hex color format. Use #RRGGBB (e.g. #2563EB).");
+  throw new HexColorError(HEX_COLOR_ERROR_CODE.INVALID_FORMAT);
 }
 
 export function createHexColor(input: HexColorInput): HexColor {
@@ -54,17 +60,20 @@ export function createHexColor(input: HexColorInput): HexColor {
 
   const name = input.name.trim();
   if (!name) {
-    throw new Error("Color name is required.");
+    throw new HexColorError(HEX_COLOR_ERROR_CODE.NAME_REQUIRED);
   }
   if (name.length > 50) {
-    throw new Error("Color name must be at most 50 characters.");
+    throw new HexColorError(HEX_COLOR_ERROR_CODE.NAME_TOO_LONG);
   }
 
   const hex = validateHexCode(input.hex);
 
   const existing = findHexColorByHex(hex);
   if (existing) {
-    throw new Error(`Color ${hex} already exists as "${existing.name}".`);
+    throw new HexColorError(HEX_COLOR_ERROR_CODE.DUPLICATE_HEX, {
+      hex,
+      name: existing.name,
+    });
   }
 
   return insertHexColor({

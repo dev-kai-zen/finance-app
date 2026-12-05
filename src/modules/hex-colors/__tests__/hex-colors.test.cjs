@@ -121,14 +121,17 @@ test("hex_colors: ON DELETE RESTRICT prevents deleting color used by account_typ
   ).get().count;
   assert.equal(categoryUsages, 1);
 
-  // Build the user-facing message exactly as implemented in delete-hex-color.service
-  const parts = [];
-  if (accountTypeUsages > 0) parts.push(`${accountTypeUsages} account type`);
-  if (categoryUsages > 0) parts.push(`${categoryUsages} category`);
-  const errorMessage = `Cannot delete "Coral". This color is currently used by ${parts.join(" and ")}.`;
-
-  assert.equal(
-    errorMessage,
-    'Cannot delete "Coral". This color is currently used by 1 account type and 1 category.'
-  );
+  const {
+    HEX_COLOR_ERROR_CODE,
+    HexColorError,
+  } = require("../constants/hex-color-errors.ts");
+  const error = new HexColorError(HEX_COLOR_ERROR_CODE.IN_USE, {
+    name: "Coral",
+    accountTypes: accountTypeUsages,
+    categories: categoryUsages,
+    goals: 0,
+  });
+  assert.equal(error.payload.accountTypes, 1);
+  assert.equal(error.payload.categories, 1);
+  assert.equal(error.code, HEX_COLOR_ERROR_CODE.IN_USE);
 });

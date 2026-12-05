@@ -8,6 +8,10 @@ import React, {
   useState,
   type ReactNode,
 } from "react";
+import {
+  getEffectiveAppLocale,
+  translateForLocale,
+} from "@/infrastructure/localization";
 import { scheduleAfterPaint } from "@/utils/schedule-after-paint";
 import { listHexColors } from "../repositories/hex-colors.repository";
 import { createHexColor } from "../services/create-hex-color.service";
@@ -15,9 +19,6 @@ import { deleteHexColor } from "../services/delete-hex-color.service";
 import { updateHexColor } from "../services/update-hex-color.service";
 import type { HexColor, HexColorInput } from "../types/hex-color.types";
 import { areHexColorSnapshotsEqual } from "../utils/hex-color-snapshot-equal";
-
-export const HEX_COLOR_CATALOG_RELOAD_WARNING =
-  "Your change was saved, but the palette could not be reloaded. Tap Retry to refresh the list.";
 
 export interface HexColorsRefreshOptions {
   /** When true, toggles catalog loading state (initial load / explicit retry). */
@@ -30,7 +31,7 @@ export interface HexColorsStateValue {
   /** Catalog read failures only (initial load / manual refresh). */
   error: string | null;
   /** Set when a write committed but the follow-up catalog read failed. */
-  reloadWarning: string | null;
+  reloadWarning: boolean;
 }
 
 export interface HexColorsDispatchValue {
@@ -53,12 +54,12 @@ export function HexColorsProvider({ children }: { children: ReactNode }) {
   const [colors, setColors] = useState<HexColor[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [reloadWarning, setReloadWarning] = useState<string | null>(null);
+  const [reloadWarning, setReloadWarning] = useState(false);
   const colorsRef = useRef(colors);
   colorsRef.current = colors;
 
   const clearError = useCallback(() => setError(null), []);
-  const clearReloadWarning = useCallback(() => setReloadWarning(null), []);
+  const clearReloadWarning = useCallback(() => setReloadWarning(false), []);
 
   const refresh = useCallback((options?: HexColorsRefreshOptions): boolean => {
     const showLoading =
@@ -72,10 +73,15 @@ export function HexColorsProvider({ children }: { children: ReactNode }) {
       setColors((previous) =>
         areHexColorSnapshotsEqual(previous, next) ? previous : next,
       );
-      setReloadWarning(null);
+      setReloadWarning(false);
       return true;
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load colors.");
+    } catch {
+      setError(
+        translateForLocale(
+          getEffectiveAppLocale(),
+          "hexColors.errors.loadFailed",
+        ),
+      );
       return false;
     } finally {
       if (showLoading) {
@@ -88,7 +94,7 @@ export function HexColorsProvider({ children }: { children: ReactNode }) {
     if (refresh({ showLoading: false })) {
       return;
     }
-    setReloadWarning(HEX_COLOR_CATALOG_RELOAD_WARNING);
+    setReloadWarning(true);
   }, [refresh]);
 
   useEffect(() => {

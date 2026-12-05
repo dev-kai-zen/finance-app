@@ -125,7 +125,7 @@ function buildManagerHarness(visible = true) {
   };
 
   const palette = {
-    reloadWarning: null,
+    reloadWarning: false,
     clearReloadWarning: () => {},
     refresh: () => true,
     colors: [
@@ -176,7 +176,15 @@ function buildManagerHarness(visible = true) {
       useThemeStyles: () => styles,
     },
     "@/infrastructure/localization": {
-      useLocalization: () => ({ t: (key) => key }),
+      useLocalization: () => ({
+        t: (key, options) => {
+          if (key === "hexColors.deleteColor" && options?.name) {
+            return `Delete color ${options.name}`;
+          }
+          if (key === "hexColors.deleteTitle") return "Delete Hex Color?";
+          return key;
+        },
+      }),
     },
     "@/modules/pro": {
       ProFeatureModal: "ProFeatureModal",
@@ -190,6 +198,9 @@ function buildManagerHarness(visible = true) {
         hookCalls += 1;
         return palette;
       },
+    },
+    "../utils/resolve-hex-color-error-message": {
+      resolveHexColorErrorMessage: () => "error",
     },
     "./hex-color-form-modal": { HexColorFormModal: "HexColorFormModal" },
   });

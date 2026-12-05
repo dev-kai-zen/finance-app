@@ -1,6 +1,10 @@
 import { db } from "@/infrastructure/database/client";
 import { countGoalsByHexColorId } from "@/modules/goals";
 import {
+  HEX_COLOR_ERROR_CODE,
+  HexColorError,
+} from "../constants/hex-color-errors";
+import {
   countHexColorUsages,
   deleteHexColorRecord,
   findHexColorById,
@@ -9,34 +13,23 @@ import {
 export function deleteHexColor(id: string): void {
   const existing = findHexColorById(id);
   if (!existing) {
-    throw new Error(`Color not found: ${id}`);
+    throw new HexColorError(HEX_COLOR_ERROR_CODE.NOT_FOUND);
   }
 
   if (existing.isSystem) {
-    throw new Error("System colors cannot be modified or deleted.");
+    throw new HexColorError(HEX_COLOR_ERROR_CODE.SYSTEM_IMMUTABLE);
   }
 
   const usages = countHexColorUsages(id);
   const goalsCount = countGoalsByHexColorId(id);
   const totalUsages = usages.total + goalsCount;
   if (totalUsages > 0) {
-    const parts: string[] = [];
-    if (usages.accountTypes > 0) {
-      parts.push(
-        `${usages.accountTypes} account type${usages.accountTypes > 1 ? "s" : ""}`,
-      );
-    }
-    if (usages.categories > 0) {
-      parts.push(
-        `${usages.categories} categor${usages.categories > 1 ? "ies" : "y"}`,
-      );
-    }
-    if (goalsCount > 0) {
-      parts.push(`${goalsCount} goal${goalsCount > 1 ? "s" : ""}`);
-    }
-    throw new Error(
-      `Cannot delete "${existing.name}". This color is currently used by ${parts.join(" and ")}.`,
-    );
+    throw new HexColorError(HEX_COLOR_ERROR_CODE.IN_USE, {
+      name: existing.name,
+      accountTypes: usages.accountTypes,
+      categories: usages.categories,
+      goals: goalsCount,
+    });
   }
 
   try {
@@ -48,9 +41,9 @@ export function deleteHexColor(id: string): void {
       error instanceof Error &&
       (error.message.includes("FOREIGN KEY") || error.message.includes("RESTRICT"))
     ) {
-      throw new Error(
-        `Cannot delete "${existing.name}" because it is currently in use.`,
-      );
+      throw new HexColorError(HEX_COLOR_ERROR_CODE.IN_USE_FALLBACK, {
+        name: existing.name,
+      });
     }
     throw error;
   }
