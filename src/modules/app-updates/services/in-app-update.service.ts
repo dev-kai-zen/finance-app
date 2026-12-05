@@ -32,6 +32,32 @@ function getInAppUpdatesInstance(): SpInAppUpdates | null {
 }
 
 /**
+ * Compares Android numeric version codes (`availableVersionCode` vs `nativeBuildVersion`).
+ * Fails closed (`0`) if either value is missing or non-numeric so semver strings are never
+ * compared against integer version codes.
+ */
+export function compareAndroidVersionCodes(
+  storeVersion: string,
+  localVersion: string
+): -1 | 0 | 1 {
+  const trimmedStore = storeVersion.trim();
+  const trimmedLocal = localVersion.trim();
+  if (!/^\d+$/.test(trimmedStore) || !/^\d+$/.test(trimmedLocal)) {
+    return 0;
+  }
+
+  const storeCode = Number(trimmedStore);
+  const localCode = Number(trimmedLocal);
+  if (!Number.isSafeInteger(storeCode) || !Number.isSafeInteger(localCode)) {
+    return 0;
+  }
+
+  if (storeCode > localCode) return 1;
+  if (storeCode < localCode) return -1;
+  return 0;
+}
+
+/**
  * Checks Google Play Store for an available update.
  * Gracefully handles non-Play Store and dev builds.
  */
@@ -46,10 +72,11 @@ export async function checkAppUpdate(): Promise<AppUpdateCheckResult> {
   }
 
   try {
-    const curVersion = Application.nativeApplicationVersion ?? undefined;
-    const result = await instance.checkNeedsUpdate(
-      curVersion ? { curVersion } : undefined
-    );
+    const curVersion = Application.nativeBuildVersion?.trim() || undefined;
+    const result = await instance.checkNeedsUpdate({
+      ...(curVersion ? { curVersion } : {}),
+      customVersionComparator: compareAndroidVersionCodes,
+    });
 
     if (!result?.shouldUpdate) {
       return { shouldUpdate: false, storeVersion: result?.storeVersion };
