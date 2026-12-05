@@ -4,9 +4,9 @@
 
 **Reviewed commit:** `882e9e651eaea7292c4a649b5948d8052ea45ee9` (clean Git working tree at intake).
 
-**Stage:** **Stage 2–4 — Partial Remediation In Progress (`MON-F01`–`MON-F05` fixed; `MON-F06`–`MON-F09` & `MON-V01` remaining).** Remediations for `MON-F01`–`MON-F05` landed on the working tree after intake commit `882e9e651eaea7292c4a649b5948d8052ea45ee9`. Release notes were skipped per user instruction; no release APK was rebuilt and no Git commit was created.
+**Stage:** **Stage 2–4 — Partial Remediation In Progress (`MON-F01`–`MON-F06` fixed; `MON-F07`–`MON-F09` & `MON-V01` remaining).** Remediations for `MON-F01`–`MON-F06` landed on the working tree after intake commit `882e9e651eaea7292c4a649b5948d8052ea45ee9`. Release notes were skipped per user instruction; no release APK was rebuilt and no Git commit was created.
 
-**Result:** **BLOCKED FOR FEATURE SIGN-OFF — `MON-F01`–`MON-F05` fixed (host-verified); 4 P2 findings (`MON-F06`–`MON-F09`) + remaining test-harness coverage (`MON-V01`) open awaiting policy review (`Q-MON02`, `Q-MON04`, `Q-MON05`) and remediation.**
+**Result:** **BLOCKED FOR FEATURE SIGN-OFF — `MON-F01`–`MON-F06` fixed (host-verified); 3 P2 findings (`MON-F07`–`MON-F09`) + remaining test-harness coverage (`MON-V01`) open awaiting policy review (`Q-MON02`, `Q-MON04`, `Q-MON05`) and remediation.**
 
 This report follows [AUDIT_CHECKLIST.md](../AUDIT_CHECKLIST.md) and [AGENTS.md](../../AGENTS.md) Sections 16–21, including unified text-layout auditing (no separate layout review file), the 60–120fps runtime performance assessment, and the four-question pre-change investigation gate. The [Expo SDK 57 reference](https://docs.expo.dev/versions/v57.0.0/) (`expo-sqlite` `SQLiteDatabase` / `SQLiteStatement` sync/async APIs) and installed SDK declarations were consulted: Expo `~57.0.25`, React Native `0.86.3`, `expo-sqlite` `~57.0.3`, `drizzle-orm` `^0.45.2`, and application `1.8.0` (`android.versionCode: 22`). Host probes ran on Node `v24.19.0` against real migrated SQLite (56 migrations, 42 tables), real `monitor.repository.ts`, `collect-query-result-columns.ts`, `use-monitor.ts`, `monitor-query-result-grid.tsx`, `sqlite-monitor-screen.tsx`, and `SEARCH_CATALOG`. Per user instruction, no release APK was rebuilt; host checks do not certify physical-device layout geometry, TalkBack/VoiceOver, Android nested-scroll gestures, or release-build frame rate.
 
@@ -234,18 +234,26 @@ Priority rubric: **P1** = production-build exposure, live database/ledger integr
 
 ---
 
-### MON-F06 · P2 [OPEN] · Stale table data on modal reopen, hardcoded `"WAL"` journal mode, missing focus/manual refresh, and silently swallowed load errors
+### MON-F06 · P2 [FIXED] · Stale table data on modal reopen, hardcoded `"WAL"` journal mode, missing focus/manual refresh, and silently swallowed load errors
 
-1. **Actual problem:** Probes F and H reproduce four state-accuracy defects:
-   - **Hardcoded `"WAL"` metric:** `JOURNAL MODE` displays literal `"WAL"` (`sqlite-monitor-screen.tsx:150`) instead of querying `PRAGMA journal_mode;` (Probe H: shows `"WAL"` even when the database's actual journal mode is `"memory"`).
-   - **Stale reopened table:** Closing the Record Modal only calls `setIsRecordModalOpen(false)` without clearing `selectedTable`. Reopening the same table after mutations (via SQL Console, Quick Entry shake, or another screen) sees unchanged `selectedTable`, runs **0 queries**, and renders stale rows (Probe F: DB has 3 accounts, modal still displays 2).
-   - **No refresh path:** `useMonitor` runs `refreshTables()` once on mount only — no `useFocusEffect`, no `FINANCE_APP_TRANSACTION_MUTATED` listener, no pull-to-refresh (`PageContainer` `onRefresh`), and `refreshTables` is destructured on line 60 of `sqlite-monitor-screen.tsx` and never wired to any button.
-   - **Swallowed read errors:** `getAllTables` and `getTableData` catch SQLite errors, log `console.error` in production, and return `[]` / `{ rows: [], columns: [], totalCount: 0 }`, making a database error indistinguishable from an empty database.
-2. **Cause & execution path:** Literal `"WAL"` in [sqlite-monitor-screen.tsx:150](../../src/modules/monitor/screens/sqlite-monitor-screen.tsx#L150); persistent `selectedTable` across modal close/open in [sqlite-monitor-screen.tsx:84–87, 378, 385, 404](../../src/modules/monitor/screens/sqlite-monitor-screen.tsx#L84-L87); mount-only `useEffect` in [use-monitor.ts:43–53](../../src/modules/monitor/hooks/use-monitor.ts#L43-L53); catch-and-return-empty blocks in [monitor.repository.ts:71–74, 105–112](../../src/modules/monitor/repositories/monitor.repository.ts#L71-L74).
-3. **Smallest reasonable fix:** Query `PRAGMA journal_mode;` in `getMonitorSummary` / `getAllTables`; clear `selectedTable` (or trigger an explicit `loadTableData` call) on modal open/close; wire `useFocusEffect` (deferred via `scheduleAfterPaint`, no duplicate mount `useEffect` per `AGENTS.md` §19.5) + pull-to-refresh / `PageHeader` Refresh action; propagate read errors into `useMonitor`'s `error` state with a retry control and gate `console.error` behind `__DEV__`.
-4. **Regression proof (planned):** Host tests verifying (a) `JOURNAL MODE` reflects live `PRAGMA journal_mode`, (b) closing and reopening `"accounts"` after inserting a row reloads and displays 3 rows, (c) read errors surface `loadError` instead of silent empty state, and (d) focus/refresh updates table counts cleanly.
+1. **Actual problem:** Probes F and H reproduced four state-accuracy defects:
+   - **Hardcoded `"WAL"` metric:** `JOURNAL MODE` displayed literal `"WAL"` instead of querying `PRAGMA journal_mode;` (showing `"WAL"` even when the database's actual journal mode was `"memory"`).
+   - **Stale reopened table:** Closing the Record Modal only called `setIsRecordModalOpen(false)` without clearing `selectedTable`, so reopening the same table after mutations ran **0 queries** and rendered stale rows.
+   - **No refresh path:** `useMonitor` ran `refreshTables()` once on mount only — no `useFocusEffect`, no `FINANCE_APP_TRANSACTION_MUTATED` listener, no pull-to-refresh, and unused `refreshTables`.
+   - **Swallowed read errors:** `getAllTables` and `getTableData` caught SQLite errors, logged `console.error` in production, and returned empty data indistinguishable from an empty database.
+2. **Cause & execution path:** Literal `"WAL"` in [sqlite-monitor-screen.tsx](../../src/modules/monitor/screens/sqlite-monitor-screen.tsx); persistent `selectedTable` across modal close/open; mount-only `useEffect` in [use-monitor.ts](../../src/modules/monitor/hooks/use-monitor.ts); catch-and-return-empty blocks in [monitor.repository.ts](../../src/modules/monitor/repositories/monitor.repository.ts).
+3. **Smallest reasonable fix:**
+   - Added `getDatabaseJournalMode()` (`PRAGMA journal_mode;`), gated `console.error` behind `__DEV__`, and rethrew genuine SQLite read errors from `getAllTables()` and `getTableData()` in [monitor.repository.ts](../../src/modules/monitor/repositories/monitor.repository.ts).
+   - Updated [use-monitor.ts](../../src/modules/monitor/hooks/use-monitor.ts) to expose `journalMode`, `tablesError`, `tableDataError`, and `reloadSelectedTable`; increment `tableReloadNonce` on `setSelectedTable`; and replace mount-only `useEffect` with `useFocusEffect` (single focus load, no duplicate mount+focus per `§19.5`) + `FINANCE_APP_TRANSACTION_MUTATED` listener ignoring self-echo (`sourceId: "sqlite-monitor"`).
+   - Updated [sqlite-monitor-screen.tsx](../../src/modules/monitor/screens/sqlite-monitor-screen.tsx) to render live `{journalMode}`, wire `refreshTables` to `PageHeader` `secondaryActions` (`↻ Refresh`) and `PageContainer` `onRefresh`, clear `selectedTable` via `handleCloseRecordModal`, and display inline error + Retry banners for `tablesError` and `tableDataError`.
+4. **Regression proof & resolution (FIXED — December 5, 2026):**
+   - Implemented in [monitor.repository.ts](../../src/modules/monitor/repositories/monitor.repository.ts), [use-monitor.ts](../../src/modules/monitor/hooks/use-monitor.ts), and [sqlite-monitor-screen.tsx](../../src/modules/monitor/screens/sqlite-monitor-screen.tsx).
+   - Added 3 durable migrated-SQLite regressions in [monitor-state-errors-f06.test.cjs](../../src/modules/monitor/__tests__/monitor-state-errors-f06.test.cjs): live `JOURNAL MODE` renders `"MEMORY"` (not hardcoded `"WAL"`) and reopening `"accounts"` after inserting a 3rd row reloads fresh 3 records; `PageHeader` `↻ Refresh`, `PageContainer` `onRefresh`, and external `FINANCE_APP_TRANSACTION_MUTATED` refresh table counts while self-echo (`sourceId: "sqlite-monitor"`) is ignored; SQLite read errors in `getAllTables()` and `getTableData()` surface inline error cards with working Retry buttons and 0 `console.error` calls when `__DEV__ === false`.
+   - Verified with `node --test --test-concurrency=1 --test-reporter=spec src/modules/monitor/__tests__/*.test.cjs` (**24/24 passed**) and `npx tsc --noEmit` (**exit 0**). Release notes skipped per user instruction.
+5. **Pending manual verification:**
+   - **Pending (physical Android dev build):** (a) Open SQLite Monitor and confirm **JOURNAL MODE** reflects live `WAL` and **↻ Refresh** + pull-to-refresh update counts cleanly; (b) open `accounts`, close the modal, add a new account via Quick Entry or Accounts screen, return to Monitor, and reopen `accounts` — confirm the new row appears immediately without restarting Monitor.
 
-**Shortest reproduction:** Open `accounts` (2 rows) → close modal → insert 1 account → tap `accounts` again → 0 SQL queries run and modal shows stale 2 rows.
+**Shortest reproduction (pre-fix):** Open `accounts` (2 rows) → close modal → insert 1 account → tap `accounts` again → 0 SQL queries ran and modal showed stale 2 rows.
 
 ---
 
@@ -374,7 +382,7 @@ Per [AUDIT_CHECKLIST.md](../AUDIT_CHECKLIST.md) Step 9, settle these product/eng
 
 | Check | Status | Result / Note |
 | --- | --- | --- |
-| `node --test --test-concurrency=1 --test-reporter=spec src/modules/monitor/__tests__/*.test.cjs` | Executed | **21/21 passed** (3 baseline + 4 `MON-F01` + 4 `MON-F02` + 4 `MON-F03` + 3 `MON-F04` + **3 `MON-F05`**). |
+| `node --test --test-concurrency=1 --test-reporter=spec src/modules/monitor/__tests__/*.test.cjs` | Executed | **24/24 passed** (3 baseline + 4 `MON-F01` + 4 `MON-F02` + 4 `MON-F03` + 3 `MON-F04` + 3 `MON-F05` + **3 `MON-F06`**). |
 | `node --test --test-concurrency=1 --test-reporter=spec src/infrastructure/database/__tests__/*.test.cjs` | Executed | **30/30 passed** (Database snapshot/replacement & user-data tables). |
 | `node --test --test-concurrency=1 --test-reporter=spec src/modules/search/__tests__/*.test.cjs` | Executed | **38/38 passed** (Global Search consumer verification). |
 | `node --test --test-reporter=spec src/modules/settings/__tests__/settings-error-and-localization.test.cjs` | Executed | **4/4 passed** (Settings localization consumer check after adding `settings.sqliteMonitorUnavailable*` keys). |

@@ -75,15 +75,20 @@ function SqliteMonitorContent() {
 
   const {
     tables,
+    journalMode,
+    tablesError,
     selectedTable,
     setSelectedTable,
     tablePage,
     tablePageSize,
     goToTablePage,
+    reloadSelectedTable,
     tableData,
+    tableDataError,
     queryResult,
     queryError,
     clearQueryError,
+    loading,
     runQuery,
     vacuum,
     refreshTables,
@@ -145,6 +150,11 @@ function SqliteMonitorContent() {
     setIsRecordModalOpen(true);
   };
 
+  const handleCloseRecordModal = () => {
+    setIsRecordModalOpen(false);
+    setSelectedTable(null);
+  };
+
   const handleVacuum = async () => {
     if (isVacuumingRef.current || isVacuuming) return;
     isVacuumingRef.current = true;
@@ -183,10 +193,33 @@ function SqliteMonitorContent() {
             label: isVacuuming ? "⚡ VACUUMING..." : "⚡ VACUUM DB",
             onPress: handleVacuum,
           }}
+          secondaryActions={[
+            {
+              accessibilityLabel: "Refresh tables",
+              label: "↻ Refresh",
+              onPress: refreshTables,
+            },
+          ]}
         />
       }
+      onRefresh={refreshTables}
+      refreshing={loading}
     >
       <View style={styles.container}>
+        {tablesError ? (
+          <View style={styles.inlineErrorCard}>
+            <Text style={styles.inlineErrorText}>{tablesError}</Text>
+            <Pressable
+              accessibilityLabel="Retry loading tables"
+              accessibilityRole="button"
+              onPress={refreshTables}
+              style={styles.inlineRetryBtn}
+            >
+              <Text style={styles.inlineRetryBtnText}>Retry</Text>
+            </Pressable>
+          </View>
+        ) : null}
+
         {/* Summary Overview Banner */}
         <View style={styles.metricsRow}>
           <View style={styles.metricCard}>
@@ -201,7 +234,7 @@ function SqliteMonitorContent() {
           </View>
           <View style={styles.metricCard}>
             <Text style={styles.metricLabel}>JOURNAL MODE</Text>
-            <Text style={styles.metricValue}>WAL</Text>
+            <Text style={styles.metricValue}>{journalMode}</Text>
           </View>
         </View>
 
@@ -462,14 +495,14 @@ function SqliteMonitorContent() {
       {/* Selected Table Records Modal */}
       <Modal
         animationType="slide"
-        onRequestClose={() => setIsRecordModalOpen(false)}
+        onRequestClose={handleCloseRecordModal}
         transparent
         visible={isRecordModalOpen}
       >
         <View style={styles.modalOverlay}>
           <Pressable
             accessibilityLabel="Dismiss records view"
-            onPress={() => setIsRecordModalOpen(false)}
+            onPress={handleCloseRecordModal}
             style={styles.backdrop}
           />
           <View
@@ -488,7 +521,7 @@ function SqliteMonitorContent() {
               </View>
               <Pressable
                 accessibilityLabel="Close"
-                onPress={() => setIsRecordModalOpen(false)}
+                onPress={handleCloseRecordModal}
                 style={styles.closeBtn}
               >
                 <Text style={styles.closeBtnText}>✕</Text>
@@ -496,7 +529,19 @@ function SqliteMonitorContent() {
             </View>
 
             <View style={styles.modalTableScroll}>
-              {tableData ? (
+              {tableDataError ? (
+                <View style={styles.inlineErrorCard}>
+                  <Text style={styles.inlineErrorText}>{tableDataError}</Text>
+                  <Pressable
+                    accessibilityLabel="Retry loading records"
+                    accessibilityRole="button"
+                    onPress={reloadSelectedTable}
+                    style={styles.inlineRetryBtn}
+                  >
+                    <Text style={styles.inlineRetryBtnText}>Retry</Text>
+                  </Pressable>
+                </View>
+              ) : tableData ? (
                 <>
                   {(() => {
                     const totalPages = Math.max(
@@ -586,6 +631,39 @@ function createStyles(theme: AppTheme) {
     container: {
       gap: theme.spacing.lg,
       paddingBottom: 80,
+    },
+    inlineErrorCard: {
+      alignItems: "center",
+      backgroundColor: `${theme.colors.danger}12`,
+      borderColor: theme.colors.danger,
+      borderRadius: theme.borderRadius.medium,
+      borderWidth: 1,
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: theme.spacing.sm,
+      justifyContent: "space-between",
+      padding: theme.spacing.md,
+    },
+    inlineErrorText: {
+      color: theme.colors.danger,
+      flex: 1,
+      flexShrink: 1,
+      fontSize: 13,
+      fontWeight: "600",
+    },
+    inlineRetryBtn: {
+      alignItems: "center",
+      backgroundColor: theme.colors.danger,
+      borderRadius: theme.borderRadius.small,
+      justifyContent: "center",
+      minHeight: 44,
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+    },
+    inlineRetryBtnText: {
+      color: theme.colors.onPrimary,
+      fontSize: 13,
+      fontWeight: "700",
     },
     placeholder: {
       color: theme.colors.textSecondary,

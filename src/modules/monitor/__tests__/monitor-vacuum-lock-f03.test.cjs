@@ -286,7 +286,10 @@ function setupVacuumHarness(options = {}) {
       };
     }
     if (request === "expo-router") {
-      return { useRouter: () => ({ replace: () => {}, push: () => {} }) };
+      return {
+        useRouter: () => ({ replace: () => {}, push: () => {} }),
+        useFocusEffect: (cb) => runner.react.useEffect(cb, [cb]),
+      };
     }
     if (request === "react") return runner.react;
     if (request === "react/jsx-runtime") return runner.jsxRuntime;

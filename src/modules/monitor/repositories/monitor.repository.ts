@@ -66,6 +66,17 @@ function assertDevModeAllowed(): void {
   }
 }
 
+export function getDatabaseJournalMode(): string {
+  if (!isDevModeAllowed()) {
+    return "UNKNOWN";
+  }
+  const row = sqliteDatabase.getFirstSync<{ journal_mode?: string }>(
+    "PRAGMA journal_mode;",
+  );
+  const mode = row?.journal_mode?.trim();
+  return mode ? mode.toUpperCase() : "UNKNOWN";
+}
+
 export function getAllTables(): TableInfo[] {
   if (!isDevModeAllowed()) {
     return [];
@@ -105,8 +116,10 @@ export function getAllTables(): TableInfo[] {
 
     return result;
   } catch (err) {
-    console.error("Failed to query SQLite tables:", err);
-    return [];
+    if (__DEV__) {
+      console.error("Failed to query SQLite tables:", err);
+    }
+    throw err;
   }
 }
 
@@ -165,11 +178,7 @@ export function getTableData(
     if (__DEV__) {
       console.error(`Failed to fetch records for table ${tableName}:`, err);
     }
-    return {
-      rows: [],
-      columns: [],
-      totalCount: 0,
-    };
+    throw err;
   }
 }
 

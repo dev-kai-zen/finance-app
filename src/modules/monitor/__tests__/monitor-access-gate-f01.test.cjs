@@ -408,6 +408,7 @@ function installMonitorMocks(reactRunner, options = {}) {
           replace: (target) => mockRouterCalls.push({ op: "replace", target }),
           push: (target) => mockRouterCalls.push({ op: "push", target }),
         }),
+        useFocusEffect: (cb) => reactRunner.react.useEffect(cb, [cb]),
       };
     }
     if (request === "react") return reactRunner.react;

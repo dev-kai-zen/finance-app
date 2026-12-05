@@ -323,7 +323,10 @@ function setupMonitorHarness(db) {
   Module._load = function (request, parent, isMain) {
     if (request === "expo-sqlite") return { openDatabaseSync: () => ({}) };
     if (request === "expo-router") {
-      return { useRouter: () => ({ replace: () => {}, push: () => {} }) };
+      return {
+        useRouter: () => ({ replace: () => {}, push: () => {} }),
+        useFocusEffect: (cb) => runner.react.useEffect(cb, [cb]),
+      };
     }
     if (request === "react") return runner.react;
     if (request === "react/jsx-runtime") return runner.jsxRuntime;
