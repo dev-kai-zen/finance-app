@@ -4,9 +4,9 @@
 
 **Reviewed commit:** `882e9e651eaea7292c4a649b5948d8052ea45ee9` (clean Git working tree at intake).
 
-**Stage:** **Stage 2–4 — Partial Remediation In Progress (`MON-F01`–`MON-F03` fixed; `MON-F04`–`MON-F09` & `MON-V01` remaining).** Remediations for all three P1 findings (`MON-F01`, `MON-F02`, `MON-F03`) landed on the working tree after intake commit `882e9e651eaea7292c4a649b5948d8052ea45ee9`. Release notes were skipped per user instruction; no release APK was rebuilt and no Git commit was created.
+**Stage:** **Stage 2–4 — Partial Remediation In Progress (`MON-F01`–`MON-F04` fixed; `MON-F05`–`MON-F09` & `MON-V01` remaining).** Remediations for `MON-F01`–`MON-F04` landed on the working tree after intake commit `882e9e651eaea7292c4a649b5948d8052ea45ee9`. Release notes were skipped per user instruction; no release APK was rebuilt and no Git commit was created.
 
-**Result:** **BLOCKED FOR FEATURE SIGN-OFF — All 3 P1 findings (`MON-F01`–`MON-F03`) fixed (host-verified); 6 P2 findings (`MON-F04`–`MON-F09`) + remaining test-harness coverage (`MON-V01`) open awaiting policy review (`Q-MON02`–`Q-MON05`) and remediation.**
+**Result:** **BLOCKED FOR FEATURE SIGN-OFF — `MON-F01`–`MON-F04` fixed (host-verified); 5 P2 findings (`MON-F05`–`MON-F09`) + remaining test-harness coverage (`MON-V01`) open awaiting policy review (`Q-MON02`–`Q-MON05`) and remediation.**
 
 This report follows [AUDIT_CHECKLIST.md](../AUDIT_CHECKLIST.md) and [AGENTS.md](../../AGENTS.md) Sections 16–21, including unified text-layout auditing (no separate layout review file), the 60–120fps runtime performance assessment, and the four-question pre-change investigation gate. The [Expo SDK 57 reference](https://docs.expo.dev/versions/v57.0.0/) (`expo-sqlite` `SQLiteDatabase` / `SQLiteStatement` sync/async APIs) and installed SDK declarations were consulted: Expo `~57.0.25`, React Native `0.86.3`, `expo-sqlite` `~57.0.3`, `drizzle-orm` `^0.45.2`, and application `1.8.0` (`android.versionCode: 22`). Host probes ran on Node `v24.19.0` against real migrated SQLite (56 migrations, 42 tables), real `monitor.repository.ts`, `collect-query-result-columns.ts`, `use-monitor.ts`, `monitor-query-result-grid.tsx`, `sqlite-monitor-screen.tsx`, and `SEARCH_CATALOG`. Per user instruction, no release APK was rebuilt; host checks do not certify physical-device layout geometry, TalkBack/VoiceOver, Android nested-scroll gestures, or release-build frame rate.
 
@@ -193,16 +193,21 @@ Priority rubric: **P1** = production-build exposure, live database/ledger integr
 
 ---
 
-### MON-F04 · P2 [OPEN] · `readSelectStatementColumnNames` fails on real Expo SDK 57 `expo-sqlite` (unbound `prepareSync` + wrong method name `getColumnNames`), breaking 0-row SELECT headers
+### MON-F04 · P2 [FIXED] · `readSelectStatementColumnNames` fails on real Expo SDK 57 `expo-sqlite` (unbound `prepareSync` + wrong method name `getColumnNames`), breaking 0-row SELECT headers
 
-1. **Actual problem:** Probe B proves that when any `SELECT` query returns 0 rows (e.g. `SELECT id, name, currency_code FROM accounts WHERE 1 = 0;`), `executeRawQuery` returns `columns: []` instead of `["id", "name", "currency_code"]`, causing `MonitorQueryResultGrid` to display `"Query completed with 0 columns returned."` instead of the column header row + `"No rows returned."`. Two independent bugs cause this on real `expo-sqlite` `~57.0.3`:
-   - Extracting `const prepareSync = sqliteDatabase.prepareSync` and calling `prepareSync(sql)` detaches `this`, throwing `TypeError` on `this.nativeDatabase.prepareSync(...)` ([SQLiteDatabase.js:221–225](../../node_modules/expo-sqlite/build/SQLiteDatabase.js#L221-L225)).
-   - Calling `statement.getColumnNames?.()` uses a method name that does not exist on Expo SDK 57 `SQLiteStatement` — the real sync API is **`statement.getColumnNamesSync()`** ([SQLiteStatement.js:64–66](../../node_modules/expo-sqlite/build/SQLiteStatement.js#L64-L66)).
-2. **Cause & execution path:** [monitor.repository.ts:11–35](../../src/modules/monitor/repositories/monitor.repository.ts#L11-L35) detaches `prepareSync`, invokes `getColumnNames`, and silently swallows the resulting `TypeError` in `catch { return []; }`.
-3. **Smallest reasonable fix:** Call `sqliteDatabase.prepareSync(sql)` directly as a method on `sqliteDatabase` (preserving `this`) and call `statement.getColumnNamesSync()` (always finalizing in `finally`).
-4. **Regression proof (planned):** Host test using a class-based `expo-sqlite`-faithful mock (requiring bound `this` on `prepareSync` and exposing only `getColumnNamesSync()`) asserting `executeRawQuery("SELECT id, name, currency_code FROM accounts WHERE 1 = 0;")` returns `columns: ["id", "name", "currency_code"]`, `rows: []`, `rowCount: 0`, and finalizes the prepared statement.
+1. **Actual problem:** Probe B proved that when any `SELECT` query returned 0 rows (e.g. `SELECT id, name, currency_code FROM accounts WHERE 1 = 0;`), `executeRawQuery` returned `columns: []` instead of `["id", "name", "currency_code"]`, causing `MonitorQueryResultGrid` to display `"Query completed with 0 columns returned."` instead of the column header row + `"No rows returned."`. Two independent bugs caused this on real `expo-sqlite` `~57.0.3`:
+   - Extracting `const prepareSync = sqliteDatabase.prepareSync` and calling `prepareSync(sql)` detached `this`, throwing `TypeError` on `this.nativeDatabase.prepareSync(...)` ([SQLiteDatabase.js:221–225](../../node_modules/expo-sqlite/build/SQLiteDatabase.js#L221-L225)).
+   - Calling `statement.getColumnNames?.()` used a method name that does not exist on Expo SDK 57 `SQLiteStatement` — the real sync API is **`statement.getColumnNamesSync()`** ([SQLiteStatement.js:64–66](../../node_modules/expo-sqlite/build/SQLiteStatement.js#L64-L66)).
+2. **Cause & execution path:** [monitor.repository.ts:14–38](../../src/modules/monitor/repositories/monitor.repository.ts#L14-L38) detached `prepareSync`, invoked `getColumnNames`, and silently swallowed the resulting `TypeError` in `catch { return []; }`.
+3. **Smallest reasonable fix:** Call `sqliteDatabase.prepareSync(sql)` directly on `sqliteDatabase` (preserving `this`) and invoke the typed Expo SDK 57 `statement.getColumnNamesSync()`, always calling `statement.finalizeSync?.()` in `finally`.
+4. **Regression proof & resolution (FIXED — December 5, 2026):**
+   - Implemented in [monitor.repository.ts](../../src/modules/monitor/repositories/monitor.repository.ts#L14-L29) (net `-9` lines, removing the unsafe cast).
+   - Added 3 durable regressions in [monitor-empty-columns-f04.test.cjs](../../src/modules/monitor/__tests__/monitor-empty-columns-f04.test.cjs) using a class-based Expo SDK 57 `SQLiteDatabase`/`SQLiteStatement` bridge (enforcing bound `this` on `prepareSync` and exposing only `getColumnNamesSync()`): 0-row `SELECT` preserves `["id", "name", "currency_code"]`, finalizes the statement, and renders headers + `"No rows returned."` in `MonitorQueryResultGrid`; 0-row `WITH` CTE and 0-row `UPDATE ... RETURNING` preserve column names and finalize cleanly; and throwing inside `getColumnNamesSync()` still finalizes the prepared statement and degrades cleanly to `[]`.
+   - Verified with `node --test --test-concurrency=1 --test-reporter=spec src/modules/monitor/__tests__/*.test.cjs` (**18/18 passed**) and `npx tsc --noEmit` (**exit 0**). Release notes skipped per user instruction.
+5. **Pending manual verification:**
+   - **Pending (physical Android dev build):** Open SQLite Monitor → **SQL Console**, run `SELECT id, name, currency_code FROM accounts WHERE 1 = 0;`, and confirm the result grid displays the `id`, `name`, and `currency_code` column headers with `"No rows returned."` (instead of `"Query completed with 0 columns returned."`).
 
-**Shortest reproduction:** Run `SELECT id, name, currency_code FROM accounts WHERE 1 = 0;` in SQL Console → `columns` is `[]` and grid displays `"Query completed with 0 columns returned."`.
+**Shortest reproduction (pre-fix):** Run `SELECT id, name, currency_code FROM accounts WHERE 1 = 0;` in SQL Console → `columns` was `[]` and grid displayed `"Query completed with 0 columns returned."`.
 
 ---
 
@@ -365,7 +370,8 @@ Per [AUDIT_CHECKLIST.md](../AUDIT_CHECKLIST.md) Step 9, settle these product/eng
 
 | Check | Status | Result / Note |
 | --- | --- | --- |
-| `node --test --test-concurrency=1 --test-reporter=spec src/modules/monitor/__tests__/*.test.cjs src/infrastructure/database/__tests__/*.test.cjs` | Executed | **45/45 passed** (15 Monitor: 3 baseline + 4 `MON-F01` + 4 `MON-F02` + **4 `MON-F03`**; 30 Database snapshot/replacement tests). |
+| `node --test --test-concurrency=1 --test-reporter=spec src/modules/monitor/__tests__/*.test.cjs` | Executed | **18/18 passed** (3 baseline + 4 `MON-F01` + 4 `MON-F02` + 4 `MON-F03` + **3 `MON-F04`**). |
+| `node --test --test-concurrency=1 --test-reporter=spec src/infrastructure/database/__tests__/*.test.cjs` | Executed | **30/30 passed** (Database snapshot/replacement & user-data tables). |
 | `node --test --test-concurrency=1 --test-reporter=spec src/modules/search/__tests__/*.test.cjs` | Executed | **38/38 passed** (Global Search consumer verification). |
 | `node --test --test-reporter=spec src/modules/settings/__tests__/settings-error-and-localization.test.cjs` | Executed | **4/4 passed** (Settings localization consumer check after adding `settings.sqliteMonitorUnavailable*` keys). |
 | `npm run validate:translations` | Executed | **Passed** (`en: 3782, fil: 3782, es: 3782`). |

@@ -12,23 +12,14 @@ import { collectQueryResultColumns } from "../utils/collect-query-result-columns
 import { inspectMonitorSql } from "../utils/inspect-monitor-sql";
 
 function readSelectStatementColumnNames(sql: string): string[] {
-  const prepareSync = (
-    sqliteDatabase as {
-      prepareSync?: (query: string) => {
-        getColumnNames?: () => string[];
-        finalizeSync?: () => void;
-      };
-    }
-  ).prepareSync;
-
-  if (!prepareSync) {
+  if (typeof sqliteDatabase.prepareSync !== "function") {
     return [];
   }
 
   try {
-    const statement = prepareSync(sql);
+    const statement = sqliteDatabase.prepareSync(sql);
     try {
-      return statement.getColumnNames?.() ?? [];
+      return statement.getColumnNamesSync();
     } finally {
       statement.finalizeSync?.();
     }
