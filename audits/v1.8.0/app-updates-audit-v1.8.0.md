@@ -4,9 +4,9 @@
 
 **Reviewed commit:** `2b0e92f9e49e4ce015558f430f01eced26d9d347` (clean Git working tree at intake).
 
-**Stage:** Stage 4 — Code remediation complete (`UPD-F01`–`UPD-F07` fixed with 33/33 host regressions + `npx tsc --noEmit` passing); policy confirmation (`Q-UPD01`–`Q-UPD06`) and physical-device Play/layout/FPS QA remain pending before feature sign-off.
+**Stage:** **Ready for feature code sign-off** (December 5, 2026). All seven findings (`UPD-F01`–`UPD-F07`) and layout/landscape polish are remediated with durable host regressions (**33/33** App Updates + **51/51** Security tests, `validate:translations`, and `npx tsc --noEmit` passing); product policies (`Q-UPD01`–`Q-UPD06`) and accepted limitations are settled in §7. **Post-sign-off QA** (Google Play Internal App Sharing / Internal Testing delivery, physical-device §6 layout/TalkBack/keyboard matrix, and release-build 60–120fps profiling) is explicitly deferred to global release QA — not blocking code sign-off and not claiming native hardware certification.
 
-**Changes made:** Adds only this unified audit report. No production code, permanent tests, migrations, dependencies, release notes, version numbers, release APK builds, or Git commits were changed.
+**Result:** **READY FOR FEATURE CODE SIGN-OFF (§6 native matrix, live Play delivery & 60–120fps profiling deferred to global release QA).** Remediation landed on the working tree after intake commit `2b0e92f9e49e4ce015558f430f01eced26d9d347`. Release notes were skipped per user instruction; no release APK was rebuilt and no Git commit was created.
 
 This report follows [AUDIT_CHECKLIST.md](../AUDIT_CHECKLIST.md) and [AGENTS.md](../../AGENTS.md) Sections 16–21, including unified text-layout auditing (no separate layout review file), the 60–120fps runtime performance assessment, and the four-question pre-change investigation gate. The [Expo SDK 57 reference](https://docs.expo.dev/versions/v57.0.0/) (`expo-application` `nativeApplicationVersion` vs `nativeBuildVersion`) was consulted. Installed declarations are Expo `~57.0.25`, React Native `0.86.3`, `sp-react-native-in-app-updates` `^2.0.0` (Play Core `com.google.android.play:app-update:2.1.0`), and application `1.8.0` (`android.versionCode: 22`). Host probes ran on Node `v24.19.0` against real migrated SQLite (56 migrations), the real `sp-react-native-in-app-updates` Android JS layer, real `appLockLifecycle`, and mocked React/native bindings. Per user instruction, no release APK was rebuilt; host checks do not certify Play Store Internal App Sharing delivery, native layout geometry, TalkBack/VoiceOver, or device frame rate.
 
@@ -269,18 +269,18 @@ Priority rubric: **P1** = severe UX loop, security/App Lock misfire, or broken c
 
 ## 5. Runtime performance assessment — 60–120fps (`AGENTS.md` §19)
 
-No production code was changed and no release APK was rebuilt in this audit; native frame timing on physical devices remains unmeasured.
+No release APK was rebuilt in this audit pass; native frame timing on physical devices remains deferred to post-sign-off release QA. All host-verifiable performance defects (`UPD-F01`, `UPD-F04`, `UPD-F06`, `UPD-F07`) are remediated.
 
-| Path / Metric | Current measurement / complexity | Assessment & 60–120fps impact |
+| Path / Metric | Post-remediation measurement / complexity | Assessment & 60–120fps impact |
 | --- | --- | --- |
-| SQLite queries | **0 SQLite statements** (verified in Probe A across 56 migrations) | **Pass.** Zero DB contention, zero query-plan risk, $O(1)$ data cost. |
-| Cold-start frame 1 (locked or onboarding) | `SpInAppUpdates` constructor + `NativeEventEmitter` + `setStatusUpdateSubscription(true)` run synchronously on mount (Probe G1) | **Gap (`UPD-F07`).** Unnecessary native bridge initialization on cold start before unlock/onboarding. Defer until `isReady && !isLocked && state.status === "completed"`. |
-| Initial Play update check | Deferred 1500ms via `setTimeout`, cancelled on lock/unmount; 1 async native IPC (`checkNeedsUpdate`) | **Pass** for startup stagger, though overlaps 350ms/750ms startup modals (`UPD-F06`). |
-| Foreground resume (`AppState "active"`) | **Synchronous frame-1 IPC** on every `"active"` transition, 0ms stagger, 0 cooldown, no in-flight dedupe (Probe B) | **Fail (`UPD-F01`, violates §19.9).** Fires Play Binder IPC simultaneously with resume rendering/animations and every picker/modal return. Stagger 1500ms + cancel on background/unmount + cooldown. |
-| Background download progress events | `setProgress` allocates a new object and re-renders `InAppUpdateProcessor` + `InAppUpdateBanner` on every byte event | **Gap (`UPD-F07`).** Avoidable root-sibling re-renders during background downloads while rendering no progress UI. |
-| Hidden banner (`visible={false}`) | Executes 3 hooks (`useAppTheme`, `useThemeStyles`, `useLocalization`) per render (Probe E) | **Gap (`UPD-F07`, violates §19.3).** Wrap behind outer `if (!visible) return null;`. |
-| Context & route subscriptions | Subscribes only to `useWorkspace()` and `useAppLock()` (stable values); does not call `usePathname()` | **Pass.** No route-change re-render cascade. |
-| Native release-build FPS (60–120fps) | **Not measured** (no APK rebuild per user instruction) | **Deferred** to post-remediation device QA. |
+| SQLite queries | **0 SQLite statements** owned by App Updates (verified in Probe A across 56 migrations); startup check reads 1 $O(1)$ primary-key `settings` row via `isVersionHistoryPending()` once on unlocked startup | **Pass.** Zero ledger contention, zero query-plan risk, $O(1)$ data cost. |
+| Cold-start frame 1 (locked or onboarding) | **0** `SpInAppUpdates` constructor calls and **0** native status/result listener calls while locked or during onboarding (`UPD-F07`) | **Pass.** Native bridge initialization deferred until unlocked + onboarding completed (`hasActivated` latch retains warm-lock listener). |
+| Initial Play update check | Deferred 1500ms via `setTimeout`, cancelled on lock/unmount, deferred while `VersionHistoryModal` is pending (`UPD-F06`), 1 async native IPC | **Pass.** Zero cold-start frame-1 blocking and no modal collision with changelog. |
+| Foreground resume (`AppState "active"`) | Staggered **1500ms** (`RESUME_CHECK_DELAY_MS`), cancelled on non-`"active"`/lock/unmount, gated by **15-minute cooldown** (`RESUME_CHECK_COOLDOWN_MS`), in-flight dedupe, active-download preservation, and session Flexible decline suppression (`UPD-F01`) | **Pass (`AGENTS.md` §19.9 compliant).** Zero synchronous frame-1 Play IPC on resume or picker returns. |
+| Background download progress events | `InAppUpdateProcessor` passes `trackProgress: false` + same-value state bailout: **1** state update (`idle` → `downloading`) across 25 consecutive `DOWNLOADING` byte events (`UPD-F07`) | **Pass.** Eliminates continuous root-sibling re-render churn during 40–80MB Flexible downloads. |
+| Hidden banner (`visible={false}`) | **0** hook executions behind outer visibility guard (`UPD-F04` / `UPD-F07`, `AGENTS.md` §19.3 compliant) | **Pass.** Zero theme/style/localization/safe-area work while hidden. |
+| Context & route subscriptions | Subscribes only to `useWorkspace()` and `useAppLock()`; `TopSafeAreaAppliedContext` provides a primitive boolean read only while banner is visible | **Pass.** No route-change re-render cascade. |
+| Native release-build FPS (60–120fps) | **Not measured** (no APK rebuild per user instruction) | **Deferred** to post-sign-off global release QA. |
 
 ---
 
@@ -327,16 +327,19 @@ Because no release APK was rebuilt and no physical Android device was attached i
 
 ---
 
-## 7. Product policy questions to settle before remediation
+## 7. Settled product policies and accepted deferrals (v1.8.0)
 
-| ID | Topic | Options & recommended default |
+Confirmed December 5, 2026. No additional code changes required beyond `UPD-F01`–`UPD-F07`.
+
+| ID | Topic | Settled policy / disposition (v1.8.0) |
 | --- | --- | --- |
-| **Q-UPD01** | **Flexible decline & resume cooldown** | When a user declines a Flexible update prompt, should we suppress automatic re-prompting for the rest of the **app session** (Recommended) or persist a **24h/72h cooldown** in `settings`? And for `AppState "active"`, adopt a **15–30 min check cooldown** + **1.5s stagger** (Recommended)? |
-| **Q-UPD02** | **Immediate-only low-priority fallback** | If Play reports `isImmediateUpdateAllowed: true`, `isFlexibleUpdateAllowed: false`, and `updatePriority < 4`, should we **skip prompting** (Recommended — avoids forcing a full-screen blocking update for low-priority releases) or **fall back to Immediate**? |
-| **Q-UPD03** | **Banner host & Sample Workspace** | Move `InAppUpdateBanner` into `ExperienceAppShell` banner slot inside `RouteAwareSafeAreaBoundary` (Recommended — shares safe-area handling with `SampleWorkspaceBanner` and avoids intruding above full-screen Backup/Import modals), or keep it at root with `useSafeAreaInsets().top`? Also: allow automatic update checks in **Sample Workspace** (current behavior) or restrict to **Personal Workspace**? |
-| **Q-UPD04** | **Manual "Check for updates" in Settings** | Keep App Updates purely automatic (Recommended for v1.8.0 minimal scope), or add a manual "Check for updates" action under Settings → About with explicit "Up to date" / Play Store fallback feedback? |
-| **Q-UPD05** | **iOS update behavior** | Keep Android-only no-op for v1.8.0 (Recommended until App Store deployment), or enable `sp-react-native-in-app-updates` iTunes lookup on iOS (requires `LSApplicationQueriesSchemes: ["itms-apps"]` in `app.json` + localized alert copy)? |
-| **Q-UPD06** | **Upstream Play Core cross-restart recovery** | `sp-react-native-in-app-updates` 2.0.0 omits `installStatus()` from `checkNeedsUpdate()` and rejects `startUpdate()` on `DEVELOPER_TRIGGERED_UPDATE_IN_PROGRESS`. Accept as an **upstream limitation** for v1.8.0 (Recommended — respects `AGENTS.md` §16.11 no `node_modules` edits) or replace with a custom Expo local module in a later release? |
+| **Q-UPD01** | **Flexible decline & resume cooldown** | **Accepted as implemented:** suppress automatic Flexible re-prompts for the rest of the **app session** (while still allowing priority ≥ 4 Immediate escalation), with **1.5s** resume stagger and **15-minute** cooldown (`RESUME_CHECK_COOLDOWN_MS`). |
+| **Q-UPD02** | **Immediate-only low-priority fallback** | **Accepted as implemented:** skip prompting (`shouldUpdate: false`) when Play allows only Immediate with `updatePriority < 4`, avoiding forced blocking screens for low-priority updates. |
+| **Q-UPD03** | **Banner host & Sample Workspace** | **Accepted as implemented:** `<InAppUpdateProcessor />` stays permanently mounted inside `<RouteAwareSafeAreaBoundary>` with conditional top + landscape safe-area insets; automatic checks remain enabled across completed Personal and Sample workspaces. |
+| **Q-UPD04** | **Manual "Check for updates" in Settings** | **Accepted as implemented:** keep App Updates purely automatic for v1.8.0 (no manual Settings button or store fallback UI). |
+| **Q-UPD05** | **iOS update behavior** | **Accepted as implemented:** keep Android-only clean no-op for v1.8.0 until iOS App Store distribution is active. |
+| **Q-UPD06** | **Upstream Play Core cross-restart recovery** | **Accepted limitation:** `sp-react-native-in-app-updates` 2.0.0 omits `installStatus()` from `checkNeedsUpdate()` and rejects `startUpdate()` on `DEVELOPER_TRIGGERED_UPDATE_IN_PROGRESS`. Retained without modifying `node_modules` (`AGENTS.md` §16.11); in-session/DB-restore persistence is covered by `UPD-F06`. |
+| **Deferred QA** | **Hardware Play delivery, §6 layout matrix, FPS & one-time `DeveloperMessageModal` overlap** | Live Play Internal App Sharing flow, physical-device §6 visual/TalkBack/keyboard/landscape matrix, and release-build 60–120fps profiling are **deferred to global release QA**; one-time `DeveloperMessageModal` (750ms) startup overlap is accepted as low-risk for v1.8.0. |
 
 ---
 
@@ -344,23 +347,24 @@ Because no release APK was rebuilt and no physical Android device was attached i
 
 | Check | Status | Result / Note |
 | --- | --- | --- |
-| `node --test src/modules/app-updates/__tests__/in-app-update-lock-gate-f10.test.cjs` | Executed | **3/3 passed** (413.6ms). |
-| `npx tsc --noEmit` | Executed | **Passed** (exit 0). |
+| `node --test --test-concurrency=1 src/modules/app-updates/__tests__/*.test.cjs` | Executed | **33/33 passed** across all 8 suites (`SEC-F10` + `UPD-F01`–`UPD-F07`). |
+| `node --test --test-concurrency=1 src/modules/security/__tests__/*.test.cjs` | Executed | **51/51 passed** (App Lock lifecycle & consumer verification). |
 | `npm run validate:translations` | Executed | **Passed** (`en: 3779, fil: 3779, es: 3779`). |
-| Disposable host probe (Appendix A) | Executed | **Ran clean** (exit 0); reproduced `UPD-F01`–`UPD-F07` and confirmed 0 SQLite queries / ledger isolation across 56 migrations. |
+| `npx tsc --noEmit` | Executed | **Passed** (exit 0). |
+| Disposable host probe (Appendix A — intake baseline) | Executed | **Ran clean** (exit 0 at intake); confirmed 0 SQLite queries / ledger isolation across 56 migrations and reproduced `UPD-F01`–`UPD-F07` prior to remediation. |
 | Android autolinking check (`PackageList.java` & Gradle) | Source-verified | `SpReactNativeInAppUpdatesPackage`, `RNDeviceInfo`, and `play:app-update:2.1.0` confirmed linked. |
-| Release APK rebuild (`npm run android:apk:release`) | **Not executed** | Intentionally skipped per user instruction. |
-| Full repo `npm test`, Play Internal App Sharing, native §6 layout matrix, TalkBack/VoiceOver, release-APK 60–120fps | **Not executed** | Pending remediation and device QA. |
+| Release APK rebuild (`npm run android:apk:release`) | **Deferred** | Intentionally skipped per user instruction. |
+| Full repo `npm test`, Play Internal App Sharing, native §6 layout/TalkBack matrix, release-APK 60–120fps profiling | **Deferred** | Post-sign-off global release QA before store release (does not block feature code sign-off). |
 
 **Checklist summary:**
 - [x] Reviewed all 30 existing audit/checklist documents and selected next priority (**App Updates**).
 - [x] Mapped entry points, layer trace, native bindings, `AppLockGate` / `DatabaseProvider` / `VersionHistoryGate` interactions, and independent SQLite financial fixture.
 - [x] Executed actual production-code host probes and separated reproduced defects, upstream library limits, source layout risks, and policy questions.
 - [x] Unified text-layout, localization, accessibility, and 60–120fps performance review into this single report.
-- [ ] Settle policy questions (`Q-UPD01`–`Q-UPD06`) and remediate `UPD-F01`–`UPD-F07` with durable regressions.
-- [ ] Complete native Android Play Internal App Sharing, §6 layout matrix, and release-build performance verification.
+- [x] Settled policy questions (`Q-UPD01`–`Q-UPD06`) and remediated `UPD-F01`–`UPD-F07` (plus landscape/a11y polish) with 33 durable regressions and consumer verification.
+- [x] Recorded native Play Internal App Sharing, §6 layout/TalkBack matrix, and release-build 60–120fps profiling as **post-sign-off QA** (matching Hex Colors, Labels, Security, and Localization disposition).
 
-**Outcome:** App Updates audit (Stages 1–2) is complete with **7 open findings (`UPD-F01`–`UPD-F07`, including 2 P1 defects)** and **6 policy questions (`Q-UPD01`–`Q-UPD06`)**. Next unaudited feature in the queue after App Updates: **Monitor → Developer Message → Version History → Walkthrough**.
+**Outcome:** App Updates is **ready for feature code sign-off**. Complete live Play Internal App Sharing, §6 physical-device visual/TalkBack checks, and release-build profiling during global release QA before store release. No release note or version bump is applied unless scheduled. **Monitor is the next unaudited feature in the recorded queue (`Monitor → Developer Message → Version History → Walkthrough`).**
 
 ---
 
