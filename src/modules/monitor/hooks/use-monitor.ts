@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  DEFAULT_MONITOR_PAGE_SIZE,
   getAllTables,
   getTableData,
 } from "../repositories/monitor.repository";
@@ -14,7 +15,8 @@ import type {
 
 export function useMonitor() {
   const [tables, setTables] = useState<TableInfo[]>([]);
-  const [selectedTable, setSelectedTable] = useState<string | null>(null);
+  const [selectedTable, setSelectedTableState] = useState<string | null>(null);
+  const [tablePage, setTablePage] = useState(0);
   const [tableData, setTableData] = useState<TableDataResult | null>(null);
   const [queryResult, setQueryResult] = useState<QueryResult | null>(null);
   const [queryError, setQueryError] = useState<string | null>(null);
@@ -41,13 +43,29 @@ export function useMonitor() {
     }
   }, []);
 
-  const loadTableData = useCallback((tableName: string) => {
+  const loadTableData = useCallback((tableName: string, page = 0) => {
     try {
-      const data = getTableData(tableName);
+      const safePage = Math.max(0, Math.floor(page));
+      const data = getTableData(
+        tableName,
+        DEFAULT_MONITOR_PAGE_SIZE,
+        safePage * DEFAULT_MONITOR_PAGE_SIZE,
+      );
       setTableData(data);
     } catch (err: any) {
-      console.error(`Failed to load data for ${tableName}:`, err);
+      if (__DEV__) {
+        console.error(`Failed to load data for ${tableName}:`, err);
+      }
     }
+  }, []);
+
+  const setSelectedTable = useCallback((tableName: string | null) => {
+    setSelectedTableState(tableName);
+    setTablePage(0);
+  }, []);
+
+  const goToTablePage = useCallback((page: number) => {
+    setTablePage(Math.max(0, Math.floor(page)));
   }, []);
 
   useEffect(() => {
@@ -56,11 +74,11 @@ export function useMonitor() {
 
   useEffect(() => {
     if (selectedTable) {
-      loadTableData(selectedTable);
+      loadTableData(selectedTable, tablePage);
     } else {
       setTableData(null);
     }
-  }, [selectedTable, loadTableData]);
+  }, [selectedTable, tablePage, loadTableData]);
 
   const runQuery = useCallback(
     (sql: string, options?: ExecuteMonitorQueryOptions) => {
@@ -112,6 +130,9 @@ export function useMonitor() {
     tables,
     selectedTable,
     setSelectedTable,
+    tablePage,
+    tablePageSize: DEFAULT_MONITOR_PAGE_SIZE,
+    goToTablePage,
     tableData,
     queryResult,
     queryError,

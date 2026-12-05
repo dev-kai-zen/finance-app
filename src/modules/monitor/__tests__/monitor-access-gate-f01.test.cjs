@@ -177,6 +177,7 @@ function createReactRunner() {
 
   const react = {
     Fragment: "Fragment",
+    memo: (c) => c,
     createElement(type, props, ...children) {
       return { type, props: { ...(props || {}), children } };
     },
@@ -414,6 +415,7 @@ function installMonitorMocks(reactRunner, options = {}) {
     if (request === "react-native") {
       return {
         ActivityIndicator: "ActivityIndicator",
+        FlatList: "FlatList",
         Modal: "Modal",
         Platform: { OS: "android" },
         Pressable: "Pressable",

@@ -142,6 +142,7 @@ function createReactRunner() {
 
   const react = {
     Fragment: "Fragment",
+    memo: (c) => c,
     createElement(type, props, ...children) {
       return { type, props: { ...(props || {}), children } };
     },
@@ -332,6 +333,7 @@ function setupMonitorHarness(db) {
         DeviceEventEmitter: {
           emit: (event, payload) => emittedEvents.push({ event, payload }),
         },
+        FlatList: "FlatList",
         Modal: "Modal",
         Platform: { OS: "android" },
         Pressable: "Pressable",

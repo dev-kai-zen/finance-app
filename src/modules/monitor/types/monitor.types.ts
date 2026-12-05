@@ -18,12 +18,15 @@ export interface QueryResult {
   columns: string[];
   rows: any[];
   rowCount: number;
+  totalRowCount?: number;
+  truncated?: boolean;
   executionTimeMs: number;
   isWrite?: boolean;
 }
 
 export interface ExecuteMonitorQueryOptions {
   allowWrites?: boolean;
+  maxRows?: number;
 }
 
 export interface TableDataResult {

@@ -28,6 +28,38 @@ function readSelectStatementColumnNames(sql: string): string[] {
   }
 }
 
+export const DEFAULT_MONITOR_PAGE_SIZE = 50;
+export const MAX_MONITOR_PAGE_SIZE = 200;
+export const MAX_CONSOLE_RESULT_ROWS = 200;
+const MAX_CONSOLE_CUSTOM_ROW_CAP = 1000;
+
+function quoteSqliteIdentifier(name: string): string {
+  return `"${name.replace(/"/g, '""')}"`;
+}
+
+function quoteSqliteStringLiteral(value: string): string {
+  return `'${value.replace(/'/g, "''")}'`;
+}
+
+function clampPositiveInt(value: number, fallback: number, max: number): number {
+  if (!Number.isFinite(value)) return fallback;
+  const floored = Math.floor(value);
+  if (floored < 1) return 1;
+  return Math.min(floored, max);
+}
+
+function clampNonNegativeInt(value: number): number {
+  if (!Number.isFinite(value)) return 0;
+  return Math.max(0, Math.floor(value));
+}
+
+function tableExistsInMaster(tableName: string): boolean {
+  const row = sqliteDatabase.getFirstSync<{ name: string }>(
+    `SELECT name FROM sqlite_master WHERE type = 'table' AND name = ${quoteSqliteStringLiteral(tableName)} LIMIT 1;`,
+  );
+  return row?.name === tableName;
+}
+
 function assertDevModeAllowed(): void {
   if (!isDevModeAllowed()) {
     throw new Error("SQLite Monitor is not available in this build.");
@@ -47,11 +79,12 @@ export function getAllTables(): TableInfo[] {
 
     for (const table of tables) {
       try {
+        const quotedName = quoteSqliteIdentifier(table.name);
         const countRow = sqliteDatabase.getFirstSync<{ count: number }>(
-          `SELECT COUNT(*) AS count FROM "${table.name}";`,
+          `SELECT COUNT(*) AS count FROM ${quotedName};`,
         );
         const columns = sqliteDatabase.getAllSync<ColumnInfo>(
-          `PRAGMA table_info("${table.name}");`,
+          `PRAGMA table_info(${quotedName});`,
         );
 
         result.push({
@@ -79,7 +112,7 @@ export function getAllTables(): TableInfo[] {
 
 export function getTableData(
   tableName: string,
-  limit = 50,
+  limit = DEFAULT_MONITOR_PAGE_SIZE,
   offset = 0,
 ): TableDataResult {
   if (!isDevModeAllowed()) {
@@ -90,19 +123,35 @@ export function getTableData(
     };
   }
   try {
+    if (!tableName || !tableExistsInMaster(tableName)) {
+      return {
+        rows: [],
+        columns: [],
+        totalCount: 0,
+      };
+    }
+
+    const safeLimit = clampPositiveInt(
+      limit,
+      DEFAULT_MONITOR_PAGE_SIZE,
+      MAX_MONITOR_PAGE_SIZE,
+    );
+    const safeOffset = clampNonNegativeInt(offset);
+    const quotedName = quoteSqliteIdentifier(tableName);
+
     const countRow = sqliteDatabase.getFirstSync<{ count: number }>(
-      `SELECT COUNT(*) AS count FROM "${tableName}";`,
+      `SELECT COUNT(*) AS count FROM ${quotedName};`,
     );
     const totalCount = countRow?.count ?? 0;
 
     const rows = sqliteDatabase.getAllSync<any>(
-      `SELECT * FROM "${tableName}" LIMIT ${limit} OFFSET ${offset};`,
+      `SELECT * FROM ${quotedName} LIMIT ${safeLimit} OFFSET ${safeOffset};`,
     );
 
     let columns: string[] = collectQueryResultColumns(rows);
     if (columns.length === 0) {
       const colInfo = sqliteDatabase.getAllSync<ColumnInfo>(
-        `PRAGMA table_info("${tableName}");`,
+        `PRAGMA table_info(${quotedName});`,
       );
       columns = colInfo.map((c) => c.name);
     }
@@ -113,7 +162,9 @@ export function getTableData(
       totalCount,
     };
   } catch (err) {
-    console.error(`Failed to fetch records for table ${tableName}:`, err);
+    if (__DEV__) {
+      console.error(`Failed to fetch records for table ${tableName}:`, err);
+    }
     return {
       rows: [],
       columns: [],
@@ -155,10 +206,18 @@ export function executeRawQuery(
   const start = Date.now();
 
   if (inspection.returnsRows) {
-    const rows = sqliteDatabase.getAllSync<Record<string, unknown>>(
+    const rowCap = clampPositiveInt(
+      options.maxRows ?? MAX_CONSOLE_RESULT_ROWS,
+      MAX_CONSOLE_RESULT_ROWS,
+      MAX_CONSOLE_CUSTOM_ROW_CAP,
+    );
+    const allRows = sqliteDatabase.getAllSync<Record<string, unknown>>(
       inspection.statement,
     );
     const executionTimeMs = Date.now() - start;
+    const totalRowCount = allRows.length;
+    const truncated = totalRowCount > rowCap;
+    const rows = truncated ? allRows.slice(0, rowCap) : allRows;
     const columnsFromRows = collectQueryResultColumns(rows);
     const columns =
       columnsFromRows.length > 0
@@ -169,6 +228,8 @@ export function executeRawQuery(
       columns,
       rows,
       rowCount: rows.length,
+      totalRowCount,
+      truncated,
       executionTimeMs,
       isWrite,
     };

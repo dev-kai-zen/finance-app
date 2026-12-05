@@ -1,26 +1,64 @@
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { memo, useCallback } from "react";
+import { FlatList, StyleSheet, Text, View } from "react-native";
 import { HorizontalScrollView } from "@/components";
 import type { AppTheme } from "@/constants/theme";
 import { useThemeStyles } from "@/hooks/use-app-theme";
 
 const DEFAULT_CELL_WIDTH = 148;
+const MAX_CELL_TEXT_LENGTH = 500;
 
-function formatCellValue(value: unknown): string {
+export function formatCellValue(value: unknown): string {
   if (value === null || value === undefined) {
     return "NULL";
+  }
+  if (value instanceof Uint8Array || value instanceof ArrayBuffer || ArrayBuffer.isView(value)) {
+    return `<BLOB ${value.byteLength} bytes>`;
   }
   if (value instanceof Date) {
     return value.toISOString();
   }
   if (typeof value === "object") {
     try {
-      return JSON.stringify(value);
+      const serialized = JSON.stringify(value);
+      return serialized.length > MAX_CELL_TEXT_LENGTH
+        ? `${serialized.slice(0, MAX_CELL_TEXT_LENGTH)}…`
+        : serialized;
     } catch {
       return String(value);
     }
   }
-  return String(value);
+  const text = String(value);
+  return text.length > MAX_CELL_TEXT_LENGTH
+    ? `${text.slice(0, MAX_CELL_TEXT_LENGTH)}…`
+    : text;
 }
+
+const MonitorGridRow = memo(function MonitorGridRow({
+  columns,
+  row,
+  cellWidth,
+  styles,
+}: {
+  columns: string[];
+  row: Record<string, unknown>;
+  cellWidth: number;
+  styles: ReturnType<typeof createStyles>;
+}) {
+  return (
+    <View style={styles.gridDataRow}>
+      {columns.map((col) => (
+        <View key={col} style={[styles.gridDataCell, { width: cellWidth }]}>
+          <Text selectable style={styles.gridDataCellText}>
+            {formatCellValue(row[col])}
+          </Text>
+        </View>
+      ))}
+    </View>
+  );
+});
+
+const keyExtractor = (_item: Record<string, unknown>, index: number) =>
+  String(index);
 
 export function MonitorQueryResultGrid({
   columns,
@@ -35,6 +73,18 @@ export function MonitorQueryResultGrid({
 }) {
   const styles = useThemeStyles(createStyles);
   const tableWidth = Math.max(columns.length * cellWidth, cellWidth);
+
+  const renderRow = useCallback(
+    ({ item }: { item: Record<string, unknown> }) => (
+      <MonitorGridRow
+        cellWidth={cellWidth}
+        columns={columns}
+        row={item}
+        styles={styles}
+      />
+    ),
+    [cellWidth, columns, styles],
+  );
 
   if (columns.length === 0) {
     return (
@@ -59,29 +109,23 @@ export function MonitorQueryResultGrid({
           ))}
         </View>
 
-        <ScrollView
-          nestedScrollEnabled
-          showsVerticalScrollIndicator
-          style={{ maxHeight: maxBodyHeight }}
-        >
-          {rows.length === 0 ? (
-            <View style={styles.emptyRow}>
-              <Text style={styles.emptyText}>No rows returned.</Text>
-            </View>
-          ) : (
-            rows.map((row, rowIndex) => (
-              <View key={rowIndex} style={styles.gridDataRow}>
-                {columns.map((col) => (
-                  <View key={col} style={[styles.gridDataCell, { width: cellWidth }]}>
-                    <Text selectable style={styles.gridDataCellText}>
-                      {formatCellValue(row[col])}
-                    </Text>
-                  </View>
-                ))}
-              </View>
-            ))
-          )}
-        </ScrollView>
+        {rows.length === 0 ? (
+          <View style={styles.emptyRow}>
+            <Text style={styles.emptyText}>No rows returned.</Text>
+          </View>
+        ) : (
+          <FlatList
+            data={rows as Record<string, unknown>[]}
+            initialNumToRender={20}
+            keyExtractor={keyExtractor}
+            maxToRenderPerBatch={20}
+            nestedScrollEnabled
+            renderItem={renderRow}
+            showsVerticalScrollIndicator
+            style={{ maxHeight: maxBodyHeight }}
+            windowSize={5}
+          />
+        )}
       </View>
     </HorizontalScrollView>
   );

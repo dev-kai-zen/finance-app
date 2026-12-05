@@ -62,6 +62,7 @@ function createReactRunner() {
 
   const react = {
     Fragment: "Fragment",
+    memo: (c) => c,
     createElement(type, props, ...children) {
       return { type, props: { ...(props || {}), children } };
     },
@@ -293,6 +294,7 @@ function setupVacuumHarness(options = {}) {
       return {
         ActivityIndicator: "ActivityIndicator",
         DeviceEventEmitter: { emit: () => {} },
+        FlatList: "FlatList",
         Modal: "Modal",
         Platform: { OS: "android" },
         Pressable: "Pressable",

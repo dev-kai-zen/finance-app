@@ -77,6 +77,9 @@ function SqliteMonitorContent() {
     tables,
     selectedTable,
     setSelectedTable,
+    tablePage,
+    tablePageSize,
+    goToTablePage,
     tableData,
     queryResult,
     queryError,
@@ -327,9 +330,20 @@ function SqliteMonitorContent() {
               <View style={styles.resultBox}>
                 <View style={styles.resultHeader}>
                   <Text style={styles.resultMetaText}>
-                    {queryResult.rowCount} rows · {queryResult.columns.length} columns ·{" "}
+                    {queryResult.rowCount} rows
+                    {queryResult.truncated && queryResult.totalRowCount
+                      ? ` (of ${queryResult.totalRowCount})`
+                      : ""}{" "}
+                    · {queryResult.columns.length} columns ·{" "}
                     {queryResult.executionTimeMs}ms
                   </Text>
+                  {queryResult.truncated && queryResult.totalRowCount ? (
+                    <Text style={styles.resultTruncatedText}>
+                      Showing first {queryResult.rowCount} of{" "}
+                      {queryResult.totalRowCount} rows. Add LIMIT/OFFSET to
+                      inspect other rows.
+                    </Text>
+                  ) : null}
                   {queryResult.columns.length > 3 ? (
                     <Text style={styles.resultHintText}>
                       Scroll horizontally to see all columns.
@@ -484,16 +498,79 @@ function SqliteMonitorContent() {
             <View style={styles.modalTableScroll}>
               {tableData ? (
                 <>
-                  {tableData.columns.length > 3 ? (
-                    <Text style={styles.resultHintText}>
-                      Showing up to 50 rows · scroll horizontally for all{" "}
-                      {tableData.columns.length} columns.
-                    </Text>
-                  ) : null}
-                  <MonitorQueryResultGrid
-                    columns={tableData.columns}
-                    rows={tableData.rows}
-                  />
+                  {(() => {
+                    const totalPages = Math.max(
+                      1,
+                      Math.ceil(tableData.totalCount / tablePageSize),
+                    );
+                    const rangeStart =
+                      tableData.rows.length > 0
+                        ? tablePage * tablePageSize + 1
+                        : 0;
+                    const rangeEnd =
+                      tableData.rows.length > 0
+                        ? rangeStart + tableData.rows.length - 1
+                        : 0;
+                    const canGoPrev = tablePage > 0;
+                    const canGoNext = tablePage + 1 < totalPages;
+
+                    return (
+                      <>
+                        {tableData.totalCount > 0 ? (
+                          <Text style={styles.resultHintText}>
+                            Showing {rangeStart}–{rangeEnd} of{" "}
+                            {tableData.totalCount} rows
+                            {tableData.columns.length > 3
+                              ? ` · scroll horizontally for all ${tableData.columns.length} columns.`
+                              : "."}
+                          </Text>
+                        ) : null}
+
+                        <MonitorQueryResultGrid
+                          columns={tableData.columns}
+                          rows={tableData.rows}
+                        />
+
+                        {tableData.totalCount > tablePageSize ? (
+                          <View style={styles.paginationBar}>
+                            <Pressable
+                              accessibilityLabel="Previous page"
+                              accessibilityRole="button"
+                              accessibilityState={{ disabled: !canGoPrev }}
+                              disabled={!canGoPrev}
+                              onPress={() => goToTablePage(tablePage - 1)}
+                              style={[
+                                styles.paginationBtn,
+                                !canGoPrev && styles.paginationBtnDisabled,
+                              ]}
+                            >
+                              <Text style={styles.paginationBtnText}>
+                                ← Previous
+                              </Text>
+                            </Pressable>
+                            <Text style={styles.paginationMeta}>
+                              Page {tablePage + 1} of {totalPages}
+                            </Text>
+                            <Pressable
+                              accessibilityLabel="Next page"
+                              accessibilityRole="button"
+                              accessibilityState={{ disabled: !canGoNext }}
+                              disabled={!canGoNext}
+                              onPress={() => goToTablePage(tablePage + 1)}
+                              style={[
+                                styles.paginationBtn,
+                                !canGoNext && styles.paginationBtnDisabled,
+                              ]}
+                            >
+                              <Text style={styles.paginationBtnText}>
+                                Next →
+                              </Text>
+                            </Pressable>
+                          </View>
+                        ) : null}
+                      </>
+                    );
+                  })()}
                 </>
               ) : null}
             </View>
@@ -720,6 +797,44 @@ function createStyles(theme: AppTheme) {
       color: theme.colors.textMuted,
       fontSize: 11,
       marginTop: 4,
+    },
+    resultTruncatedText: {
+      color: theme.colors.primary,
+      fontSize: 12,
+      fontWeight: "600",
+      marginTop: 4,
+    },
+    paginationBar: {
+      alignItems: "center",
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: theme.spacing.sm,
+      justifyContent: "space-between",
+      marginTop: 12,
+    },
+    paginationBtn: {
+      alignItems: "center",
+      backgroundColor: theme.colors.surfaceMuted,
+      borderColor: theme.colors.border,
+      borderRadius: theme.borderRadius.medium,
+      borderWidth: 1,
+      justifyContent: "center",
+      minHeight: 44,
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+    },
+    paginationBtnDisabled: {
+      opacity: 0.45,
+    },
+    paginationBtnText: {
+      color: theme.colors.textPrimary,
+      fontSize: 13,
+      fontWeight: "600",
+    },
+    paginationMeta: {
+      color: theme.colors.textSecondary,
+      fontSize: 12,
+      fontWeight: "600",
     },
     emptyQueryText: {
       color: theme.colors.textSecondary,

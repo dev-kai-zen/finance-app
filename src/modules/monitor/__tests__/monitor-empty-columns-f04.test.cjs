@@ -163,6 +163,7 @@ function setupExpoSqliteHarness(db, options = {}) {
 
   const mockedIds = new Set([
     "expo-sqlite",
+    "react",
     "react/jsx-runtime",
     "react-native",
     "@/infrastructure/database/client",
@@ -179,9 +180,16 @@ function setupExpoSqliteHarness(db, options = {}) {
 
   Module._load = function (request, parent, isMain) {
     if (request === "expo-sqlite") return { openDatabaseSync: () => ({}) };
+    if (request === "react") {
+      return {
+        memo: (c) => c,
+        useCallback: (fn) => fn,
+      };
+    }
     if (request === "react/jsx-runtime") return jsxRuntime;
     if (request === "react-native") {
       return {
+        FlatList: "FlatList",
         ScrollView: "ScrollView",
         StyleSheet: { create: (s) => s },
         Text: "Text",
