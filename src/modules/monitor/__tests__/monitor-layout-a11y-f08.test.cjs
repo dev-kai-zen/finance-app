@@ -502,6 +502,18 @@ test("MON-F08: SQL Console has >=44px presets, sqlInput accessibilityLabel, Keyb
   const sqlInput = consoleNodes.find((n) => n.type === "TextInput");
   assert.equal(sqlInput.props.accessibilityLabel, "SQL query input");
 
+  // writeToggleRow shrinks and stays bounded inside narrow/localized viewports
+  const writeToggleRow = consoleNodes.find(
+    (n) =>
+      n.type === "View" &&
+      Array.isArray(n.props.children) &&
+      n.props.children.some((c) => c && c.type === "ThemedSwitch"),
+  );
+  assert.ok(writeToggleRow);
+  const writeToggleStyle = flattenStyle(writeToggleRow.props.style);
+  assert.equal(writeToggleStyle.flexShrink, 1);
+  assert.equal(writeToggleStyle.maxWidth, "100%");
+
   // Running Database Info preset dismisses keyboard and grid disables floating arrows
   const dbInfoPreset = presets.find(
     (p) => p.props.accessibilityLabel === "Run preset Database Info",
@@ -530,10 +542,12 @@ test("MON-F08: Record Modal has >=44px close button + hitSlop + Keyboard.dismiss
   let tree = runner.render(screenMod.SqliteMonitorScreen, {});
   tree = runner.render(screenMod.SqliteMonitorScreen, {});
 
-  // Open Record Modal
-  collectNodes(tree)
-    .find((n) => n.type === "Pressable" && n.props.accessibilityLabel === "View table transaction_schedule_occurrences")
-    .props.onPress();
+  // Open Record Modal on settings (which has rows) to verify compact landscape FlatList cap + shrinkable wrapper
+  const settingsBtn = collectNodes(tree).find(
+    (n) => n.type === "Pressable" && n.props.accessibilityLabel === "View table settings",
+  );
+  assert.ok(settingsBtn);
+  settingsBtn.props.onPress();
   tree = runner.render(screenMod.SqliteMonitorScreen, {});
   tree = runner.render(screenMod.SqliteMonitorScreen, {});
 
@@ -541,6 +555,12 @@ test("MON-F08: Record Modal has >=44px close button + hitSlop + Keyboard.dismiss
   assert.ok(
     modalNodes.some((n) => n.props?.accessibilityViewIsModal === true),
     "Record Modal must set accessibilityViewIsModal",
+  );
+  const modalFlatList = modalNodes.find((n) => n.type === "FlatList");
+  assert.ok(modalFlatList, "Record Modal renders FlatList for settings rows");
+  assert.ok(
+    flattenStyle(modalFlatList.props.style).maxHeight <= 120,
+    "Landscape 360dp viewport must cap Record Modal FlatList height <= 120 so pagination stays visible",
   );
 
   const closeBtn = modalNodes.find(

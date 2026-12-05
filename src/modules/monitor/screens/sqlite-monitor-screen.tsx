@@ -250,7 +250,10 @@ function MonitorTableRecordsModalContent({
   const isDesktop = isTabletOrDesktop(width);
   const styles = useThemeStyles(createStyles);
   const { t } = useLocalization();
-  const modalGridMaxHeight = Math.min(420, Math.max(160, Math.floor(height * 0.45)));
+  const modalGridMaxHeight =
+    height < 500
+      ? Math.max(100, Math.floor(height * 0.3))
+      : Math.min(420, Math.max(160, Math.floor(height * 0.45)));
 
   const totalPages = tableData
     ? Math.max(1, Math.ceil(tableData.totalCount / tablePageSize))
@@ -341,11 +344,13 @@ function MonitorTableRecordsModalContent({
                   </Text>
                 ) : null}
 
-                <MonitorQueryResultGrid
-                  columns={tableData.columns}
-                  maxBodyHeight={modalGridMaxHeight}
-                  rows={tableData.rows}
-                />
+                <View style={styles.modalGridContainer}>
+                  <MonitorQueryResultGrid
+                    columns={tableData.columns}
+                    maxBodyHeight={modalGridMaxHeight}
+                    rows={tableData.rows}
+                  />
+                </View>
 
                 {tableData.totalCount > tablePageSize ? (
                   <View style={styles.paginationBar}>
@@ -1140,7 +1145,9 @@ function createStyles(theme: AppTheme) {
     writeToggleRow: {
       alignItems: "center",
       flexDirection: "row",
+      flexShrink: 1,
       gap: theme.spacing.sm,
+      maxWidth: "100%",
       minHeight: 44,
     },
     writeToggleLabel: {
@@ -1191,6 +1198,7 @@ function createStyles(theme: AppTheme) {
     paginationBar: {
       alignItems: "center",
       flexDirection: "row",
+      flexShrink: 0,
       flexWrap: "wrap",
       gap: theme.spacing.sm,
       justifyContent: "space-between",
@@ -1378,6 +1386,11 @@ function createStyles(theme: AppTheme) {
     },
     modalTableScroll: {
       flex: 1,
+      minHeight: 0,
+    },
+    modalGridContainer: {
+      flexShrink: 1,
+      minHeight: 0,
     },
     vacuumOverlay: {
       alignItems: "center",
