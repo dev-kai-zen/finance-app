@@ -2,6 +2,10 @@ import type { PropsWithChildren } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DeviceEventEmitter } from "react-native";
 
+import {
+  getActiveModalCount,
+  subscribeActiveModalCount,
+} from "@/hooks/use-active-modal-tracker";
 import { useWorkspace } from "@/modules/onboarding";
 import { useAppLock } from "@/modules/security";
 import { isPromptDismissed, setPromptDismissed } from "@/modules/settings";
@@ -54,7 +58,11 @@ export function DeveloperMessageGate({ children }: PropsWithChildren) {
     if (!isReady || isLocked) return;
     if (state.status !== "completed") return;
     if (state.mode !== "personal") return;
-    if (isPromptDismissed("developerMessageSeen")) return;
+    if (isPromptDismissed("developerMessageSeen")) {
+      dismissedInSessionRef.current = true;
+      return;
+    }
+    if (getActiveModalCount() > 0) return;
     if (isVersionHistoryPending()) return;
 
     try {
@@ -67,7 +75,8 @@ export function DeveloperMessageGate({ children }: PropsWithChildren) {
             dismissedInSessionRef.current ||
             isVisibleRef.current ||
             isPaywallOpenRef.current ||
-            isLockedRef.current
+            isLockedRef.current ||
+            getActiveModalCount() > 0
           ) {
             return;
           }
@@ -91,6 +100,17 @@ export function DeveloperMessageGate({ children }: PropsWithChildren) {
     }
     return clearPaywallTimer;
   }, [clearPaywallTimer, isLocked]);
+
+  useEffect(() => {
+    const unsubActiveModals = subscribeActiveModalCount((count) => {
+      if (count > 0) {
+        clearTimer();
+      } else {
+        checkEligibility();
+      }
+    });
+    return unsubActiveModals;
+  }, [checkEligibility, clearTimer]);
 
   useEffect(() => {
     const unsubVersionHistory = subscribeToVersionHistory(() => {

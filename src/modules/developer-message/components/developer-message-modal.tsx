@@ -21,6 +21,7 @@ import { AppButton } from "@/components/app-button";
 import { isTabletOrDesktop } from "@/constants/layout";
 import type { AppTheme } from "@/constants/theme";
 import { useAppTheme, useThemeStyles } from "@/hooks/use-app-theme";
+import { useRegisterActiveModal } from "@/hooks/use-active-modal-tracker";
 import { useLocalization } from "@/infrastructure/localization";
 import { sendFeedback } from "@/utils/send-feedback";
 
@@ -41,6 +42,8 @@ export function DeveloperMessageModal({
   const theme = useAppTheme();
   const styles = useThemeStyles(createStyles);
   const { t } = useLocalization();
+
+  useRegisterActiveModal(visible);
 
   const handleFeedback = () => {
     void sendFeedback({

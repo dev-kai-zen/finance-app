@@ -21,6 +21,7 @@ import { ModalScreenHeader } from "@/components/modal-screen-header";
 import { HelpIconButton } from "@/components/screen-title-with-help";
 import type { AppTheme } from "@/constants/theme";
 import { useAppTheme, useThemeStyles } from "@/hooks/use-app-theme";
+import { useRegisterActiveModal } from "@/hooks/use-active-modal-tracker";
 import { useLocalization, type TranslationKey } from "@/infrastructure/localization";
 import { useWorkspace } from "@/modules/onboarding";
 import { PRO_LIMITS, ProFeatureModal } from "@/modules/pro";
@@ -82,6 +83,7 @@ export function DataImportScreen({
 } = {}) {
   const { t } = useLocalization();
   const router = useRouter();
+  useRegisterActiveModal(true);
 
   return (
     <DeferredScreenBody
