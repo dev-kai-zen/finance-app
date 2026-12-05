@@ -36,6 +36,7 @@ import { useScrollDownIndicator } from "@/hooks/use-scroll-down-indicator";
 import { useAppTheme, useThemeStyles } from "@/hooks/use-app-theme";
 import { AccountSearchBox } from "@/modules/accounts/components/account-search-box";
 import { accountColor } from "@/modules/accounts/constants/account-appearance.constants";
+import { useHexColors } from "@/modules/hex-colors";
 import { isSystemOthersAccountTypeId } from "@/modules/accounts/constants/account-types.constants";
 import { useFundGroupMutations } from "@/modules/accounts/hooks/use-fund-group-mutations";
 import type {
@@ -89,6 +90,7 @@ function FundGroupsModalContent({
   const styles = useThemeStyles(createStyles);
   const { t } = useLocalization();
   const { preferences } = useCurrencyPreferences();
+  const { colors: hexColorsList } = useHexColors();
   const { isPro } = useProStatus();
   const mutations = useFundGroupMutations(onRefresh);
   const [editor, setEditor] = useState<EditorState | null>(null);
@@ -179,6 +181,7 @@ function FundGroupsModalContent({
       const color = accountColor(
         theme,
         account.accountType?.color ?? account.accountType?.hexColorsId ?? null,
+        { colors: hexColorsList },
       );
       const iconKey = account.accountType?.iconKey ?? "wallet";
       const accountGroup = account.accountType?.accountGroup ?? "other";
@@ -226,7 +229,7 @@ function FundGroupsModalContent({
         left.typeName.localeCompare(right.typeName) ||
         left.typeId.localeCompare(right.typeId),
     );
-  }, [filteredAccounts, theme]);
+  }, [filteredAccounts, hexColorsList, theme]);
 
   const memberSelectionSummary = useMemo(() => {
     if (!editor) return "";

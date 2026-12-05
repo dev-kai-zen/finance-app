@@ -27,6 +27,7 @@ import { IconHelper } from "@/components/icon-helper";
 import { formatCurrency } from "@/utils/currency";
 import { useCurrencyPreferences } from "@/modules/currencies";
 import { accountColor } from "../constants/account-appearance.constants";
+import { useHexColors } from "@/modules/hex-colors";
 import { isSystemOthersAccountTypeId } from "../constants/account-types.constants";
 import type {
   AccountListItem,
@@ -80,6 +81,7 @@ function AccountPickerModalContent({
   const insets = useSafeAreaInsets();
   const styles = useThemeStyles(createStyles);
   const { preferences } = useCurrencyPreferences();
+  const { colors: hexColorsList } = useHexColors();
   const [searchQuery, setSearchQuery] = useState("");
 
   const filteredAccounts = useMemo(() => {
@@ -128,6 +130,7 @@ function AccountPickerModalContent({
       const color = accountColor(
         theme,
         acc.accountType?.color ?? acc.accountType?.hexColorsId ?? null,
+        { colors: hexColorsList },
       );
       const iconKey = acc.accountType?.iconKey ?? "wallet";
       const accountGroup = acc.accountType?.accountGroup ?? "other";
@@ -175,7 +178,7 @@ function AccountPickerModalContent({
         a.typeName.localeCompare(b.typeName) ||
         a.typeId.localeCompare(b.typeId),
     );
-  }, [filteredAccounts, theme]);
+  }, [filteredAccounts, hexColorsList, theme]);
 
   const [longPressTarget, setLongPressTarget] = useState<{
     account: AccountListItem;

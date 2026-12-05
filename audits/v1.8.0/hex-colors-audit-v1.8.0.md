@@ -82,7 +82,7 @@ Independent PHP ledger fixture: Cash opening **1,000**, Bank **500**, Cash expen
 | F: Entitlement paths | With mocked `isPro:false`, manager Add opens Pro UI. The same provider `addColor` used by inline consumers creates successfully; caller reachability is source-reviewed. This does not execute billing or every parent screen. |
 | G: Initial read fault | Provider resolves to `loading:false`, `colors:[]`, and an error. Manager's list chooses its normal empty text; dismissing the error does not refresh. |
 | H: Query plans | Palette list: `SCAN hex_colors` + `USE TEMP B-TREE FOR ORDER BY`; case-insensitive duplicate lookup: `SCAN hex_colors`; category usage count: `SCAN categories`. |
-| I: Render helper | **20 actual `accountColor(theme, '#123456')` calls → 20 full palette SELECTs**, although direct literals require no catalog resolution. |
+| I: Render helper | **Pre-fix:** 20× `accountColor(theme, '#123456')` → 20 palette SELECTs. **Post-fix (HEX-F06):** same loop → **0** `listHexColors` calls; custom IDs use preloaded provider snapshot in picker/group loops. |
 | Baseline safeguards | Actual services reject system edit/delete, empty/overlong names, malformed colors, duplicate hex with different casing, and deletion of a category-linked color. Trim/uppercase normalization passes. |
 
 ## 4. Findings and four-question investigation gates
@@ -158,12 +158,20 @@ Priorities: P2 means correctness, recovery, access-policy, accessibility, or avo
 
 **Shortest reproduction (pre-fix).** Inject a failing palette `SELECT` on mount → manager showed “No colors found” while `error` was set; dismiss modal cleared error without retry. Commit a rename, fail only the post-write refresh → list stayed stale but the same “Unable to update color palette” modal appeared. Delete failure cleared the confirmation target. Post-fix: explicit Retry surfaces for reads; reload warning after committed writes; delete confirm persists on write failure.
 
-### HEX-F06 · P2 · Account color resolution queries SQLite inside rendering loops
+### HEX-F06 · P2 [FIXED] · Account color resolution queries SQLite inside rendering loops
 
 1. **Problem/evidence:** Probe I executes 20 actual helper calls for literal `#123456`, observing 20 full catalog reads. [Account Type picker](../../src/modules/accounts/components/account-type-picker-modal.tsx#L57) invokes this helper inside `options.map`; account badges/forms and other pickers also call it during rendering. This is synchronous render-time SQL, not merely an estimated risk.
-2. **Cause/path:** [accountColor](../../src/modules/accounts/constants/account-appearance.constants.ts#L17) evaluates `listHexColors()` before calling the pure resolver, even when the supplied color is already a literal. The resolver's literal fast exit cannot avoid evaluation of that argument.
+2. **Cause/path:** [accountColor](../../src/modules/accounts/constants/account-appearance.constants.ts#L17) evaluated `listHexColors()` before calling the pure resolver, even when the supplied color was already a literal. The resolver's literal fast exit could not avoid evaluation of that argument.
 3. **Smallest candidate fix:** Resolve existing literals without a DB read and pass the already-loaded provider palette to ID/legacy resolution at affected rendering consumers. Keep pure resolution pure; do not add another cache/provider. Cross-module callers must continue using public boundaries.
 4. **Regression proof:** Actual helper/render callback harness with 1/20/100 rows: zero SQL during rendering for literal and preloaded ID cases, correct fallback/legacy/alpha results, and parity after palette edits/replacement. Exercise account/type, transfer fee/destination, Goal, Kai, preset, and scheduled-form pickers. Profile rendering on device before claiming frame-budget compliance.
+5. **Resolution (FIXED — December 5, 2026).**
+   - Updated [account-appearance.constants.ts](../../src/modules/accounts/constants/account-appearance.constants.ts): `accountColorNeedsCatalog` skips SQLite for `#RRGGBB`/`#RRGGBBAA`, bare six-digit hex, and theme categorical/`color_*` keys; `listHexColors()` runs only when catalog lookup is required and `options.colors` is absent.
+   - Wired `useHexColors()` snapshot into grouped render loops: [account-type-picker-modal.tsx](../../src/modules/accounts/components/account-type-picker-modal.tsx), [account-picker-modal.tsx](../../src/modules/accounts/components/account-picker-modal.tsx), [fund-groups-modal.tsx](../../src/modules/accounts/components/fund-groups-modal.tsx), [kai-account-picker-modal.tsx](../../src/modules/chat-with-kai/components/kai-account-picker-modal.tsx), [goal-account-picker-modal.tsx](../../src/modules/goals/components/goal-account-picker-modal.tsx), and per-type [account-type-group-card.tsx](../../src/modules/accounts/components/account-type-group-card.tsx).
+   - Single-call form/badge paths (`transaction-form-modal`, `quick-preset-form-modal`, `scheduled-transaction-form-modal`, `account-type-badge`) inherit the literal/theme fast path without extra hook churn.
+   - Reconfirmed Probe I on current helper: 20× `accountColor(theme, '#123456')` → **0** `listHexColors` invocations; 100× custom ID with `{ colors: preload }` → **0** invocations.
+   - Added regressions in [hex-colors-f06.test.cjs](../../src/modules/hex-colors/__tests__/hex-colors-f06.test.cjs). Validated with `npx tsc --noEmit` (exit 0) and hex-colors host suites with `--test-concurrency=1`. **Pending:** device Profiler while opening Account/Goal/Kai pickers with 20+ account types referencing custom palette IDs; confirm 60–120fps after palette edit refresh. Release notes intentionally skipped per user instruction.
+
+**Shortest reproduction (pre-fix).** In a disposable SQLite harness, mock-count `listHexColors` and call `accountColor(theme, '#123456')` twenty times — pre-fix counted **20** catalog reads; post-fix **0**. Open Account Type picker with 20 types storing `#RRGGBB` literals — pre-fix issued one SELECT per row during `options.map`; post-fix uses the fast path (custom palette IDs still use the provider snapshot, not per-row SQL).
 
 ### HEX-F07 · P2 · Root refresh, context fan-out, and eager palette list lack scale bounds
 

@@ -30,6 +30,7 @@ import {
   type AccountListItem,
   type PocketListItem,
 } from "@/modules/accounts";
+import { useHexColors } from "@/modules/hex-colors";
 import { formatCurrency } from "@/utils/currency";
 import { calculateLinkedFundsBalance } from "../utils/calculate-linked-balance";
 
@@ -65,6 +66,7 @@ function GoalAccountPickerModalContent({
   const insets = useSafeAreaInsets();
   const styles = useThemeStyles(createStyles);
   const { t } = useLocalization();
+  const { colors: hexColorsList } = useHexColors();
 
   const [searchQuery, setSearchQuery] = useState("");
   const [localSelectedAccountIds, setLocalSelectedAccountIds] =
@@ -172,6 +174,7 @@ function GoalAccountPickerModalContent({
       const color = accountColor(
         theme,
         acc.accountType?.color ?? acc.accountType?.hexColorsId ?? null,
+        { colors: hexColorsList },
       );
       const iconKey = acc.accountType?.iconKey ?? "wallet";
       const accountGroup = acc.accountType?.accountGroup ?? "other";
@@ -219,7 +222,7 @@ function GoalAccountPickerModalContent({
         a.typeName.localeCompare(b.typeName) ||
         a.typeId.localeCompare(b.typeId),
     );
-  }, [filteredAccounts, theme]);
+  }, [filteredAccounts, hexColorsList, theme]);
 
   const totalSelectedBalance = useMemo(() => {
     const selectedAccSet = new Set(localSelectedAccountIds);

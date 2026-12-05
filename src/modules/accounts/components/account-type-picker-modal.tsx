@@ -6,6 +6,7 @@ import { IconHelper } from "@/components/icon-helper";
 import type { AppTheme } from "@/constants/theme";
 import { useAppTheme, useThemeStyles } from "@/hooks/use-app-theme";
 import { accountColor } from "@/modules/accounts/constants/account-appearance.constants";
+import { useHexColors } from "@/modules/hex-colors";
 import type { AccountType } from "@/modules/accounts/types/account.types";
 import { useLocalization } from "@/infrastructure/localization";
 
@@ -30,6 +31,7 @@ export function AccountTypePickerModal({
   const theme = useAppTheme();
   const styles = useThemeStyles(createStyles);
   const { t } = useLocalization();
+  const { colors: hexColorsList } = useHexColors();
 
   return (
     <Modal animationType="slide" onRequestClose={onClose} transparent visible={visible}>
@@ -54,7 +56,9 @@ export function AccountTypePickerModal({
                   </Text>
                   {options.map((type) => {
                     const selected = value === type.id;
-                    const color = accountColor(theme, type.color ?? null);
+                    const color = accountColor(theme, type.color ?? null, {
+                      colors: hexColorsList,
+                    });
 
                     return (
                       <Pressable

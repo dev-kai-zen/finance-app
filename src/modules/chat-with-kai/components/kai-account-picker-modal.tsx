@@ -21,6 +21,7 @@ import {
   isSystemOthersAccountTypeId,
   type AccountListItem,
 } from "@/modules/accounts";
+import { useHexColors } from "@/modules/hex-colors";
 
 export interface KaiAccountPickerModalProps {
   visible: boolean;
@@ -43,6 +44,7 @@ export function KaiAccountPickerModal({
   const { t } = useLocalization();
 
   const [searchQuery, setSearchQuery] = useState("");
+  const { colors: hexColorsList } = useHexColors();
 
   const filteredAccounts = useMemo(() => {
     if (!searchQuery.trim()) return accounts;
@@ -74,6 +76,7 @@ export function KaiAccountPickerModal({
       const color = accountColor(
         theme,
         acc.accountType?.color ?? acc.accountType?.hexColorsId ?? null,
+        { colors: hexColorsList },
       );
       const iconKey = acc.accountType?.iconKey ?? "wallet";
       const accountGroup = acc.accountType?.accountGroup ?? "other";
@@ -121,7 +124,7 @@ export function KaiAccountPickerModal({
         a.typeName.localeCompare(b.typeName) ||
         a.typeId.localeCompare(b.typeId),
     );
-  }, [filteredAccounts, theme]);
+  }, [filteredAccounts, hexColorsList, theme]);
 
   const handleSelect = (account: AccountListItem) => {
     onSelectAccount(account);
