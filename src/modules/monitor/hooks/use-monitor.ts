@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DeviceEventEmitter } from "react-native";
 import { useFocusEffect } from "expo-router";
+import { scheduleAfterPaint } from "@/utils/schedule-after-paint";
 import {
   DEFAULT_MONITOR_PAGE_SIZE,
   getAllTables,
@@ -27,57 +28,103 @@ export function useMonitor() {
   const [tablePage, setTablePage] = useState(0);
   const [tableReloadNonce, setTableReloadNonce] = useState(0);
   const [tableData, setTableData] = useState<TableDataResult | null>(null);
+  const [tableDataLoading, setTableDataLoading] = useState(false);
   const [tableDataError, setTableDataError] = useState<string | null>(null);
   const [queryResult, setQueryResult] = useState<QueryResult | null>(null);
   const [queryError, setQueryError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const isMountedRef = useRef(true);
   const isVacuumingRef = useRef(false);
+  const tablesRequestIdRef = useRef(0);
+  const tableDataRequestIdRef = useRef(0);
+  const cancelTablesReadRef = useRef<(() => void) | null>(null);
+  const cancelTableDataReadRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     isMountedRef.current = true;
     return () => {
       isMountedRef.current = false;
+      cancelTablesReadRef.current?.();
+      cancelTablesReadRef.current = null;
+      cancelTableDataReadRef.current?.();
+      cancelTableDataReadRef.current = null;
     };
   }, []);
 
   const refreshTables = useCallback(() => {
-    try {
-      setLoading(true);
-      setTablesError(null);
-      const list = getAllTables();
-      const mode = getDatabaseJournalMode();
-      setTables(list);
-      setJournalMode(mode);
-    } catch (err: any) {
-      if (__DEV__) {
-        console.error("Failed to load monitor tables:", err);
+    cancelTablesReadRef.current?.();
+    cancelTablesReadRef.current = null;
+    const requestId = ++tablesRequestIdRef.current;
+    setLoading(true);
+    setTablesError(null);
+
+    cancelTablesReadRef.current = scheduleAfterPaint(() => {
+      cancelTablesReadRef.current = null;
+      if (!isMountedRef.current || requestId !== tablesRequestIdRef.current) {
+        return;
       }
-      setTablesError(err?.message || "Failed to load SQLite tables.");
-    } finally {
-      setLoading(false);
-    }
+      try {
+        const list = getAllTables();
+        const mode = getDatabaseJournalMode();
+        if (!isMountedRef.current || requestId !== tablesRequestIdRef.current) {
+          return;
+        }
+        setTables(list);
+        setJournalMode(mode);
+      } catch (err: any) {
+        if (__DEV__) {
+          console.error("Failed to load monitor tables:", err);
+        }
+        if (isMountedRef.current && requestId === tablesRequestIdRef.current) {
+          setTablesError(err?.message || "Failed to load SQLite tables.");
+        }
+      } finally {
+        if (isMountedRef.current && requestId === tablesRequestIdRef.current) {
+          setLoading(false);
+        }
+      }
+    });
   }, []);
 
   const loadTableData = useCallback((tableName: string, page = 0) => {
-    try {
-      setTableDataError(null);
-      const safePage = Math.max(0, Math.floor(page));
-      const data = getTableData(
-        tableName,
-        DEFAULT_MONITOR_PAGE_SIZE,
-        safePage * DEFAULT_MONITOR_PAGE_SIZE,
-      );
-      setTableData(data);
-    } catch (err: any) {
-      if (__DEV__) {
-        console.error(`Failed to load data for ${tableName}:`, err);
+    cancelTableDataReadRef.current?.();
+    cancelTableDataReadRef.current = null;
+    const requestId = ++tableDataRequestIdRef.current;
+    setTableDataLoading(true);
+    setTableDataError(null);
+
+    cancelTableDataReadRef.current = scheduleAfterPaint(() => {
+      cancelTableDataReadRef.current = null;
+      if (!isMountedRef.current || requestId !== tableDataRequestIdRef.current) {
+        return;
       }
-      setTableData(null);
-      setTableDataError(
-        err?.message || `Failed to load records for ${tableName}.`,
-      );
-    }
+      try {
+        const safePage = Math.max(0, Math.floor(page));
+        const data = getTableData(
+          tableName,
+          DEFAULT_MONITOR_PAGE_SIZE,
+          safePage * DEFAULT_MONITOR_PAGE_SIZE,
+        );
+        if (!isMountedRef.current || requestId !== tableDataRequestIdRef.current) {
+          return;
+        }
+        setTableData(data);
+      } catch (err: any) {
+        if (__DEV__) {
+          console.error(`Failed to load data for ${tableName}:`, err);
+        }
+        if (isMountedRef.current && requestId === tableDataRequestIdRef.current) {
+          setTableData(null);
+          setTableDataError(
+            err?.message || `Failed to load records for ${tableName}.`,
+          );
+        }
+      } finally {
+        if (isMountedRef.current && requestId === tableDataRequestIdRef.current) {
+          setTableDataLoading(false);
+        }
+      }
+    });
   }, []);
 
   const setSelectedTable = useCallback((tableName: string | null) => {
@@ -85,7 +132,11 @@ export function useMonitor() {
     setTablePage(0);
     setTableDataError(null);
     if (tableName !== null) {
+      setTableData(null);
+      setTableDataLoading(true);
       setTableReloadNonce((n) => n + 1);
+    } else {
+      setTableDataLoading(false);
     }
   }, []);
 
@@ -98,6 +149,10 @@ export function useMonitor() {
       setTableReloadNonce((n) => n + 1);
     }
   }, [selectedTable]);
+
+  const clearQueryError = useCallback(() => {
+    setQueryError(null);
+  }, []);
 
   useFocusEffect(
     useCallback(() => {
@@ -114,6 +169,8 @@ export function useMonitor() {
           : null;
       return () => {
         subscription?.remove();
+        cancelTablesReadRef.current?.();
+        cancelTablesReadRef.current = null;
       };
     }, [refreshTables]),
   );
@@ -122,6 +179,10 @@ export function useMonitor() {
     if (selectedTable) {
       loadTableData(selectedTable, tablePage);
     } else {
+      cancelTableDataReadRef.current?.();
+      cancelTableDataReadRef.current = null;
+      tableDataRequestIdRef.current += 1;
+      setTableDataLoading(false);
       setTableData(null);
       setTableDataError(null);
     }
@@ -184,10 +245,11 @@ export function useMonitor() {
     goToTablePage,
     reloadSelectedTable,
     tableData,
+    tableDataLoading,
     tableDataError,
     queryResult,
     queryError,
-    clearQueryError: () => setQueryError(null),
+    clearQueryError,
     loading,
     runQuery,
     vacuum,

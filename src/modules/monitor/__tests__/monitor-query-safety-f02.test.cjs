@@ -311,6 +311,7 @@ function setupMonitorHarness(db) {
     "@/modules/settings",
     "@/hooks/use-app-theme",
     "@/constants/layout",
+    "@/utils/schedule-after-paint",
   ]);
 
   Module._resolveFilename = function (request, parent, isMain, opts) {
@@ -372,6 +373,7 @@ function setupMonitorHarness(db) {
         PageContainer: "PageContainer",
         PageEmptyState: "PageEmptyState",
         PageHeader: "PageHeader",
+        PageLoadingState: "PageLoadingState",
         ThemedSwitch: "ThemedSwitch",
       };
     }
@@ -394,6 +396,14 @@ function setupMonitorHarness(db) {
     }
     if (request === "@/constants/layout") {
       return { isTabletOrDesktop: (w) => w >= 768 };
+    }
+    if (request === "@/utils/schedule-after-paint") {
+      return {
+        scheduleAfterPaint: (fn) => {
+          fn();
+          return () => {};
+        },
+      };
     }
     return originalLoad.call(this, request, parent, isMain);
   };

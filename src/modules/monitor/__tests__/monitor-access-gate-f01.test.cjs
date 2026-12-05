@@ -464,6 +464,9 @@ function installMonitorMocks(reactRunner, options = {}) {
         PageEmptyState: "PageEmptyState",
         PageErrorState: "PageErrorState",
         PageHeader: "PageHeader",
+        PageLoadingState: "PageLoadingState",
+        ThemedSwitch: "ThemedSwitch",
+        ConfirmModal: "ConfirmModal",
       };
     }
     if (request === "@/modules/settings") {

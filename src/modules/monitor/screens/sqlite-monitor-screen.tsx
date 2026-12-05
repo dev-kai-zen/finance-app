@@ -1,11 +1,10 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "expo-router";
 import {
   ActivityIndicator,
   Modal,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -20,6 +19,7 @@ import {
   PageContainer,
   PageEmptyState,
   PageHeader,
+  PageLoadingState,
   ThemedSwitch,
 } from "@/components";
 import { useLocalization } from "@/infrastructure/localization";
@@ -30,7 +30,7 @@ import type { AppTheme } from "@/constants/theme";
 import { useAppTheme, useThemeStyles } from "@/hooks/use-app-theme";
 import { MonitorQueryResultGrid } from "../components/monitor-query-result-grid";
 import { useMonitor } from "../hooks/use-monitor";
-import type { MonitorTab } from "../types/monitor.types";
+import type { MonitorTab, TableDataResult, TableInfo } from "../types/monitor.types";
 import { inspectMonitorSql } from "../utils/inspect-monitor-sql";
 
 const QUERY_PRESETS = [
@@ -44,6 +44,270 @@ const QUERY_PRESETS = [
     sql: "SELECT (SELECT page_count FROM pragma_page_count) AS page_count, (SELECT page_size FROM pragma_page_size) AS page_size, (SELECT journal_mode FROM pragma_journal_mode) AS journal_mode;",
   },
 ];
+
+const MonitorTableCard = memo(function MonitorTableCard({
+  table,
+  onOpen,
+  styles,
+}: {
+  table: TableInfo;
+  onOpen: (tableName: string) => void;
+  styles: ReturnType<typeof createStyles>;
+}) {
+  const handlePress = useCallback(() => {
+    onOpen(table.name);
+  }, [onOpen, table.name]);
+
+  return (
+    <Pressable
+      accessibilityLabel={`View table ${table.name}`}
+      accessibilityRole="button"
+      onPress={handlePress}
+      style={({ pressed }) => [
+        styles.tableCard,
+        pressed && styles.tableCardPressed,
+      ]}
+    >
+      <View style={styles.tableCardHeader}>
+        <Text numberOfLines={1} style={styles.tableNameText}>
+          {table.name}
+        </Text>
+        <View style={styles.rowCountBadge}>
+          <Text style={styles.rowCountText}>
+            {table.rowCount} {table.rowCount === 1 ? "row" : "rows"}
+          </Text>
+        </View>
+      </View>
+
+      <Text style={styles.columnSummaryText}>
+        {table.columns.length} columns:{" "}
+        {table.columns
+          .map((c) => c.name)
+          .slice(0, 4)
+          .join(", ")}
+        {table.columns.length > 4 ? "..." : ""}
+      </Text>
+
+      <View style={styles.cardFooter}>
+        <Text style={styles.inspectLink}>Browse Records ➔</Text>
+      </View>
+    </Pressable>
+  );
+});
+
+const MonitorSchemaCard = memo(function MonitorSchemaCard({
+  table,
+  styles,
+}: {
+  table: TableInfo;
+  styles: ReturnType<typeof createStyles>;
+}) {
+  return (
+    <View style={styles.schemaCard}>
+      <View style={styles.schemaCardHeader}>
+        <Text style={styles.schemaTableName}>{table.name}</Text>
+        <Text style={styles.schemaColCount}>{table.columns.length} columns</Text>
+      </View>
+
+      {/* Column Table */}
+      <View style={styles.colDetailsTable}>
+        <View style={styles.colTableHeaderRow}>
+          <Text style={[styles.colHeaderCell, { flex: 2 }]}>COLUMN</Text>
+          <Text style={[styles.colHeaderCell, { flex: 2 }]}>TYPE</Text>
+          <Text style={[styles.colHeaderCell, { flex: 1 }]}>PK</Text>
+          <Text style={[styles.colHeaderCell, { flex: 1 }]}>NOT NULL</Text>
+        </View>
+        {table.columns.map((col) => (
+          <View key={col.cid} style={styles.colTableRow}>
+            <Text style={[styles.colCell, { flex: 2, fontWeight: "600" }]}>
+              {col.name}
+            </Text>
+            <Text
+              style={[
+                styles.colCell,
+                { flex: 2, color: styles.typeColor.color },
+              ]}
+            >
+              {col.type || "BLOB"}
+            </Text>
+            <Text style={[styles.colCell, { flex: 1 }]}>
+              {col.pk ? "✓" : "—"}
+            </Text>
+            <Text style={[styles.colCell, { flex: 1 }]}>
+              {col.notnull ? "✓" : "—"}
+            </Text>
+          </View>
+        ))}
+      </View>
+
+      {/* DDL SQL Block */}
+      {table.sql ? (
+        <View style={styles.ddlBlock}>
+          <Text style={styles.ddlCodeText}>{table.sql};</Text>
+        </View>
+      ) : null}
+    </View>
+  );
+});
+
+interface MonitorTableRecordsModalProps {
+  visible: boolean;
+  selectedTable: string | null;
+  tableData: TableDataResult | null;
+  tableDataLoading: boolean;
+  tableDataError: string | null;
+  tablePage: number;
+  tablePageSize: number;
+  onGoToPage: (page: number) => void;
+  onRetry: () => void;
+  onClose: () => void;
+}
+
+function MonitorTableRecordsModal(props: MonitorTableRecordsModalProps) {
+  if (!props.visible) return null;
+  return <MonitorTableRecordsModalContent {...props} />;
+}
+
+function MonitorTableRecordsModalContent({
+  visible,
+  selectedTable,
+  tableData,
+  tableDataLoading,
+  tableDataError,
+  tablePage,
+  tablePageSize,
+  onGoToPage,
+  onRetry,
+  onClose,
+}: MonitorTableRecordsModalProps) {
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const isDesktop = isTabletOrDesktop(width);
+  const styles = useThemeStyles(createStyles);
+
+  const totalPages = tableData
+    ? Math.max(1, Math.ceil(tableData.totalCount / tablePageSize))
+    : 1;
+  const rangeStart =
+    tableData && tableData.rows.length > 0
+      ? tablePage * tablePageSize + 1
+      : 0;
+  const rangeEnd =
+    tableData && tableData.rows.length > 0
+      ? rangeStart + tableData.rows.length - 1
+      : 0;
+  const canGoPrev = tablePage > 0;
+  const canGoNext = tablePage + 1 < totalPages;
+
+  return (
+    <Modal
+      animationType="slide"
+      onRequestClose={onClose}
+      transparent
+      visible={visible}
+    >
+      <View style={styles.modalOverlay}>
+        <Pressable
+          accessibilityLabel="Dismiss records view"
+          onPress={onClose}
+          style={styles.backdrop}
+        />
+        <View
+          style={[
+            styles.modalSheet,
+            isDesktop && styles.modalSheetDesktop,
+            { paddingBottom: Math.max(insets.bottom, 20) },
+          ]}
+        >
+          <View style={styles.modalHeader}>
+            <View>
+              <Text style={styles.modalTitle}>{selectedTable}</Text>
+              <Text style={styles.modalSubtitle}>
+                {tableData?.totalCount ?? 0} total records
+              </Text>
+            </View>
+            <Pressable
+              accessibilityLabel="Close"
+              onPress={onClose}
+              style={styles.closeBtn}
+            >
+              <Text style={styles.closeBtnText}>✕</Text>
+            </Pressable>
+          </View>
+
+          <View style={styles.modalTableScroll}>
+            {tableDataError ? (
+              <View style={styles.inlineErrorCard}>
+                <Text style={styles.inlineErrorText}>{tableDataError}</Text>
+                <Pressable
+                  accessibilityLabel="Retry loading records"
+                  accessibilityRole="button"
+                  onPress={onRetry}
+                  style={styles.inlineRetryBtn}
+                >
+                  <Text style={styles.inlineRetryBtnText}>Retry</Text>
+                </Pressable>
+              </View>
+            ) : tableDataLoading && !tableData ? (
+              <PageLoadingState variant="list" />
+            ) : tableData ? (
+              <>
+                {tableData.totalCount > 0 ? (
+                  <Text style={styles.resultHintText}>
+                    Showing {rangeStart}–{rangeEnd} of {tableData.totalCount}{" "}
+                    rows
+                    {tableData.columns.length > 3
+                      ? ` · scroll horizontally for all ${tableData.columns.length} columns.`
+                      : "."}
+                  </Text>
+                ) : null}
+
+                <MonitorQueryResultGrid
+                  columns={tableData.columns}
+                  rows={tableData.rows}
+                />
+
+                {tableData.totalCount > tablePageSize ? (
+                  <View style={styles.paginationBar}>
+                    <Pressable
+                      accessibilityLabel="Previous page"
+                      accessibilityRole="button"
+                      accessibilityState={{ disabled: !canGoPrev }}
+                      disabled={!canGoPrev}
+                      onPress={() => onGoToPage(tablePage - 1)}
+                      style={[
+                        styles.paginationBtn,
+                        !canGoPrev && styles.paginationBtnDisabled,
+                      ]}
+                    >
+                      <Text style={styles.paginationBtnText}>← Previous</Text>
+                    </Pressable>
+                    <Text style={styles.paginationMeta}>
+                      Page {tablePage + 1} of {totalPages}
+                    </Text>
+                    <Pressable
+                      accessibilityLabel="Next page"
+                      accessibilityRole="button"
+                      accessibilityState={{ disabled: !canGoNext }}
+                      disabled={!canGoNext}
+                      onPress={() => onGoToPage(tablePage + 1)}
+                      style={[
+                        styles.paginationBtn,
+                        !canGoNext && styles.paginationBtnDisabled,
+                      ]}
+                    >
+                      <Text style={styles.paginationBtnText}>Next →</Text>
+                    </Pressable>
+                  </View>
+                ) : null}
+              </>
+            ) : null}
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+}
 
 export function SqliteMonitorScreen() {
   const router = useRouter();
@@ -67,9 +331,6 @@ export function SqliteMonitorScreen() {
 }
 
 function SqliteMonitorContent() {
-  const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
-  const isDesktop = isTabletOrDesktop(width);
   const theme = useAppTheme();
   const styles = useThemeStyles(createStyles);
 
@@ -84,6 +345,7 @@ function SqliteMonitorContent() {
     goToTablePage,
     reloadSelectedTable,
     tableData,
+    tableDataLoading,
     tableDataError,
     queryResult,
     queryError,
@@ -115,7 +377,10 @@ function SqliteMonitorContent() {
     };
   }, []);
 
-  const totalRecords = tables.reduce((acc, t) => acc + t.rowCount, 0);
+  const totalRecords = useMemo(
+    () => tables.reduce((acc, t) => acc + t.rowCount, 0),
+    [tables],
+  );
 
   const handleRunQuery = () => {
     const inspection = inspectMonitorSql(customQuery);
@@ -145,15 +410,18 @@ function SqliteMonitorContent() {
     runQuery(sql, { allowWrites: false });
   };
 
-  const handleOpenTable = (tableName: string) => {
-    setSelectedTable(tableName);
-    setIsRecordModalOpen(true);
-  };
+  const handleOpenTable = useCallback(
+    (tableName: string) => {
+      setSelectedTable(tableName);
+      setIsRecordModalOpen(true);
+    },
+    [setSelectedTable],
+  );
 
-  const handleCloseRecordModal = () => {
+  const handleCloseRecordModal = useCallback(() => {
     setIsRecordModalOpen(false);
     setSelectedTable(null);
-  };
+  }, [setSelectedTable]);
 
   const handleVacuum = async () => {
     if (isVacuumingRef.current || isVacuuming) return;
@@ -267,42 +535,21 @@ function SqliteMonitorContent() {
         </View>
 
         {/* Tab 1: Tables Browser */}
-        {activeTab === "tables" && (
-          <View style={styles.tablesGrid}>
-            {tables.map((tbl) => (
-              <Pressable
-                key={tbl.name}
-                accessibilityLabel={`View table ${tbl.name}`}
-                accessibilityRole="button"
-                onPress={() => handleOpenTable(tbl.name)}
-                style={({ pressed }) => [
-                  styles.tableCard,
-                  pressed && styles.tableCardPressed,
-                ]}
-              >
-                <View style={styles.tableCardHeader}>
-                  <Text numberOfLines={1} style={styles.tableNameText}>
-                    {tbl.name}
-                  </Text>
-                  <View style={styles.rowCountBadge}>
-                    <Text style={styles.rowCountText}>
-                      {tbl.rowCount} {tbl.rowCount === 1 ? "row" : "rows"}
-                    </Text>
-                  </View>
-                </View>
-
-                <Text style={styles.columnSummaryText}>
-                  {tbl.columns.length} columns: {tbl.columns.map((c) => c.name).slice(0, 4).join(", ")}
-                  {tbl.columns.length > 4 ? "..." : ""}
-                </Text>
-
-                <View style={styles.cardFooter}>
-                  <Text style={styles.inspectLink}>Browse Records ➔</Text>
-                </View>
-              </Pressable>
-            ))}
-          </View>
-        )}
+        {activeTab === "tables" &&
+          (loading && tables.length === 0 && !tablesError ? (
+            <PageLoadingState variant="cards" />
+          ) : (
+            <View style={styles.tablesGrid}>
+              {tables.map((tbl) => (
+                <MonitorTableCard
+                  key={tbl.name}
+                  onOpen={handleOpenTable}
+                  styles={styles}
+                  table={tbl}
+                />
+              ))}
+            </View>
+          ))}
 
         {/* Tab 2: SQL Console */}
         {activeTab === "console" && (
@@ -394,72 +641,43 @@ function SqliteMonitorContent() {
         )}
 
         {/* Tab 3: Schema DDL */}
-        {activeTab === "schema" && (
-          <View style={styles.schemaList}>
-            {tables.map((tbl) => (
-              <View key={tbl.name} style={styles.schemaCard}>
-                <View style={styles.schemaCardHeader}>
-                  <Text style={styles.schemaTableName}>{tbl.name}</Text>
-                  <Text style={styles.schemaColCount}>{tbl.columns.length} columns</Text>
-                </View>
-
-                {/* Column Table */}
-                <View style={styles.colDetailsTable}>
-                  <View style={styles.colTableHeaderRow}>
-                    <Text style={[styles.colHeaderCell, { flex: 2 }]}>COLUMN</Text>
-                    <Text style={[styles.colHeaderCell, { flex: 2 }]}>TYPE</Text>
-                    <Text style={[styles.colHeaderCell, { flex: 1 }]}>PK</Text>
-                    <Text style={[styles.colHeaderCell, { flex: 1 }]}>NOT NULL</Text>
-                  </View>
-                  {tbl.columns.map((col) => (
-                    <View key={col.cid} style={styles.colTableRow}>
-                      <Text style={[styles.colCell, { flex: 2, fontWeight: "600" }]}>
-                        {col.name}
-                      </Text>
-                      <Text style={[styles.colCell, { flex: 2, color: styles.typeColor.color }]}>
-                        {col.type || "BLOB"}
-                      </Text>
-                      <Text style={[styles.colCell, { flex: 1 }]}>
-                        {col.pk ? "✓" : "—"}
-                      </Text>
-                      <Text style={[styles.colCell, { flex: 1 }]}>
-                        {col.notnull ? "✓" : "—"}
-                      </Text>
-                    </View>
-                  ))}
-                </View>
-
-                {/* DDL SQL Block */}
-                {tbl.sql ? (
-                  <View style={styles.ddlBlock}>
-                    <Text style={styles.ddlCodeText}>{tbl.sql};</Text>
-                  </View>
-                ) : null}
-              </View>
-            ))}
-          </View>
-        )}
+        {activeTab === "schema" &&
+          (loading && tables.length === 0 && !tablesError ? (
+            <PageLoadingState variant="cards" />
+          ) : (
+            <View style={styles.schemaList}>
+              {tables.map((tbl) => (
+                <MonitorSchemaCard
+                  key={tbl.name}
+                  styles={styles}
+                  table={tbl}
+                />
+              ))}
+            </View>
+          ))}
       </View>
 
       {/* Vacuum In-Progress Modal */}
-      <Modal
-        animationType="fade"
-        onRequestClose={() => {}}
-        transparent
-        visible={isVacuuming}
-      >
-        <View style={styles.vacuumOverlay}>
-          <View style={styles.vacuumCard}>
-            <View style={styles.vacuumIconContainer}>
-              <ActivityIndicator color={theme.colors.primary} size="large" />
+      {isVacuuming ? (
+        <Modal
+          animationType="fade"
+          onRequestClose={() => {}}
+          transparent
+          visible
+        >
+          <View style={styles.vacuumOverlay}>
+            <View style={styles.vacuumCard}>
+              <View style={styles.vacuumIconContainer}>
+                <ActivityIndicator color={theme.colors.primary} size="large" />
+              </View>
+              <Text style={styles.vacuumModalTitle}>Vacuuming Database</Text>
+              <Text style={styles.vacuumModalMessage}>
+                Reclaiming unused pages and defragmenting database tables. Please wait...
+              </Text>
             </View>
-            <Text style={styles.vacuumModalTitle}>Vacuuming Database</Text>
-            <Text style={styles.vacuumModalMessage}>
-              Reclaiming unused pages and defragmenting database tables. Please wait...
-            </Text>
           </View>
-        </View>
-      </Modal>
+        </Modal>
+      ) : null}
 
       <InfoModal
         buttonLabel="OK"
@@ -492,136 +710,18 @@ function SqliteMonitorContent() {
         visible={pendingWriteSql !== null}
       />
 
-      {/* Selected Table Records Modal */}
-      <Modal
-        animationType="slide"
-        onRequestClose={handleCloseRecordModal}
-        transparent
+      <MonitorTableRecordsModal
+        onClose={handleCloseRecordModal}
+        onGoToPage={goToTablePage}
+        onRetry={reloadSelectedTable}
+        selectedTable={selectedTable}
+        tableData={tableData}
+        tableDataError={tableDataError}
+        tableDataLoading={tableDataLoading}
+        tablePage={tablePage}
+        tablePageSize={tablePageSize}
         visible={isRecordModalOpen}
-      >
-        <View style={styles.modalOverlay}>
-          <Pressable
-            accessibilityLabel="Dismiss records view"
-            onPress={handleCloseRecordModal}
-            style={styles.backdrop}
-          />
-          <View
-            style={[
-              styles.modalSheet,
-              isDesktop && styles.modalSheetDesktop,
-              { paddingBottom: Math.max(insets.bottom, 20) },
-            ]}
-          >
-            <View style={styles.modalHeader}>
-              <View>
-                <Text style={styles.modalTitle}>{selectedTable}</Text>
-                <Text style={styles.modalSubtitle}>
-                  {tableData?.totalCount ?? 0} total records
-                </Text>
-              </View>
-              <Pressable
-                accessibilityLabel="Close"
-                onPress={handleCloseRecordModal}
-                style={styles.closeBtn}
-              >
-                <Text style={styles.closeBtnText}>✕</Text>
-              </Pressable>
-            </View>
-
-            <View style={styles.modalTableScroll}>
-              {tableDataError ? (
-                <View style={styles.inlineErrorCard}>
-                  <Text style={styles.inlineErrorText}>{tableDataError}</Text>
-                  <Pressable
-                    accessibilityLabel="Retry loading records"
-                    accessibilityRole="button"
-                    onPress={reloadSelectedTable}
-                    style={styles.inlineRetryBtn}
-                  >
-                    <Text style={styles.inlineRetryBtnText}>Retry</Text>
-                  </Pressable>
-                </View>
-              ) : tableData ? (
-                <>
-                  {(() => {
-                    const totalPages = Math.max(
-                      1,
-                      Math.ceil(tableData.totalCount / tablePageSize),
-                    );
-                    const rangeStart =
-                      tableData.rows.length > 0
-                        ? tablePage * tablePageSize + 1
-                        : 0;
-                    const rangeEnd =
-                      tableData.rows.length > 0
-                        ? rangeStart + tableData.rows.length - 1
-                        : 0;
-                    const canGoPrev = tablePage > 0;
-                    const canGoNext = tablePage + 1 < totalPages;
-
-                    return (
-                      <>
-                        {tableData.totalCount > 0 ? (
-                          <Text style={styles.resultHintText}>
-                            Showing {rangeStart}–{rangeEnd} of{" "}
-                            {tableData.totalCount} rows
-                            {tableData.columns.length > 3
-                              ? ` · scroll horizontally for all ${tableData.columns.length} columns.`
-                              : "."}
-                          </Text>
-                        ) : null}
-
-                        <MonitorQueryResultGrid
-                          columns={tableData.columns}
-                          rows={tableData.rows}
-                        />
-
-                        {tableData.totalCount > tablePageSize ? (
-                          <View style={styles.paginationBar}>
-                            <Pressable
-                              accessibilityLabel="Previous page"
-                              accessibilityRole="button"
-                              accessibilityState={{ disabled: !canGoPrev }}
-                              disabled={!canGoPrev}
-                              onPress={() => goToTablePage(tablePage - 1)}
-                              style={[
-                                styles.paginationBtn,
-                                !canGoPrev && styles.paginationBtnDisabled,
-                              ]}
-                            >
-                              <Text style={styles.paginationBtnText}>
-                                ← Previous
-                              </Text>
-                            </Pressable>
-                            <Text style={styles.paginationMeta}>
-                              Page {tablePage + 1} of {totalPages}
-                            </Text>
-                            <Pressable
-                              accessibilityLabel="Next page"
-                              accessibilityRole="button"
-                              accessibilityState={{ disabled: !canGoNext }}
-                              disabled={!canGoNext}
-                              onPress={() => goToTablePage(tablePage + 1)}
-                              style={[
-                                styles.paginationBtn,
-                                !canGoNext && styles.paginationBtnDisabled,
-                              ]}
-                            >
-                              <Text style={styles.paginationBtnText}>
-                                Next →
-                              </Text>
-                            </Pressable>
-                          </View>
-                        ) : null}
-                      </>
-                    );
-                  })()}
-                </>
-              ) : null}
-            </View>
-          </View>
-        </View>
-      </Modal>
+      />
     </PageContainer>
   );
 }
@@ -913,54 +1013,6 @@ function createStyles(theme: AppTheme) {
       color: theme.colors.textSecondary,
       fontSize: 12,
       fontWeight: "600",
-    },
-    emptyQueryText: {
-      color: theme.colors.textSecondary,
-      fontSize: 13,
-      fontStyle: "italic",
-      marginTop: 8,
-    },
-    tableGrid: {
-      borderWidth: 1,
-      borderColor: theme.colors.border,
-      borderRadius: 8,
-      overflow: "hidden",
-      marginTop: 6,
-    },
-    gridHeaderRow: {
-      backgroundColor: theme.colors.surfaceMuted,
-      borderBottomWidth: 1,
-      borderBottomColor: theme.colors.border,
-      flexDirection: "row",
-    },
-    gridHeaderCell: {
-      paddingHorizontal: 12,
-      paddingVertical: 8,
-      width: 130,
-      borderRightWidth: 1,
-      borderRightColor: theme.colors.border,
-    },
-    gridHeaderCellText: {
-      color: theme.colors.textPrimary,
-      fontSize: 12,
-      fontWeight: "700",
-    },
-    gridDataRow: {
-      borderBottomWidth: 1,
-      borderBottomColor: theme.colors.border,
-      flexDirection: "row",
-    },
-    gridDataCell: {
-      paddingHorizontal: 12,
-      paddingVertical: 8,
-      width: 130,
-      borderRightWidth: 1,
-      borderRightColor: theme.colors.border,
-      justifyContent: "center",
-    },
-    gridDataCellText: {
-      color: theme.colors.textSecondary,
-      fontSize: 12,
     },
     schemaList: {
       gap: 14,

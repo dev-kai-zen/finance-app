@@ -99,6 +99,18 @@ function createReactRunner() {
       if (changed) s[idx] = { fn, deps: deps ? [...deps] : null };
       return s[idx].fn;
     },
+    useMemo(fn, deps) {
+      const s = slots();
+      const idx = hookIdx++;
+      const prev = s[idx];
+      const changed =
+        !prev ||
+        !deps ||
+        deps.length !== prev.deps.length ||
+        deps.some((d, i) => !Object.is(d, prev.deps[i]));
+      if (changed) s[idx] = { value: fn(), deps: deps ? [...deps] : null };
+      return s[idx].value;
+    },
     useEffect(fn, deps) {
       const s = slots();
       const idx = hookIdx++;
@@ -238,6 +250,7 @@ function setupVacuumHarness(options = {}) {
     "@/modules/settings",
     "@/hooks/use-app-theme",
     "@/constants/layout",
+    "@/utils/schedule-after-paint",
   ]);
 
   // Load real snapshot.ts lock state with lightweight stubs for its own imports
@@ -344,6 +357,7 @@ function setupVacuumHarness(options = {}) {
         PageContainer: "PageContainer",
         PageEmptyState: "PageEmptyState",
         PageHeader: "PageHeader",
+        PageLoadingState: "PageLoadingState",
         ThemedSwitch: "ThemedSwitch",
       };
     }
@@ -364,6 +378,14 @@ function setupVacuumHarness(options = {}) {
     }
     if (request === "@/constants/layout") {
       return { isTabletOrDesktop: (w) => w >= 768 };
+    }
+    if (request === "@/utils/schedule-after-paint") {
+      return {
+        scheduleAfterPaint: (fn) => {
+          fn();
+          return () => {};
+        },
+      };
     }
     return originalLoad.call(this, request, parent, isMain);
   };
