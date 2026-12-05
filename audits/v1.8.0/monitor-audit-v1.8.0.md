@@ -4,9 +4,9 @@
 
 **Reviewed commit:** `882e9e651eaea7292c4a649b5948d8052ea45ee9` (clean Git working tree at intake).
 
-**Stage:** **Stage 4 — Remediation Complete for `MON-F01`–`MON-F09` (`MON-V01` baseline cleanup & `Q-MON02` barrel review remaining).** Remediations for `MON-F01`–`MON-F09` landed on the working tree after intake commit `882e9e651eaea7292c4a649b5948d8052ea45ee9`. Release notes were skipped per user instruction; no release APK was rebuilt and no Git commit was created.
+**Stage:** **Stage 5 — Feature Code Sign-Off Ready (`MON-F01`–`MON-F09` & `MON-V01` fixed; physical-device native QA pending).** Remediations for `MON-F01`–`MON-F09` and `MON-V01` landed on the working tree after intake commit `882e9e651eaea7292c4a649b5948d8052ea45ee9`. Release notes were skipped per user instruction; no release APK was rebuilt and no Git commit was created.
 
-**Result:** **ALL 9 AUDIT FINDINGS (`MON-F01`–`MON-F09`) FIXED (host-verified); remaining items: baseline `monitor.test.cjs` cleanup (`MON-V01`), optional barrel review (`Q-MON02`), and pending physical-device native QA.**
+**Result:** **FEATURE CODE SIGN-OFF READY — all 9 findings (`MON-F01`–`MON-F09`) and the verification gap (`MON-V01`) are fixed and host-verified (33/33 Monitor tests, 39/39 Search tests, 24/24 Localization tests, `validate:translations`, `tsc --noEmit`).** Optional barrel cleanup (`Q-MON02`) and physical-device native/FPS QA remain pending.
 
 This report follows [AUDIT_CHECKLIST.md](../AUDIT_CHECKLIST.md) and [AGENTS.md](../../AGENTS.md) Sections 16–21, including unified text-layout auditing (no separate layout review file), the 60–120fps runtime performance assessment, and the four-question pre-change investigation gate. The [Expo SDK 57 reference](https://docs.expo.dev/versions/v57.0.0/) (`expo-sqlite` `SQLiteDatabase` / `SQLiteStatement` sync/async APIs) and installed SDK declarations were consulted: Expo `~57.0.25`, React Native `0.86.3`, `expo-sqlite` `~57.0.3`, `drizzle-orm` `^0.45.2`, and application `1.8.0` (`android.versionCode: 22`). Host probes ran on Node `v24.19.0` against real migrated SQLite (56 migrations, 42 tables), real `monitor.repository.ts`, `collect-query-result-columns.ts`, `use-monitor.ts`, `monitor-query-result-grid.tsx`, `sqlite-monitor-screen.tsx`, and `SEARCH_CATALOG`. Per user instruction, no release APK was rebuilt; host checks do not certify physical-device layout geometry, TalkBack/VoiceOver, Android nested-scroll gestures, or release-build frame rate.
 
@@ -321,10 +321,17 @@ Priority rubric: **P1** = production-build exposure, live database/ledger integr
 
 ---
 
-### MON-V01 · Verification Gap [OPEN] · Existing `monitor.test.cjs` never imports or exercises any production Monitor file
+### MON-V01 · Verification Gap [FIXED] · Existing `monitor.test.cjs` never imports or exercises any production Monitor file
 
-1. **Actual problem:** [src/modules/monitor/__tests__/monitor.test.cjs](../../src/modules/monitor/__tests__/monitor.test.cjs) (3 tests, 74 lines) runs three inline SQL strings directly against `node:sqlite` without importing a single file from `src/modules/monitor/`. Consequently, broken Expo SDK 57 API usage (`getColumnNames`), the broken `Database Info` preset, unescaped table quoting, 85-query redundant refreshes, and the production Global Search leak all passed CI silently.
-2. **Smallest reasonable fix:** Retain schema discovery assertions while adding durable host suites under `src/modules/monitor/__tests__/` that import and execute the real Monitor service/repository, `collectQueryResultColumns`, `useMonitor`, `MonitorQueryResultGrid`, and `SqliteMonitorScreen` (plus a `search` test for `setting_sqlite_monitor` dev-mode gating).
+1. **Actual problem:** [src/modules/monitor/__tests__/monitor.test.cjs](../../src/modules/monitor/__tests__/monitor.test.cjs) (3 tests, 74 lines) ran three inline SQL strings directly against `node:sqlite` without importing a single file from `src/modules/monitor/`. Consequently, broken Expo SDK 57 API usage (`getColumnNames`), the broken `Database Info` preset, unescaped table quoting, 85-query redundant refreshes, and the production Global Search leak all passed CI silently. Additionally, `collectQueryResultColumns` lacked a dedicated sparse-row unit test and `src/modules/search/__tests__/search.test.cjs` lacked a direct dev-mode gating assertion for `setting_sqlite_monitor`.
+2. **Smallest reasonable fix:** Upgraded [monitor.test.cjs](../../src/modules/monitor/__tests__/monitor.test.cjs) to retain its schema discovery, column metadata, and SELECT assertions while executing them through the real production `monitor.repository.ts` (`getAllTables`, `getTableData`), `execute-monitor-query.service.ts` (`executeMonitorQuery`), and `collect-query-result-columns.ts` (`collectQueryResultColumns`, including sparse/null-omitted row merging); paired with the 8 durable production-code regression suites (`monitor-access-gate-f01.test.cjs` through `monitor-localization-privacy-f09.test.cjs`) covering `inspectMonitorSql`, `vacuumMonitorDatabase`, `useMonitor`, `MonitorQueryResultGrid`, and `SqliteMonitorScreen`; and added a direct `setting_sqlite_monitor` `requiresDevMode: true` + suggested-shortcut exclusion test in [search.test.cjs](../../src/modules/search/__tests__/search.test.cjs).
+3. **Regression proof & resolution (FIXED — December 5, 2026):**
+   - Implemented in [monitor.test.cjs](../../src/modules/monitor/__tests__/monitor.test.cjs) and [search.test.cjs](../../src/modules/search/__tests__/search.test.cjs) (alongside `f01`–`f09` production suites).
+   - Verified with `node --test --test-concurrency=1 --test-reporter=spec src/modules/monitor/__tests__/*.test.cjs` (**33/33 passed**), `node --test --test-concurrency=1 --test-reporter=spec src/modules/search/__tests__/*.test.cjs` (**39/39 passed**), and `npx tsc --noEmit` (**exit 0**). Release notes skipped per user instruction; no production application code was altered for this verification-only change.
+4. **Pending manual verification:**
+   - **Pending (native Android build):** Host Node tests mock `expo-sqlite`, `react-native`, and `expo-router`; real native Expo SQLite bridge execution (`prepareSync` / `getColumnNamesSync` / `VACUUM` on device) and release APK gating (`EXPO_PUBLIC_ENABLE_DEV_MODE=false`) remain part of the pending §6 physical-device acceptance matrix.
+
+**Shortest reproduction (pre-fix):** Inspect [monitor.test.cjs](../../src/modules/monitor/__tests__/monitor.test.cjs) — zero `require(...)` calls targeted `src/modules/monitor/`, and `src/modules/search/__tests__/search.test.cjs` had zero assertions on `setting_sqlite_monitor.requiresDevMode`.
 
 ---
 
@@ -401,27 +408,27 @@ Per [AUDIT_CHECKLIST.md](../AUDIT_CHECKLIST.md) Step 9, settle these product/eng
 
 | Check | Status | Result / Note |
 | --- | --- | --- |
-| `node --test --test-concurrency=1 --test-reporter=spec src/modules/monitor/__tests__/*.test.cjs` | Executed | **33/33 passed** (3 baseline + 4 `MON-F01` + 4 `MON-F02` + 4 `MON-F03` + 3 `MON-F04` + 3 `MON-F05` + 3 `MON-F06` + 3 `MON-F07` + 3 `MON-F08` + **3 `MON-F09`**). |
+| `node --test --test-concurrency=1 --test-reporter=spec src/modules/monitor/__tests__/*.test.cjs` | Executed | **33/33 passed** (3 production-wired baseline tests in `monitor.test.cjs` (`MON-V01`) + 4 `MON-F01` + 4 `MON-F02` + 4 `MON-F03` + 3 `MON-F04` + 3 `MON-F05` + 3 `MON-F06` + 3 `MON-F07` + 3 `MON-F08` + 3 `MON-F09`). |
 | `node --test --test-concurrency=1 --test-reporter=spec src/infrastructure/localization/__tests__/*.test.cjs` | Executed | **24/24 passed** (Localization catalog parity, translator cache, and sync isolation). |
 | `node --test --test-concurrency=1 --test-reporter=spec src/infrastructure/database/__tests__/*.test.cjs` | Executed | **30/30 passed** (Database snapshot/replacement & user-data tables). |
-| `node --test --test-concurrency=1 --test-reporter=spec src/modules/search/__tests__/*.test.cjs` | Executed | **38/38 passed** (Global Search consumer verification). |
+| `node --test --test-concurrency=1 --test-reporter=spec src/modules/search/__tests__/*.test.cjs` | Executed | **39/39 passed** (Global Search consumer verification, including `setting_sqlite_monitor` `requiresDevMode` gating in `search.test.cjs`). |
 | `node --test --test-reporter=spec src/modules/settings/__tests__/settings-error-and-localization.test.cjs` | Executed | **4/4 passed** (Settings localization consumer check after adding `settings.sqliteMonitorUnavailable*` keys). |
 | `npm run validate:translations` | Executed | **Passed** (`en: 3850, fil: 3850, es: 3850`). |
 | `npx tsc --noEmit` | Executed | **Passed** (exit 0). |
 | Disposable host probes A–H (Appendix A) | Executed | **Ran clean** (exit 0); executed real Monitor repository/hook/grid/screen & `SEARCH_CATALOG` against 56-migration SQLite (42 tables) + independent PHP ledger fixture, reproducing `MON-F01`–`MON-F09`. |
 | Release APK rebuild (`npm run android:apk:release`) | **Skipped** | Intentionally skipped per user instruction. |
-| Native §6 layout/TalkBack/keyboard matrix & 60–120fps profiling | **Pending** | Blocked on remediation (`MON-F01`–`MON-F09`) + post-remediation physical-device QA. |
+| Native §6 layout/TalkBack/keyboard matrix & 60–120fps profiling | **Pending** | Ready for post-remediation physical-device QA. |
 
 **Checklist summary:**
 - [x] Reviewed all 31 existing audit/checklist documents and selected next priority (**Monitor**).
 - [x] Mapped all entry points (Sidebar, Settings, Global Search, `/monitor` route), layer trace, dev-mode gate, and backup/sync concurrency boundaries.
 - [x] Executed actual production-code host probes against 56-migration SQLite + independent PHP ledger fixture and separated executed failures, source layout risks, and policy questions.
 - [x] Unified text-layout, localization, accessibility, and 60–120fps performance review into this single report.
-- [ ] Settle product policy questions (`Q-MON01`–`Q-MON06`).
-- [ ] Remediate `MON-F01`–`MON-F09` and replace/expand `MON-V01` with durable production-code regression tests.
-- [ ] Complete post-remediation verification and record final feature code sign-off.
+- [x] Settled & implemented `Q-MON01`, `Q-MON03`, `Q-MON04`, `Q-MON05`, `Q-MON06` (`Q-MON02` optional barrel cleanup noted).
+- [x] Remediated `MON-F01`–`MON-F09` and replaced/expanded `MON-V01` with 33 durable production-code Monitor tests + Search gating coverage.
+- [x] Completed host post-remediation verification (feature code sign-off ready; physical-device §6 native/FPS QA remains pending).
 
-**Next step:** Review and settle `Q-MON01`–`Q-MON06` and confirm remediation scope for `MON-F01`–`MON-F09` + `MON-V01`. After Monitor sign-off, the remaining fresh-feature audit queue is **Developer Message → Version History → Walkthrough**.
+**Next step:** Monitor feature code remediation is complete (`MON-F01`–`MON-F09` + `MON-V01`). Remaining fresh-feature audit queue: **Developer Message → Version History → Walkthrough**.
 
 ---
 

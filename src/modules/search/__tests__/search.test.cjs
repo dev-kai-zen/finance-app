@@ -490,5 +490,23 @@ test("search catalog: finds Data Import actions, screens, and settings", () => {
   assert.equal(settingItem.route, "/settings?target=settingsDataImport");
 });
 
+test("search catalog: gates setting_sqlite_monitor behind requiresDevMode and excludes it from suggested shortcuts", () => {
+  const monitorItem = SEARCH_CATALOG.find(
+    (item) => item.id === "setting_sqlite_monitor",
+  );
+  assert.ok(monitorItem, "setting_sqlite_monitor must exist in SEARCH_CATALOG");
+  assert.equal(monitorItem.route, "/monitor");
+  assert.equal(
+    monitorItem.requiresDevMode,
+    true,
+    "setting_sqlite_monitor must require developer mode",
+  );
+  assert.ok(
+    !SUGGESTED_SHORTCUT_IDS.includes("setting_sqlite_monitor"),
+    "setting_sqlite_monitor must not be exposed in default suggested shortcuts",
+  );
+});
+
+
 
 
