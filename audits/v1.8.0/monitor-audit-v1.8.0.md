@@ -1,0 +1,449 @@
+# Monitor (SQLite Monitor) audit — v1.8.0
+
+**Date:** December 5, 2026 (Asia/Manila)
+
+**Reviewed commit:** `882e9e651eaea7292c4a649b5948d8052ea45ee9` (clean Git working tree at intake).
+
+**Stage:** **Stage 1–2 — Audit and Host Validation Complete (Awaiting Policy Review & Remediation).** Documentation-only audit pass: no production code was modified, no release notes or version bump were applied, no release APK was rebuilt, and no Git commit was created.
+
+**Result:** **BLOCKED FOR FEATURE SIGN-OFF — 9 findings (`MON-F01`–`MON-F09`: 3 P1, 6 P2) + 1 test-harness gap (`MON-V01`) identified and awaiting policy review (`Q-MON01`–`Q-MON06`) and remediation.**
+
+This report follows [AUDIT_CHECKLIST.md](../AUDIT_CHECKLIST.md) and [AGENTS.md](../../AGENTS.md) Sections 16–21, including unified text-layout auditing (no separate layout review file), the 60–120fps runtime performance assessment, and the four-question pre-change investigation gate. The [Expo SDK 57 reference](https://docs.expo.dev/versions/v57.0.0/) (`expo-sqlite` `SQLiteDatabase` / `SQLiteStatement` sync/async APIs) and installed SDK declarations were consulted: Expo `~57.0.25`, React Native `0.86.3`, `expo-sqlite` `~57.0.3`, `drizzle-orm` `^0.45.2`, and application `1.8.0` (`android.versionCode: 22`). Host probes ran on Node `v24.19.0` against real migrated SQLite (56 migrations, 42 tables), real `monitor.repository.ts`, `collect-query-result-columns.ts`, `use-monitor.ts`, `monitor-query-result-grid.tsx`, `sqlite-monitor-screen.tsx`, and `SEARCH_CATALOG`. Per user instruction, no release APK was rebuilt; host checks do not certify physical-device layout geometry, TalkBack/VoiceOver, Android nested-scroll gestures, or release-build frame rate.
+
+---
+
+## 1. Existing audit coverage and priority
+
+Checked all **31 existing Markdown documents under `audits/`** (30 files in `audits/v1.8.0/` plus `audits/AUDIT_CHECKLIST.md`) for scope, status, open findings, and queue order. Recorded dispositions below reflect each report's latest explicit status and are not a fresh recertification of those modules.
+
+| Existing document | Recorded disposition and relevance to Monitor |
+| --- | --- |
+| [Checklist](../AUDIT_CHECKLIST.md) | Governs audit stages, financial/lifecycle checks, localization, performance, and unified layout review. |
+| [Accounts](accounts-audit-v1.8.0.md) | Stage 5 sign-off recorded; `accounts` table (`maintaining_balance_minor_units`, `opening_balance_minor_units`) inspected and directly exposed to raw Monitor SQL (`MON-F02`, `MON-F08`). |
+| [App Updates](app-updates-audit-v1.8.0.md) | Ready for feature code sign-off (`UPD-F01`–`F07` fixed); explicitly names **Monitor** next in the uncovered queue (`Monitor → Developer Message → Version History → Walkthrough`). |
+| [Budgets](budgets-audit-v1.8.0.md) | Stage 5 sign-off recorded (`BUD-F01`–`F14` fixed); tables visible in Monitor. |
+| [Calendar](calendar-audit-v1.8.0.md) | Sign-off recorded (`CAL-F01`–`F12` fixed); no direct Monitor coupling. |
+| [Categories](categories-audit-v1.8.0.md) | Functional sign-off recorded (native/perf follow-up pending); `categories` preset in Monitor SQL Console. |
+| [Chat with Kai](chat-with-kai-audit-v1.8.0.md) | Feature code sign-off complete (`KAI-F01`–`F09` fixed; device QA deferred); places Monitor next after App Updates. |
+| [Credit Cards](credit-cards-audit-v1.8.0.md) | Stage 5 sign-off recorded; owns 29-char tables (`credit_card_installment_plans`, `credit_card_statement_entries`) that stress Monitor card headers (`MON-F08`). |
+| [Currencies](currencies-audit-v1.8.0.md) | Feature code sign-off complete (`CUR-F01`–`F10` fixed; native/FPS deferred); currency/rate tables visible in Monitor. |
+| [Dashboard](dashboard-audit-v1.8.0.md) | Stage 5 sign-off recorded; fallback target `router.replace("/")` when `/monitor` access is denied (`MON-F01`). |
+| [Data Import](data-import-audit-v1.8.0.md) | Code sign-off recorded (`IMP-F01`–`F08` fixed); shares `withDatabaseSnapshotLock` / staged DB safety pattern absent from `vacuumDatabase` (`MON-F03`). |
+| [Global Search / Quick Entry](global-search-quick-entry-audit-v1.8.0.md) | Code sign-off recorded (`GSQE-F01`–`F09` fixed); **cross-feature consumer defect found:** `SEARCH_CATALOG` exposes `setting_sqlite_monitor` (`/monitor`) unconditionally even in production builds (`MON-F01`). |
+| [Goals](goals-audit-v1.8.0.md) | Code sign-off recorded (`GOAL-F01`–`F12` fixed); `goals` table (`target_amount_minor_units`) visible in Monitor. |
+| [Google Drive Backup](google-drive-backup-audit-v1.8.0.md) | Stage 5 sign-off recorded; Quick Sync / backup snapshots contend with `vacuumDatabase`'s unlocked WAL checkpoint + `VACUUM` (`MON-F03`). |
+| [Hex Colors](hex-colors-audit-v1.8.0.md) | Code sign-off complete (`HEX-F01`–`F09` fixed); queues Monitor right after App Updates. |
+| [Labels](labels-audit-v1.8.0.md) | Code sign-off complete (`LAB-F01`–`F09` fixed); `labels` table visible in Monitor. |
+| [Local Backup](local-backup-audit-v1.8.0.md) | Code sign-off recorded (`LB-F01`–`F09` fixed); snapshot create/replace uses `withDatabaseSnapshotLock()` + `isDatabaseReplacing()`, which `vacuumDatabase()` bypasses (`MON-F03`). |
+| [Localization](localization-audit-v1.8.0.md) | Feature code sign-off complete (`LOC-F01`–`F08` fixed); sidebar/settings/search Monitor keys exist across `en`/`fil`/`es`, while `src/modules/monitor/` itself has **0% localization** (`MON-F09`). |
+| [Localization refactor](localization-refactor-v1.8.0.md) | Supporting catalog-split plan; not a standalone feature audit. |
+| [Notes](notes-audit-v1.8.0.md) | Feature code sign-off complete (`NOTE-F01`–`F10` fixed); `notes` table visible in Monitor. |
+| [Notifications / Reminders / Widgets](notifications-reminders-widgets-audit-v1.8.0.md) | Code sign-off recorded (`NW-F01`–`F11` fixed); `WidgetSyncProcessor` listens to `addDatabaseChangeListener`, which raw Monitor SQL can fire unexpectedly. |
+| [Onboarding](onboarding-audit-v1.8.0.md) | Feature code sign-off complete (`ONB-F01`–`F08` fixed); establishes `Monitor → Developer Message → Version History → Walkthrough` remaining queue. |
+| [Pro / Ads](pro-ads-audit-v1.8.0.md) | Feature code sign-off complete (`PRO-F01`–`F09` fixed); no direct Monitor coupling (shares Developer Mode build gate `isDevModeAllowed`). |
+| [Reports](reports-audit-v1.8.0.md) | Feature sign-off recorded (`REP-F01`–`F14` fixed); no direct Monitor coupling. |
+| [Scheduled Transactions](scheduled-transactions-audit-v1.8.0.md) | Feature sign-off recorded (`ST-F01`–`F08` fixed); owns longest 32-char table `transaction_schedule_occurrences` (`MON-F08`). |
+| [Security](security-audit-v1.8.0.md) | Feature code sign-off complete (`SEC-F01`–`F10` fixed); `AppLockGate` protects `/monitor` while locked; Stealth Mode masking is not applied inside Monitor (`Q-MON04`). |
+| [Settings](settings-audit-v1.8.0.md) | Code sign-off recorded (`SET-F01`–`F10` fixed); owns `useExperiencePreferences`, 10-tap Developer Mode unlock, and Developer Settings link to `/monitor`. |
+| [Subscriptions](subscriptions-audit-v1.8.0.md) | Stage 5 sign-off recorded (`SUB-F01`–`F09` fixed); no direct Monitor coupling. |
+| [Support Development](support-development-audit-v1.8.0.md) | Feature code sign-off complete (`SUP-F01`–`F08` fixed); no direct Monitor coupling. |
+| [Historical text-layout review](text-layout-review-v1.8.0.md) | Historical cross-feature layout review; all Monitor layout findings are unified inside §6 of this report. |
+| [Transactions](transactions-audit-v1.8.0.md) | Stage 5 sign-off recorded; `transactions` preset in Monitor Console; raw SQL writes bypass ledger invariants and `FINANCE_APP_TRANSACTION_MUTATED` (`MON-F02`). |
+
+**Selected priority feature: Monitor (`src/modules/monitor/` + `src/app/monitor.tsx`).** Every one of the 28 previously audited features is at code sign-off or Stage 5 sign-off. **Monitor** is the #1 uncovered feature in the recorded queue, has direct raw read/write/VACUUM access to the live SQLite database (`finance.db`), is exposed through a dedicated Expo Router route (`/monitor`), Sidebar, Settings, and Global Search, and currently has zero production-code test coverage (`MON-V01`).
+
+**Remaining fresh-feature queue after this report:** **Developer Message → Version History → Walkthrough** (3 remaining in the documented queue; Gestures has shared coverage across Settings/Search/Security rather than a standalone sign-off).
+
+---
+
+## 2. Contracts, entry points, ownership, and architecture trace
+
+Monitor provides an in-app developer SQLite inspector: browsing all non-system SQLite tables, viewing up to 50 records per table in a modal grid, running raw SQL queries (plus 6 presets), inspecting table column metadata + `CREATE TABLE` DDL, and running `PRAGMA wal_checkpoint(TRUNCATE)` + `VACUUM` on the live `finance.db` file. Monitor owns **zero SQLite tables** of its own, **one Expo Router route** (`/monitor`), **zero exports/backups**, and **zero financial calculations**, but has unrestricted read/write access to **all 42 application tables**.
+
+### Layer trace & entry points
+
+```text
+Entry points:
+  ├─ Sidebar (src/components/sidebar.tsx:53)
+  │    └─ Hidden by ExperienceAppShell when !experience.developerMode
+  ├─ Settings → Developer section (src/modules/settings/screens/settings-screen.tsx:1381, 1484)
+  │    └─ Rendered only when experience.isDevModeAllowed && experience.developerMode
+  ├─ Global Search (src/modules/search/constants/search-catalog.ts:1315)
+  │    └─ UNGATED! Visible to all production users regardless of isDevModeAllowed / developerMode
+  └─ Deep link / Stack route (src/app/_layout.tsx:161 → src/app/monitor.tsx)
+
+Route → Feature trace:
+  src/app/monitor.tsx (thin adapter)
+    └─ SqliteMonitorScreen (src/modules/monitor/screens/sqlite-monitor-screen.tsx)
+         ├─ useExperiencePreferences() (@/modules/settings)
+         ├─ useMonitor()               (hooks/use-monitor.ts)   ← called BEFORE access guard!
+         │    └─ repositories/monitor.repository.ts             ← NO services/ layer!
+         │         ├─ sqliteDatabase   (@/infrastructure/database/client)
+         │         ├─ SQLite.openDatabaseSync(DATABASE_NAME, { useNewConnection: true })
+         │         └─ collectQueryResultColumns() (utils/collect-query-result-columns.ts)
+         └─ MonitorQueryResultGrid     (components/monitor-query-result-grid.tsx)
+```
+
+| Entry / Action | Current path and observed contract |
+| --- | --- |
+| Build & runtime dev-mode gate | [dev-mode.ts](../../src/utils/dev-mode.ts#L12-L17) returns `true` when `__DEV__` or `EXPO_PUBLIC_ENABLE_DEV_MODE === "true"` (`android:apk:release` and `android:aab:release` set `false`). `getDeveloperModeEnabled()` returns `false` when `!isDevModeAllowed()`. However, Global Search never checks either flag (`MON-F01`). |
+| Route & access denial | [monitor.tsx](../../src/app/monitor.tsx) is a clean 5-line adapter. [sqlite-monitor-screen.tsx:50–61](../../src/modules/monitor/screens/sqlite-monitor-screen.tsx#L50-L61) calls `useMonitor()` unconditionally **before** `if (!isDevModeAllowed || !developerMode)` (line 112), executing 85 synchronous SQLite queries before rendering `<PageErrorState message="SQLite Monitor is not available." onRetry={() => router.replace("/")} />`. |
+| Table discovery (`Tables` & `Schema DDL` tabs) | `getAllTables()` ([monitor.repository.ts:37–75](../../src/modules/monitor/repositories/monitor.repository.ts#L37-L75)) queries `sqlite_master`, then loops synchronously over all 42 tables running `SELECT COUNT(*)` and `PRAGMA table_info(...)` (**85 sync statements**). Errors per table or top-level are swallowed to `[]` / `0`. |
+| Table records modal (`Browse Records`) | `handleOpenTable(name)` sets `selectedTable` and `isRecordModalOpen = true`. `useMonitor`'s `useEffect` synchronously calls `getTableData(name, 50, 0)`. Closing the modal does **not** clear `selectedTable`, so reopening the same table triggers 0 queries and shows stale rows (`MON-F06`), and the hidden `<Modal>` keeps `<MonitorQueryResultGrid>` mounted (`MON-F07`). |
+| SQL Console & presets | 6 presets in [sqlite-monitor-screen.tsx:32–39](../../src/modules/monitor/screens/sqlite-monitor-screen.tsx#L32-L39). Preset #6 (`"PRAGMA page_count; PRAGMA page_size;"`) drops `PRAGMA page_size` (`MON-F02`). `executeRawQuery` classifies queries strictly by `upper.startsWith("SELECT" \| "PRAGMA" \| "EXPLAIN")`, routing CTEs/comments/`VALUES`/`RETURNING` to `runSync` while allowing mutating PRAGMAs on the read path (`MON-F02`). Every `runQuery` also re-runs `refreshTables()` (85 sync queries, `MON-F07`). |
+| Database `VACUUM` | `vacuumDatabase()` ([monitor.repository.ts:177–211](../../src/modules/monitor/repositories/monitor.repository.ts#L177-L211)) checkpoints WAL on `sqliteDatabase`, opens a second native connection via `SQLite.openDatabaseSync(DATABASE_NAME, { useNewConnection: true })`, sets `busy_timeout = 5000`, and retries `VACUUM;` up to 5 times (300/600/900/1200ms backoff). Does **not** acquire `withDatabaseSnapshotLock()` or check `isDatabaseReplacing()` (`MON-F03`). |
+| Public barrel exports | [index.ts](../../src/modules/monitor/index.ts) exports `SqliteMonitorScreen`, `useMonitor`, types, **and** all 4 raw repository functions (`getAllTables`, `getTableData`, `executeRawQuery`, `vacuumDatabase`). Zero external modules import those repository functions. |
+| Offline, backup & DB replacement | Offline-first (zero network calls). `<DatabaseProvider>` remounts the tree on DB replacement (`databaseRevision` key), which re-runs `useMonitor` mount queries — except `vacuumDatabase()` has no snapshot lock against concurrent backup/restore/Quick Sync (`MON-F03`). |
+
+**Architecture evaluation (`AGENTS.md` §§1–16):**
+- **Good:** `src/app/monitor.tsx` is a thin adapter; zero Drizzle/SQLite imports inside screens/components/hooks; cross-module `useExperiencePreferences` is imported through `@/modules/settings` public barrel.
+- **Violations / Hygiene gaps:**
+  1. **Missing `services/` layer for mutating use cases (`AGENTS.md` §2 & §8):** `executeRawQuery` (arbitrary DML/DDL write) and `vacuumDatabase` (multi-step async DB maintenance with WAL checkpoint, separate connection, and retry policy) live directly in `repositories/monitor.repository.ts` and are re-exported raw from `src/modules/monitor/index.ts`.
+  2. **Direct internal client import (`monitor.repository.ts:2`):** imports `DATABASE_NAME, sqliteDatabase` from `@/infrastructure/database/client` rather than `@/infrastructure/database` (consistent with some legacy repos, but lacks `withDatabaseSnapshotLock` / `isDatabaseReplacing` from `@/infrastructure/database`).
+  3. **Production `console.error` calls:** `monitor.repository.ts:72, 106` and `use-monitor.ts:28, 39, 78` log unconditionally in production builds.
+  4. **Dead code & styles:** `refreshTables` (`sqlite-monitor-screen.tsx:60`) is destructured and unused; `loading` from `useMonitor` is completely ignored; 48 lines of orphaned grid styles (`sqlite-monitor-screen.tsx:632–679`) remain after extracting `MonitorQueryResultGrid`.
+
+---
+
+## 3. Executed fixtures and host evidence
+
+Appendix A executes the **actual** `monitor.repository.ts`, `collect-query-result-columns.ts`, `use-monitor.ts`, `monitor-query-result-grid.tsx`, `sqlite-monitor-screen.tsx`, and `SEARCH_CATALOG` against a real migrated SQLite database (**56 Drizzle migrations**, **42 tables**) seeded with an independent PHP ledger fixture (Cash opening PHP 1,000 = `100000`, Bank PHP 500 = `50000`, expense 100 = `-10000`, income 200 = `20000`, transfer 300 = `-30000`/`+30000`, fee 10 = `-1000`, refund 20 = `+2000` → expected Cash **`81000`**, Bank **`80000`**, combined **`161000`**), using an `expo-sqlite`-faithful bridge matching `node_modules/expo-sqlite/build/SQLiteDatabase.js` and `SQLiteStatement.js`. `globalThis.__DEV__ = false` was set to match release runtime behavior.
+
+| Probe | Executed observation | Classification |
+| --- | --- | --- |
+| **A: Schema inventory, query count & read isolation** | 56 migrations → **42 tables**. `getAllTables()` executed **85 synchronous SQLite statements** (`1 + 2×42`). Longest tables: `transaction_schedule_occurrences` (**32 chars**), `credit_card_installment_plans` (29), `credit_card_statement_entries` (29), `transaction_schedule_postings` (29). Longest columns: `maintaining_balance_minor_units` (**31 chars**), `opening_balance_minor_units` (27), `original_amount_minor_units` (27). Read-only inspection preserved ledger balances field-for-field (`acc_cash: 81000`, `acc_bank: 80000`). | Executed observation (`MON-F07`, `MON-F08`) + ledger read pass |
+| **B: `readSelectStatementColumnNames` on real `expo-sqlite` API** | `executeRawQuery("SELECT id, name, currency_code FROM accounts WHERE 1 = 0;")`: (1) unbound `prepareSync` threw `TypeError` (`unboundPrepareErrors: 1`) → `columns: []`; (2) even with bound `prepareSync` + real `SQLiteStatement.getColumnNamesSync()` API → still returned **`columns: []`** because `monitor.repository.ts:28` calls nonexistent `getColumnNames?.()`. | **Executed failure** (`MON-F04`) |
+| **C: `executeRawQuery` classification, presets, PRAGMAs & raw DML** | Preset #6 `"PRAGMA page_count; PRAGMA page_size;"` returned only `columns: ["page_count"]` (`hasPageSize: false`). CTE `WITH ... SELECT`, `-- comment\nSELECT`, `VALUES (1, 'hello')`, and `INSERT ... RETURNING` all routed to `runSync`, discarding rows and returning **stale** `changes: 6, lastInsertRowId: 6` from prior inserts. `"PRAGMA foreign_keys = OFF;"` hit the read branch and flipped live `foreign_keys` from `1` → **`0`**. Raw `UPDATE accounts ...` shifted Cash balance from `81000` → **`-19000`** with 0 confirmation, 0 event, 0 sync queue. | **Executed failure** (`MON-F02`) |
+| **D: `getTableData` quoting, pagination notice, 1k/5k scale & BLOBs** | `getTableData('accounts"; SELECT 1; --')` escaped the `"` quote and returned all `accounts` rows; valid table `odd"table` failed (`rows: [], totalCount: 0`). On `settings` (3 cols, 81 rows), `getTableData` returned 50 rows with truncation hint hidden (`columns.length <= 3`). Unbounded `SELECT * FROM transactions;` returned **1,006 rows × 16 cols** → **33,234 React element nodes** in `MonitorQueryResultGrid`, and **5,006 rows × 16 cols** → **80,096 cells** (**>165k nodes**) + **16.36ms** SQL alone on host. 64-byte `Uint8Array` BLOB serialized to **567-char** JSON string (`{"0":255,...}`). | **Executed failure** (`MON-F05`, `MON-F07`) |
+| **E: Production Global Search leak & denied-mount query waste** | `SEARCH_CATALOG` contains `setting_sqlite_monitor` (`/monitor`) with 8 common keywords (`database`, `tables`, `logs`, `monitor`, etc.) and **0 dev-mode filtering** in `use-general-search.ts`. Rendering `SqliteMonitorScreen` with `isDevModeAllowed: false, developerMode: false` still executed **85 synchronous SQLite queries** before returning `<PageErrorState message="SQLite Monitor is not available." />`. | **Executed failure** (`MON-F01`) |
+| **F: `useMonitor` redundant refresh, stale reopen, unstable ref & query plans** | Read-only `runQuery("SELECT id, name FROM accounts LIMIT 1;")` executed **86 synchronous queries** (`1 + 85`). Opening `accounts` (2 rows), inserting 1 account (DB now 3), closing modal without clearing `selectedTable`, and tapping `accounts` again executed **0 queries** and displayed **stale 2 rows**. `clearQueryError` returned a new function reference every render. `EXPLAIN QUERY PLAN` confirmed `SCAN transactions USING COVERING INDEX transactions_currency_code_index` for `COUNT(*)` and `SCAN transactions` for `LIMIT 50`. | **Executed failure** (`MON-F06`, `MON-F07`) |
+| **G: `vacuumDatabase` retry & lock bypass** | Retried `SQLITE_BUSY` 3 times with `[300, 600]`ms backoff and closed `vacuumConnection` cleanly. Source confirmed **0 calls** to `withDatabaseSnapshotLock`, `isDatabaseReplacing`, or `isDevModeAllowed`. | **Executed failure / architectural risk** (`MON-F03`) |
+| **H: UI tree, localization, privacy & touch-target inspection** | `JOURNAL MODE` displayed literal `"WAL"` while DB was `"memory"`. `useLocalization: false`, `usePrivacyMode: false`, `useFocusEffect: false`, `PageLoadingState: false`, `destructuresLoadingState: false`, `Keyboard.dismiss: false`. `closeBtn` is `32×32`, `hitSlop: null`, `accessibilityRole: null`. Tab buttons use `accessibilityRole: "button"`, `accessibilityState: null`. | **Executed failure** + source layout risk (`MON-F06`, `MON-F08`, `MON-F09`) |
+| **Baseline regression suite & checks** | `node --test src/modules/monitor/__tests__/monitor.test.cjs` (**3/3 pass**, **0 production files imported** — `MON-V01`); `npm run validate:translations` (**pass**, `en/fil/es: 3779`); `npx tsc --noEmit` (**pass**, exit 0). | Executed pass (with `MON-V01` coverage gap) |
+
+---
+
+## 4. Findings and four-question pre-change investigation gates
+
+Priority rubric: **P1** = production-build exposure, live database/ledger integrity risk, or concurrent backup/restore corruption risk; **P2** = broken diagnostic functionality, unbounded scaling/performance regression, stale UI state, layout/accessibility collision, or missing localization.
+
+### MON-F01 · P1 [OPEN] · Production Global Search leaks `/monitor`, and denied-access mount still executes 85 synchronous SQLite queries before showing a misleading fallback
+
+1. **Actual problem:** Probe E proves two linked defects affecting official Google Play release builds (`EXPO_PUBLIC_ENABLE_DEV_MODE=false`):
+   - `SEARCH_CATALOG` unconditionally includes `setting_sqlite_monitor` (`route: "/monitor"`, keywords `"database"`, `"tables"`, `"logs"`, `"monitor"`, `"developer"`, `"sqlite"`, `"sql"`, `"diagnostics"`). Any regular user searching `"database"`, `"tables"`, or `"logs"` sees **SQLite Monitor** in Global Search and navigates to `/monitor`.
+   - When `SqliteMonitorScreen` renders with `!isDevModeAllowed || !developerMode`, `useMonitor()` runs **before** the access guard, executing **85 synchronous SQLite queries** across all 42 tables on the JS thread before discarding the result and rendering `<PageErrorState message="SQLite Monitor is not available." onRetry={() => router.replace("/")} />` — whose hardcoded English title is `"Something went wrong"` and whose `"Retry"` button actually redirects to `"/"`.
+   - Separately, `src/modules/monitor/index.ts` exports raw `executeRawQuery` / `vacuumDatabase` with no `isDevModeAllowed()` runtime check.
+2. **Cause & execution path:** [search-catalog.ts:1315–1332](../../src/modules/search/constants/search-catalog.ts#L1315-L1332) lacks a dev-mode flag and [use-general-search.ts:407–439](../../src/modules/search/hooks/use-general-search.ts#L407-L439) never filters `SEARCH_CATALOG` by `useExperiencePreferences().developerMode` / `isDevModeAllowed`. [sqlite-monitor-screen.tsx:50–61](../../src/modules/monitor/screens/sqlite-monitor-screen.tsx#L50-L61) invokes `useMonitor()` unconditionally prior to the `if (!isDevModeAllowed || !developerMode)` check at [lines 112–121](../../src/modules/monitor/screens/sqlite-monitor-screen.tsx#L112-L121).
+3. **Smallest reasonable fix:**
+   - Gate `setting_sqlite_monitor` in `useGeneralSearch` (e.g. `requiresDevMode?: true` on catalog entries, filtered via `experience.isDevModeAllowed && experience.developerMode` — see `Q-MON06`).
+   - Split `SqliteMonitorScreen` into a thin outer guard component (`if (!isDevModeAllowed || !developerMode) return <MonitorUnavailableView />`) and an inner `SqliteMonitorContent` component that mounts `useMonitor()` **only** when authorized (0 SQLite queries on denied access), with localized unavailable copy and a "Go to Dashboard" action instead of `"Something went wrong" / "Retry"`.
+   - Guard mutating monitor service functions with `isDevModeAllowed()` (`Q-MON02`).
+4. **Regression proof (planned):** Host tests verifying (a) `useGeneralSearch` omits `setting_sqlite_monitor` when `!isDevModeAllowed || !developerMode` and includes it only when both are `true`, and (b) rendering `SqliteMonitorScreen` when denied executes **0** SQLite queries and navigates home on action press; plus existing `search` and `settings` suites.
+
+**Shortest reproduction:** Set `isDevModeAllowed = false, developerMode = false` → search `"database"` in Global Search → `setting_sqlite_monitor` appears → open `/monitor` → 85 synchronous SQLite queries execute before `<PageErrorState>` renders `"Something went wrong"` / `"Retry"`.
+
+---
+
+### MON-F02 · P1 [OPEN] · `executeRawQuery` misclassifies CTEs/comments/`VALUES`/`RETURNING`, drops multi-statement presets, and permits silent live-connection PRAGMA & ledger mutation
+
+1. **Actual problem:** Probe C reproduces four linked SQL execution failures against the live 56-migration database:
+   - **Broken built-in preset:** Preset #6 (`"PRAGMA page_count; PRAGMA page_size;"`) calls `sqliteDatabase.getAllSync(...)`, which prepares only the first statement and silently ignores `PRAGMA page_size;` (`hasPageSize: false`).
+   - **Misclassified read/returning queries:** `WITH ... SELECT`, `-- comment\nSELECT`, `/* comment */ SELECT`, `VALUES (...)`, and `INSERT/UPDATE/DELETE ... RETURNING ...` all fall into the `else` (`runSync`) branch because classification checks only `upper.startsWith("SELECT" | "PRAGMA" | "EXPLAIN")`. All returned rows are discarded and replaced with **stale** `changes` / `lastInsertRowId` from the previous write on that connection (`changes: 6, lastInsertRowId: 6` on a read-only CTE!).
+   - **Live connection PRAGMA corruption:** `PRAGMA foreign_keys = OFF;` (or `PRAGMA journal_mode = DELETE;`) matches `upper.startsWith("PRAGMA")`, executes on the read path, and silently disables foreign-key enforcement (`foreign_keys: 1 → 0`) on the app's singleton `sqliteDatabase` connection for the rest of the session.
+   - **Unguarded ledger mutation & stale app state:** Any `UPDATE`/`DELETE`/`DROP` executes immediately with zero confirmation, zero `FINANCE_APP_TRANSACTION_MUTATED` emission, and zero cache invalidation (Probe C7 shifted Cash balance from `81000` to `-19000` with no warning or downstream screen/cache refresh).
+2. **Cause & execution path:** [monitor.repository.ts:127–158](../../src/modules/monitor/repositories/monitor.repository.ts#L127-L158) uses naive `startsWith` prefix checks without stripping leading SQL comments, checking statement count, inspecting `prepareSync().getColumnNamesSync().length > 0`, or blocking connection-mutating PRAGMAs; [sqlite-monitor-screen.tsx:38](../../src/modules/monitor/screens/sqlite-monitor-screen.tsx#L38) defines a 2-statement preset incompatible with single-statement `getAllSync`.
+3. **Smallest reasonable fix:**
+   - Extract a focused `execute-monitor-query.service.ts` (`Q-MON01`, `Q-MON02`) that: (a) strips leading `--` / `/* */` comments and rejects multi-statement input (or runs explicit single-statement Database Info preset `SELECT (SELECT page_count FROM pragma_page_count) AS page_count, (SELECT page_size FROM pragma_page_size) AS page_size, (SELECT journal_mode FROM pragma_journal_mode) AS journal_mode;`); (b) uses `prepareSync` + `getColumnNamesSync().length > 0` (or SQL classification after comment stripping) to reliably distinguish result-returning statements (`SELECT`, `WITH`, `VALUES`, `EXPLAIN`, read-only `PRAGMA`, `... RETURNING`) from non-returning writes; (c) blocks connection-altering PRAGMAs (`foreign_keys`, `journal_mode`, `busy_timeout`, `synchronous`, `writable_schema`); and (d) enforces the `Q-MON01` write policy (read-only default + explicit opt-in/confirmation + post-write `FINANCE_APP_TRANSACTION_MUTATED` / preference cache refresh).
+4. **Regression proof (planned):** Migrated-SQLite tests covering the fixed `Database Info` preset, `WITH` CTEs, leading `--`/`/* */` comments, `VALUES`, `RETURNING`, multi-statement rejection, `PRAGMA foreign_keys = OFF` blocking (confirming `foreign_keys` remains `1`), and read-only default vs. confirmed write ledger assertions.
+
+**Shortest reproduction:** Tap the `"Database Info"` preset → only `page_count` appears (`page_size` silently lost). Run `"WITH cte AS (SELECT id FROM accounts) SELECT * FROM cte;"` → returns `{ changes: 6, lastInsertRowId: 6 }` instead of account rows. Run `"PRAGMA foreign_keys = OFF;"` → live DB foreign keys become `0`.
+
+---
+
+### MON-F03 · P1 [OPEN] · `vacuumDatabase()` bypasses `withDatabaseSnapshotLock` and `isDatabaseReplacing()`, risking concurrent Backup/Restore/Quick Sync contention
+
+1. **Actual problem:** Probe G confirms `vacuumDatabase()` executes `PRAGMA wal_checkpoint(TRUNCATE);` on the main connection and opens a second native connection to execute `VACUUM;` without acquiring `withDatabaseSnapshotLock()` or checking `isDatabaseReplacing()`. Because Google Drive Quick Sync (`quick-sync-processor.tsx`), Local Backup (`automatic-local-backup`), Restore (`replaceDatabaseFromSnapshot`), and Workspace Reset (`reset-app-data.service.ts`) all coordinate via `withDatabaseSnapshotLock()` / `isDatabaseReplacing()`, tapping `VACUUM DB` while a background backup, restore, or Quick Sync snapshot is in flight races directly against `sqliteDatabase.serializeAsync()` / `backupDatabaseAsync()`. Additionally, `handleVacuum` (`sqlite-monitor-screen.tsx:89–110`) sets component state after `await vacuum()` with no mounted-ref guard, and the `PageHeader` button is not marked disabled while `isVacuuming` is true.
+2. **Cause & execution path:** [monitor.repository.ts:177–211](../../src/modules/monitor/repositories/monitor.repository.ts#L177-L211) never imports `withDatabaseSnapshotLock` or `isDatabaseReplacing` from `@/infrastructure/database`; [sqlite-monitor-screen.tsx:89–110, 128–131](../../src/modules/monitor/screens/sqlite-monitor-screen.tsx#L89-L110) has no `isMountedRef` guard and passes no disabled accessibility state to `PageHeader`.
+3. **Smallest reasonable fix:** Move vacuum orchestration to `vacuum-database.service.ts` (gated by `isDevModeAllowed()`), check `if (isDatabaseReplacing())` up front, wrap the checkpoint + `VACUUM` inside `withDatabaseSnapshotLock(...)` (re-checking `isDatabaseReplacing()` inside the lock), guard `closeAsync()` errors cleanly in `finally`, and guard `SqliteMonitorScreen`'s `handleVacuum` against unmount.
+4. **Regression proof (planned):** Host concurrency tests proving `vacuumDatabase` queues behind an active `withDatabaseSnapshotLock()` holder, aborts cleanly when `isDatabaseReplacing() === true`, still retries `SQLITE_BUSY` with bounded backoff, always closes `vacuumConnection`, and does not update state after unmount; plus existing `local-backup` and `google-drive-backup` snapshot tests.
+
+**Shortest reproduction:** Hold `withDatabaseSnapshotLock` (simulating active Backup/Quick Sync/Restore) and invoke `vacuumDatabase()` → checkpoint and `VACUUM` execute immediately without waiting for the snapshot lock.
+
+---
+
+### MON-F04 · P2 [OPEN] · `readSelectStatementColumnNames` fails on real Expo SDK 57 `expo-sqlite` (unbound `prepareSync` + wrong method name `getColumnNames`), breaking 0-row SELECT headers
+
+1. **Actual problem:** Probe B proves that when any `SELECT` query returns 0 rows (e.g. `SELECT id, name, currency_code FROM accounts WHERE 1 = 0;`), `executeRawQuery` returns `columns: []` instead of `["id", "name", "currency_code"]`, causing `MonitorQueryResultGrid` to display `"Query completed with 0 columns returned."` instead of the column header row + `"No rows returned."`. Two independent bugs cause this on real `expo-sqlite` `~57.0.3`:
+   - Extracting `const prepareSync = sqliteDatabase.prepareSync` and calling `prepareSync(sql)` detaches `this`, throwing `TypeError` on `this.nativeDatabase.prepareSync(...)` ([SQLiteDatabase.js:221–225](../../node_modules/expo-sqlite/build/SQLiteDatabase.js#L221-L225)).
+   - Calling `statement.getColumnNames?.()` uses a method name that does not exist on Expo SDK 57 `SQLiteStatement` — the real sync API is **`statement.getColumnNamesSync()`** ([SQLiteStatement.js:64–66](../../node_modules/expo-sqlite/build/SQLiteStatement.js#L64-L66)).
+2. **Cause & execution path:** [monitor.repository.ts:11–35](../../src/modules/monitor/repositories/monitor.repository.ts#L11-L35) detaches `prepareSync`, invokes `getColumnNames`, and silently swallows the resulting `TypeError` in `catch { return []; }`.
+3. **Smallest reasonable fix:** Call `sqliteDatabase.prepareSync(sql)` directly as a method on `sqliteDatabase` (preserving `this`) and call `statement.getColumnNamesSync()` (always finalizing in `finally`).
+4. **Regression proof (planned):** Host test using a class-based `expo-sqlite`-faithful mock (requiring bound `this` on `prepareSync` and exposing only `getColumnNamesSync()`) asserting `executeRawQuery("SELECT id, name, currency_code FROM accounts WHERE 1 = 0;")` returns `columns: ["id", "name", "currency_code"]`, `rows: []`, `rowCount: 0`, and finalizes the prepared statement.
+
+**Shortest reproduction:** Run `SELECT id, name, currency_code FROM accounts WHERE 1 = 0;` in SQL Console → `columns` is `[]` and grid displays `"Query completed with 0 columns returned."`.
+
+---
+
+### MON-F05 · P2 [OPEN] · Unescaped identifier quoting in `getTableData`/`getAllTables`, unpaginated 50-row browse cap with hidden truncation notice, unbounded Console results, and raw `Uint8Array` BLOB serialization
+
+1. **Actual problem:** Probe D confirms four data-access and grid defects:
+   - **Identifier quoting & parameter interpolation:** `getTableData` (`monitor.repository.ts:84, 89, 95`) and `getAllTables` (`48, 51`) interpolate `"${tableName}"` without escaping embedded `"` (`""`) and interpolate `LIMIT ${limit} OFFSET ${offset}` directly without integer clamping/binding. Probe D proved `getTableData('accounts"; SELECT 1; --')` escapes the quoted identifier and returns `accounts` rows, while a valid table named `odd"table` fails silently (`rows: [], totalCount: 0`).
+   - **No pagination & hidden truncation warning:** Record Modal hardcodes `limit = 50, offset = 0` with no Next/Previous controls, and only displays `"Showing up to 50 rows..."` when `tableData.columns.length > 3` (`sqlite-monitor-screen.tsx:414`). For 2–3 column tables with >50 rows (Probe D: `settings` has 3 columns and 81 rows), 31 rows are silently omitted with no UI indication.
+   - **Unbounded SQL Console & non-virtualized grid:** `executeRawQuery` hydrates all rows synchronously and `MonitorQueryResultGrid` renders every row via `rows.map(...)` inside a plain `<ScrollView>` (Probe D: **1,006 rows × 16 cols = 33,234 React element nodes**; **5,006 rows × 16 cols = 80,096 cells / >165k nodes** and **16.36ms** SQL alone on host — guaranteed frame drop / OOM risk on large mobile ledgers).
+   - **BLOB formatting blowup:** `formatCellValue` (`monitor-query-result-grid.tsx:15–21`) treats `Uint8Array` as a plain object and runs `JSON.stringify()`, turning a 64-byte BLOB into a 567-char `{"0":255,"1":255,...}` string.
+2. **Cause & execution path:** Raw template interpolation in [monitor.repository.ts:48, 51, 84, 89, 95](../../src/modules/monitor/repositories/monitor.repository.ts#L84-L95); fixed `limit = 50, offset = 0` in [use-monitor.ts:34–41](../../src/modules/monitor/hooks/use-monitor.ts#L34-L41); `columns.length > 3` guard on the 50-row hint in [sqlite-monitor-screen.tsx:414](../../src/modules/monitor/screens/sqlite-monitor-screen.tsx#L414); unbounded `rows.map` and `JSON.stringify` in [monitor-query-result-grid.tsx:15–21, 72–82](../../src/modules/monitor/components/monitor-query-result-grid.tsx#L72-L82).
+3. **Smallest reasonable fix:**
+   - Escape SQLite identifiers via `quoteIdentifier(name)` (`"${name.replace(/"/g, '""')}"`), validate `tableName` against `sqlite_master`, and bind/clamp integer `limit`/`offset` (`Q-MON03`).
+   - Add Previous/Next pagination controls in the Record Modal and always display the shown range (`Showing 1–50 of 81`) regardless of column count.
+   - Cap SQL Console displayed rows (e.g. `MAX_CONSOLE_ROWS = 200`, `Q-MON03`) with a clear truncation indicator and switch `MonitorQueryResultGrid` rows to `FlatList` (with memoized row renderer).
+   - Format `Uint8Array` / `ArrayBuffer` values cleanly as `<BLOB N bytes>` (and truncate very long cell strings for display with full-text inspection or cap).
+4. **Regression proof (planned):** Host tests covering identifier escaping (`odd"table` succeeds, injection string rejected), pagination offset/page bounds, 200-row SQL Console cap + truncation metadata, 3-column table truncation banner visibility, and `Uint8Array` BLOB formatting.
+
+**Shortest reproduction:** Seed 81 `settings` rows → open `settings` in Monitor → only 50 rows render with zero truncation hint. Run `SELECT * FROM transactions;` on a 5k-row DB → 80,096 cells mount eagerly in one commit.
+
+---
+
+### MON-F06 · P2 [OPEN] · Stale table data on modal reopen, hardcoded `"WAL"` journal mode, missing focus/manual refresh, and silently swallowed load errors
+
+1. **Actual problem:** Probes F and H reproduce four state-accuracy defects:
+   - **Hardcoded `"WAL"` metric:** `JOURNAL MODE` displays literal `"WAL"` (`sqlite-monitor-screen.tsx:150`) instead of querying `PRAGMA journal_mode;` (Probe H: shows `"WAL"` even when the database's actual journal mode is `"memory"`).
+   - **Stale reopened table:** Closing the Record Modal only calls `setIsRecordModalOpen(false)` without clearing `selectedTable`. Reopening the same table after mutations (via SQL Console, Quick Entry shake, or another screen) sees unchanged `selectedTable`, runs **0 queries**, and renders stale rows (Probe F: DB has 3 accounts, modal still displays 2).
+   - **No refresh path:** `useMonitor` runs `refreshTables()` once on mount only — no `useFocusEffect`, no `FINANCE_APP_TRANSACTION_MUTATED` listener, no pull-to-refresh (`PageContainer` `onRefresh`), and `refreshTables` is destructured on line 60 of `sqlite-monitor-screen.tsx` and never wired to any button.
+   - **Swallowed read errors:** `getAllTables` and `getTableData` catch SQLite errors, log `console.error` in production, and return `[]` / `{ rows: [], columns: [], totalCount: 0 }`, making a database error indistinguishable from an empty database.
+2. **Cause & execution path:** Literal `"WAL"` in [sqlite-monitor-screen.tsx:150](../../src/modules/monitor/screens/sqlite-monitor-screen.tsx#L150); persistent `selectedTable` across modal close/open in [sqlite-monitor-screen.tsx:84–87, 378, 385, 404](../../src/modules/monitor/screens/sqlite-monitor-screen.tsx#L84-L87); mount-only `useEffect` in [use-monitor.ts:43–53](../../src/modules/monitor/hooks/use-monitor.ts#L43-L53); catch-and-return-empty blocks in [monitor.repository.ts:71–74, 105–112](../../src/modules/monitor/repositories/monitor.repository.ts#L71-L74).
+3. **Smallest reasonable fix:** Query `PRAGMA journal_mode;` in `getMonitorSummary` / `getAllTables`; clear `selectedTable` (or trigger an explicit `loadTableData` call) on modal open/close; wire `useFocusEffect` (deferred via `scheduleAfterPaint`, no duplicate mount `useEffect` per `AGENTS.md` §19.5) + pull-to-refresh / `PageHeader` Refresh action; propagate read errors into `useMonitor`'s `error` state with a retry control and gate `console.error` behind `__DEV__`.
+4. **Regression proof (planned):** Host tests verifying (a) `JOURNAL MODE` reflects live `PRAGMA journal_mode`, (b) closing and reopening `"accounts"` after inserting a row reloads and displays 3 rows, (c) read errors surface `loadError` instead of silent empty state, and (d) focus/refresh updates table counts cleanly.
+
+**Shortest reproduction:** Open `accounts` (2 rows) → close modal → insert 1 account → tap `accounts` again → 0 SQL queries run and modal shows stale 2 rows.
+
+---
+
+### MON-F07 · P2 [OPEN] · Runtime 60–120fps violations: 85 sync queries on mount and every read-only `runQuery`, unused loading skeleton, hidden modal subtree retention, and un-memoized rows
+
+1. **Actual problem:** Probes A, D, F, and H document five violations of `AGENTS.md` §19:
+   - **Frame-1 synchronous mount storm (`§19.7`):** `useMonitor` executes **85 synchronous SQLite queries** (`1 + 2×42` tables, each scanning all rows/covering index for `SELECT COUNT(*)`) directly inside `useEffect` on mount without `scheduleAfterPaint` / `runDeferredSyncQuery`, blocking navigation transitions. `SqliteMonitorScreen` does not even destructure `loading` or render `PageLoadingState`.
+   - **Redundant 85-query storm on read-only queries (`§19.5`):** Running `SELECT id, name FROM accounts LIMIT 1;` via `useMonitor.runQuery` executes **86 synchronous SQLite queries** (`1 + 85`) because `use-monitor.ts:60` unconditionally calls `refreshTables()` even when the query did not mutate any table.
+   - **Hidden modal subtree retention (`§19.3`):** Closing the Record Modal leaves `tableData` populated and `<MonitorQueryResultGrid>` (up to 50 rows × 16+ columns = ~1,600 nodes) mounted inside `<Modal visible={false}>`.
+   - **Unstable callback & un-memoized rows (`§19.6`):** `clearQueryError: () => setQueryError(null)` (`use-monitor.ts:90`) allocates a new function every render; all 42 `tableCard` and 42 `schemaCard` items render via inline `.map()` with inline `onPress={() => handleOpenTable(tbl.name)}` closures.
+   - **Dead style bloat:** 48 lines of unused styles (`sqlite-monitor-screen.tsx:632–679`) remain in `createStyles`.
+2. **Cause & execution path:** Synchronous `useEffect(() => refreshTables())` and unconditional `refreshTables()` in [use-monitor.ts:43–45, 55–65, 90](../../src/modules/monitor/hooks/use-monitor.ts#L43-L65); unguarded `<Modal visible={isRecordModalOpen}>` rendering `<MonitorQueryResultGrid>` in [sqlite-monitor-screen.tsx:376–429](../../src/modules/monitor/screens/sqlite-monitor-screen.tsx#L376-L429).
+3. **Smallest reasonable fix:**
+   - Defer initial/focus `getAllTables()` via `scheduleAfterPaint` (with cancel handle + `requestIdRef`) and render `PageLoadingState` while initial load is pending.
+   - Only invoke `refreshTables()` from `runQuery` when the executed statement is a mutating DML/DDL query (cutting read-only `runQuery` from **86 → 1** query).
+   - Extract `MonitorTableRecordsModal` with an outer `if (!visible) return null;` guard (`§19.3`), wrap `clearQueryError` in `useCallback`, memoize table/schema row cards with `React.memo` + stable callbacks, and remove dead styles.
+4. **Regression proof (planned):** Host tests asserting (a) initial load defers after paint and cancels on unmount, (b) read-only `runQuery` executes **1** SQLite query (not 86), (c) closed `MonitorTableRecordsModal` executes **0** hooks and renders `null`, and (d) `clearQueryError` preserves referential identity across re-renders.
+
+**Shortest reproduction:** Mount Monitor → 85 sync queries run immediately on frame 1 with no skeleton. Run `SELECT id FROM accounts LIMIT 1;` → 86 sync queries execute.
+
+---
+
+### MON-F08 · P2 [OPEN] · Unified text layout, containment, reflow, touch-target, and accessibility defects across cards, schema grid, tabs, and modals
+
+1. **Actual problem:** Source inspection and Probe H confirm multiple `AUDIT_CHECKLIST.md` layout and `AGENTS.md` §19.8 violations across real schema identifiers (up to 32-char table names and 31-char column names):
+   - **Table & Schema card header collision/overflow:** `tableNameText` (`sqlite-monitor-screen.tsx:197, 522`) and `schemaTableName` (`296, 697`) lack `flex: 1` / `flexShrink: 1`, and `tableCardHeader` / `schemaCardHeader` lack `gap` and `flexWrap`. Actual tables like `transaction_schedule_occurrences` (32 chars) and `credit_card_installment_plans` (29 chars) push the row/column badge past the card border at 320–360dp or 130–200% font scale.
+   - **Record Modal header collision & undersized close button:** `modalHeader` (`395–409`) lacks `flex: 1, minWidth: 0` on the title wrapper and `gap`; `closeBtn` is **32×32px** (`height: 32, width: 32`) with **no `hitSlop`**, **no `accessibilityRole="button"`**, and **no `Keyboard.dismiss()`** (`§19.8` violation).
+   - **Schema DDL 4-column table cramming:** `colDetailsTable` (`301–324`) lays out 4 flex columns (`2:2:1:1`) with zero `gap` and no horizontal scroll inside ~236dp at 320dp width (~78dp for 31-char unbroken `maintaining_balance_minor_units`, ~39dp for `"NOT NULL"`), causing severe letter-by-letter wrapping or column collision at 130–200% font scale; `ddlCodeText` is not `selectable`.
+   - **Tab bar, presets & Run Query ergonomics/a11y:** `tabItem` lacks `minHeight: 44`, `accessibilityRole="tab"`, and `accessibilityState={{ selected: active }}` (3 equal flex tabs get ~93dp each at 320dp, cramping at 150–200% font scale); `presetPill` (~28px tall) and `runQueryBtn` (~40px tall) fall below 44px; `sqlInput` has no `accessibilityLabel`; `HorizontalScrollView` floating chevron arrows overlay text in `MonitorQueryResultGrid`; `vacuumCard` has no `ScrollView`/`maxHeight` or `accessibilityViewIsModal`/`accessibilityLiveRegion`; `PageHeader` Vacuum action lacks disabled accessibility state while running.
+2. **Cause & execution path:** Missing `flex: 1` / `flexShrink: 1` / `minWidth: 0` / `flexWrap` / `gap` / `minHeight: 44` / `hitSlop` / `Keyboard.dismiss()` / ARIA props in [sqlite-monitor-screen.tsx](../../src/modules/monitor/screens/sqlite-monitor-screen.tsx) and [monitor-query-result-grid.tsx](../../src/modules/monitor/components/monitor-query-result-grid.tsx).
+3. **Smallest reasonable fix:** Add `flex: 1, flexShrink: 1, minWidth: 0` + `gap` + `flexWrap: "wrap"` on card/modal headers; wrap `colDetailsTable` in horizontal scroll (or responsive stacked column cards on narrow widths/large text) and make `ddlCodeText` selectable; upgrade `closeBtn`, `tabItem`, `presetPill`, and `runQueryBtn` to ≥ 44×44 effective targets (`minHeight: 44` / `hitSlop: 12`), call `Keyboard.dismiss()` on modal dismiss/query run, set proper `tab`/`selected`/`disabled`/`accessibilityViewIsModal`/`accessibilityLabel` props, disable floating arrows over data cells (`showArrows={false}` on `MonitorQueryResultGrid` where `showsHorizontalScrollIndicator` is already enabled), and wrap `vacuumCard` body in bounded `ScrollView`.
+4. **Regression proof (planned):** Host rendered-tree assertions for touch targets, flex/wrap containment, ARIA attributes, and `Keyboard.dismiss()`, followed by physical-device verification against the §6 native matrix (320/360/390dp, 130–200% font scale, en/fil/es, landscape, TalkBack).
+
+**Shortest reproduction:** Open Monitor on a 320dp portrait viewport (or 150–200% font scale) → scroll to `transaction_schedule_occurrences` in Tables and Schema DDL → table name pushes badge/count right, and `maintaining_balance_minor_units` + `NOT NULL` crush inside 78dp/39dp schema columns; open Record Modal → `closeBtn` is 32×32 with no `hitSlop`.
+
+---
+
+### MON-F09 · P2 [OPEN] · Zero localization inside `src/modules/monitor/` (`en` / `fil` / `es`) and unaddressed Stealth/Privacy Mode behavior
+
+1. **Actual problem:** Probe H confirms **zero `useLocalization()` calls** anywhere in `src/modules/monitor/`. Approximately **38 user-visible strings** across `sqlite-monitor-screen.tsx`, `monitor-query-result-grid.tsx`, and `use-monitor.ts` (plus `PageErrorState`'s `"Something went wrong"` / `"Retry"` when `/monitor` is unavailable) are hardcoded in English, creating a jarring mixed-language screen when the app is set to Filipino (`fil`) or Spanish (`es`), even though the Sidebar title, Settings row, and Search entry are localized across all three languages. Additionally, Monitor never reads `usePrivacyMode()`, exposing raw unmasked monetary minor units and notes while Stealth Mode is enabled (`Q-MON04`).
+2. **Cause & execution path:** [sqlite-monitor-screen.tsx](../../src/modules/monitor/screens/sqlite-monitor-screen.tsx), [monitor-query-result-grid.tsx](../../src/modules/monitor/components/monitor-query-result-grid.tsx), and [use-monitor.ts](../../src/modules/monitor/hooks/use-monitor.ts) hardcode raw English literals instead of importing `useLocalization` from `@/infrastructure/localization`.
+3. **Smallest reasonable fix:** Per `Q-MON05`, add a `monitor` catalog file under `src/infrastructure/localization/translations/locales/{en,fil,es}/monitor.ts`, register it in each locale's `index.ts`, wire `useLocalization()` in Monitor UI (keeping SQL keywords and table/column identifiers untranslated), localize `PageErrorState` defaults or pass localized unavailable copy, and add a non-blocking Stealth Mode warning banner if approved under `Q-MON04`.
+4. **Regression proof (planned):** `npm run validate:translations` passing with equal key counts across `en`/`fil`/`es`, `npx tsc --noEmit` passing, and host render tests across `en`/`fil`/`es` locales confirming zero leftover hardcoded English UI labels.
+
+**Shortest reproduction:** Switch app language to Filipino or Spanish → open SQLite Monitor → top AppShell header is translated, while every card, tab, button, modal, and error inside the screen remains English.
+
+---
+
+### MON-V01 · Verification Gap [OPEN] · Existing `monitor.test.cjs` never imports or exercises any production Monitor file
+
+1. **Actual problem:** [src/modules/monitor/__tests__/monitor.test.cjs](../../src/modules/monitor/__tests__/monitor.test.cjs) (3 tests, 74 lines) runs three inline SQL strings directly against `node:sqlite` without importing a single file from `src/modules/monitor/`. Consequently, broken Expo SDK 57 API usage (`getColumnNames`), the broken `Database Info` preset, unescaped table quoting, 85-query redundant refreshes, and the production Global Search leak all passed CI silently.
+2. **Smallest reasonable fix:** Retain schema discovery assertions while adding durable host suites under `src/modules/monitor/__tests__/` that import and execute the real Monitor service/repository, `collectQueryResultColumns`, `useMonitor`, `MonitorQueryResultGrid`, and `SqliteMonitorScreen` (plus a `search` test for `setting_sqlite_monitor` dev-mode gating).
+
+---
+
+## 5. Runtime performance assessment — 60–120fps (`AGENTS.md` §19)
+
+No release APK was rebuilt in this audit pass; host SQLite timings and rendered-node counts are measured below, while native Android frame timing remains pending release-build device QA.
+
+| Path / Metric | Current measurement / complexity | Assessment & 60–120fps impact |
+| --- | --- | --- |
+| Mount (`useMonitor` `getAllTables`) | **85 synchronous SQLite queries** (`1 + 2×42` tables; `SELECT COUNT(*)` runs covering-index/table `SCAN` = $O(\sum N_i)$) on frame 1 in `useEffect` with **no** `scheduleAfterPaint` and **no** `PageLoadingState`. Host timing: ~1.5ms at 1k–5k rows (in-memory `node:sqlite`), substantially higher over JNI/disk on mobile Android. | **Fail (`MON-F07`, `§19.7`).** Blocks navigation transition frame 1 and ignores `loading` state. |
+| Denied access mount (`!isDevModeAllowed \|\| !developerMode`) | **85 synchronous SQLite queries** executed and thrown away before rendering error state (Probe E). | **Fail (`MON-F01`, `§19.3`).** Unnecessary work for unauthorized/production mounts. |
+| Read-only SQL Console query (`runQuery`) | **86 synchronous SQLite queries** (`1` query + `85` unconditional `refreshTables()` queries, Probe F). | **Fail (`MON-F07`, `§19.5`).** 85 wasted queries on every read-only `SELECT`. |
+| Unbounded SQL Console result (`SELECT * FROM transactions`) | **1,006 rows × 16 cols** → **33,234 React element nodes** (4.78ms host SQL); **5,006 rows × 16 cols** → **80,096 cells / >165k nodes** (**16.36ms** host SQL alone — already over the 8.3ms 120fps and ~16.6ms 60fps budgets before native view allocation!). | **Fail (`MON-F05`, `§19.4`, `§19.6`).** Missing row cap and `FlatList` virtualization causes severe jank / OOM risk. |
+| Table Browser modal (`getTableData`) | 2–3 sync queries (`COUNT(*)` + `LIMIT 50 OFFSET 0` `SCAN` + optional `PRAGMA`). Keeps `<MonitorQueryResultGrid>` mounted inside `<Modal visible={false}>` after close. | **Fail (`MON-F07`, `§19.3`).** Hidden modal subtree remains mounted; synchronous load blocks modal slide animation. |
+| List rows & callbacks | 42 table cards + 42 schema cards rendered via `.map()` with inline `onPress` closures; `clearQueryError` recreates identity every render. | **Fail (`MON-F07`, `§19.6`).** Unnecessary child re-renders on tab/modal state changes. |
+| Database `VACUUM` | Async on separate native connection with 300–1200ms retry backoff (doesn't block JS thread directly), but contends with live WAL checkpoints / backup snapshots without `withDatabaseSnapshotLock`. | **Fail (`MON-F03`).** Concurrency/lock risk with Backup & Quick Sync. |
+| Context & root providers | Subscribes only to `useExperiencePreferences()`, `useAppTheme()`, `useWindowDimensions()`, `useSafeAreaInsets()`. No root-level listener added when Monitor is unmounted. | **Pass.** No off-screen root cascade. |
+| Native release-build FPS (60–120fps) | **Not measured** (no APK rebuild per user instruction). | **Pending** post-remediation physical-device QA. |
+
+---
+
+## 6. Unified text layout, containment, reflow, localization, and accessibility review
+
+Per `AGENTS.md` §21 and [AUDIT_CHECKLIST.md](../AUDIT_CHECKLIST.md), all text-layout, localization, and accessibility findings for Monitor are consolidated directly in this report.
+
+### Localization parity (`en` / `fil` / `es`)
+
+`npm run validate:translations` passes (`en: 3779, fil: 3779, es: 3779`). Entry-point labels are localized across all three locales (`navigation.sqliteMonitor`, `settings.sqliteMonitor`, `settings.sqliteMonitorDescription`, `search.settingSqliteMonitorDesc`), **but `src/modules/monitor/` itself has 0 localized keys** (~38 hardcoded English strings — `MON-F09`).
+
+### Surface inspection (`SqliteMonitorScreen` + `MonitorQueryResultGrid`)
+
+| Surface check | Evidence level | Observation |
+| --- | --- | --- |
+| Summary metrics row (`TOTAL TABLES`, `TOTAL ROWS RECORDED`, `JOURNAL MODE`) | **Source risk / needs native validation** (`MON-F08`) | `minWidth: 130, flex: 1` wraps 2+1 on 320dp (288dp content); at 200% font scale (`fontSize: 22` → 44sp), large totals like `1,234,567` inside a ~138dp card can wrap mid-number without `adjustsFontSizeToFit` or wider `minWidth`. `"WAL"` is hardcoded (`MON-F06`). |
+| Tab switcher (`Tables (42)`, `SQL Console`, `Schema DDL`) | **Source risk / needs native validation** (`MON-F08`) | 3 equal `flex: 1` tabs with no `flexWrap` give only ~93dp/tab at 320dp; longer `fil`/`es` translations at 150–200% scale will wrap into 3–4 cramped lines. Missing `minHeight: 44`, `accessibilityRole="tab"`, and `accessibilityState={{ selected }}`. |
+| Table card header (`tableNameText` + `rowCountBadge`) | **Source risk / high-confidence overflow** (`MON-F08`) | `tableNameText` has `numberOfLines={1}` but **no `flex: 1` / `flexShrink: 1`**, and `tableCardHeader` has **no `gap` / `flexWrap`**. Real 32-char `transaction_schedule_occurrences` pushes `rowCountBadge` outside card bounds at 320–360dp / large text. |
+| Schema card header (`schemaTableName` + `schemaColCount`) | **Source risk / high-confidence overflow** (`MON-F08`) | Same defect: `schemaTableName` has no `flex: 1` / `flexShrink: 1` and header has no `gap` / `flexWrap`. Real 29–32 char table names collide with `"11 columns"`. |
+| Schema column details table (`COLUMN / TYPE / PK / NOT NULL`) | **Source risk / high-confidence collision** (`MON-F08`) | 4 non-scrolling flex columns (`2:2:1:1`) with no `gap` inside ~236dp at 320dp width allocate ~78dp to 31-char unbroken `maintaining_balance_minor_units` and ~39dp to `"NOT NULL"`, causing severe character-level wrapping/clipping at 130–200% scale. `ddlCodeText` is not `selectable`. |
+| SQL Console (`presets`, `sqlInput`, `Run Query`, result grid) | **Source risk / executed prop check** (`MON-F05`, `MON-F08`) | `presetPill` (~28px) and `runQueryBtn` (~40px) fail 44px touch target minimum; `sqlInput` has no `accessibilityLabel` or clear/keyboard-dismiss affordance; `HorizontalScrollView` floating arrows (`showArrows = true`) overlap cell text in `MonitorQueryResultGrid`; fixed `148px` cell width + `maxBodyHeight: 420` nested inside outer `ScrollView` needs native gesture & landscape checks. |
+| Record Modal (`modalHeader`, `closeBtn`, grid body) | **Executed prop failure + source risk** (`MON-F08`) | Title wrapper lacks `flex: 1, minWidth: 0` and `modalHeader` lacks `gap` (long table name collides with close button). `closeBtn` is **32×32px** with **no `hitSlop`**, **no `accessibilityRole="button"`**, and **no `Keyboard.dismiss()`**. Missing `accessibilityViewIsModal`. Fixed `height: "85%"` + inner `maxBodyHeight: 420` risks clipping on short landscape viewports. |
+| Vacuum progress modal (`vacuumOverlay` / `vacuumCard`) | **Source risk / needs native validation** (`MON-F03`, `MON-F08`) | No `ScrollView` / `maxHeight` on `vacuumCard` (200% text on landscape can clip); `onRequestClose={() => {}}` silently swallows Back; missing `accessibilityViewIsModal` and `accessibilityLiveRegion`. |
+| Denied-access fallback (`PageErrorState`) | **Executed prop check** (`MON-F01`, `MON-F09`) | Hardcoded English `"Something went wrong"` / `"SQLite Monitor is not available."` / `"Retry"` (which redirects to `/` instead of retrying). |
+| Privacy / Stealth Mode | **Source-confirmed gap** (`MON-F09`, `Q-MON04`) | Does not read `usePrivacyMode()`; displays raw unmasked account opening balances, transaction minor units, and notes while Stealth Mode is enabled. |
+
+### Pending physical-device native acceptance matrix (post-remediation)
+
+Because no release APK was rebuilt and no physical Android device was attached in this pass, the following checks remain **pending native sign-off**:
+
+- [ ] **Widths & orientations:** 320dp, 360dp, and 390dp portrait, landscape, and tablet/desktop (`>= 768dp`) across Tables, SQL Console, Schema DDL, Record Modal, Vacuum Modal, and Denied state.
+- [ ] **Font & display scale:** 100%, ~130%, ~150%, and ~200% system font scale + enlarged display size with actual 32-char table names (`transaction_schedule_occurrences`), 31-char column names (`maintaining_balance_minor_units`), and 999,999,999.99-scale numbers.
+- [ ] **Locales:** English, Filipino, and Spanish across all Monitor tabs, modals, presets, and error states (after `MON-F09` remediation).
+- [ ] **Keyboard & nested scroll:** SQL Console `TextInput` with soft keyboard open/closed, dismiss tap persistence (`Keyboard.dismiss()`), and vertical/horizontal scrolling inside `MonitorQueryResultGrid` and Record Modal on real Android touch input.
+- [ ] **TalkBack & touch ergonomics:** Tab selection announcements (`accessibilityRole="tab"`, `selected`), ≥ 44×44 effective targets on Close, Tabs, Presets, Run Query, and Vacuum, plus Vacuum modal live announcements.
+- [ ] **Release build gating & performance:** Verify `android:apk:release` (`EXPO_PUBLIC_ENABLE_DEV_MODE=false`) completely hides `/monitor` from Sidebar, Settings, and Global Search; verify `android:apk:dev` Monitor transitions, table scroll, and 5k-row Console query stay within 60–120fps (8.3–16.6ms).
+
+---
+
+## 7. Product policy questions for review (before remediation)
+
+Per [AUDIT_CHECKLIST.md](../AUDIT_CHECKLIST.md) Step 9, settle these product/engineering policies before changing production code:
+
+| ID | Topic | Options & recommended policy |
+| --- | --- | --- |
+| **Q-MON01** | **SQL Console write & PRAGMA safety (`MON-F02`)** | **Option A (Recommended):** Read-only by default; require an explicit session **"Allow write queries"** toggle + confirmation modal before executing DML/DDL (`INSERT`/`UPDATE`/`DELETE`/`DROP`/`ALTER`/`CREATE`), emit `FINANCE_APP_TRANSACTION_MUTATED` + refresh caches after committed writes, and block connection-mutating PRAGMAs (`foreign_keys`, `journal_mode`, `busy_timeout`, `writable_schema`).<br>**Option B:** Keep SQL Console strictly read-only (disallowing all DML/DDL writes permanently). |
+| **Q-MON02** | **Module architecture & public barrel (`src/modules/monitor/index.ts`)** | **Option A (Recommended):** Add `src/modules/monitor/services/` for mutating/operational use cases (`execute-monitor-query.service.ts`, `vacuum-database.service.ts`) gated by `isDevModeAllowed()`, and export only `SqliteMonitorScreen` + types (removing unused raw repository exports from `index.ts`).<br>**Option B:** Keep public exports for diagnostics callers but route them through guarded services. |
+| **Q-MON03** | **Table Browser paging & SQL Console row cap (`MON-F05`)** | **Option A (Recommended):** Add Previous/Next pagination (50 rows/page) in Table Browser + always show `"Showing X–Y of N"`, and cap SQL Console display at **200 rows** (with total matched count / truncation banner) using virtualized `FlatList` rows.<br>**Option B:** Keep 50-row browse preview only (with clearer notice) and cap SQL Console at 500 rows. |
+| **Q-MON04** | **Stealth / Privacy Mode in SQLite Monitor (`MON-F09`)** | **Option A (Recommended):** Display a non-blocking **Stealth Mode active — raw database values visible** warning banner when `isPrivate` is true, keeping raw values readable for developer debugging (consistent with Scheduled Transactions `ST-F08`).<br>**Option B:** Mask amount/note columns in Table Browser and block SQL Console while Stealth Mode is on. |
+| **Q-MON05** | **Localization scope for Monitor (`MON-F09`)** | **Option A (Recommended):** Create `src/infrastructure/localization/translations/locales/{en,fil,es}/monitor.ts` and localize all Monitor UI labels, modals, error states, and `PageErrorState` fallback (keeping SQL keywords and table/column identifiers in English) per `AGENTS.md` §14.<br>**Option B:** Localize only the user-reachable denied-access fallback (`PageErrorState`) and keep dev-only Monitor chrome in English as an accepted limitation. |
+| **Q-MON06** | **Global Search exposure (`MON-F01`)** | **Option A (Recommended):** Hide `setting_sqlite_monitor` from Global Search whenever `!isDevModeAllowed \|\| !developerMode` (mirroring Sidebar & Settings gating), so production Play Store builds never surface `/monitor`.<br>**Option B:** Remove `setting_sqlite_monitor` from Global Search completely (accessible only from Sidebar and Settings → Developer). |
+
+---
+
+## 8. Verification matrix and checklist status
+
+| Check | Status | Result / Note |
+| --- | --- | --- |
+| `node --test --test-reporter=spec src/modules/monitor/__tests__/monitor.test.cjs` | Executed | **3/3 passed** (baseline only; **0 production Monitor files imported** — `MON-V01`). |
+| `npm run validate:translations` | Executed | **Passed** (`en: 3779, fil: 3779, es: 3779`). |
+| `npx tsc --noEmit` | Executed | **Passed** (exit 0). |
+| Disposable host probes A–H (Appendix A) | Executed | **Ran clean** (exit 0); executed real Monitor repository/hook/grid/screen & `SEARCH_CATALOG` against 56-migration SQLite (42 tables) + independent PHP ledger fixture, reproducing `MON-F01`–`MON-F09`. |
+| Release APK rebuild (`npm run android:apk:release`) | **Skipped** | Intentionally skipped per user instruction. |
+| Native §6 layout/TalkBack/keyboard matrix & 60–120fps profiling | **Pending** | Blocked on remediation (`MON-F01`–`MON-F09`) + post-remediation physical-device QA. |
+
+**Checklist summary:**
+- [x] Reviewed all 31 existing audit/checklist documents and selected next priority (**Monitor**).
+- [x] Mapped all entry points (Sidebar, Settings, Global Search, `/monitor` route), layer trace, dev-mode gate, and backup/sync concurrency boundaries.
+- [x] Executed actual production-code host probes against 56-migration SQLite + independent PHP ledger fixture and separated executed failures, source layout risks, and policy questions.
+- [x] Unified text-layout, localization, accessibility, and 60–120fps performance review into this single report.
+- [ ] Settle product policy questions (`Q-MON01`–`Q-MON06`).
+- [ ] Remediate `MON-F01`–`MON-F09` and replace/expand `MON-V01` with durable production-code regression tests.
+- [ ] Complete post-remediation verification and record final feature code sign-off.
+
+**Next step:** Review and settle `Q-MON01`–`Q-MON06` and confirm remediation scope for `MON-F01`–`MON-F09` + `MON-V01`. After Monitor sign-off, the remaining fresh-feature audit queue is **Developer Message → Version History → Walkthrough**.
+
+---
+
+## Appendix A. Reproducible disposable host probe summary
+
+Executed on December 5, 2026 (Node `v24.19.0`, `globalThis.__DEV__ = false`, commit `882e9e651eaea7292c4a649b5948d8052ea45ee9`) against an in-memory `node:sqlite` `DatabaseSync` migrated through all **56** Drizzle SQL files in `drizzle/meta/_journal.json` (producing **42** tables) with a `SQLiteDatabase`-faithful bridge matching `node_modules/expo-sqlite/build/SQLiteDatabase.js` and `SQLiteStatement.js`. No persistent database was touched, no network requests were made, and no repository files were modified.
+
+Key recorded probe outputs:
+
+```json
+{
+  "probeA": {
+    "migrationCount": 56,
+    "tableCount": 42,
+    "getAllTablesStmtCount": 85,
+    "longestTables": [
+      { "name": "transaction_schedule_occurrences", "len": 32, "cols": 11 },
+      { "name": "credit_card_installment_plans", "len": 29, "cols": 10 },
+      { "name": "credit_card_statement_entries", "len": 29, "cols": 10 },
+      { "name": "transaction_schedule_postings", "len": 29, "cols": 4 }
+    ],
+    "longestCols": [
+      { "table": "accounts", "col": "maintaining_balance_minor_units", "len": 31 },
+      { "table": "accounts", "col": "opening_balance_minor_units", "len": 27 },
+      { "table": "transactions", "col": "original_amount_minor_units", "len": 27 }
+    ],
+    "initialBalances": { "acc_bank": 80000, "acc_cash": 81000 },
+    "ledgerUnchanged": true
+  },
+  "probeB": {
+    "unbound": { "columns": [], "rowCount": 0, "unboundPrepareErrors": 1 },
+    "boundWithRealExpoStatementApi": { "columns": [], "rowCount": 0 }
+  },
+  "probeC": {
+    "presetDbInfo": { "columns": ["page_count"], "hasPageSize": false },
+    "cteResult": { "columns": ["changes", "lastInsertRowId"], "rowCount": 6 },
+    "commentSelectResult": { "columns": ["changes", "lastInsertRowId"], "rowCount": 6 },
+    "valuesResult": { "columns": ["changes", "lastInsertRowId"], "rowCount": 6 },
+    "returningResult": { "columns": ["changes", "lastInsertRowId"], "rowCount": 1 },
+    "pragmaForeignKeysOff": { "fkBefore": 1, "fkAfter": 0 },
+    "rawDmlShift": { "acc_cash_before": 81000, "acc_cash_after": -19000 }
+  },
+  "probeD": {
+    "quotedTableFails": true,
+    "settingsTableData": { "columnsCount": 3, "returnedRows": 50, "totalCount": 81, "hintHiddenBecauseColsLe3": true },
+    "scaleAt1k": { "unboundedRowCount": 1006, "unboundedColCount": 16, "renderedElementNodesFor1k": 33234 },
+    "scaleAt5k": { "unboundedSelectMs": 16.36, "unboundedRowCount": 5006, "estimatedGridCellsFor5k": 80096 },
+    "blobFormattedSampleLen": 567
+  },
+  "probeE": {
+    "monitorInSearchCatalog": true,
+    "searchFiltersDevMode": false,
+    "deniedMountQueryCount": 85,
+    "deniedErrorMessage": "SQLite Monitor is not available."
+  },
+  "probeF": {
+    "mountQueryCount": 85,
+    "readOnlyRunQueryStmtCount": 86,
+    "openAccountsRowsBefore": 2,
+    "actualAccountsRowsAfterInsert": 3,
+    "reopenSameTableQueries": 0,
+    "reopenSameTableRows": 2,
+    "staleOnReopen": true,
+    "clearQueryErrorUnstableRef": true
+  },
+  "probeG": {
+    "vacuumAttempts": 3,
+    "retryDelays": [300, 600],
+    "usesSnapshotLock": false,
+    "checksIsDatabaseReplacing": false,
+    "checksIsDevModeAllowed": false
+  },
+  "probeH": {
+    "actualJournalModeInDb": "memory",
+    "hardcodedWalDisplayed": true,
+    "usesLocalizationHook": false,
+    "usesPrivacyModeHook": false,
+    "usesFocusEffect": false,
+    "usesLoadingSkeleton": false,
+    "closeBtnSize": "32x32",
+    "closeBtnHitSlop": null,
+    "closeBtnA11yRole": null,
+    "tabA11yState": null,
+    "usesKeyboardDismiss": false
+  }
+}
+```
