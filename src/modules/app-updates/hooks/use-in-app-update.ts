@@ -39,12 +39,13 @@ export function useInAppUpdate() {
   useEffect(() => {
     const unsubscribeStatus = addUpdateStatusListener(
       (installStatus, downloadProgress) => {
-        if (!isMountedRef.current) return;
+        if (!isMountedRef.current || typeof installStatus !== "number") return;
         if (downloadProgress) {
           setProgress(downloadProgress);
         }
 
         switch (installStatus) {
+          case IAUInstallStatus.PENDING:
           case IAUInstallStatus.DOWNLOADING:
             updateStatus("downloading");
             break;
@@ -52,10 +53,19 @@ export function useInAppUpdate() {
             updateStatus("downloaded");
             setIsPromptDismissed(false);
             break;
+          case IAUInstallStatus.INSTALLING:
+            // Keep current status until Play finishes (INSTALLED) or reports FAILED.
+            break;
+          case IAUInstallStatus.CANCELED:
+            setProgress(null);
+            updateStatus("idle");
+            break;
           case IAUInstallStatus.FAILED:
+            setProgress(null);
             updateStatus("failed");
             break;
           case IAUInstallStatus.INSTALLED:
+            setProgress(null);
             updateStatus("idle");
             break;
           default:
@@ -66,11 +76,10 @@ export function useInAppUpdate() {
 
     const unsubscribeResult = addUpdateResultListener((result) => {
       if (!isMountedRef.current) return;
-      if (
-        result === IAUInstallStatus.CANCELED &&
-        !lastPromptedImmediateRef.current
-      ) {
-        flexibleDeclinedRef.current = true;
+      if (result === IAUInstallStatus.CANCELED) {
+        if (!lastPromptedImmediateRef.current) {
+          flexibleDeclinedRef.current = true;
+        }
         if (statusRef.current === "available") {
           updateStatus("idle");
         }
@@ -114,6 +123,12 @@ export function useInAppUpdate() {
 
         if (result.shouldUpdate) {
           const isImmediate = Boolean(options?.immediate ?? result.isImmediate);
+          if (!isImmediate && result.isFlexible === false) {
+            if (isChecking()) {
+              updateStatus("idle");
+            }
+            return;
+          }
           if (!isImmediate && flexibleDeclinedRef.current) {
             if (isChecking()) {
               updateStatus("idle");
@@ -123,7 +138,11 @@ export function useInAppUpdate() {
 
           lastPromptedImmediateRef.current = isImmediate;
           updateStatus("available");
-          await startAppUpdate({ immediate: isImmediate });
+          const started = await startAppUpdate({ immediate: isImmediate });
+          if (!isMountedRef.current) return;
+          if (!started && statusRef.current === "available") {
+            updateStatus(appLockLifecycle.getIsLocked() ? "idle" : "failed");
+          }
         } else if (isChecking()) {
           updateStatus("idle");
         }

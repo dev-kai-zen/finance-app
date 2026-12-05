@@ -4,7 +4,7 @@
 
 **Reviewed commit:** `2b0e92f9e49e4ce015558f430f01eced26d9d347` (clean Git working tree at intake).
 
-**Stage:** Stage 2–4 (In Progress) — `UPD-F01`–`UPD-F04` remediated with durable regressions; `UPD-F05`–`UPD-F07` and policy questions `Q-UPD01`–`Q-UPD06` remain open before feature sign-off.
+**Stage:** Stage 2–4 (In Progress) — `UPD-F01`–`UPD-F05` remediated with durable regressions; `UPD-F06`–`UPD-F07` and policy questions `Q-UPD01`–`Q-UPD06` remain open before feature sign-off.
 
 **Changes made:** Adds only this unified audit report. No production code, permanent tests, migrations, dependencies, release notes, version numbers, release APK builds, or Git commits were changed.
 
@@ -201,22 +201,25 @@ Priority rubric: **P1** = severe UX loop, security/App Lock misfire, or broken c
 
 ---
 
-### UPD-F05 · P2 [OPEN] · Update-type mismatch, swallowed `startAppUpdate()` errors, and ignored `CANCELED` status leave `useInAppUpdate` stuck in stale states
+### UPD-F05 · P2 [FIXED] · Update-type mismatch, swallowed `startAppUpdate()` errors, and ignored `CANCELED` status leave `useInAppUpdate` stuck in stale states
 
 1. **Actual problem:** Probe F1–F3 reproduces three state-machine failures:
-   - When Play allows **only Immediate** (`isImmediateUpdateAllowed: true, isFlexibleUpdateAllowed: false`) with `updatePriority < 4`, `checkAppUpdate()` returns `{ shouldUpdate: true, isImmediate: false, isFlexible: false }`. Both `useInAppUpdate` and `checkAndPromptUpdate` ignore `isFlexible` and call `startAppUpdate({ immediate: false })` → native rejects `"Update type unavailable"`.
-   - When Play allows **neither** update type (`isImmediateUpdateAllowed: false, isFlexibleUpdateAllowed: false`, e.g., low storage/battery), `checkAppUpdate()` still returns `shouldUpdate: true` and fires a guaranteed-failing `startUpdate()`.
-   - Because `startAppUpdate()` catches and swallows all exceptions and returns `Promise<void>`, `useInAppUpdate`'s `catch { setStatus("failed"); }` block is unreachable in RN runtime — leaving `status` stuck at **`"available"`** instead of `"failed"`/`"idle"`.
-   - When Google Play emits `IAUInstallStatus.CANCELED (6)` during a download, `useInAppUpdate`'s `switch` falls into `default: break`, leaving `status` stuck at **`"downloading"`** (`isDownloading: true`) indefinitely.
-2. **Cause & execution path:** [in-app-update.service.ts:66–77](../../src/modules/app-updates/services/in-app-update.service.ts#L66-L77) computes `isFlexible` without gating `shouldUpdate` or falling back; [service:107–111](../../src/modules/app-updates/services/in-app-update.service.ts#L107-L111) swallows errors silently; [use-in-app-update.ts:26–42](../../src/modules/app-updates/hooks/use-in-app-update.ts#L26-L42) handles only `DOWNLOADING`, `DOWNLOADED`, `FAILED`, `INSTALLED` (omitting `CANCELED`, `PENDING`, `INSTALLING`).
+   - When Play allows **only Immediate** (`isImmediateUpdateAllowed: true, isFlexibleUpdateAllowed: false`) with `updatePriority < 4`, `checkAppUpdate()` returned `{ shouldUpdate: true, isImmediate: false, isFlexible: false }`. Both `useInAppUpdate` and `checkAndPromptUpdate` ignored `isFlexible` and called `startAppUpdate({ immediate: false })` → native rejected `"Update type unavailable"`.
+   - When Play allows **neither** update type (`isImmediateUpdateAllowed: false, isFlexibleUpdateAllowed: false`, e.g., low storage/battery), `checkAppUpdate()` still returned `shouldUpdate: true` and fired a guaranteed-failing `startUpdate()`.
+   - Because `startAppUpdate()` caught and swallowed all exceptions and returned `Promise<void>`, `useInAppUpdate`'s `catch { setStatus("failed"); }` block was unreachable in RN runtime — leaving `status` stuck at **`"available"`** instead of `"failed"`/`"idle"`.
+   - When Google Play emitted `IAUInstallStatus.CANCELED (6)` during a download, `useInAppUpdate`'s `switch` fell into `default: break`, leaving `status` stuck at **`"downloading"`** (`isDownloading: true`) indefinitely.
+2. **Cause & execution path:** [in-app-update.service.ts:93–104](../../src/modules/app-updates/services/in-app-update.service.ts#L93-L104) computed `isFlexible` without gating `shouldUpdate`; `startAppUpdate()` returned `Promise<void>` on failure; [use-in-app-update.ts:47–63](../../src/modules/app-updates/hooks/use-in-app-update.ts#L47-L63) handled only `DOWNLOADING`, `DOWNLOADED`, `FAILED`, `INSTALLED` (omitting `PENDING`, `INSTALLING`, and `CANCELED`).
 3. **Smallest reasonable fix:**
-   - In `checkAppUpdate()`: return `shouldUpdate: false` when neither `isImmediateUpdateAllowed` nor `isFlexibleUpdateAllowed` is true; apply the settled policy from `Q-UPD02` when only Immediate is allowed with `priority < 4`.
-   - In `startAppUpdate()`: return `Promise<boolean>` (or typed result `{ started: boolean; userResult?: ... }`) instead of silently returning `void` on rejection so `useInAppUpdate` transitions out of `"available"` cleanly (`"idle"` on user cancel, `"failed"` on start failure).
-   - In `useInAppUpdate`: handle `IAUInstallStatus.CANCELED` → `"idle"` (clearing progress), `PENDING` → `"downloading"`, and `INSTALLING` → keep installing state (not resetting to `"idle"` prematurely).
-   - Also guard `completeFlexibleUpdate()` logging with `if (__DEV__)` and return `boolean` so callers can detect failures cleanly.
-4. **Regression proof:** Host tests covering: Immediate-only + low priority, both-disallowed, rejected `startUpdate`, `DOWNLOADING → CANCELED → idle`, `DOWNLOADING → FAILED → failed`, `DOWNLOADED → INSTALLING → INSTALLED → idle`.
+   - In [in-app-update.service.ts](../../src/modules/app-updates/services/in-app-update.service.ts): return `shouldUpdate: false` from `checkAppUpdate()` when `!isImmediate && !isFlexible` (skipping guaranteed-failing calls when neither mode is allowed or when only Immediate is allowed for priority < 4 per `Q-UPD02` default); return `Promise<boolean>` from `startAppUpdate()` (`true` on launch, `false` on guard/rejection); add a pre-check lock guard to `checkAndPromptUpdate()`; return `boolean` from `completeFlexibleUpdate()` and guard its error log behind `if (__DEV__)`.
+   - In [use-in-app-update.ts](../../src/modules/app-updates/hooks/use-in-app-update.ts): guard against `!isImmediate && result.isFlexible === false`, transition `status` out of `"available"` to `"failed"` (or `"idle"` if locked) when `startAppUpdate()` returns `false`, reset `"available"` to `"idle"` on any consent `CANCELED` result, and handle `PENDING` (`"downloading"`), `INSTALLING` (preserve status), `CANCELED` (`"idle"` + clear `progress`), `FAILED` (`"failed"` + clear `progress`), and `INSTALLED` (`"idle"` + clear `progress`).
+4. **Regression proof & resolution (FIXED — December 5, 2026):**
+   - Implemented in [in-app-update.service.ts](../../src/modules/app-updates/services/in-app-update.service.ts) and [use-in-app-update.ts](../../src/modules/app-updates/hooks/use-in-app-update.ts).
+   - Added 5 durable regressions in [in-app-update-f05.test.cjs](../../src/modules/app-updates/__tests__/in-app-update-f05.test.cjs): Immediate-only + low-priority skip, both-disallowed skip, Immediate-only + priority ≥ 4 launch + cancel reset, rejected `startAppUpdate` → `false` & `"failed"` status, full `PENDING`/`DOWNLOADING`/`CANCELED`/`DOWNLOADED`/`INSTALLING`/`INSTALLED`/`FAILED` state-machine coverage, and `completeFlexibleUpdate()` boolean return + `__DEV__`-gated logging.
+   - Verified with `node --test src/modules/app-updates/__tests__/in-app-update-lock-gate-f10.test.cjs src/modules/app-updates/__tests__/in-app-update-f01.test.cjs src/modules/app-updates/__tests__/in-app-update-f02.test.cjs src/modules/app-updates/__tests__/in-app-update-f03.test.cjs src/modules/app-updates/__tests__/in-app-update-f04.test.cjs src/modules/app-updates/__tests__/in-app-update-f05.test.cjs` (**26/26 passed**) and `npx tsc --noEmit` (exit 0). Release notes intentionally skipped per user instruction.
+5. **Pending manual verification:**
+   - **Pending (physical Android + Play Internal App Sharing / Internal Testing build):** (a) Start a Flexible update download and cancel it from the Android Play download notification — confirm the app does not get stuck in a downloading state and can check again after the cooldown; (b) test a priority ≥ 4 release on Play's track to confirm the Immediate prompt opens cleanly and canceling returns cleanly to the app without getting stuck.
 
-**Shortest reproduction:** Mock Play returning `{ updateAvailability: AVAILABLE, versionCode: 23, isImmediateUpdateAllowed: true, isFlexibleUpdateAllowed: false, updatePriority: 2 }` → `checkAndUpdate()` invokes `startUpdate(FLEXIBLE)`, swallows native error, and leaves `status === "available"`. Emit `DOWNLOADING` then `CANCELED` → `status` remains `"downloading"`.
+**Shortest reproduction (pre-fix):** Mock Play returning `{ updateAvailability: AVAILABLE, versionCode: 23, isImmediateUpdateAllowed: true, isFlexibleUpdateAllowed: false, updatePriority: 2 }` → `checkAndUpdate()` invoked `startUpdate(FLEXIBLE)`, swallowed native error, and left `status === "available"`. Emit `DOWNLOADING` then `CANCELED` → `status` remained `"downloading"`.
 
 ---
 

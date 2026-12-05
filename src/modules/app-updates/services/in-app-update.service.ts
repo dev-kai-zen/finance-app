@@ -90,11 +90,24 @@ export async function checkAppUpdate(): Promise<AppUpdateCheckResult> {
         }
       | undefined;
 
-    const isImmediate =
-      Boolean(other?.isImmediateUpdateAllowed) &&
-      (other?.updatePriority ?? 0) >= 4;
+    const isImmediateAllowed = Boolean(other?.isImmediateUpdateAllowed);
+    const isFlexibleAllowed = other?.isFlexibleUpdateAllowed !== false;
 
-    const isFlexible = other?.isFlexibleUpdateAllowed !== false;
+    const isImmediate =
+      isImmediateAllowed && (other?.updatePriority ?? 0) >= 4;
+
+    const isFlexible = isFlexibleAllowed;
+
+    // Skip prompting when neither update type is allowed or when only Immediate
+    // is allowed for a low-priority (< 4) release (Q-UPD02 policy).
+    if (!isImmediate && !isFlexible) {
+      return {
+        shouldUpdate: false,
+        storeVersion: result.storeVersion,
+        isImmediate: false,
+        isFlexible: false,
+      };
+    }
 
     return {
       shouldUpdate: true,
@@ -114,15 +127,18 @@ export const UPDATE_INTENT_RESULT_TIMEOUT_MS = 60_000;
 
 /**
  * Starts the official Google Play in-app update flow (Flexible by default, or Immediate for high priority).
+ * Returns true if the native update flow launched successfully, false otherwise.
  */
 export async function startAppUpdate(options?: {
   immediate?: boolean;
-}): Promise<void> {
-  if (Platform.OS !== "android") return;
-  if (appLockLifecycle.getIsLocked()) return;
+}): Promise<boolean> {
+  if (Platform.OS !== "android") return false;
+  if (appLockLifecycle.getIsLocked()) return false;
 
   const instance = getInAppUpdatesInstance();
-  if (!instance) return;
+  if (!instance) return false;
+
+  let started = false;
 
   try {
     const updateType = options?.immediate
@@ -134,6 +150,7 @@ export async function startAppUpdate(options?: {
 
       if (typeof instance.addIntentSelectionListener !== "function") {
         await instance.startUpdate({ updateType });
+        started = true;
         return;
       }
 
@@ -167,6 +184,7 @@ export async function startAppUpdate(options?: {
       let timeoutId: ReturnType<typeof setTimeout> | null = null;
       try {
         await instance.startUpdate({ updateType });
+        started = true;
         if (listenerRegistered && !settled) {
           timeoutId = setTimeout(settle, UPDATE_INTENT_RESULT_TIMEOUT_MS);
           await intentResultPromise;
@@ -184,10 +202,13 @@ export async function startAppUpdate(options?: {
         }
       }
     });
+
+    return started;
   } catch (error) {
     if (__DEV__) {
       console.log("[InAppUpdates] Failed to start in-app update:", error);
     }
+    return false;
   }
 }
 
@@ -196,6 +217,7 @@ export async function startAppUpdate(options?: {
  */
 export async function checkAndPromptUpdate(): Promise<void> {
   if (Platform.OS !== "android") return;
+  if (appLockLifecycle.getIsLocked()) return;
 
   try {
     const checkResult = await checkAppUpdate();
@@ -211,17 +233,22 @@ export async function checkAndPromptUpdate(): Promise<void> {
 
 /**
  * Completes a flexible update by restarting the application and applying the downloaded files.
+ * Returns true if the native install request was dispatched, false otherwise.
  */
-export function completeFlexibleUpdate(): void {
-  if (Platform.OS !== "android") return;
+export function completeFlexibleUpdate(): boolean {
+  if (Platform.OS !== "android") return false;
 
   const instance = getInAppUpdatesInstance();
-  if (!instance) return;
+  if (!instance) return false;
 
   try {
     instance.installUpdate();
+    return true;
   } catch (error) {
-    console.error("[InAppUpdates] Failed to complete flexible update:", error);
+    if (__DEV__) {
+      console.error("[InAppUpdates] Failed to complete flexible update:", error);
+    }
+    return false;
   }
 }
 
