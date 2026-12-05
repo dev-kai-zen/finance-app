@@ -1,7 +1,13 @@
-import { type PropsWithChildren } from "react";
+import { createContext, useContext, type PropsWithChildren } from "react";
 import { StyleSheet } from "react-native";
 import { usePathname } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
+
+const TopSafeAreaAppliedContext = createContext(false);
+
+export function useIsTopSafeAreaApplied(): boolean {
+  return useContext(TopSafeAreaAppliedContext);
+}
 
 const FULL_SCREEN_MODAL_PREFIXES = [
   "/language",
@@ -29,14 +35,17 @@ export function RouteAwareSafeAreaBoundary({
 }: PropsWithChildren<{ backgroundColor: string }>) {
   const pathname = usePathname();
   const modalHeaderRoute = usesModalScreenHeader(pathname);
+  const topSafeAreaApplied = !modalHeaderRoute;
 
   return (
-    <SafeAreaView
-      edges={modalHeaderRoute ? [] : ["top"]}
-      style={[styles.boundary, { backgroundColor }]}
-    >
-      {children}
-    </SafeAreaView>
+    <TopSafeAreaAppliedContext.Provider value={topSafeAreaApplied}>
+      <SafeAreaView
+        edges={topSafeAreaApplied ? ["top"] : []}
+        style={[styles.boundary, { backgroundColor }]}
+      >
+        {children}
+      </SafeAreaView>
+    </TopSafeAreaAppliedContext.Provider>
   );
 }
 

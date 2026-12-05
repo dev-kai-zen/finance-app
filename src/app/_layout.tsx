@@ -65,11 +65,11 @@ function RootLayoutContent() {
                             <QuickSyncProcessor />
                             <NotificationsReminderProcessor />
                             <WidgetSyncProcessor />
-                            <InAppUpdateProcessor />
 
                             <RouteAwareSafeAreaBoundary
                               backgroundColor={theme.colors.background}
                             >
+                              <InAppUpdateProcessor />
                               <ExperienceAppShell
                                 banner={<SampleWorkspaceBanner />}
                               >

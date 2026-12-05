@@ -1,9 +1,14 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useCallback, useRef, useState } from "react";
+import { Keyboard, Pressable, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Download, RefreshCw, X } from "lucide-react-native";
 
+import { useIsTopSafeAreaApplied } from "@/components/route-aware-safe-area-boundary";
 import type { AppTheme } from "@/constants/theme";
 import { useAppTheme, useThemeStyles } from "@/hooks/use-app-theme";
 import { useLocalization } from "@/infrastructure/localization";
+
+const CLOSE_BUTTON_HIT_SLOP = { top: 12, bottom: 12, left: 12, right: 12 };
 
 export interface InAppUpdateBannerProps {
   visible: boolean;
@@ -11,19 +16,58 @@ export interface InAppUpdateBannerProps {
   onDismiss: () => void;
 }
 
-export function InAppUpdateBanner({
-  visible,
+export function InAppUpdateBanner(props: InAppUpdateBannerProps) {
+  if (!props.visible) return null;
+  return (
+    <InAppUpdateBannerContent
+      onDismiss={props.onDismiss}
+      onRestart={props.onRestart}
+    />
+  );
+}
+
+function InAppUpdateBannerContent({
   onRestart,
   onDismiss,
-}: InAppUpdateBannerProps) {
+}: Omit<InAppUpdateBannerProps, "visible">) {
   const theme = useAppTheme();
   const styles = useThemeStyles(createStyles);
   const { t } = useLocalization();
+  const insets = useSafeAreaInsets();
+  const topSafeAreaApplied = useIsTopSafeAreaApplied();
+  const [isRestarting, setIsRestarting] = useState(false);
+  const isRestartingRef = useRef(false);
 
-  if (!visible) return null;
+  const handleDismiss = useCallback(() => {
+    Keyboard.dismiss();
+    onDismiss();
+  }, [onDismiss]);
+
+  const handleRestart = useCallback(() => {
+    if (isRestartingRef.current) return;
+    isRestartingRef.current = true;
+    setIsRestarting(true);
+    Keyboard.dismiss();
+    try {
+      onRestart();
+    } catch (error) {
+      isRestartingRef.current = false;
+      setIsRestarting(false);
+      throw error;
+    }
+  }, [onRestart]);
+
+  const extraTopMargin = topSafeAreaApplied ? 0 : insets.top;
 
   return (
-    <View accessibilityRole="alert" style={styles.container}>
+    <View
+      accessibilityLiveRegion="polite"
+      accessibilityRole="alert"
+      style={[
+        styles.container,
+        extraTopMargin > 0 && { marginTop: theme.spacing.sm + extraTopMargin },
+      ]}
+    >
       <View style={styles.contentRow}>
         <View style={styles.iconContainer}>
           <Download color={theme.colors.primary} size={20} />
@@ -31,16 +75,16 @@ export function InAppUpdateBanner({
 
         <View style={styles.textContainer}>
           <Text style={styles.title}>{t("appUpdates.updateDownloadedTitle")}</Text>
-          <Text numberOfLines={2} style={styles.description}>
+          <Text style={styles.description}>
             {t("appUpdates.updateDownloadedDescription")}
           </Text>
         </View>
 
         <Pressable
-          accessibilityLabel={t("appUpdates.later")}
+          accessibilityLabel={t("common.close")}
           accessibilityRole="button"
-          hitSlop={8}
-          onPress={onDismiss}
+          hitSlop={CLOSE_BUTTON_HIT_SLOP}
+          onPress={handleDismiss}
           style={({ pressed }) => [styles.closeButton, pressed && styles.pressed]}
         >
           <X color={theme.colors.textSecondary} size={18} />
@@ -50,7 +94,7 @@ export function InAppUpdateBanner({
       <View style={styles.actionsRow}>
         <Pressable
           accessibilityRole="button"
-          onPress={onDismiss}
+          onPress={handleDismiss}
           style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]}
         >
           <Text style={styles.secondaryButtonText}>{t("appUpdates.later")}</Text>
@@ -58,8 +102,13 @@ export function InAppUpdateBanner({
 
         <Pressable
           accessibilityRole="button"
-          onPress={onRestart}
-          style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}
+          accessibilityState={{ disabled: isRestarting }}
+          disabled={isRestarting}
+          onPress={handleRestart}
+          style={({ pressed }) => [
+            styles.primaryButton,
+            (pressed || isRestarting) && styles.pressed,
+          ]}
         >
           <RefreshCw color={theme.colors.onPrimary} size={14} />
           <Text style={styles.primaryButtonText}>{t("appUpdates.restartToApply")}</Text>
@@ -105,21 +154,26 @@ function createStyles(theme: AppTheme) {
     },
     title: {
       color: theme.colors.textPrimary,
+      flexShrink: 1,
       fontSize: theme.typography.fontSize.sm,
       fontWeight: theme.typography.fontWeight.bold,
     },
     description: {
       color: theme.colors.textSecondary,
+      flexShrink: 1,
       fontSize: theme.typography.fontSize.xs,
       marginTop: 2,
     },
     closeButton: {
       alignItems: "center",
       justifyContent: "center",
-      padding: 4,
+      minHeight: 44,
+      minWidth: 44,
     },
     actionsRow: {
+      alignItems: "center",
       flexDirection: "row",
+      flexWrap: "wrap",
       gap: theme.spacing.sm,
       justifyContent: "flex-end",
       marginTop: 2,
@@ -127,12 +181,16 @@ function createStyles(theme: AppTheme) {
     secondaryButton: {
       alignItems: "center",
       borderRadius: theme.borderRadius.medium,
+      flexShrink: 1,
       justifyContent: "center",
+      maxWidth: "100%",
+      minHeight: 44,
       paddingHorizontal: theme.spacing.md,
-      paddingVertical: theme.spacing.xs,
+      paddingVertical: theme.spacing.sm,
     },
     secondaryButtonText: {
       color: theme.colors.textSecondary,
+      flexShrink: 1,
       fontSize: theme.typography.fontSize.xs,
       fontWeight: theme.typography.fontWeight.medium,
     },
@@ -141,13 +199,17 @@ function createStyles(theme: AppTheme) {
       backgroundColor: theme.colors.primary,
       borderRadius: theme.borderRadius.medium,
       flexDirection: "row",
+      flexShrink: 1,
       gap: theme.spacing.xs,
       justifyContent: "center",
+      maxWidth: "100%",
+      minHeight: 44,
       paddingHorizontal: theme.spacing.md,
-      paddingVertical: theme.spacing.xs,
+      paddingVertical: theme.spacing.sm,
     },
     primaryButtonText: {
       color: theme.colors.onPrimary,
+      flexShrink: 1,
       fontSize: theme.typography.fontSize.xs,
       fontWeight: theme.typography.fontWeight.bold,
     },
