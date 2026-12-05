@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const Module = require("node:module");
+const { I18n } = require("i18n-js");
 const ts = require("typescript");
 
 const srcRoot = path.resolve(__dirname, "../../..");
@@ -27,6 +28,15 @@ function registerTsLoader() {
   }
 }
 registerTsLoader();
+
+const enI18n = new I18n({
+  en: {
+    monitor: require(path.join(srcRoot, "infrastructure/localization/translations/locales/en/monitor.ts")).monitor,
+    common: require(path.join(srcRoot, "infrastructure/localization/translations/locales/en/common.ts")).common,
+  },
+});
+enI18n.locale = "en";
+const enT = (key, options) => enI18n.t(key, options);
 
 function resolveAlias(request) {
   if (!request.startsWith("@/")) return null;
@@ -347,7 +357,7 @@ function setupVacuumHarness(options = {}) {
       return realSnapshotMod;
     }
     if (request === "@/infrastructure/localization") {
-      return { useLocalization: () => ({ locale: "en", t: (k) => k }) };
+      return { useLocalization: () => ({ locale: "en", t: enT }) };
     }
     if (request === "@/components") {
       return {
@@ -368,6 +378,7 @@ function setupVacuumHarness(options = {}) {
           isDevModeAllowed: true,
           developerMode: true,
         }),
+        usePrivacyMode: () => ({ isPrivate: false }),
         invalidateExperiencePreferencesCache: () => {},
       };
     }

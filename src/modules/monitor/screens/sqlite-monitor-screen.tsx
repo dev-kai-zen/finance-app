@@ -24,8 +24,11 @@ import {
   PageLoadingState,
   ThemedSwitch,
 } from "@/components";
-import { useLocalization } from "@/infrastructure/localization";
-import { useExperiencePreferences } from "@/modules/settings";
+import {
+  useLocalization,
+  type TranslationKey,
+} from "@/infrastructure/localization";
+import { useExperiencePreferences, usePrivacyMode } from "@/modules/settings";
 import { isTabletOrDesktop } from "@/constants/layout";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { AppTheme } from "@/constants/theme";
@@ -35,14 +38,41 @@ import { useMonitor } from "../hooks/use-monitor";
 import type { MonitorTab, TableDataResult, TableInfo } from "../types/monitor.types";
 import { inspectMonitorSql } from "../utils/inspect-monitor-sql";
 
-const QUERY_PRESETS = [
-  { label: "Accounts", sql: "SELECT id, name, currency_code, opening_balance_minor_units, is_archived FROM accounts;" },
-  { label: "Transactions", sql: "SELECT * FROM transactions ORDER BY occurred_at DESC LIMIT 50;" },
-  { label: "Categories", sql: "SELECT id, name, type, hex_colors_id, icon, is_system FROM categories ORDER BY type, name;" },
-  { label: "Account Types", sql: "SELECT id, name, account_group, hex_colors_id, icon_key FROM account_types;" },
-  { label: "Settings", sql: "SELECT * FROM settings;" },
+type MonitorTranslate = ReturnType<typeof useLocalization>["t"];
+
+const QUERY_PRESETS: readonly {
+  id: string;
+  labelKey: TranslationKey;
+  sql: string;
+}[] = [
   {
-    label: "Database Info",
+    id: "accounts",
+    labelKey: "monitor.presetAccounts",
+    sql: "SELECT id, name, currency_code, opening_balance_minor_units, is_archived FROM accounts;",
+  },
+  {
+    id: "transactions",
+    labelKey: "monitor.presetTransactions",
+    sql: "SELECT * FROM transactions ORDER BY occurred_at DESC LIMIT 50;",
+  },
+  {
+    id: "categories",
+    labelKey: "monitor.presetCategories",
+    sql: "SELECT id, name, type, hex_colors_id, icon, is_system FROM categories ORDER BY type, name;",
+  },
+  {
+    id: "account_types",
+    labelKey: "monitor.presetAccountTypes",
+    sql: "SELECT id, name, account_group, hex_colors_id, icon_key FROM account_types;",
+  },
+  {
+    id: "settings",
+    labelKey: "monitor.presetSettings",
+    sql: "SELECT * FROM settings;",
+  },
+  {
+    id: "database_info",
+    labelKey: "monitor.presetDatabaseInfo",
     sql: "SELECT (SELECT page_count FROM pragma_page_count) AS page_count, (SELECT page_size FROM pragma_page_size) AS page_size, (SELECT journal_mode FROM pragma_journal_mode) AS journal_mode;",
   },
 ];
@@ -51,18 +81,28 @@ const MonitorTableCard = memo(function MonitorTableCard({
   table,
   onOpen,
   styles,
+  t,
 }: {
   table: TableInfo;
   onOpen: (tableName: string) => void;
   styles: ReturnType<typeof createStyles>;
+  t: MonitorTranslate;
 }) {
   const handlePress = useCallback(() => {
     onOpen(table.name);
   }, [onOpen, table.name]);
 
+  const columnPreview =
+    table.columns
+      .map((c) => c.name)
+      .slice(0, 4)
+      .join(", ") + (table.columns.length > 4 ? "..." : "");
+
   return (
     <Pressable
-      accessibilityLabel={`View table ${table.name}`}
+      accessibilityLabel={t("monitor.viewTableAccessibility", {
+        name: table.name,
+      })}
       accessibilityRole="button"
       onPress={handlePress}
       style={({ pressed }) => [
@@ -76,22 +116,27 @@ const MonitorTableCard = memo(function MonitorTableCard({
         </Text>
         <View style={styles.rowCountBadge}>
           <Text style={styles.rowCountText}>
-            {table.rowCount} {table.rowCount === 1 ? "row" : "rows"}
+            {table.rowCount === 1
+              ? t("monitor.rowCountSingular", { count: table.rowCount })
+              : t("monitor.rowCountPlural", { count: table.rowCount })}
           </Text>
         </View>
       </View>
 
       <Text style={styles.columnSummaryText}>
-        {table.columns.length} columns:{" "}
-        {table.columns
-          .map((c) => c.name)
-          .slice(0, 4)
-          .join(", ")}
-        {table.columns.length > 4 ? "..." : ""}
+        {table.columns.length === 1
+          ? t("monitor.columnSummarySingular", {
+              count: table.columns.length,
+              columns: columnPreview,
+            })
+          : t("monitor.columnSummaryPlural", {
+              count: table.columns.length,
+              columns: columnPreview,
+            })}
       </Text>
 
       <View style={styles.cardFooter}>
-        <Text style={styles.inspectLink}>Browse Records ➔</Text>
+        <Text style={styles.inspectLink}>{t("monitor.browseRecords")}</Text>
       </View>
     </Pressable>
   );
@@ -100,15 +145,21 @@ const MonitorTableCard = memo(function MonitorTableCard({
 const MonitorSchemaCard = memo(function MonitorSchemaCard({
   table,
   styles,
+  t,
 }: {
   table: TableInfo;
   styles: ReturnType<typeof createStyles>;
+  t: MonitorTranslate;
 }) {
   return (
     <View style={styles.schemaCard}>
       <View style={styles.schemaCardHeader}>
         <Text style={styles.schemaTableName}>{table.name}</Text>
-        <Text style={styles.schemaColCount}>{table.columns.length} columns</Text>
+        <Text style={styles.schemaColCount}>
+          {table.columns.length === 1
+            ? t("monitor.columnCountSingular", { count: table.columns.length })
+            : t("monitor.columnCountPlural", { count: table.columns.length })}
+        </Text>
       </View>
 
       {/* Column Table */}
@@ -120,8 +171,12 @@ const MonitorSchemaCard = memo(function MonitorSchemaCard({
       >
         <View style={styles.colDetailsTable}>
           <View style={styles.colTableHeaderRow}>
-            <Text style={[styles.colHeaderCell, styles.colNameCell]}>COLUMN</Text>
-            <Text style={[styles.colHeaderCell, styles.colTypeCell]}>TYPE</Text>
+            <Text style={[styles.colHeaderCell, styles.colNameCell]}>
+              {t("monitor.schemaColumnHeader")}
+            </Text>
+            <Text style={[styles.colHeaderCell, styles.colTypeCell]}>
+              {t("monitor.schemaTypeHeader")}
+            </Text>
             <Text style={[styles.colHeaderCell, styles.colFlagCell]}>PK</Text>
             <Text style={[styles.colHeaderCell, styles.colFlagCell]}>NOT NULL</Text>
           </View>
@@ -194,6 +249,7 @@ function MonitorTableRecordsModalContent({
   const { width, height } = useWindowDimensions();
   const isDesktop = isTabletOrDesktop(width);
   const styles = useThemeStyles(createStyles);
+  const { t } = useLocalization();
   const modalGridMaxHeight = Math.min(420, Math.max(160, Math.floor(height * 0.45)));
 
   const totalPages = tableData
@@ -219,7 +275,7 @@ function MonitorTableRecordsModalContent({
     >
       <View accessibilityViewIsModal style={styles.modalOverlay}>
         <Pressable
-          accessibilityLabel="Dismiss records view"
+          accessibilityLabel={t("monitor.dismissRecordsAccessibility")}
           accessibilityRole="button"
           onPress={onClose}
           style={styles.backdrop}
@@ -235,11 +291,13 @@ function MonitorTableRecordsModalContent({
             <View style={styles.modalHeaderText}>
               <Text style={styles.modalTitle}>{selectedTable}</Text>
               <Text style={styles.modalSubtitle}>
-                {tableData?.totalCount ?? 0} total records
+                {t("monitor.totalRecordsSubtitle", {
+                  count: tableData?.totalCount ?? 0,
+                })}
               </Text>
             </View>
             <Pressable
-              accessibilityLabel="Close"
+              accessibilityLabel={t("common.close")}
               accessibilityRole="button"
               hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
               onPress={onClose}
@@ -254,12 +312,12 @@ function MonitorTableRecordsModalContent({
               <View style={styles.inlineErrorCard}>
                 <Text style={styles.inlineErrorText}>{tableDataError}</Text>
                 <Pressable
-                  accessibilityLabel="Retry loading records"
+                  accessibilityLabel={t("monitor.retryLoadingRecordsAccessibility")}
                   accessibilityRole="button"
                   onPress={onRetry}
                   style={styles.inlineRetryBtn}
                 >
-                  <Text style={styles.inlineRetryBtnText}>Retry</Text>
+                  <Text style={styles.inlineRetryBtnText}>{t("common.retry")}</Text>
                 </Pressable>
               </View>
             ) : tableDataLoading && !tableData ? (
@@ -268,11 +326,18 @@ function MonitorTableRecordsModalContent({
               <>
                 {tableData.totalCount > 0 ? (
                   <Text style={styles.resultHintText}>
-                    Showing {rangeStart}–{rangeEnd} of {tableData.totalCount}{" "}
-                    rows
                     {tableData.columns.length > 3
-                      ? ` · scroll horizontally for all ${tableData.columns.length} columns.`
-                      : "."}
+                      ? t("monitor.showingRowsRangeWithColumns", {
+                          start: rangeStart,
+                          end: rangeEnd,
+                          total: tableData.totalCount,
+                          columns: tableData.columns.length,
+                        })
+                      : t("monitor.showingRowsRange", {
+                          start: rangeStart,
+                          end: rangeEnd,
+                          total: tableData.totalCount,
+                        })}
                   </Text>
                 ) : null}
 
@@ -285,7 +350,7 @@ function MonitorTableRecordsModalContent({
                 {tableData.totalCount > tablePageSize ? (
                   <View style={styles.paginationBar}>
                     <Pressable
-                      accessibilityLabel="Previous page"
+                      accessibilityLabel={t("monitor.previousPageAccessibility")}
                       accessibilityRole="button"
                       accessibilityState={{ disabled: !canGoPrev }}
                       disabled={!canGoPrev}
@@ -295,13 +360,18 @@ function MonitorTableRecordsModalContent({
                         !canGoPrev && styles.paginationBtnDisabled,
                       ]}
                     >
-                      <Text style={styles.paginationBtnText}>← Previous</Text>
+                      <Text style={styles.paginationBtnText}>
+                        {t("monitor.previousPageAction")}
+                      </Text>
                     </Pressable>
                     <Text style={styles.paginationMeta}>
-                      Page {tablePage + 1} of {totalPages}
+                      {t("monitor.pageOfTotal", {
+                        current: tablePage + 1,
+                        total: totalPages,
+                      })}
                     </Text>
                     <Pressable
-                      accessibilityLabel="Next page"
+                      accessibilityLabel={t("monitor.nextPageAccessibility")}
                       accessibilityRole="button"
                       accessibilityState={{ disabled: !canGoNext }}
                       disabled={!canGoNext}
@@ -311,7 +381,9 @@ function MonitorTableRecordsModalContent({
                         !canGoNext && styles.paginationBtnDisabled,
                       ]}
                     >
-                      <Text style={styles.paginationBtnText}>Next →</Text>
+                      <Text style={styles.paginationBtnText}>
+                        {t("monitor.nextPageAction")}
+                      </Text>
                     </Pressable>
                   </View>
                 ) : null}
@@ -348,6 +420,8 @@ export function SqliteMonitorScreen() {
 function SqliteMonitorContent() {
   const theme = useAppTheme();
   const styles = useThemeStyles(createStyles);
+  const { t } = useLocalization();
+  const { isPrivate } = usePrivacyMode();
 
   const {
     tables,
@@ -451,14 +525,14 @@ function SqliteMonitorContent() {
       if (!isMountedRef.current) return;
       if (res.success) {
         setVacuumResult({
-          title: "SQLite Vacuum",
-          message: "Database vacuumed successfully. Unused pages reclaimed.",
+          title: t("monitor.vacuumSuccessTitle"),
+          message: t("monitor.vacuumSuccessMessage"),
           variant: "success",
         });
       } else {
         setVacuumResult({
-          title: "Vacuum Failed",
-          message: res.error ?? "Failed to vacuum SQLite database.",
+          title: t("monitor.vacuumFailedTitle"),
+          message: res.error ?? t("monitor.vacuumFailedFallback"),
           variant: "error",
         });
       }
@@ -474,16 +548,18 @@ function SqliteMonitorContent() {
     <PageContainer
       header={
         <PageHeader
-          breadcrumb="Kaizen Finance / Developer Tools"
+          breadcrumb={t("monitor.breadcrumb")}
           primaryAction={{
             disabled: isVacuuming,
-            label: isVacuuming ? "⚡ VACUUMING..." : "⚡ VACUUM DB",
+            label: isVacuuming
+              ? t("monitor.vacuumingAction")
+              : t("monitor.vacuumDbAction"),
             onPress: handleVacuum,
           }}
           secondaryActions={[
             {
-              accessibilityLabel: "Refresh tables",
-              label: "↻ Refresh",
+              accessibilityLabel: t("monitor.refreshTablesAccessibility"),
+              label: t("monitor.refreshAction"),
               onPress: refreshTables,
             },
           ]}
@@ -493,16 +569,30 @@ function SqliteMonitorContent() {
       refreshing={loading}
     >
       <View style={styles.container}>
+        {isPrivate ? (
+          <View
+            accessibilityRole="alert"
+            style={styles.stealthWarningBanner}
+          >
+            <Text style={styles.stealthWarningTitle}>
+              {t("monitor.stealthModeWarningTitle")}
+            </Text>
+            <Text style={styles.stealthWarningMessage}>
+              {t("monitor.stealthModeWarningMessage")}
+            </Text>
+          </View>
+        ) : null}
+
         {tablesError ? (
           <View style={styles.inlineErrorCard}>
             <Text style={styles.inlineErrorText}>{tablesError}</Text>
             <Pressable
-              accessibilityLabel="Retry loading tables"
+              accessibilityLabel={t("monitor.retryLoadingTablesAccessibility")}
               accessibilityRole="button"
               onPress={refreshTables}
               style={styles.inlineRetryBtn}
             >
-              <Text style={styles.inlineRetryBtnText}>Retry</Text>
+              <Text style={styles.inlineRetryBtnText}>{t("common.retry")}</Text>
             </Pressable>
           </View>
         ) : null}
@@ -510,7 +600,9 @@ function SqliteMonitorContent() {
         {/* Summary Overview Banner */}
         <View style={styles.metricsRow}>
           <View style={styles.metricCard}>
-            <Text style={styles.metricLabel}>TOTAL TABLES</Text>
+            <Text style={styles.metricLabel}>
+              {t("monitor.metricTotalTables")}
+            </Text>
             <Text
               adjustsFontSizeToFit
               minimumFontScale={0.75}
@@ -521,7 +613,9 @@ function SqliteMonitorContent() {
             </Text>
           </View>
           <View style={styles.metricCard}>
-            <Text style={styles.metricLabel}>TOTAL ROWS RECORDED</Text>
+            <Text style={styles.metricLabel}>
+              {t("monitor.metricTotalRows")}
+            </Text>
             <Text
               adjustsFontSizeToFit
               minimumFontScale={0.75}
@@ -532,7 +626,9 @@ function SqliteMonitorContent() {
             </Text>
           </View>
           <View style={styles.metricCard}>
-            <Text style={styles.metricLabel}>JOURNAL MODE</Text>
+            <Text style={styles.metricLabel}>
+              {t("monitor.metricJournalMode")}
+            </Text>
             <Text
               adjustsFontSizeToFit
               minimumFontScale={0.75}
@@ -549,9 +645,9 @@ function SqliteMonitorContent() {
           {(["tables", "console", "schema"] as const).map((tab) => {
             const active = activeTab === tab;
             const labels = {
-              tables: `Tables (${tables.length})`,
-              console: "SQL Console",
-              schema: "Schema DDL",
+              tables: t("monitor.tabTables", { count: tables.length }),
+              console: t("monitor.tabConsole"),
+              schema: t("monitor.tabSchema"),
             };
 
             return (
@@ -584,6 +680,7 @@ function SqliteMonitorContent() {
                   key={tbl.name}
                   onOpen={handleOpenTable}
                   styles={styles}
+                  t={t}
                   table={tbl}
                 />
               ))}
@@ -593,34 +690,41 @@ function SqliteMonitorContent() {
         {/* Tab 2: SQL Console */}
         {activeTab === "console" && (
           <View style={styles.consoleCard}>
-            <Text style={styles.consoleTitle}>EXECUTE RAW SQL QUERY</Text>
+            <Text style={styles.consoleTitle}>
+              {t("monitor.executeRawSqlTitle")}
+            </Text>
 
             {/* Presets */}
             <HorizontalScrollView
               contentContainerStyle={styles.presetsScroll}
             >
-              {QUERY_PRESETS.map((p) => (
-                <Pressable
-                  key={p.label}
-                  accessibilityLabel={`Run preset ${p.label}`}
-                  accessibilityRole="button"
-                  onPress={() => handleSelectPreset(p.sql)}
-                  style={styles.presetPill}
-                >
-                  <Text style={styles.presetText}>{p.label}</Text>
-                </Pressable>
-              ))}
+              {QUERY_PRESETS.map((p) => {
+                const presetLabel = t(p.labelKey);
+                return (
+                  <Pressable
+                    key={p.id}
+                    accessibilityLabel={t("monitor.runPresetAccessibility", {
+                      label: presetLabel,
+                    })}
+                    accessibilityRole="button"
+                    onPress={() => handleSelectPreset(p.sql)}
+                    style={styles.presetPill}
+                  >
+                    <Text style={styles.presetText}>{presetLabel}</Text>
+                  </Pressable>
+                );
+              })}
             </HorizontalScrollView>
 
             {/* SQL Input */}
             <TextInput
-              accessibilityLabel="SQL query input"
+              accessibilityLabel={t("monitor.sqlInputAccessibility")}
               autoCapitalize="none"
               autoCorrect={false}
               multiline
               numberOfLines={4}
               onChangeText={setCustomQuery}
-              placeholder="Enter SQL query (e.g. SELECT * FROM transactions;)"
+              placeholder={t("monitor.sqlInputPlaceholder")}
               placeholderTextColor={styles.placeholder.color}
               style={styles.sqlInput}
               value={customQuery}
@@ -628,20 +732,24 @@ function SqliteMonitorContent() {
 
             <View style={styles.consoleActionsRow}>
               <View style={styles.writeToggleRow}>
-                <Text style={styles.writeToggleLabel}>Allow write queries</Text>
+                <Text style={styles.writeToggleLabel}>
+                  {t("monitor.allowWriteQueries")}
+                </Text>
                 <ThemedSwitch
-                  accessibilityLabel="Allow write queries"
+                  accessibilityLabel={t("monitor.allowWriteQueries")}
                   onValueChange={handleToggleAllowWriteQueries}
                   value={allowWriteQueries}
                 />
               </View>
               <Pressable
-                accessibilityLabel="Execute query"
+                accessibilityLabel={t("monitor.executeQueryAccessibility")}
                 accessibilityRole="button"
                 onPress={handleRunQuery}
                 style={styles.runQueryBtn}
               >
-                <Text style={styles.runQueryBtnText}>▶ Run Query</Text>
+                <Text style={styles.runQueryBtnText}>
+                  {t("monitor.runQueryAction")}
+                </Text>
               </Pressable>
             </View>
 
@@ -650,23 +758,30 @@ function SqliteMonitorContent() {
               <View style={styles.resultBox}>
                 <View style={styles.resultHeader}>
                   <Text style={styles.resultMetaText}>
-                    {queryResult.rowCount} rows
                     {queryResult.truncated && queryResult.totalRowCount
-                      ? ` (of ${queryResult.totalRowCount})`
-                      : ""}{" "}
-                    · {queryResult.columns.length} columns ·{" "}
-                    {queryResult.executionTimeMs}ms
+                      ? t("monitor.queryResultMetaTruncated", {
+                          shown: queryResult.rowCount,
+                          total: queryResult.totalRowCount,
+                          columns: queryResult.columns.length,
+                          ms: queryResult.executionTimeMs,
+                        })
+                      : t("monitor.queryResultMeta", {
+                          rows: queryResult.rowCount,
+                          columns: queryResult.columns.length,
+                          ms: queryResult.executionTimeMs,
+                        })}
                   </Text>
                   {queryResult.truncated && queryResult.totalRowCount ? (
                     <Text style={styles.resultTruncatedText}>
-                      Showing first {queryResult.rowCount} of{" "}
-                      {queryResult.totalRowCount} rows. Add LIMIT/OFFSET to
-                      inspect other rows.
+                      {t("monitor.queryResultTruncatedHint", {
+                        shown: queryResult.rowCount,
+                        total: queryResult.totalRowCount,
+                      })}
                     </Text>
                   ) : null}
                   {queryResult.columns.length > 3 ? (
                     <Text style={styles.resultHintText}>
-                      Scroll horizontally to see all columns.
+                      {t("monitor.scrollHorizontallyHint")}
                     </Text>
                   ) : null}
                 </View>
@@ -690,6 +805,7 @@ function SqliteMonitorContent() {
                 <MonitorSchemaCard
                   key={tbl.name}
                   styles={styles}
+                  t={t}
                   table={tbl}
                 />
               ))}
@@ -720,9 +836,11 @@ function SqliteMonitorContent() {
                 <View style={styles.vacuumIconContainer}>
                   <ActivityIndicator color={theme.colors.primary} size="large" />
                 </View>
-                <Text style={styles.vacuumModalTitle}>Vacuuming Database</Text>
+                <Text style={styles.vacuumModalTitle}>
+                  {t("monitor.vacuumingTitle")}
+                </Text>
                 <Text style={styles.vacuumModalMessage}>
-                  Reclaiming unused pages and defragmenting database tables. Please wait...
+                  {t("monitor.vacuumingMessage")}
                 </Text>
               </ScrollView>
             </View>
@@ -731,7 +849,7 @@ function SqliteMonitorContent() {
       ) : null}
 
       <InfoModal
-        buttonLabel="OK"
+        buttonLabel={t("common.ok")}
         message={vacuumResult?.message ?? ""}
         onClose={() => setVacuumResult(null)}
         title={vacuumResult?.title ?? ""}
@@ -742,21 +860,23 @@ function SqliteMonitorContent() {
       <NotificationModal
         message={queryError ?? ""}
         onClose={clearQueryError}
-        title="SQL query failed"
+        title={t("monitor.queryFailedTitle")}
         variant="error"
         visible={Boolean(queryError)}
       />
 
       <ConfirmModal
-        confirmLabel="Execute Write"
+        confirmLabel={t("monitor.confirmWriteAction")}
         message={
           pendingWriteSql
-            ? `This statement will modify the live SQLite database directly:\n\n${pendingWriteSql.trim()}`
+            ? t("monitor.confirmWriteMessage", {
+                sql: pendingWriteSql.trim(),
+              })
             : ""
         }
         onCancel={() => setPendingWriteSql(null)}
         onConfirm={handleConfirmWriteQuery}
-        title="Confirm Write Query"
+        title={t("monitor.confirmWriteTitle")}
         variant="destructive"
         visible={pendingWriteSql !== null}
       />
@@ -782,6 +902,24 @@ function createStyles(theme: AppTheme) {
     container: {
       gap: theme.spacing.lg,
       paddingBottom: 80,
+    },
+    stealthWarningBanner: {
+      backgroundColor: `${theme.colors.warning}18`,
+      borderColor: theme.colors.warning,
+      borderRadius: theme.borderRadius.medium,
+      borderWidth: 1,
+      gap: 4,
+      padding: theme.spacing.md,
+    },
+    stealthWarningTitle: {
+      color: theme.colors.textPrimary,
+      fontSize: 13,
+      fontWeight: "700",
+    },
+    stealthWarningMessage: {
+      color: theme.colors.textSecondary,
+      fontSize: 12,
+      lineHeight: 17,
     },
     inlineErrorCard: {
       alignItems: "center",

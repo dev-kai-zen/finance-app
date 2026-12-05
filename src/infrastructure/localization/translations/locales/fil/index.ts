@@ -92,6 +92,7 @@ import { pro } from "./pro";
 import { chatWithKai } from "./chat-with-kai";
 import { reminders } from "./reminders";
 import { widgets, widgetGallery } from "./widgets";
+import { monitor } from "./monitor";
 import type { TranslationCatalog, TranslationCatalogShape } from "../../types";
 
 export const fil = {
@@ -177,4 +178,5 @@ export const fil = {
   reports,
   reminders,
   widgets,
+  monitor,
 } satisfies TranslationCatalogShape<TranslationCatalog>;

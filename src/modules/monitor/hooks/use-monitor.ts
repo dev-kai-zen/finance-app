@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DeviceEventEmitter } from "react-native";
 import { useFocusEffect } from "expo-router";
+import { useLocalization } from "@/infrastructure/localization";
 import { scheduleAfterPaint } from "@/utils/schedule-after-paint";
 import {
   DEFAULT_MONITOR_PAGE_SIZE,
@@ -21,6 +22,9 @@ import type {
 } from "../types/monitor.types";
 
 export function useMonitor() {
+  const { t } = useLocalization();
+  const tRef = useRef(t);
+  tRef.current = t;
   const [tables, setTables] = useState<TableInfo[]>([]);
   const [journalMode, setJournalMode] = useState<string>("—");
   const [tablesError, setTablesError] = useState<string | null>(null);
@@ -76,7 +80,7 @@ export function useMonitor() {
           console.error("Failed to load monitor tables:", err);
         }
         if (isMountedRef.current && requestId === tablesRequestIdRef.current) {
-          setTablesError(err?.message || "Failed to load SQLite tables.");
+          setTablesError(err?.message || tRef.current("monitor.loadTablesFailed"));
         }
       } finally {
         if (isMountedRef.current && requestId === tablesRequestIdRef.current) {
@@ -116,7 +120,10 @@ export function useMonitor() {
         if (isMountedRef.current && requestId === tableDataRequestIdRef.current) {
           setTableData(null);
           setTableDataError(
-            err?.message || `Failed to load records for ${tableName}.`,
+            err?.message ||
+              tRef.current("monitor.loadTableRecordsFailed", {
+                table: tableName,
+              }),
           );
         }
       } finally {
@@ -198,7 +205,7 @@ export function useMonitor() {
           refreshTables();
         }
       } catch (err: any) {
-        setQueryError(err?.message || "SQL Execution Error");
+        setQueryError(err?.message || tRef.current("monitor.sqlExecutionError"));
         setQueryResult(null);
       }
     },
@@ -209,7 +216,7 @@ export function useMonitor() {
     if (isVacuumingRef.current) {
       return {
         success: false,
-        error: "Database vacuum is already in progress.",
+        error: tRef.current("monitor.vacuumInProgressError"),
       };
     }
     isVacuumingRef.current = true;
@@ -221,9 +228,10 @@ export function useMonitor() {
       }
       return { success: true, error: null };
     } catch (err: any) {
-      const rawMessage = err?.message || "Failed to vacuum SQLite database.";
+      const rawMessage =
+        err?.message || tRef.current("monitor.vacuumFailedFallback");
       const msg = rawMessage.includes("SQL statements in progress")
-        ? "Database is busy with other queries. Wait a moment and try VACUUM again."
+        ? tRef.current("monitor.vacuumBusyError")
         : rawMessage;
       if (__DEV__) {
         console.error("Failed to vacuum SQLite database:", err);

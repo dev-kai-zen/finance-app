@@ -3,6 +3,7 @@ import { FlatList, StyleSheet, Text, View } from "react-native";
 import { HorizontalScrollView } from "@/components";
 import type { AppTheme } from "@/constants/theme";
 import { useThemeStyles } from "@/hooks/use-app-theme";
+import { useLocalization } from "@/infrastructure/localization";
 
 const DEFAULT_CELL_WIDTH = 148;
 const MAX_CELL_TEXT_LENGTH = 500;
@@ -72,6 +73,7 @@ export function MonitorQueryResultGrid({
   maxBodyHeight?: number;
 }) {
   const styles = useThemeStyles(createStyles);
+  const { t } = useLocalization();
   const tableWidth = Math.max(columns.length * cellWidth, cellWidth);
 
   const renderRow = useCallback(
@@ -88,7 +90,7 @@ export function MonitorQueryResultGrid({
 
   if (columns.length === 0) {
     return (
-      <Text style={styles.emptyText}>Query completed with 0 columns returned.</Text>
+      <Text style={styles.emptyText}>{t("monitor.emptyZeroColumns")}</Text>
     );
   }
 
@@ -112,7 +114,7 @@ export function MonitorQueryResultGrid({
 
         {rows.length === 0 ? (
           <View style={styles.emptyRow}>
-            <Text style={styles.emptyText}>No rows returned.</Text>
+            <Text style={styles.emptyText}>{t("monitor.emptyNoRows")}</Text>
           </View>
         ) : (
           <FlatList

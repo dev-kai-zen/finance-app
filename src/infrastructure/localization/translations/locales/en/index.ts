@@ -92,6 +92,7 @@ import { pro } from "./pro";
 import { chatWithKai } from "./chat-with-kai";
 import { reminders } from "./reminders";
 import { widgets, widgetGallery } from "./widgets";
+import { monitor } from "./monitor";
 
 export const en = {
   categories,
@@ -176,4 +177,5 @@ export const en = {
   reports,
   reminders,
   widgets,
+  monitor,
 } as const;
