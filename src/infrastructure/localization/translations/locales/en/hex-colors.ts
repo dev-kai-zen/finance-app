@@ -18,6 +18,7 @@ export const hexColors = {
   deleteMessage:
     'Are you sure you want to delete custom color "%{name}" (%{hex})?',
   deleteConfirm: "Delete Color",
+  deleteBlockedTitle: "Cannot delete color",
   saveFailedTitle: "Unable to save color",
   changeSavedTitle: "Change saved",
   form: {

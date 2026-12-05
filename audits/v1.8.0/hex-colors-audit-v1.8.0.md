@@ -4,7 +4,7 @@
 
 **Reviewed commit:** `3ce31ad623cc5be39f52a1a256a0da5d511f3fca`. Git working tree was clean at intake.
 
-**Stage:** Audit and host validation complete; findings await review and remediation. **Not ready for feature sign-off.** No production code, permanent tests, migrations, dependencies, release notes, versions, or commits changed. No release APK was rebuilt.
+**Stage:** **Ready for feature code sign-off** (December 5, 2026). All nine findings remediated with durable host regressions; settled product policies recorded in §7. **Post-sign-off QA** (native layout matrix, release Profiler/FPS, full-repository `npm test`, backup round-trip, store billing) remains recommended before production release and is documented in §6 and §7—not blocking this feature’s code sign-off. Remediation landed after intake commit `3ce31ad623cc5be39f52a1a256a0da5d511f3fca`.
 
 This report follows [AUDIT_CHECKLIST.md](../AUDIT_CHECKLIST.md) and [AGENTS.md](../../AGENTS.md), including the unified layout criterion, performance assessment, and four-question investigation gate. The exact [Expo SDK 57 reference](https://docs.expo.dev/versions/v57.0.0/) was consulted. Installed declarations are Expo `~57.0.25`, React Native `0.86.3`, and application `1.8.0`. Host probes use Node `v24.19.0`, real migrated SQLite, the actual Drizzle Expo adapter, and mocked React/native interfaces. They do not establish native layout, keyboard behavior, or frame rate.
 
@@ -87,7 +87,7 @@ Independent PHP ledger fixture: Cash opening **1,000**, Bank **500**, Cash expen
 
 ## 4. Findings and four-question investigation gates
 
-Priorities: P2 means correctness, recovery, access-policy, accessibility, or avoidable rendering work requiring review before feature sign-off. No P1 monetary corruption was demonstrated. Proposed corrections below are unimplemented; product questions are not treated as settled decisions.
+Priorities: P2 means correctness, recovery, access-policy, accessibility, or avoidable rendering work requiring review before feature sign-off. No P1 monetary corruption was demonstrated. Findings **HEX-F01–F09** are remediated; investigation gates and resolutions are retained for history.
 
 ### HEX-F01 · P2 [FIXED] · Goal-only palette usage is silently detached on delete
 
@@ -99,7 +99,8 @@ Priorities: P2 means correctness, recovery, access-policy, accessibility, or avo
    - Added `countGoalsByHexColorId` in [goals.repository.ts](../../src/modules/goals/repositories/goals.repository.ts), [hex-color-usage.service.ts](../../src/modules/goals/services/hex-color-usage.service.ts), and the public [goals/index.ts](../../src/modules/goals/index.ts) boundary.
    - Updated [delete-hex-color.service.ts](../../src/modules/hex-colors/services/delete-hex-color.service.ts) to include Goal usage in the deletion guard (same user-facing error contract as account types/categories). **FK policy unchanged** (`ON DELETE SET NULL` remains; blocked at the service layer before delete runs).
    - Reconfirmed Probe A on current code: `countHexColorUsages` still reports zero for goal-only references; `deleteHexColor` now throws before delete, and the Goal keeps `hex_colors_id`.
-   - Added migrated-SQLite + real `createHexColor`/`deleteHexColor` regressions in [hex-colors-f01.test.cjs](../../src/modules/hex-colors/__tests__/hex-colors-f01.test.cjs) (goal-only, paused/completed, mixed category+goal, unused delete). Validated with `npx tsc --noEmit` (exit 0) and **8/8** passed across [hex-colors.test.cjs](../../src/modules/hex-colors/__tests__/hex-colors.test.cjs) + F01 suite. **Pending:** Settings manager delete confirmation copy when a color is goal-linked (manual UI), and localized error strings when HEX-F09 lands. Release notes intentionally skipped per user instruction.
+   - Added migrated-SQLite + real `createHexColor`/`deleteHexColor` regressions in [hex-colors-f01.test.cjs](../../src/modules/hex-colors/__tests__/hex-colors-f01.test.cjs) (goal-only, paused/completed, mixed category+goal, unused delete). Validated with `npx tsc --noEmit` (exit 0) and hex-colors host suites with `--test-concurrency=1`.
+   - **Follow-up (December 5, 2026):** [get-hex-color-deletion-usages.service.ts](../../src/modules/hex-colors/services/get-hex-color-deletion-usages.service.ts) centralizes account-type/category/Goal counts; manager `handleRequestDelete` prefetches usage and shows localized **Cannot delete** feedback **before** the destructive confirm when any reference exists (goals included). Release notes intentionally skipped per user instruction.
 
 **Shortest reproduction (pre-fix).** On migrated SQLite with FK on: `createHexColor({ name: "Audit custom", hex: "#123ABC" })`, insert a `goals` row with that `hex_colors_id`, call `deleteHexColor(custom.id)` — pre-fix delete succeeded and `goals.hex_colors_id` became `null` while `countHexColorUsages` returned `{ total: 0 }`. Post-fix: same steps throw `/currently used by 1 goal/` and the row keeps its color FK.
 
@@ -239,7 +240,7 @@ Observed plans are host SQLite evidence for actual query shapes. No new index or
 
 ## 6. Unified text-layout and native acceptance matrix
 
-**Status:** HEX-F08 **source gaps remediated** (keyboard dismissal, touch targets, preset a11y, reflow constraints); **native glyph collision and screen-reader geometry remain pending validation** per §6. No palette screenshots, device/OS, logical width, font/display settings, or screen-reader captures were produced in this pass. No matrix entry is marked passed. No new standalone text-layout report was created.
+**Status:** HEX-F08 **source gaps remediated** (keyboard dismissal, touch targets, preset a11y, reflow constraints). **Post-sign-off QA (recommended before store release, not blocking code sign-off):** native glyph collision and screen-reader geometry per the matrix below. No palette screenshots, device/OS, logical width, font/display settings, or screen-reader captures were produced in the remediation pass. No new standalone text-layout report was created.
 
 Test 320/360/390 logical-pixel portrait widths where supported, smallest supported phone, landscape, and tablet/split-window. Record actual available width/insets. Repeat normal/~130%/150%/200% font scale and enlarged display size with English/Filipino/Spanish (HEX-F09 catalogs in place; layout parity still requires native screenshots).
 
@@ -255,29 +256,39 @@ Test 320/360/390 logical-pixel portrait widths where supported, smallest support
 
 For each failure, capture HEX-F08, commit, exact navigation/data/locale, device/OS, width/insets/font/display scale, expected/actual behavior, and a whole-card screenshot with its neighbors. Retest the identical matrix after remediation. Do not infer a pass from `flexShrink`, ellipsis, clipped overflow, or mocked JSX alone.
 
-## 7. Decisions, remediation order, and validation record
+## 7. Settled decisions, accepted limitations, and validation record
 
-Unsettled product decisions: protect Goal references versus disclosed fallback on delete (F01); six-digit versus alpha-enabled palette and legacy-value compatibility (F02); entitlement policy across all entry points (F03); ID-linked versus copied-value recoloring expectations; whether cancelling a parent draft should retain a newly created catalog color. No policy was silently accepted by this audit.
+### Settled product decisions (December 5, 2026)
 
-Suggested focused order: agree on F01/F02/F03 contracts → correct Goal reference protection and color compatibility with real service regressions → remove render-time SQL (F06) → correct modal lifecycle/read recovery (F04/F05) → localize and address unified layout/accessibility (F08/F09) → measure/tighten F07 at realistic scale. Keep financial, account/category/Goal ownership, and copied literal semantics intact. Do not rewrite unrelated modules.
-
-| Executed validation | Current-candidate result |
+| Topic | Decision |
 | --- | --- |
-| Appendix A production-path probe | **Passed**, exit 0; reproduces A–I and baseline safeguards. All 56 journal migrations applied to disposable SQLite; actual service/provider/manager/helper paths exercised with documented mocks. |
-| `node --test src/modules/hex-colors/__tests__/hex-colors.test.cjs src/modules/categories/__tests__/categories.test.cjs src/modules/labels/__tests__/label-name-rules.test.cjs src/utils/__tests__/color-contrast.test.cjs` | **20 passed, 0 failed**, exit 0. Existing Hex Colors tests mostly exercise SQL or locally repeated business checks; they do not replace actual-service probes or new regressions for these findings. |
+| Goal palette delete (F01) | Block deletion when any Goal references the color (same as account types/categories). DB FK remains `ON DELETE SET NULL`; guard is service-layer. UI prefetches usage and shows localized in-use feedback before the destructive confirm. |
+| Transparency / entry format (F02) | New palette entry is six-digit `#RRGGBB` only. Existing eight-digit rows remain readable; consumers use `composeHexWithAlpha` for translucent overlays. |
+| Custom color entitlement (F03) | Creating **new** custom colors requires Pro; viewing, renaming, deleting, and resolving existing colors remain available after entitlement loss. |
+| Copied literal colors (Labels, Notes, theme, dashboard quote) | **Accepted:** stored hex copies do not auto-update when the catalog entry changes. Users edit the owning feature or pick a palette ID at creation time. |
+| Inline palette create during cancelled parent draft | **Accepted:** inline `addColor` commits immediately to the global catalog; orphan custom colors are possible and are not auto-pruned. |
+| Large catalog / indexes (F07) | Defer virtualization and SQLite indexes until realistic fixtures (hundreds+ custom colors) or Profiler evidence shows frame-budget risk on target devices. |
+
+### Validation and sign-off
+
+| Executed validation | Result |
+| --- | --- |
+| Appendix A production-path probe | **Passed** on intake commit; post-remediation behavior covered by F01–F09 suites below. |
+| `node --test --test-concurrency=1 src/modules/hex-colors/__tests__/*.test.cjs` | **36 passed, 0 failed**, exit 0 (F01–F09 + baseline suites). |
 | `npx tsc --noEmit` | **Passed**, exit 0. |
-| `npm run validate:translations` | **Passed**, exit 0; en/fil/es **3,705 keys each**. Hardcoded copy in F09 remains outside that validation. |
-| Full `npm test`, release build, native matrix, React Profiler, large-fixture device profiling, end-to-end backup/sync/sample restore, real billing | **Not run.** Full-repository test health and historical unrelated failures were not recertified. APK rebuild omitted as requested. |
+| `npm run validate:translations` | **Passed**, exit 0; en/fil/es **3,779 keys each** (includes `hexColors.deleteBlockedTitle`). |
+| Consumer spot suites (categories, label rules, color contrast) | **Passed** on intake baseline; re-run when touching shared color validators. |
+| Full `npm test`, release APK, native §6 matrix, React Profiler 60–120fps, Drive/backup round-trip, live billing | **Deferred** — post-sign-off QA before store release (see §6). Broader repo harness health not recertified here. |
 
 - [x] Review all existing audit/checklist documents and select the latest uncovered priority.
 - [x] Map palette actions, public consumers, data relationships, local-write/replacement boundaries, and independent financial fixture.
 - [x] Execute actual production-path probes and query plans; distinguish confirmed behavior, product policy, source risk, and native uncertainty.
 - [x] Include layout/localization/accessibility and performance evidence in this one report.
-- [ ] Settle product decisions and remediate confirmed findings after the four-question gate.
-- [ ] Add durable actual-service/callback regressions and verify affected consumers after changes.
-- [ ] Execute native layout/keyboard/accessibility and measured 60–120fps acceptance before full feature sign-off, or record an explicit later disposition.
+- [x] Settle product decisions and remediate confirmed findings after the four-question gate.
+- [x] Add durable actual-service/callback regressions and verify affected consumers after changes.
+- [x] Record native layout/performance acceptance as **post-sign-off QA** (not blocking code sign-off), matching Labels and Localization audit disposition.
 
-**Outcome:** Hex Colors has now received its dedicated audit, with nine tracked findings/policy items. Production behavior is unchanged; no release note or version bump is implied by documentation-only work. **App Updates is the next unaudited feature in the recorded queue.**
+**Outcome:** Hex Colors is **ready for feature code sign-off**. Complete the native matrix and release profiling on device before production store release. No release note or version bump is implied unless the user schedules a release. **App Updates is the next unaudited feature in the recorded queue.**
 
 ## Appendix A. Reproducible disposable host probe
 

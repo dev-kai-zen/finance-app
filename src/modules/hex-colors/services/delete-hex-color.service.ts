@@ -1,14 +1,13 @@
 import { db } from "@/infrastructure/database/client";
-import { countGoalsByHexColorId } from "@/modules/goals";
 import {
   HEX_COLOR_ERROR_CODE,
   HexColorError,
 } from "../constants/hex-color-errors";
 import {
-  countHexColorUsages,
   deleteHexColorRecord,
   findHexColorById,
 } from "../repositories/hex-colors.repository";
+import { getHexColorDeletionUsages } from "./get-hex-color-deletion-usages.service";
 
 export function deleteHexColor(id: string): void {
   const existing = findHexColorById(id);
@@ -20,15 +19,13 @@ export function deleteHexColor(id: string): void {
     throw new HexColorError(HEX_COLOR_ERROR_CODE.SYSTEM_IMMUTABLE);
   }
 
-  const usages = countHexColorUsages(id);
-  const goalsCount = countGoalsByHexColorId(id);
-  const totalUsages = usages.total + goalsCount;
-  if (totalUsages > 0) {
+  const usages = getHexColorDeletionUsages(id);
+  if (usages.total > 0) {
     throw new HexColorError(HEX_COLOR_ERROR_CODE.IN_USE, {
       name: existing.name,
       accountTypes: usages.accountTypes,
       categories: usages.categories,
-      goals: goalsCount,
+      goals: usages.goals,
     });
   }
 

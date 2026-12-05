@@ -19,6 +19,8 @@ export { composeHexWithAlpha } from "./utils/compose-hex-alpha";
 export { createHexColor } from "./services/create-hex-color.service";
 export { updateHexColor } from "./services/update-hex-color.service";
 export { deleteHexColor } from "./services/delete-hex-color.service";
+export { getHexColorDeletionUsages } from "./services/get-hex-color-deletion-usages.service";
+export type { HexColorDeletionUsages } from "./services/get-hex-color-deletion-usages.service";
 export const HexColorsModal = deferComponent(
   () => require("./components/hex-colors-modal").HexColorsModal,
   "HexColorsModal",

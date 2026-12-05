@@ -20,6 +20,7 @@ export const hexColors = {
   deleteMessage:
     'Sigurado ka bang gusto mong burahin ang custom na kulay na "%{name}" (%{hex})?',
   deleteConfirm: "Burahin ang Kulay",
+  deleteBlockedTitle: "Hindi mabura ang kulay",
   saveFailedTitle: "Hindi ma-save ang kulay",
   changeSavedTitle: "Na-save ang pagbabago",
   form: {

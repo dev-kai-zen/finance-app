@@ -18,9 +18,14 @@ import type { AppTheme } from "@/constants/theme";
 import { useAppTheme, useThemeStyles } from "@/hooks/use-app-theme";
 import { useLocalization } from "@/infrastructure/localization";
 import { ProFeatureModal, useProStatus } from "@/modules/pro";
+import { HEX_COLOR_ERROR_CODE } from "../constants/hex-color-errors";
 import { useHexColors } from "../hooks/use-hex-colors";
+import { getHexColorDeletionUsages } from "../services/get-hex-color-deletion-usages.service";
 import type { HexColor, HexColorInput } from "../types/hex-color.types";
-import { resolveHexColorErrorMessage } from "../utils/resolve-hex-color-error-message";
+import {
+  hexColorErrorFromUnknown,
+  resolveHexColorErrorMessage,
+} from "../utils/resolve-hex-color-error-message";
 import { HexColorFormModal } from "./hex-color-form-modal";
 
 const HEADER_CLOSE_HIT_SLOP = { top: 12, bottom: 12, left: 12, right: 12 } as const;
@@ -65,6 +70,9 @@ function HexColorsModalContent({ visible, onClose }: HexColorsModalProps) {
   const [editingColor, setEditingColor] = useState<HexColor | null>(null);
   const [deletingColor, setDeletingColor] = useState<HexColor | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [actionErrorTitle, setActionErrorTitle] = useState<string | null>(
+    null,
+  );
 
   const handleOpenCreate = () => {
     if (!isPro) {
@@ -74,6 +82,7 @@ function HexColorsModalContent({ visible, onClose }: HexColorsModalProps) {
     setEditingColor(null);
     setIsFormOpen(true);
     setActionError(null);
+    setActionErrorTitle(null);
   };
 
   const handleOpenEdit = (color: HexColor) => {
@@ -81,6 +90,29 @@ function HexColorsModalContent({ visible, onClose }: HexColorsModalProps) {
     setEditingColor(color);
     setIsFormOpen(true);
     setActionError(null);
+    setActionErrorTitle(null);
+  };
+
+  const handleRequestDelete = (color: HexColor) => {
+    const usages = getHexColorDeletionUsages(color.id);
+    if (usages.total > 0) {
+      setActionErrorTitle(t("hexColors.deleteBlockedTitle"));
+      setActionError(
+        resolveHexColorErrorMessage(
+          hexColorErrorFromUnknown(HEX_COLOR_ERROR_CODE.IN_USE, {
+            name: color.name,
+            accountTypes: usages.accountTypes,
+            categories: usages.categories,
+            goals: usages.goals,
+          }),
+          t,
+        ),
+      );
+      return;
+    }
+    setActionError(null);
+    setActionErrorTitle(null);
+    setDeletingColor(color);
   };
 
   const handleSaveColor = (input: HexColorInput, id?: string) => {
@@ -93,6 +125,7 @@ function HexColorsModalContent({ visible, onClose }: HexColorsModalProps) {
       }
       return true;
     } catch (err) {
+      setActionErrorTitle(t("hexColors.saveFailedTitle"));
       setActionError(resolveHexColorErrorMessage(err, t));
       return false;
     }
@@ -102,9 +135,11 @@ function HexColorsModalContent({ visible, onClose }: HexColorsModalProps) {
     if (!deletingColor) return;
     try {
       setActionError(null);
+      setActionErrorTitle(null);
       removeColor(deletingColor.id);
       setDeletingColor(null);
     } catch (err) {
+      setActionErrorTitle(t("hexColors.deleteBlockedTitle"));
       setActionError(resolveHexColorErrorMessage(err, t));
     }
   };
@@ -277,7 +312,7 @@ function HexColorsModalContent({ visible, onClose }: HexColorsModalProps) {
                             })}
                             accessibilityRole="button"
                             hitSlop={ROW_ACTION_HIT_SLOP}
-                            onPress={() => setDeletingColor(color)}
+                            onPress={() => handleRequestDelete(color)}
                             style={styles.iconActionBtn}
                           >
                             <Trash2 color={theme.colors.danger} size={16} />
@@ -322,8 +357,11 @@ function HexColorsModalContent({ visible, onClose }: HexColorsModalProps) {
 
       <NotificationModal
         message={actionError ?? ""}
-        onClose={() => setActionError(null)}
-        title={t("hexColors.saveFailedTitle")}
+        onClose={() => {
+          setActionError(null);
+          setActionErrorTitle(null);
+        }}
+        title={actionErrorTitle ?? t("hexColors.saveFailedTitle")}
         variant="error"
         visible={visible && Boolean(actionError)}
       />

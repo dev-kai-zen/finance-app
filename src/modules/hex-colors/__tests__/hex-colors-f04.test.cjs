@@ -199,8 +199,20 @@ function buildManagerHarness(visible = true) {
         return palette;
       },
     },
+    "../constants/hex-color-errors": {
+      HEX_COLOR_ERROR_CODE: { IN_USE: "IN_USE" },
+    },
+    "../services/get-hex-color-deletion-usages.service": {
+      getHexColorDeletionUsages: () => ({
+        accountTypes: 0,
+        categories: 0,
+        goals: 0,
+        total: 0,
+      }),
+    },
     "../utils/resolve-hex-color-error-message": {
       resolveHexColorErrorMessage: () => "error",
+      hexColorErrorFromUnknown: (code, payload) => ({ code, payload }),
     },
     "./hex-color-form-modal": { HexColorFormModal: "HexColorFormModal" },
   });
