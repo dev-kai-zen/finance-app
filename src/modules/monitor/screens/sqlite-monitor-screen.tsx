@@ -2,9 +2,11 @@ import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from "
 import { useRouter } from "expo-router";
 import {
   ActivityIndicator,
+  Keyboard,
   Modal,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -69,7 +71,7 @@ const MonitorTableCard = memo(function MonitorTableCard({
       ]}
     >
       <View style={styles.tableCardHeader}>
-        <Text numberOfLines={1} style={styles.tableNameText}>
+        <Text ellipsizeMode="tail" numberOfLines={1} style={styles.tableNameText}>
           {table.name}
         </Text>
         <View style={styles.rowCountBadge}>
@@ -110,40 +112,48 @@ const MonitorSchemaCard = memo(function MonitorSchemaCard({
       </View>
 
       {/* Column Table */}
-      <View style={styles.colDetailsTable}>
-        <View style={styles.colTableHeaderRow}>
-          <Text style={[styles.colHeaderCell, { flex: 2 }]}>COLUMN</Text>
-          <Text style={[styles.colHeaderCell, { flex: 2 }]}>TYPE</Text>
-          <Text style={[styles.colHeaderCell, { flex: 1 }]}>PK</Text>
-          <Text style={[styles.colHeaderCell, { flex: 1 }]}>NOT NULL</Text>
-        </View>
-        {table.columns.map((col) => (
-          <View key={col.cid} style={styles.colTableRow}>
-            <Text style={[styles.colCell, { flex: 2, fontWeight: "600" }]}>
-              {col.name}
-            </Text>
-            <Text
-              style={[
-                styles.colCell,
-                { flex: 2, color: styles.typeColor.color },
-              ]}
-            >
-              {col.type || "BLOB"}
-            </Text>
-            <Text style={[styles.colCell, { flex: 1 }]}>
-              {col.pk ? "✓" : "—"}
-            </Text>
-            <Text style={[styles.colCell, { flex: 1 }]}>
-              {col.notnull ? "✓" : "—"}
-            </Text>
+      <HorizontalScrollView
+        nestedScrollEnabled
+        showArrows={false}
+        showsHorizontalScrollIndicator
+        style={styles.colTableScroll}
+      >
+        <View style={styles.colDetailsTable}>
+          <View style={styles.colTableHeaderRow}>
+            <Text style={[styles.colHeaderCell, styles.colNameCell]}>COLUMN</Text>
+            <Text style={[styles.colHeaderCell, styles.colTypeCell]}>TYPE</Text>
+            <Text style={[styles.colHeaderCell, styles.colFlagCell]}>PK</Text>
+            <Text style={[styles.colHeaderCell, styles.colFlagCell]}>NOT NULL</Text>
           </View>
-        ))}
-      </View>
+          {table.columns.map((col) => (
+            <View key={col.cid} style={styles.colTableRow}>
+              <Text selectable style={[styles.colCell, styles.colNameCell, styles.colNameText]}>
+                {col.name}
+              </Text>
+              <Text
+                style={[
+                  styles.colCell,
+                  styles.colTypeCell,
+                  { color: styles.typeColor.color },
+                ]}
+              >
+                {col.type || "BLOB"}
+              </Text>
+              <Text style={[styles.colCell, styles.colFlagCell]}>
+                {col.pk ? "✓" : "—"}
+              </Text>
+              <Text style={[styles.colCell, styles.colFlagCell]}>
+                {col.notnull ? "✓" : "—"}
+              </Text>
+            </View>
+          ))}
+        </View>
+      </HorizontalScrollView>
 
       {/* DDL SQL Block */}
       {table.sql ? (
         <View style={styles.ddlBlock}>
-          <Text style={styles.ddlCodeText}>{table.sql};</Text>
+          <Text selectable style={styles.ddlCodeText}>{table.sql};</Text>
         </View>
       ) : null}
     </View>
@@ -181,9 +191,10 @@ function MonitorTableRecordsModalContent({
   onClose,
 }: MonitorTableRecordsModalProps) {
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const isDesktop = isTabletOrDesktop(width);
   const styles = useThemeStyles(createStyles);
+  const modalGridMaxHeight = Math.min(420, Math.max(160, Math.floor(height * 0.45)));
 
   const totalPages = tableData
     ? Math.max(1, Math.ceil(tableData.totalCount / tablePageSize))
@@ -206,9 +217,10 @@ function MonitorTableRecordsModalContent({
       transparent
       visible={visible}
     >
-      <View style={styles.modalOverlay}>
+      <View accessibilityViewIsModal style={styles.modalOverlay}>
         <Pressable
           accessibilityLabel="Dismiss records view"
+          accessibilityRole="button"
           onPress={onClose}
           style={styles.backdrop}
         />
@@ -220,7 +232,7 @@ function MonitorTableRecordsModalContent({
           ]}
         >
           <View style={styles.modalHeader}>
-            <View>
+            <View style={styles.modalHeaderText}>
               <Text style={styles.modalTitle}>{selectedTable}</Text>
               <Text style={styles.modalSubtitle}>
                 {tableData?.totalCount ?? 0} total records
@@ -228,6 +240,8 @@ function MonitorTableRecordsModalContent({
             </View>
             <Pressable
               accessibilityLabel="Close"
+              accessibilityRole="button"
+              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
               onPress={onClose}
               style={styles.closeBtn}
             >
@@ -264,6 +278,7 @@ function MonitorTableRecordsModalContent({
 
                 <MonitorQueryResultGrid
                   columns={tableData.columns}
+                  maxBodyHeight={modalGridMaxHeight}
                   rows={tableData.rows}
                 />
 
@@ -383,6 +398,7 @@ function SqliteMonitorContent() {
   );
 
   const handleRunQuery = () => {
+    Keyboard.dismiss();
     const inspection = inspectMonitorSql(customQuery);
     if (inspection.kind === "write" && allowWriteQueries) {
       setPendingWriteSql(customQuery);
@@ -406,12 +422,14 @@ function SqliteMonitorContent() {
   };
 
   const handleSelectPreset = (sql: string) => {
+    Keyboard.dismiss();
     setCustomQuery(sql);
     runQuery(sql, { allowWrites: false });
   };
 
   const handleOpenTable = useCallback(
     (tableName: string) => {
+      Keyboard.dismiss();
       setSelectedTable(tableName);
       setIsRecordModalOpen(true);
     },
@@ -419,6 +437,7 @@ function SqliteMonitorContent() {
   );
 
   const handleCloseRecordModal = useCallback(() => {
+    Keyboard.dismiss();
     setIsRecordModalOpen(false);
     setSelectedTable(null);
   }, [setSelectedTable]);
@@ -492,22 +511,41 @@ function SqliteMonitorContent() {
         <View style={styles.metricsRow}>
           <View style={styles.metricCard}>
             <Text style={styles.metricLabel}>TOTAL TABLES</Text>
-            <Text style={styles.metricValue}>{tables.length}</Text>
+            <Text
+              adjustsFontSizeToFit
+              minimumFontScale={0.75}
+              numberOfLines={1}
+              style={styles.metricValue}
+            >
+              {tables.length}
+            </Text>
           </View>
           <View style={styles.metricCard}>
             <Text style={styles.metricLabel}>TOTAL ROWS RECORDED</Text>
-            <Text style={[styles.metricValue, styles.primaryValue]}>
+            <Text
+              adjustsFontSizeToFit
+              minimumFontScale={0.75}
+              numberOfLines={1}
+              style={[styles.metricValue, styles.primaryValue]}
+            >
               {totalRecords.toLocaleString()}
             </Text>
           </View>
           <View style={styles.metricCard}>
             <Text style={styles.metricLabel}>JOURNAL MODE</Text>
-            <Text style={styles.metricValue}>{journalMode}</Text>
+            <Text
+              adjustsFontSizeToFit
+              minimumFontScale={0.75}
+              numberOfLines={1}
+              style={styles.metricValue}
+            >
+              {journalMode}
+            </Text>
           </View>
         </View>
 
         {/* Tab Switcher */}
-        <View style={styles.tabBar}>
+        <View accessibilityRole="tablist" style={styles.tabBar}>
           {(["tables", "console", "schema"] as const).map((tab) => {
             const active = activeTab === tab;
             const labels = {
@@ -520,7 +558,8 @@ function SqliteMonitorContent() {
               <Pressable
                 key={tab}
                 accessibilityLabel={labels[tab]}
-                accessibilityRole="button"
+                accessibilityRole="tab"
+                accessibilityState={{ selected: active }}
                 onPress={() => setActiveTab(tab)}
                 style={[styles.tabItem, active && styles.tabItemActive]}
               >
@@ -575,6 +614,7 @@ function SqliteMonitorContent() {
 
             {/* SQL Input */}
             <TextInput
+              accessibilityLabel="SQL query input"
               autoCapitalize="none"
               autoCorrect={false}
               multiline
@@ -665,15 +705,26 @@ function SqliteMonitorContent() {
           transparent
           visible
         >
-          <View style={styles.vacuumOverlay}>
+          <View
+            accessibilityLiveRegion="polite"
+            accessibilityRole="alert"
+            accessibilityViewIsModal
+            style={styles.vacuumOverlay}
+          >
             <View style={styles.vacuumCard}>
-              <View style={styles.vacuumIconContainer}>
-                <ActivityIndicator color={theme.colors.primary} size="large" />
-              </View>
-              <Text style={styles.vacuumModalTitle}>Vacuuming Database</Text>
-              <Text style={styles.vacuumModalMessage}>
-                Reclaiming unused pages and defragmenting database tables. Please wait...
-              </Text>
+              <ScrollView
+                bounces={false}
+                contentContainerStyle={styles.vacuumCardContent}
+                showsVerticalScrollIndicator={false}
+              >
+                <View style={styles.vacuumIconContainer}>
+                  <ActivityIndicator color={theme.colors.primary} size="large" />
+                </View>
+                <Text style={styles.vacuumModalTitle}>Vacuuming Database</Text>
+                <Text style={styles.vacuumModalMessage}>
+                  Reclaiming unused pages and defragmenting database tables. Please wait...
+                </Text>
+              </ScrollView>
             </View>
           </View>
         </Modal>
@@ -806,12 +857,18 @@ function createStyles(theme: AppTheme) {
       backgroundColor: theme.colors.surfaceMuted,
       borderRadius: theme.borderRadius.medium,
       flexDirection: "row",
+      flexWrap: "wrap",
+      gap: 4,
       padding: 4,
     },
     tabItem: {
       alignItems: "center",
       borderRadius: theme.borderRadius.medium - 2,
       flex: 1,
+      justifyContent: "center",
+      minHeight: 44,
+      minWidth: 96,
+      paddingHorizontal: 8,
       paddingVertical: 10,
     },
     tabItemActive: {
@@ -822,6 +879,7 @@ function createStyles(theme: AppTheme) {
       color: theme.colors.textSecondary,
       fontSize: 13,
       fontWeight: "600",
+      textAlign: "center",
     },
     tabTextActive: {
       color: theme.colors.textPrimary,
@@ -844,19 +902,26 @@ function createStyles(theme: AppTheme) {
     tableCardHeader: {
       alignItems: "center",
       flexDirection: "row",
+      flexWrap: "wrap",
+      gap: 8,
       justifyContent: "space-between",
       marginBottom: 6,
     },
     tableNameText: {
       color: theme.colors.textPrimary,
+      flex: 1,
+      flexShrink: 1,
       fontSize: 16,
       fontWeight: "700",
+      minWidth: 0,
     },
     rowCountBadge: {
+      alignSelf: "flex-start",
       backgroundColor: `${theme.colors.primary}20`,
       borderColor: `${theme.colors.primary}40`,
       borderRadius: 12,
       borderWidth: 1,
+      flexShrink: 0,
       paddingHorizontal: 8,
       paddingVertical: 3,
     },
@@ -899,12 +964,15 @@ function createStyles(theme: AppTheme) {
       marginBottom: 12,
     },
     presetPill: {
+      alignItems: "center",
       backgroundColor: theme.colors.surfaceMuted,
       borderColor: theme.colors.border,
       borderRadius: 16,
       borderWidth: 1,
-      paddingHorizontal: 12,
-      paddingVertical: 6,
+      justifyContent: "center",
+      minHeight: 44,
+      paddingHorizontal: 14,
+      paddingVertical: 10,
     },
     presetText: {
       color: theme.colors.textSecondary,
@@ -1028,28 +1096,39 @@ function createStyles(theme: AppTheme) {
     schemaCardHeader: {
       alignItems: "center",
       flexDirection: "row",
+      flexWrap: "wrap",
+      gap: 8,
       justifyContent: "space-between",
       marginBottom: 12,
     },
     schemaTableName: {
       color: theme.colors.textPrimary,
+      flex: 1,
+      flexShrink: 1,
       fontSize: 16,
       fontWeight: "700",
+      minWidth: 0,
     },
     schemaColCount: {
       color: theme.colors.textSecondary,
+      flexShrink: 0,
       fontSize: 12,
+    },
+    colTableScroll: {
+      flexGrow: 0,
+      marginBottom: 12,
     },
     colDetailsTable: {
       borderColor: theme.colors.border,
       borderRadius: 6,
       borderWidth: 1,
-      marginBottom: 12,
+      minWidth: "100%",
       overflow: "hidden",
     },
     colTableHeaderRow: {
       backgroundColor: theme.colors.surfaceMuted,
       flexDirection: "row",
+      gap: 8,
       paddingHorizontal: 10,
       paddingVertical: 6,
     },
@@ -1062,12 +1141,25 @@ function createStyles(theme: AppTheme) {
       borderTopColor: theme.colors.border,
       borderTopWidth: 1,
       flexDirection: "row",
+      gap: 8,
       paddingHorizontal: 10,
       paddingVertical: 6,
     },
     colCell: {
       color: theme.colors.textPrimary,
       fontSize: 12,
+    },
+    colNameCell: {
+      width: 220,
+    },
+    colNameText: {
+      fontWeight: "600",
+    },
+    colTypeCell: {
+      width: 110,
+    },
+    colFlagCell: {
+      width: 76,
     },
     ddlBlock: {
       backgroundColor: theme.colors.surfaceMuted,
@@ -1111,11 +1203,17 @@ function createStyles(theme: AppTheme) {
     modalHeader: {
       alignItems: "center",
       flexDirection: "row",
+      gap: 12,
       justifyContent: "space-between",
       marginBottom: 16,
     },
+    modalHeaderText: {
+      flex: 1,
+      minWidth: 0,
+    },
     modalTitle: {
       color: theme.colors.textPrimary,
+      flexShrink: 1,
       fontSize: 18,
       fontWeight: "700",
     },
@@ -1127,10 +1225,13 @@ function createStyles(theme: AppTheme) {
     closeBtn: {
       alignItems: "center",
       backgroundColor: theme.colors.surfaceMuted,
-      borderRadius: 16,
-      height: 32,
+      borderRadius: 22,
+      flexShrink: 0,
+      height: 44,
       justifyContent: "center",
-      width: 32,
+      minHeight: 44,
+      minWidth: 44,
+      width: 44,
     },
     closeBtnText: {
       color: theme.colors.textSecondary,
@@ -1148,15 +1249,18 @@ function createStyles(theme: AppTheme) {
       padding: theme.spacing.lg,
     },
     vacuumCard: {
-      alignItems: "center",
       backgroundColor: theme.colors.surface,
       borderColor: theme.colors.border,
       borderRadius: theme.borderRadius.large,
       borderWidth: 1,
+      maxHeight: "90%",
       maxWidth: 360,
       padding: theme.spacing.xl,
       width: "100%",
       ...theme.shadows.card,
+    },
+    vacuumCardContent: {
+      alignItems: "center",
     },
     vacuumIconContainer: {
       alignItems: "center",

@@ -95,6 +95,7 @@ export function MonitorQueryResultGrid({
   return (
     <HorizontalScrollView
       nestedScrollEnabled
+      showArrows={false}
       showsHorizontalScrollIndicator
       style={styles.horizontalScroll}
     >

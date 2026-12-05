@@ -338,6 +338,7 @@ function setupMonitorHarness(db) {
           emit: (event, payload) => emittedEvents.push({ event, payload }),
         },
         FlatList: "FlatList",
+        Keyboard: { dismiss: () => {} },
         Modal: "Modal",
         Platform: { OS: "android" },
         Pressable: "Pressable",

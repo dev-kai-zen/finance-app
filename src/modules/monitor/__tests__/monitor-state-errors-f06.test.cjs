@@ -293,6 +293,7 @@ function setupHarness(db, options = {}) {
           },
         },
         FlatList: "FlatList",
+        Keyboard: { dismiss: () => {} },
         Modal: "Modal",
         Platform: { OS: "android" },
         Pressable: "Pressable",

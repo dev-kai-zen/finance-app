@@ -417,6 +417,7 @@ function installMonitorMocks(reactRunner, options = {}) {
       return {
         ActivityIndicator: "ActivityIndicator",
         FlatList: "FlatList",
+        Keyboard: { dismiss: () => {} },
         Modal: "Modal",
         Platform: { OS: "android" },
         Pressable: "Pressable",

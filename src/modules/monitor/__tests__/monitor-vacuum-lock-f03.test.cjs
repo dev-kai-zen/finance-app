@@ -311,6 +311,7 @@ function setupVacuumHarness(options = {}) {
         ActivityIndicator: "ActivityIndicator",
         DeviceEventEmitter: { emit: () => {} },
         FlatList: "FlatList",
+        Keyboard: { dismiss: () => {} },
         Modal: "Modal",
         Platform: { OS: "android" },
         Pressable: "Pressable",
