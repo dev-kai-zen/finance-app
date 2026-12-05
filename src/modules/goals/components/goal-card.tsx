@@ -20,7 +20,7 @@ import type { AppTheme } from "@/constants/theme";
 import { useAppTheme, useThemeStyles } from "@/hooks/use-app-theme";
 import { useLocalization } from "@/infrastructure/localization";
 import { useCurrencyPreferences } from "@/modules/currencies";
-import { useResolveEntityColor } from "@/modules/hex-colors";
+import { composeHexWithAlpha, useResolveEntityColor } from "@/modules/hex-colors";
 import { formatPrivacyAmount, usePrivacyMode } from "@/modules/settings";
 import { formatCurrency } from "@/utils/currency";
 import type { GoalStatus, GoalWithProgress } from "../types/goal.types";
@@ -82,7 +82,7 @@ export const GoalCard = memo(function GoalCard({
           <View
             style={[
               styles.iconWrapper,
-              { backgroundColor: `${entityColor}1E` },
+              { backgroundColor: composeHexWithAlpha(entityColor, "1E") },
             ]}
           >
             <IconHelper

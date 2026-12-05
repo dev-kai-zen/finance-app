@@ -4,6 +4,7 @@ export { HexColorsProvider } from "./providers/hex-colors-provider";
 export { useHexColors } from "./hooks/use-hex-colors";
 export { useResolveEntityColor } from "./hooks/use-resolve-entity-color";
 export { resolveHexColor } from "./utils/resolve-hex-color";
+export { composeHexWithAlpha } from "./utils/compose-hex-alpha";
 export { createHexColor } from "./services/create-hex-color.service";
 export { updateHexColor } from "./services/update-hex-color.service";
 export { deleteHexColor } from "./services/delete-hex-color.service";

@@ -103,12 +103,20 @@ Priorities: P2 means correctness, recovery, access-policy, accessibility, or avo
 
 **Shortest reproduction (pre-fix).** On migrated SQLite with FK on: `createHexColor({ name: "Audit custom", hex: "#123ABC" })`, insert a `goals` row with that `hex_colors_id`, call `deleteHexColor(custom.id)` — pre-fix delete succeeded and `goals.hex_colors_id` became `null` while `countHexColorUsages` returned `{ total: 0 }`. Post-fix: same steps throw `/currently used by 1 goal/` and the row keeps its color FK.
 
-### HEX-F02 · P2 · Accepted transparency colors are incompatible with consumers
+### HEX-F02 · P2 [FIXED] · Accepted transparency colors are incompatible with consumers
 
 1. **Problem/evidence:** Probe B creates a valid shared-form value `#12345680`; Labels rejects it on save. Goal and account badge code append another alpha suffix to the eight-digit string. Native rendering of the invalid resulting style remains untested.
 2. **Cause/path:** Both [form validation](../../src/modules/hex-colors/components/hex-color-form-modal.tsx#L43) and `validateHexCode` accept eight digits; [Label rules](../../src/modules/labels/utils/label-name.ts#L32) accept six only; [Goal card](../../src/modules/goals/components/goal-card.tsx#L96) and [Account badge](../../src/modules/accounts/components/account-type-badge.tsx#L14) append opacity bytes.
 3. **Smallest candidate fix:** Decide the shared palette's transparency contract. Six-digit-only entry is the smaller prospective change given existing consumers; retaining transparency requires correct alpha replacement/composition and compatible label validation. Preserve existing saved eight-digit records until a deliberate compatibility policy exists. A repository-wide visual rewrite is unnecessary.
 4. **Regression proof:** Actual form/service create/edit and consumer saves for six/eight digits, missing hash, casing, duplicate hex, and existing saved alpha colors. Assert valid final color strings in Goal/account styles; verify preview and readable contrast on device in light/dark themes.
+5. **Resolution (FIXED — December 5, 2026).**
+   - Settled palette **entry** contract on six-digit `#RRGGBB` only: tightened `validateHexCode` and the shared color form; `createHexColor` rejects `#12345680`. Existing stored 8-digit rows stay in SQLite; `updateHexColor` may resubmit the unchanged legacy value or convert down to six digits via edit.
+   - Added [composeHexWithAlpha](../../src/modules/hex-colors/utils/compose-hex-alpha.ts) (exported on the public hex-colors boundary) so consumers replace the alpha channel instead of appending bytes to `#RRGGBBAA`.
+   - Wired [goal-card.tsx](../../src/modules/goals/components/goal-card.tsx) and [account-type-badge.tsx](../../src/modules/accounts/components/account-type-badge.tsx) to use `composeHexWithAlpha` for translucent backgrounds/borders. Labels remain six-digit-only by design (`normalizeLabelColor` unchanged).
+   - Reconfirmed Probe B on current code: `createHexColor({ hex: "#12345680" })` now throws; `composeHexWithAlpha("#12345680","1E")` yields `#1234561E` (not `#123456801E`).
+   - Added regressions in [hex-colors-f02.test.cjs](../../src/modules/hex-colors/__tests__/hex-colors-f02.test.cjs). Validated with `npx tsc --noEmit` (exit 0) and hex-colors host suites (**12/12** including F01+F02). **Pending:** native Goal card / account-type badge visual check with a legacy 8-digit palette row; light/dark contrast on device. Release notes intentionally skipped per user instruction.
+
+**Shortest reproduction (pre-fix).** `createHexColor({ name: "Audit alpha", hex: "#12345680" })` succeeded; `normalizeLabelColor("#12345680")` threw; `${resolveHexColor(...)}1E` produced `#123456801E`. Post-fix: create throws; legacy DB rows still resolve; `composeHexWithAlpha("#12345680","1E")` → `#1234561E`.
 
 ### HEX-F03 · P2 / product policy · Custom-color access depends on entry point
 

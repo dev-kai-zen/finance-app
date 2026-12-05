@@ -5,15 +5,39 @@ import {
 } from "../repositories/hex-colors.repository";
 import type { HexColor, HexColorInput } from "../types/hex-color.types";
 
-const HEX_REGEX = /^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{8})$/;
+const HEX_6_REGEX = /^#([A-Fa-f0-9]{6})$/;
+const HEX_8_REGEX = /^#([A-Fa-f0-9]{8})$/;
 
-export function validateHexCode(hex: string): string {
+export interface ValidateHexCodeOptions {
+  /** Allows resubmitting an existing stored 8-digit value on edit without widening new entry. */
+  unchangedEightDigitHex?: string;
+}
+
+export function validateHexCode(
+  hex: string,
+  options: ValidateHexCodeOptions = {},
+): string {
   const trimmed = hex.trim();
   const withHash = trimmed.startsWith("#") ? trimmed : `#${trimmed}`;
-  if (!HEX_REGEX.test(withHash)) {
-    throw new Error("Invalid hex color format. Use #RRGGBB (e.g. #2563EB).");
+  if (HEX_6_REGEX.test(withHash)) {
+    return withHash.toUpperCase();
   }
-  return withHash.toUpperCase();
+
+  const preserved = options.unchangedEightDigitHex?.trim().toUpperCase();
+  const preservedWithHash = preserved
+    ? preserved.startsWith("#")
+      ? preserved
+      : `#${preserved}`
+    : null;
+  if (
+    preservedWithHash &&
+    HEX_8_REGEX.test(withHash) &&
+    withHash.toUpperCase() === preservedWithHash
+  ) {
+    return preservedWithHash;
+  }
+
+  throw new Error("Invalid hex color format. Use #RRGGBB (e.g. #2563EB).");
 }
 
 export function createHexColor(input: HexColorInput): HexColor {

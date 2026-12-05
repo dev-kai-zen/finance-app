@@ -30,7 +30,9 @@ export function updateHexColor(id: string, input: Partial<HexColorInput>): void 
   }
 
   if (input.hex !== undefined) {
-    const validatedHex = validateHexCode(input.hex);
+    const validatedHex = validateHexCode(input.hex, {
+      unchangedEightDigitHex: existing.hex,
+    });
     const hexConflict = findHexColorByHex(validatedHex);
     if (hexConflict && hexConflict.id !== id) {
       throw new Error(

@@ -40,10 +40,26 @@ const PRESET_SWATCHES = [
   { name: "Indigo Light", hex: "#6366F1" },
 ];
 
-function isValidHex(hex: string): boolean {
+function normalizeHexInput(hex: string): string {
   const trimmed = hex.trim();
-  const withHash = trimmed.startsWith("#") ? trimmed : `#${trimmed}`;
-  return /^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{8})$/.test(withHash);
+  return trimmed.startsWith("#") ? trimmed : `#${trimmed}`;
+}
+
+function isValidHex(hex: string, unchangedEightDigitHex?: string | null): boolean {
+  const withHash = normalizeHexInput(hex);
+  if (/^#([A-Fa-f0-9]{6})$/.test(withHash)) {
+    return true;
+  }
+
+  if (!unchangedEightDigitHex) {
+    return false;
+  }
+
+  const preserved = normalizeHexInput(unchangedEightDigitHex).toUpperCase();
+  return (
+    /^#([A-Fa-f0-9]{8})$/.test(withHash) &&
+    withHash.toUpperCase() === preserved
+  );
 }
 
 export function HexColorFormModal(props: HexColorFormModalProps) {
@@ -106,8 +122,8 @@ function HexColorFormModalContent({
       return;
     }
 
-    const formattedHex = hex.trim().startsWith("#") ? hex.trim() : `#${hex.trim()}`;
-    if (!isValidHex(formattedHex)) {
+    const formattedHex = normalizeHexInput(hex);
+    if (!isValidHex(formattedHex, initialColor?.hex)) {
       setErrorVariant("warning");
       setError("Invalid hex color format. Use 6-digit hex like #10B981.");
       return;
