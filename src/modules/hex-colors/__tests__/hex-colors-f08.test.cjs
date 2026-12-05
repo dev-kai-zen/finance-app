@@ -19,6 +19,8 @@ test("HEX-F08: manager dismisses keyboard on all close paths and enlarges touch 
   assert.match(managerSource, /ROW_ACTION_HIT_SLOP/);
   assert.match(managerSource, /minHeight:\s*44/);
   assert.match(managerSource, /numberOfLines=\{2\}.*colorName/s);
+  assert.match(managerSource, /colorCard:[\s\S]*alignItems:\s*"flex-start"/);
+  assert.match(formSource, /fieldLabel:[\s\S]*flexShrink:\s*1/s);
 });
 
 test("HEX-F08: color form dismisses keyboard on close, cancel, and back", () => {

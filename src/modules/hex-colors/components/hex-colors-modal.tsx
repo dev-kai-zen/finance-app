@@ -170,7 +170,9 @@ function HexColorsModalContent({ visible, onClose }: HexColorsModalProps) {
                 style={styles.addBtn}
               >
                 <Plus color={theme.colors.onPrimary} size={16} />
-                <Text style={styles.addBtnText}>{t("hexColors.addCustom")}</Text>
+                <Text numberOfLines={2} style={styles.addBtnText}>
+                  {t("hexColors.addCustom")}
+                </Text>
                 {!isPro ? (
                   <View style={styles.proChip}>
                     <Text style={styles.proChipText}>PRO</Text>
@@ -195,12 +197,16 @@ function HexColorsModalContent({ visible, onClose }: HexColorsModalProps) {
                   </Pressable>
                 </View>
               ) : colors.length === 0 ? (
-                <Text style={styles.emptyText}>{t("hexColors.empty")}</Text>
+                <Text numberOfLines={4} style={styles.emptyText}>
+                  {t("hexColors.empty")}
+                </Text>
               ) : (
                 <>
                   {error ? (
                     <View style={styles.catalogStaleBanner}>
-                      <Text style={styles.catalogStaleText}>{error}</Text>
+                      <Text numberOfLines={4} style={styles.catalogStaleText}>
+                        {error}
+                      </Text>
                       <Pressable
                         accessibilityLabel={t("hexColors.retryLoadAccessibility")}
                         onPress={handleRetryCatalogLoad}
@@ -234,6 +240,7 @@ function HexColorsModalContent({ visible, onClose }: HexColorsModalProps) {
                               ]}
                             >
                               <Text
+                                numberOfLines={1}
                                 style={[
                                   styles.typeBadgeText,
                                   isSystem ? styles.typeBadgeTextSystem : styles.typeBadgeTextCustom,
@@ -245,7 +252,9 @@ function HexColorsModalContent({ visible, onClose }: HexColorsModalProps) {
                               </Text>
                             </View>
                           </View>
-                          <Text style={styles.colorHex}>{color.hex.toUpperCase()}</Text>
+                          <Text numberOfLines={1} style={styles.colorHex}>
+                            {color.hex.toUpperCase()}
+                          </Text>
                         </View>
                       </View>
 
@@ -368,7 +377,7 @@ function createStyles(theme: AppTheme) {
       maxWidth: 520,
     },
     headerRow: {
-      alignItems: "center",
+      alignItems: "flex-start",
       borderBottomColor: theme.colors.border,
       borderBottomWidth: 1,
       flexDirection: "row",
@@ -406,6 +415,8 @@ function createStyles(theme: AppTheme) {
     },
     toolbarRow: {
       flexDirection: "row",
+      flexWrap: "wrap",
+      gap: theme.spacing.sm,
       justifyContent: "flex-end",
       marginBottom: theme.spacing.md,
     },
@@ -417,23 +428,27 @@ function createStyles(theme: AppTheme) {
       flexWrap: "wrap",
       gap: 6,
       justifyContent: "center",
+      maxWidth: "100%",
       minHeight: 44,
       paddingHorizontal: theme.spacing.md,
       paddingVertical: theme.spacing.sm,
     },
     addBtnText: {
       color: theme.colors.onPrimary,
+      flexShrink: 1,
       fontSize: theme.typography.fontSize.xs,
       fontWeight: theme.typography.fontWeight.bold,
+      textAlign: "center",
     },
     proChip: {
       backgroundColor: "rgba(217, 119, 6, 0.25)",
-      paddingHorizontal: 5,
-      paddingVertical: 1,
+      borderColor: "rgba(217, 119, 6, 0.6)",
       borderRadius: 4,
       borderWidth: StyleSheet.hairlineWidth,
-      borderColor: "rgba(217, 119, 6, 0.6)",
+      flexShrink: 0,
       marginLeft: 4,
+      paddingHorizontal: 5,
+      paddingVertical: 1,
     },
     proChipText: {
       color: "#D97706",
@@ -503,7 +518,7 @@ function createStyles(theme: AppTheme) {
       fontWeight: theme.typography.fontWeight.bold,
     },
     colorCard: {
-      alignItems: "center",
+      alignItems: "flex-start",
       backgroundColor: theme.colors.surfaceMuted,
       borderColor: theme.colors.border,
       borderRadius: theme.borderRadius.medium,
@@ -514,7 +529,7 @@ function createStyles(theme: AppTheme) {
       padding: theme.spacing.md,
     },
     colorCardLeft: {
-      alignItems: "center",
+      alignItems: "flex-start",
       flex: 1,
       flexDirection: "row",
       gap: theme.spacing.md,
@@ -524,7 +539,9 @@ function createStyles(theme: AppTheme) {
       borderColor: theme.colors.borderStrong,
       borderRadius: 999,
       borderWidth: 2,
+      flexShrink: 0,
       height: 36,
+      marginTop: 2,
       width: 36,
       ...theme.shadows.card,
     },
@@ -534,7 +551,7 @@ function createStyles(theme: AppTheme) {
       minWidth: 0,
     },
     colorTitleRow: {
-      alignItems: "center",
+      alignItems: "flex-start",
       flexDirection: "row",
       flexWrap: "wrap",
       gap: 8,
@@ -548,8 +565,10 @@ function createStyles(theme: AppTheme) {
     },
     colorHex: {
       color: theme.colors.textSecondary,
+      flexShrink: 1,
       fontSize: theme.typography.fontSize.xs,
       fontVariant: ["tabular-nums"],
+      minWidth: 0,
     },
     typeBadge: {
       borderRadius: 999,
@@ -574,9 +593,11 @@ function createStyles(theme: AppTheme) {
       color: theme.colors.primary,
     },
     actionRow: {
+      alignSelf: "center",
       flexDirection: "row",
       flexShrink: 0,
       gap: theme.spacing.xs,
+      marginTop: 2,
     },
     iconActionBtn: {
       alignItems: "center",

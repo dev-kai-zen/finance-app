@@ -230,7 +230,9 @@ function HexColorFormModalContent({
 
             {/* Color Name Input */}
             <View style={styles.inputGroup}>
-              <Text style={styles.fieldLabel}>{t("hexColors.form.nameLabel")}</Text>
+              <Text numberOfLines={2} style={styles.fieldLabel}>
+                {t("hexColors.form.nameLabel")}
+              </Text>
               <TextInput
                 editable={!pending}
                 maxLength={50}
@@ -244,7 +246,9 @@ function HexColorFormModalContent({
 
             {/* Hex Code Input */}
             <View style={styles.inputGroup}>
-              <Text style={styles.fieldLabel}>{t("hexColors.form.hexLabel")}</Text>
+              <Text numberOfLines={2} style={styles.fieldLabel}>
+                {t("hexColors.form.hexLabel")}
+              </Text>
               <TextInput
                 autoCapitalize="characters"
                 autoCorrect={false}
@@ -260,7 +264,9 @@ function HexColorFormModalContent({
 
             {/* Quick Preset Palette Swatches */}
             <View style={styles.inputGroup}>
-              <Text style={styles.fieldLabel}>{t("hexColors.form.presetsLabel")}</Text>
+              <Text numberOfLines={2} style={styles.fieldLabel}>
+                {t("hexColors.form.presetsLabel")}
+              </Text>
               <View style={styles.presetRow}>
                 {PRESET_SWATCHES.map((preset) => {
                   const presetName = t(preset.nameKey);
@@ -305,7 +311,9 @@ function HexColorFormModalContent({
               onPress={handleClose}
               style={styles.cancelBtn}
             >
-              <Text style={styles.cancelBtnText}>{t("hexColors.form.cancel")}</Text>
+              <Text numberOfLines={2} style={styles.cancelBtnText}>
+                {t("hexColors.form.cancel")}
+              </Text>
             </Pressable>
 
             <Pressable
@@ -319,7 +327,7 @@ function HexColorFormModalContent({
               onPress={handleSave}
               style={[styles.saveBtn, pending && styles.saveBtnDisabled]}
             >
-              <Text style={styles.saveBtnText}>
+              <Text numberOfLines={2} style={styles.saveBtnText}>
                 {pending ? t("hexColors.form.saving") : t("hexColors.form.save")}
               </Text>
             </Pressable>
@@ -376,7 +384,7 @@ function createStyles(theme: AppTheme) {
       maxWidth: 440,
     },
     headerRow: {
-      alignItems: "center",
+      alignItems: "flex-start",
       borderBottomColor: theme.colors.border,
       borderBottomWidth: 1,
       flexDirection: "row",
@@ -409,7 +417,7 @@ function createStyles(theme: AppTheme) {
       minHeight: 0,
     },
     previewContainer: {
-      alignItems: "center",
+      alignItems: "flex-start",
       backgroundColor: theme.colors.surfaceMuted,
       borderColor: theme.colors.border,
       borderRadius: theme.borderRadius.medium,
@@ -424,7 +432,9 @@ function createStyles(theme: AppTheme) {
       borderColor: theme.colors.borderStrong,
       borderRadius: theme.borderRadius.medium,
       borderWidth: 2,
+      flexShrink: 0,
       height: 40,
+      marginTop: 2,
       width: 40,
       ...theme.shadows.card,
     },
@@ -441,18 +451,22 @@ function createStyles(theme: AppTheme) {
     },
     previewHex: {
       color: theme.colors.textSecondary,
+      flexShrink: 1,
       fontSize: theme.typography.fontSize.sm,
       fontVariant: ["tabular-nums"],
+      minWidth: 0,
     },
     inputGroup: {
       marginBottom: theme.spacing.sm,
     },
     fieldLabel: {
       color: theme.colors.textSecondary,
+      flexShrink: 1,
       fontSize: 11,
       fontWeight: theme.typography.fontWeight.bold,
       letterSpacing: 0.6,
       marginBottom: 6,
+      minWidth: 0,
     },
     textInput: {
       backgroundColor: theme.colors.surfaceMuted,
@@ -499,7 +513,9 @@ function createStyles(theme: AppTheme) {
       borderWidth: 2.5,
     },
     footerRow: {
+      alignItems: "stretch",
       flexDirection: "row",
+      flexWrap: "wrap",
       gap: theme.spacing.md,
       marginTop: theme.spacing.md,
     },
@@ -516,8 +532,10 @@ function createStyles(theme: AppTheme) {
     },
     cancelBtnText: {
       color: theme.colors.textSecondary,
+      flexShrink: 1,
       fontSize: theme.typography.fontSize.sm,
       fontWeight: theme.typography.fontWeight.semibold,
+      textAlign: "center",
     },
     saveBtn: {
       alignItems: "center",
@@ -533,8 +551,10 @@ function createStyles(theme: AppTheme) {
     },
     saveBtnText: {
       color: theme.colors.onPrimary,
+      flexShrink: 1,
       fontSize: theme.typography.fontSize.sm,
       fontWeight: theme.typography.fontWeight.bold,
+      textAlign: "center",
     },
   });
 }
