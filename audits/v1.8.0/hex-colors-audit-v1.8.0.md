@@ -89,12 +89,19 @@ Independent PHP ledger fixture: Cash opening **1,000**, Bank **500**, Cash expen
 
 Priorities: P2 means correctness, recovery, access-policy, accessibility, or avoidable rendering work requiring review before feature sign-off. No P1 monetary corruption was demonstrated. Proposed corrections below are unimplemented; product questions are not treated as settled decisions.
 
-### HEX-F01 · P2 · Goal-only palette usage is silently detached on delete
+### HEX-F01 · P2 [FIXED] · Goal-only palette usage is silently detached on delete
 
 1. **Problem/evidence:** Probe A executes the real delete service: a Goal uses a custom color, usage reports zero, deletion succeeds, and the saved Goal loses its color. Expected: either protect the reference consistently or disclose the Goal fallback in a deliberate deletion contract. No money or Goal links to accounts are lost.
 2. **Cause/path:** `deleteHexColor → countHexColorUsages` counts only Accounts/Categories; [repository:92](../../src/modules/hex-colors/repositories/hex-colors.repository.ts#L92). The [Goal FK](../../src/infrastructure/database/schema/goals.ts#L30) sets the reference to null rather than rejecting the delete.
 3. **Smallest candidate fix:** Prefer blocking Goal-referenced deletion consistently with other reference owners, using a Goals-owned public usage capability and the deletion transaction context. If intentional fallback is preferred, include affected Goals explicitly in confirmation. Do not silently change FK policy or rewrite saved literal colors.
 4. **Regression proof:** Real services with goal-only, paused/completed Goal, mixed category/type/Goal, and unused color fixtures; inspect all references and money after success/failure. Inject delete failure and verify rollback. Test the chosen localized confirmation/error contract.
+5. **Resolution (FIXED — December 5, 2026).**
+   - Added `countGoalsByHexColorId` in [goals.repository.ts](../../src/modules/goals/repositories/goals.repository.ts), [hex-color-usage.service.ts](../../src/modules/goals/services/hex-color-usage.service.ts), and the public [goals/index.ts](../../src/modules/goals/index.ts) boundary.
+   - Updated [delete-hex-color.service.ts](../../src/modules/hex-colors/services/delete-hex-color.service.ts) to include Goal usage in the deletion guard (same user-facing error contract as account types/categories). **FK policy unchanged** (`ON DELETE SET NULL` remains; blocked at the service layer before delete runs).
+   - Reconfirmed Probe A on current code: `countHexColorUsages` still reports zero for goal-only references; `deleteHexColor` now throws before delete, and the Goal keeps `hex_colors_id`.
+   - Added migrated-SQLite + real `createHexColor`/`deleteHexColor` regressions in [hex-colors-f01.test.cjs](../../src/modules/hex-colors/__tests__/hex-colors-f01.test.cjs) (goal-only, paused/completed, mixed category+goal, unused delete). Validated with `npx tsc --noEmit` (exit 0) and **8/8** passed across [hex-colors.test.cjs](../../src/modules/hex-colors/__tests__/hex-colors.test.cjs) + F01 suite. **Pending:** Settings manager delete confirmation copy when a color is goal-linked (manual UI), and localized error strings when HEX-F09 lands. Release notes intentionally skipped per user instruction.
+
+**Shortest reproduction (pre-fix).** On migrated SQLite with FK on: `createHexColor({ name: "Audit custom", hex: "#123ABC" })`, insert a `goals` row with that `hex_colors_id`, call `deleteHexColor(custom.id)` — pre-fix delete succeeded and `goals.hex_colors_id` became `null` while `countHexColorUsages` returned `{ total: 0 }`. Post-fix: same steps throw `/currently used by 1 goal/` and the row keeps its color FK.
 
 ### HEX-F02 · P2 · Accepted transparency colors are incompatible with consumers
 

@@ -247,6 +247,18 @@ export function findSearchGoalRows(
     .all();
 }
 
+export function countGoalsByHexColorId(
+  hexColorId: string,
+  context: DbContext = db,
+): number {
+  const row = context
+    .select({ total: count() })
+    .from(goals)
+    .where(eq(goals.hexColorsId, hexColorId))
+    .get();
+  return Number(row?.total ?? 0);
+}
+
 export function countGoalsByCurrencyCode(
   currencyCode: string,
   context: DbContext = db,

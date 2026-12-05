@@ -81,6 +81,10 @@ export const countGoalsByCurrencyCode = deferFunction(
   () => require("./services/currency-usage.service").countGoalsByCurrencyCode,
 ) as typeof import("./services/currency-usage.service").countGoalsByCurrencyCode;
 
+export const countGoalsByHexColorId = deferFunction(
+  () => require("./services/hex-color-usage.service").countGoalsByHexColorId,
+) as typeof import("./services/hex-color-usage.service").countGoalsByHexColorId;
+
 export const getGoalCurrencyCodes = deferFunction(
   () => require("./services/currency-usage.service").getGoalCurrencyCodes,
 ) as typeof import("./services/currency-usage.service").getGoalCurrencyCodes;
