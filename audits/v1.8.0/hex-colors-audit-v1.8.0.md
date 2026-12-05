@@ -132,12 +132,18 @@ Priorities: P2 means correctness, recovery, access-policy, accessibility, or avo
 
 **Shortest reproduction (pre-fix).** Mock `isPro: false`; open Settings palette manager → Add shows Pro upsell, yet `useHexColors().addColor({ name: "Free inline", hex: "#654321" })` / `createHexColor(...)` succeeded. Post-fix: same service call throws `CUSTOM_HEX_COLOR_PRO_REQUIRED`; `listHexColors` / `resolveHexColor` still work for existing rows.
 
-### HEX-F04 · P2 · Closing the manager preserves a pending child action
+### HEX-F04 · P2 [FIXED] · Closing the manager preserves a pending child action
 
 1. **Problem/evidence:** Probe E selects Delete, hides the mounted manager, and reopens it; the old confirmation is visible again. Closed renders still subscribe to both domain hooks. The shared form's own outer visibility guard works and is not implicated.
 2. **Cause/path:** [Manager:29–90](../../src/modules/hex-colors/components/hex-colors-modal.tsx#L29) calls hooks/stores form, edit, delete, and Pro flags before the visibility return. No visibility reset or unmounted content wrapper clears them. [Settings](../../src/modules/settings/screens/settings-screen.tsx#L1782) keeps this component mounted.
-3. **Smallest candidate fix:** Use the established outer visibility wrapper with an inner mounted manager content component. This resets transient child state on close and gates subscriptions without conditionally invoking hooks. Preserve explicit failure recovery; do not mount a new global host.
+3. **Smallest candidate fix:** Use the established outer visibility wrapper with an inner mounted manager content component. This resets transient child state on close and gated subscriptions without conditionally invoking hooks. Preserve explicit failure recovery; do not mount a new global host.
 4. **Regression proof:** Run actual manager callbacks through create/edit/delete/Pro child → close by parent/system back → reopen. No stale child/target/error should return. Closed content should invoke zero Pro/palette hooks. Native back/modal stacking and keyboard verification remain necessary.
+5. **Resolution (FIXED — December 5, 2026).**
+   - Split [hex-colors-modal.tsx](../../src/modules/hex-colors/components/hex-colors-modal.tsx) into an outer `HexColorsModal` visibility gate (`if (!visible) return null`) and inner `HexColorsModalContent`, matching [labels-manager-modal.tsx](../../src/modules/labels/components/labels-manager-modal.tsx) and [hex-color-form-modal.tsx](../../src/modules/hex-colors/components/hex-color-form-modal.tsx). Closing Settings now unmounts delete confirmation, edit form, Pro upsell, and local error state; reopening starts clean.
+   - Reconfirmed Probe E behavior on current structure: with the gate only after hooks (pre-fix), `visible: false` still ran `useHexColors` / `useProStatus` and preserved `deletingColor`. Post-fix closed render returns `null` before any manager hook; remount clears pending delete.
+   - Added source/behavior regressions in [hex-colors-f04.test.cjs](../../src/modules/hex-colors/__tests__/hex-colors-f04.test.cjs). Validated with `npx tsc --noEmit` (exit 0) and hex-colors host suites (**17/17** with `--test-concurrency=1`). **Pending:** Android back from nested delete confirm + keyboard open; rapid close/reopen while color form or Pro upsell is open; device confirmation that palette provider still serves off-manager consumers when manager is hidden. Release notes intentionally skipped per user instruction.
+
+**Shortest reproduction (pre-fix).** Keep `HexColorsModal` mounted in Settings with `visible: true`, tap Delete on a custom row (confirmation opens), set `visible: false` then `true` again — delete `ConfirmModal` reappeared while hooks still ran on the hidden pass. Post-fix: same sequence leaves confirmation closed and `visible: false` performs zero manager hooks.
 
 ### HEX-F05 · P2 · Read failures obscure empty state and committed-write outcomes
 

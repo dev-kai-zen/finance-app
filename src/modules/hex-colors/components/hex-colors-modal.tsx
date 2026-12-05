@@ -26,7 +26,14 @@ export interface HexColorsModalProps {
   onClose: () => void;
 }
 
-export function HexColorsModal({ visible, onClose }: HexColorsModalProps) {
+export function HexColorsModal(props: HexColorsModalProps) {
+  if (!props.visible) {
+    return null;
+  }
+  return <HexColorsModalContent {...props} />;
+}
+
+function HexColorsModalContent({ visible, onClose }: HexColorsModalProps) {
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const isDesktop = isTabletOrDesktop(width);
@@ -86,8 +93,6 @@ export function HexColorsModal({ visible, onClose }: HexColorsModalProps) {
       setDeletingColor(null);
     }
   };
-
-  if (!visible) return null;
 
   return (
     <>
