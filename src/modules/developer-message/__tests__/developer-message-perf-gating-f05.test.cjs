@@ -146,6 +146,14 @@ Module._load = function (request, parent, ...rest) {
   ) {
     return {};
   }
+  if (request === "react-native-safe-area-context") {
+    return {
+      useSafeAreaInsets() {
+        modalHookCalls.push("useSafeAreaInsets");
+        return { top: 24, bottom: 16, left: 0, right: 0 };
+      },
+    };
+  }
   if (request === "react-native") {
     return {
       Platform: { OS: "android" },
@@ -154,6 +162,7 @@ Module._load = function (request, parent, ...rest) {
         absoluteFill: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0 },
         hairlineWidth: 0.5,
       },
+      Keyboard: { dismiss: () => {} },
       Modal: "Modal",
       Pressable: "Pressable",
       ScrollView: "ScrollView",
@@ -193,6 +202,7 @@ Module._load = function (request, parent, ...rest) {
         success: "#16A34A",
         accent: "#2563EB",
         info: "#0284C7",
+        warning: "#9A5B00",
         danger: "#DC2626",
         surface: "#FFFFFF",
         surfaceMuted: "#F4F6F5",
