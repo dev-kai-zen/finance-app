@@ -19,6 +19,11 @@ export interface QueryResult {
   rows: any[];
   rowCount: number;
   executionTimeMs: number;
+  isWrite?: boolean;
+}
+
+export interface ExecuteMonitorQueryOptions {
+  allowWrites?: boolean;
 }
 
 export interface TableDataResult {

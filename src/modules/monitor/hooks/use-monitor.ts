@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import {
-  executeRawQuery,
   getAllTables,
   getTableData,
   vacuumDatabase,
 } from "../repositories/monitor.repository";
+import { executeMonitorQuery } from "../services/execute-monitor-query.service";
 import type {
+  ExecuteMonitorQueryOptions,
   QueryResult,
   TableDataResult,
   TableInfo,
@@ -52,17 +53,22 @@ export function useMonitor() {
     }
   }, [selectedTable, loadTableData]);
 
-  const runQuery = useCallback((sql: string) => {
-    try {
-      setQueryError(null);
-      const res = executeRawQuery(sql);
-      setQueryResult(res);
-      refreshTables();
-    } catch (err: any) {
-      setQueryError(err?.message || "SQL Execution Error");
-      setQueryResult(null);
-    }
-  }, [refreshTables]);
+  const runQuery = useCallback(
+    (sql: string, options?: ExecuteMonitorQueryOptions) => {
+      try {
+        setQueryError(null);
+        const res = executeMonitorQuery(sql, options);
+        setQueryResult(res);
+        if (res.isWrite) {
+          refreshTables();
+        }
+      } catch (err: any) {
+        setQueryError(err?.message || "SQL Execution Error");
+        setQueryResult(null);
+      }
+    },
+    [refreshTables],
+  );
 
   const vacuum = useCallback(async () => {
     try {

@@ -6,10 +6,12 @@ export {
   executeRawQuery,
   vacuumDatabase,
 } from "./repositories/monitor.repository";
+export { executeMonitorQuery } from "./services/execute-monitor-query.service";
 export type {
   TableInfo,
   ColumnInfo,
   QueryResult,
+  ExecuteMonitorQueryOptions,
   TableDataResult,
   MonitorTab,
 } from "./types/monitor.types";

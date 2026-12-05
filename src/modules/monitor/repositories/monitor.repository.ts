@@ -3,11 +3,13 @@ import { DATABASE_NAME, sqliteDatabase } from "@/infrastructure/database/client"
 import { isDevModeAllowed } from "@/utils/dev-mode";
 import type {
   ColumnInfo,
+  ExecuteMonitorQueryOptions,
   QueryResult,
   TableDataResult,
   TableInfo,
 } from "../types/monitor.types";
 import { collectQueryResultColumns } from "../utils/collect-query-result-columns";
+import { inspectMonitorSql } from "../utils/inspect-monitor-sql";
 
 function readSelectStatementColumnNames(sql: string): string[] {
   const prepareSync = (
@@ -129,51 +131,68 @@ export function getTableData(
   }
 }
 
-export function executeRawQuery(rawSql: string): QueryResult {
+export function executeRawQuery(
+  rawSql: string,
+  options: ExecuteMonitorQueryOptions = {},
+): QueryResult {
   assertDevModeAllowed();
-  const trimmed = rawSql.trim();
-  if (!trimmed) {
+  const inspection = inspectMonitorSql(rawSql);
+
+  if (inspection.kind === "empty") {
     return {
       columns: [],
       rows: [],
       rowCount: 0,
       executionTimeMs: 0,
+      isWrite: false,
     };
   }
 
-  const start = Date.now();
-  const upper = trimmed.toUpperCase();
+  if (inspection.kind === "blocked") {
+    throw new Error(
+      inspection.error ?? "This SQL statement is not allowed in SQL Console.",
+    );
+  }
 
-  if (
-    upper.startsWith("SELECT") ||
-    upper.startsWith("PRAGMA") ||
-    upper.startsWith("EXPLAIN")
-  ) {
-    const rows = sqliteDatabase.getAllSync<Record<string, unknown>>(trimmed);
+  const isWrite = inspection.kind === "write";
+  if (isWrite && !options.allowWrites) {
+    throw new Error(
+      "Write queries are blocked in read-only mode. Enable \"Allow write queries\" and confirm to execute DML/DDL statements.",
+    );
+  }
+
+  const start = Date.now();
+
+  if (inspection.returnsRows) {
+    const rows = sqliteDatabase.getAllSync<Record<string, unknown>>(
+      inspection.statement,
+    );
     const executionTimeMs = Date.now() - start;
     const columnsFromRows = collectQueryResultColumns(rows);
     const columns =
       columnsFromRows.length > 0
         ? columnsFromRows
-        : readSelectStatementColumnNames(trimmed);
+        : readSelectStatementColumnNames(inspection.statement);
 
     return {
       columns,
       rows,
       rowCount: rows.length,
       executionTimeMs,
-    };
-  } else {
-    const res = sqliteDatabase.runSync(trimmed);
-    const executionTimeMs = Date.now() - start;
-
-    return {
-      columns: ["changes", "lastInsertRowId"],
-      rows: [{ changes: res.changes, lastInsertRowId: res.lastInsertRowId }],
-      rowCount: res.changes,
-      executionTimeMs,
+      isWrite,
     };
   }
+
+  const res = sqliteDatabase.runSync(inspection.statement);
+  const executionTimeMs = Date.now() - start;
+
+  return {
+    columns: ["changes", "lastInsertRowId"],
+    rows: [{ changes: res.changes, lastInsertRowId: res.lastInsertRowId }],
+    rowCount: res.changes,
+    executionTimeMs,
+    isWrite,
+  };
 }
 
 const VACUUM_MAX_ATTEMPTS = 5;

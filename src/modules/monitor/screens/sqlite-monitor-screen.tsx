@@ -13,12 +13,14 @@ import {
   View,
 } from "react-native";
 import {
+  ConfirmModal,
   HorizontalScrollView,
   InfoModal,
   NotificationModal,
   PageContainer,
   PageEmptyState,
   PageHeader,
+  ThemedSwitch,
 } from "@/components";
 import { useLocalization } from "@/infrastructure/localization";
 import { useExperiencePreferences } from "@/modules/settings";
@@ -29,6 +31,7 @@ import { useAppTheme, useThemeStyles } from "@/hooks/use-app-theme";
 import { MonitorQueryResultGrid } from "../components/monitor-query-result-grid";
 import { useMonitor } from "../hooks/use-monitor";
 import type { MonitorTab } from "../types/monitor.types";
+import { inspectMonitorSql } from "../utils/inspect-monitor-sql";
 
 const QUERY_PRESETS = [
   { label: "Accounts", sql: "SELECT id, name, currency_code, opening_balance_minor_units, is_archived FROM accounts;" },
@@ -36,7 +39,10 @@ const QUERY_PRESETS = [
   { label: "Categories", sql: "SELECT id, name, type, hex_colors_id, icon, is_system FROM categories ORDER BY type, name;" },
   { label: "Account Types", sql: "SELECT id, name, account_group, hex_colors_id, icon_key FROM account_types;" },
   { label: "Settings", sql: "SELECT * FROM settings;" },
-  { label: "Database Info", sql: "PRAGMA page_count; PRAGMA page_size;" },
+  {
+    label: "Database Info",
+    sql: "SELECT (SELECT page_count FROM pragma_page_count) AS page_count, (SELECT page_size FROM pragma_page_size) AS page_size, (SELECT journal_mode FROM pragma_journal_mode) AS journal_mode;",
+  },
 ];
 
 export function SqliteMonitorScreen() {
@@ -82,6 +88,8 @@ function SqliteMonitorContent() {
 
   const [activeTab, setActiveTab] = useState<MonitorTab>("tables");
   const [customQuery, setCustomQuery] = useState("SELECT * FROM accounts LIMIT 20;");
+  const [allowWriteQueries, setAllowWriteQueries] = useState(false);
+  const [pendingWriteSql, setPendingWriteSql] = useState<string | null>(null);
   const [isRecordModalOpen, setIsRecordModalOpen] = useState(false);
   const [isVacuuming, setIsVacuuming] = useState(false);
   const [vacuumResult, setVacuumResult] = useState<{
@@ -93,12 +101,31 @@ function SqliteMonitorContent() {
   const totalRecords = tables.reduce((acc, t) => acc + t.rowCount, 0);
 
   const handleRunQuery = () => {
-    runQuery(customQuery);
+    const inspection = inspectMonitorSql(customQuery);
+    if (inspection.kind === "write" && allowWriteQueries) {
+      setPendingWriteSql(customQuery);
+      return;
+    }
+    runQuery(customQuery, { allowWrites: false });
+  };
+
+  const handleConfirmWriteQuery = () => {
+    if (!pendingWriteSql) return;
+    const sqlToRun = pendingWriteSql;
+    setPendingWriteSql(null);
+    runQuery(sqlToRun, { allowWrites: true });
+  };
+
+  const handleToggleAllowWriteQueries = (enabled: boolean) => {
+    setAllowWriteQueries(enabled);
+    if (!enabled) {
+      setPendingWriteSql(null);
+    }
   };
 
   const handleSelectPreset = (sql: string) => {
     setCustomQuery(sql);
-    runQuery(sql);
+    runQuery(sql, { allowWrites: false });
   };
 
   const handleOpenTable = (tableName: string) => {
@@ -262,6 +289,14 @@ function SqliteMonitorContent() {
             />
 
             <View style={styles.consoleActionsRow}>
+              <View style={styles.writeToggleRow}>
+                <Text style={styles.writeToggleLabel}>Allow write queries</Text>
+                <ThemedSwitch
+                  accessibilityLabel="Allow write queries"
+                  onValueChange={handleToggleAllowWriteQueries}
+                  value={allowWriteQueries}
+                />
+              </View>
               <Pressable
                 accessibilityLabel="Execute query"
                 accessibilityRole="button"
@@ -379,6 +414,20 @@ function SqliteMonitorContent() {
         title="SQL query failed"
         variant="error"
         visible={Boolean(queryError)}
+      />
+
+      <ConfirmModal
+        confirmLabel="Execute Write"
+        message={
+          pendingWriteSql
+            ? `This statement will modify the live SQLite database directly:\n\n${pendingWriteSql.trim()}`
+            : ""
+        }
+        onCancel={() => setPendingWriteSql(null)}
+        onConfirm={handleConfirmWriteQuery}
+        title="Confirm Write Query"
+        variant="destructive"
+        visible={pendingWriteSql !== null}
       />
 
       {/* Selected Table Records Modal */}
@@ -605,12 +654,31 @@ function createStyles(theme: AppTheme) {
       textAlignVertical: "top",
     },
     consoleActionsRow: {
-      alignItems: "flex-end",
+      alignItems: "center",
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: theme.spacing.sm,
+      justifyContent: "space-between",
       marginTop: 12,
     },
+    writeToggleRow: {
+      alignItems: "center",
+      flexDirection: "row",
+      gap: theme.spacing.sm,
+      minHeight: 44,
+    },
+    writeToggleLabel: {
+      color: theme.colors.textSecondary,
+      flexShrink: 1,
+      fontSize: 13,
+      fontWeight: "600",
+    },
     runQueryBtn: {
+      alignItems: "center",
       backgroundColor: theme.colors.primary,
       borderRadius: theme.borderRadius.medium,
+      justifyContent: "center",
+      minHeight: 44,
       paddingHorizontal: 18,
       paddingVertical: 10,
     },
