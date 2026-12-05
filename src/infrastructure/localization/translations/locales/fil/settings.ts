@@ -201,6 +201,10 @@ export const settings = {
   sqliteMonitor: "SQLite Monitor",
   sqliteMonitorDescription:
     "Tingnan ang mga table at mag-SQL sa device na ito",
+  sqliteMonitorUnavailableTitle: "Hindi available ang SQLite Monitor",
+  sqliteMonitorUnavailableMessage:
+    "Magagamit lamang ang developer tool na ito kapag naka-on ang Developer mode.",
+  sqliteMonitorReturnHome: "Pumunta sa Dashboard",
   moreToolsSection: "MGA KARAGDAGANG TOOL",
   moreToolsDescription: "Ipakita ang extra screen sa menu kapag kailangan mo",
   navCalendar: "Calendar",

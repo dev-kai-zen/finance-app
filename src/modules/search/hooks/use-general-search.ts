@@ -23,7 +23,11 @@ import {
   searchSubscriptions,
   type SubscriptionSearchResult,
 } from "@/modules/subscriptions";
-import { formatPrivacyAmount, usePrivacyMode } from "@/modules/settings";
+import {
+  formatPrivacyAmount,
+  useExperiencePreferences,
+  usePrivacyMode,
+} from "@/modules/settings";
 import { scheduleAfterPaint } from "@/utils/schedule-after-paint";
 import { formatCurrency } from "@/utils/currency";
 import {
@@ -282,6 +286,13 @@ function executeBoundedSearch(
 export function useGeneralSearch(query: string, isOpen: boolean = false) {
   const { locale, t } = useLocalization();
   const { isPrivate } = usePrivacyMode();
+  const experience =
+    typeof useExperiencePreferences === "function"
+      ? useExperiencePreferences()
+      : null;
+  const canAccessDeveloperTools = Boolean(
+    experience?.isDevModeAllowed && experience?.developerMode,
+  );
   const normalizedQuery = isOpen ? query.trim().toLowerCase() : "";
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const [searchPending, setSearchPending] = useState(false);
@@ -367,7 +378,9 @@ export function useGeneralSearch(query: string, isOpen: boolean = false) {
       const suggestedItems: SearchResultItem[] = SUGGESTED_SHORTCUT_IDS.map(
         (id) => {
           const item = SEARCH_CATALOG.find((catItem) => catItem.id === id);
-          if (!item) return null;
+          if (!item || (item.requiresDevMode && !canAccessDeveloperTools)) {
+            return null;
+          }
           return {
             id: item.id,
             category: item.category,
@@ -405,6 +418,9 @@ export function useGeneralSearch(query: string, isOpen: boolean = false) {
     const matchedSettings: SearchResultItem[] = [];
 
     for (const item of SEARCH_CATALOG) {
+      if (item.requiresDevMode && !canAccessDeveloperTools) {
+        continue;
+      }
       const title = t(item.titleKey);
       const description = t(item.descriptionKey);
       const titleMatch = title.toLowerCase().includes(trimmed);
@@ -790,7 +806,7 @@ export function useGeneralSearch(query: string, isOpen: boolean = false) {
     }
 
     return resultSections;
-  }, [loading, activeQuery, snapshot, locale, t, isPrivate]);
+  }, [loading, activeQuery, snapshot, locale, t, isPrivate, canAccessDeveloperTools]);
 
   const totalResults = useMemo(() => {
     return sections.reduce((acc, sec) => acc + sec.data.length, 0);

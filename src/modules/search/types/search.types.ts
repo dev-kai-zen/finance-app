@@ -62,6 +62,7 @@ export interface SearchCatalogItem {
   route: string;
   targetId?: string;
   openModal?: boolean;
+  requiresDevMode?: boolean;
   keywords: string[];
 }
 

@@ -17,9 +17,10 @@ import {
   InfoModal,
   NotificationModal,
   PageContainer,
-  PageErrorState,
+  PageEmptyState,
   PageHeader,
 } from "@/components";
+import { useLocalization } from "@/infrastructure/localization";
 import { useExperiencePreferences } from "@/modules/settings";
 import { isTabletOrDesktop } from "@/constants/layout";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -40,8 +41,27 @@ const QUERY_PRESETS = [
 
 export function SqliteMonitorScreen() {
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const { developerMode, isDevModeAllowed } = useExperiencePreferences();
+  const { t } = useLocalization();
+
+  if (!isDevModeAllowed || !developerMode) {
+    return (
+      <PageContainer>
+        <PageEmptyState
+          actionLabel={t("settings.sqliteMonitorReturnHome")}
+          description={t("settings.sqliteMonitorUnavailableMessage")}
+          onAction={() => router.replace("/")}
+          title={t("settings.sqliteMonitorUnavailableTitle")}
+        />
+      </PageContainer>
+    );
+  }
+
+  return <SqliteMonitorContent />;
+}
+
+function SqliteMonitorContent() {
+  const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const isDesktop = isTabletOrDesktop(width);
   const theme = useAppTheme();
@@ -108,17 +128,6 @@ export function SqliteMonitorScreen() {
       setIsVacuuming(false);
     }
   };
-
-  if (!isDevModeAllowed || !developerMode) {
-    return (
-      <PageContainer>
-        <PageErrorState
-          message="SQLite Monitor is not available."
-          onRetry={() => router.replace("/")}
-        />
-      </PageContainer>
-    );
-  }
 
   return (
     <PageContainer

@@ -1,5 +1,6 @@
 import * as SQLite from "expo-sqlite";
 import { DATABASE_NAME, sqliteDatabase } from "@/infrastructure/database/client";
+import { isDevModeAllowed } from "@/utils/dev-mode";
 import type {
   ColumnInfo,
   QueryResult,
@@ -34,7 +35,16 @@ function readSelectStatementColumnNames(sql: string): string[] {
   }
 }
 
+function assertDevModeAllowed(): void {
+  if (!isDevModeAllowed()) {
+    throw new Error("SQLite Monitor is not available in this build.");
+  }
+}
+
 export function getAllTables(): TableInfo[] {
+  if (!isDevModeAllowed()) {
+    return [];
+  }
   try {
     const tables = sqliteDatabase.getAllSync<{ name: string; sql: string }>(
       "SELECT name, sql FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name ASC;",
@@ -79,6 +89,13 @@ export function getTableData(
   limit = 50,
   offset = 0,
 ): TableDataResult {
+  if (!isDevModeAllowed()) {
+    return {
+      rows: [],
+      columns: [],
+      totalCount: 0,
+    };
+  }
   try {
     const countRow = sqliteDatabase.getFirstSync<{ count: number }>(
       `SELECT COUNT(*) AS count FROM "${tableName}";`,
@@ -113,6 +130,7 @@ export function getTableData(
 }
 
 export function executeRawQuery(rawSql: string): QueryResult {
+  assertDevModeAllowed();
   const trimmed = rawSql.trim();
   if (!trimmed) {
     return {
@@ -175,6 +193,7 @@ function isRetryableVacuumError(error: unknown): boolean {
 }
 
 export async function vacuumDatabase(): Promise<void> {
+  assertDevModeAllowed();
   try {
     await sqliteDatabase.runAsync("PRAGMA wal_checkpoint(TRUNCATE);");
   } catch {

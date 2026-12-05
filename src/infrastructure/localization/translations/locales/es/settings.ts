@@ -197,6 +197,10 @@ export const settings = {
   sqliteMonitor: "SQLite Monitor",
   sqliteMonitorDescription:
     "Explorar tablas y ejecutar SQL en este dispositivo",
+  sqliteMonitorUnavailableTitle: "Monitor de SQLite no disponible",
+  sqliteMonitorUnavailableMessage:
+    "Esta herramienta de desarrollo solo está disponible cuando el modo desarrollador está activado.",
+  sqliteMonitorReturnHome: "Ir al Panel",
   moreToolsSection: "MÁS HERRAMIENTAS",
   moreToolsDescription:
     "Mostrar pantallas extra en el menú cuando las necesites",

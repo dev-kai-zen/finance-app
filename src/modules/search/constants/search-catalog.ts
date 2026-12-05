@@ -1319,6 +1319,7 @@ export const SEARCH_CATALOG: SearchCatalogItem[] = [
     iconName: "database",
     iconColor: "#3B82F6",
     route: "/monitor",
+    requiresDevMode: true,
     keywords: [
       "sqlite",
       "monitor",

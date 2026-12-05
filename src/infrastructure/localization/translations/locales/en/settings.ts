@@ -190,6 +190,10 @@ export const settings = {
   developerModeDescription: "Show SQLite Monitor in the navigation menu",
   sqliteMonitor: "SQLite Monitor",
   sqliteMonitorDescription: "Browse tables and run SQL on this device",
+  sqliteMonitorUnavailableTitle: "SQLite Monitor is unavailable",
+  sqliteMonitorUnavailableMessage:
+    "This developer tool is only accessible when Developer mode is enabled.",
+  sqliteMonitorReturnHome: "Go to Dashboard",
   moreToolsSection: "MORE TOOLS",
   moreToolsDescription: "Show extra screens in the menu when you need them",
   navCalendar: "Calendar",
