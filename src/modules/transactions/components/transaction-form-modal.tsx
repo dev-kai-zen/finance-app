@@ -129,6 +129,7 @@ import { TransactionAttachmentManagerModal } from "./transaction-attachment-mana
 import { useTransactionAttachmentDraft } from "../hooks/use-transaction-attachments";
 import {
   findLabelsByIds,
+  LabelBadge,
   LabelPickerModal,
   useLabels,
   type Label,
@@ -3190,44 +3191,19 @@ function TransactionFormModalInner({
                   </Pressable>
                 ) : (
                   <>
-                    {selectedLabelsForChips.map((lbl) => {
-                      const badgeColor = lbl.color || theme.colors.primary;
-                      return (
-                        <View
-                          key={lbl.id}
-                          style={[
-                            styles.selectedLabelChip,
-                            {
-                              backgroundColor: `${badgeColor}18`,
-                              borderColor: `${badgeColor}44`,
-                            },
-                          ]}
-                        >
-                          <Text
-                            style={[
-                              styles.selectedLabelChipText,
-                              { color: badgeColor },
-                            ]}
-                          >
-                            #{lbl.name}
-                          </Text>
-                          <Pressable
-                            accessibilityLabel={`Remove label ${lbl.name}`}
-                            accessibilityRole="button"
-                            hitSlop={8}
-                            onPress={() => {
-                              hasInitializedLabelsRef.current = true;
-                              setSelectedLabelIds((prev) =>
-                                prev.filter((item) => item !== lbl.id),
-                              );
-                            }}
-                            style={styles.removeLabelChipBtn}
-                          >
-                            <X size={13} color={badgeColor} strokeWidth={2.5} />
-                          </Pressable>
-                        </View>
-                      );
-                    })}
+                    {selectedLabelsForChips.map((lbl) => (
+                      <LabelBadge
+                        key={lbl.id}
+                        label={lbl}
+                        onRemove={() => {
+                          hasInitializedLabelsRef.current = true;
+                          setSelectedLabelIds((prev) =>
+                            prev.filter((item) => item !== lbl.id),
+                          );
+                        }}
+                        size="sm"
+                      />
+                    ))}
                     <Pressable
                       accessibilityLabel="Add more labels"
                       accessibilityRole="button"
@@ -4508,25 +4484,6 @@ function createStyles(theme: AppTheme) {
       color: theme.colors.textSecondary,
       fontSize: 13,
       fontWeight: "600",
-    },
-    selectedLabelChip: {
-      alignItems: "center",
-      borderRadius: theme.borderRadius.round,
-      borderWidth: 1,
-      flexDirection: "row",
-      gap: 6,
-      paddingLeft: 12,
-      paddingRight: 8,
-      paddingVertical: 6,
-    },
-    selectedLabelChipText: {
-      fontSize: 13,
-      fontWeight: "600",
-    },
-    removeLabelChipBtn: {
-      alignItems: "center",
-      justifyContent: "center",
-      padding: 2,
     },
     addLabelChipButton: {
       alignItems: "center",

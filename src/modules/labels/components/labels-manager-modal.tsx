@@ -160,7 +160,9 @@ function LabelsManagerModalContent({
         <View style={styles.container}>
           {/* Header */}
           <View style={styles.header}>
-            <Text style={styles.title}>{t("labels.managerTitle")}</Text>
+            <Text numberOfLines={2} style={styles.title}>
+              {t("labels.managerTitle")}
+            </Text>
             <Pressable
               accessibilityLabel={t("labels.closeManager")}
               accessibilityRole="button"
@@ -626,8 +628,12 @@ function createStyles(theme: AppTheme) {
     },
     title: {
       color: theme.colors.textPrimary,
+      flex: 1,
+      flexShrink: 1,
       fontSize: theme.typography.fontSize.lg,
       fontWeight: theme.typography.fontWeight.semibold,
+      marginRight: theme.spacing.sm,
+      minWidth: 0,
     },
     sectionHeaderRow: {
       alignItems: "center",
@@ -704,6 +710,7 @@ function createStyles(theme: AppTheme) {
       alignItems: "center",
       flex: 1,
       flexDirection: "row",
+      flexWrap: "wrap",
       gap: theme.spacing.sm,
       minWidth: 0,
     },

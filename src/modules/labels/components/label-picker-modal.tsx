@@ -149,7 +149,9 @@ function LabelPickerModalContent({
         <View style={styles.container}>
           {/* Header */}
           <View style={styles.header}>
-            <Text style={styles.title}>{resolvedTitle}</Text>
+            <Text numberOfLines={2} style={styles.title}>
+              {resolvedTitle}
+            </Text>
             <Pressable
               onPress={handleClose}
               hitSlop={HEADER_CLOSE_HIT_SLOP}
@@ -393,8 +395,12 @@ function createStyles(theme: AppTheme) {
     },
     title: {
       color: theme.colors.textPrimary,
+      flex: 1,
+      flexShrink: 1,
       fontSize: theme.typography.fontSize.lg,
       fontWeight: theme.typography.fontWeight.semibold,
+      marginRight: theme.spacing.sm,
+      minWidth: 0,
     },
     closeButton: {
       alignItems: "center",
@@ -563,6 +569,7 @@ function createStyles(theme: AppTheme) {
       alignItems: "center",
       flex: 1,
       flexDirection: "row",
+      flexWrap: "wrap",
       gap: theme.spacing.sm,
       minWidth: 0,
     },

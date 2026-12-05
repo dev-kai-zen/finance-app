@@ -506,7 +506,9 @@ function TransactionFilterModalContent({
                             active && styles.accountOptionActive,
                           ]}
                         >
-                          <LabelBadge label={lbl} size="md" />
+                          <View style={styles.labelOptionBadgeWrap}>
+                            <LabelBadge label={lbl} size="md" />
+                          </View>
                           {active ? (
                             <Check
                               color={theme.colors.primary}
@@ -790,6 +792,12 @@ function createStyles(theme: AppTheme) {
       minHeight: 42,
       paddingHorizontal: theme.spacing.md,
       paddingVertical: theme.spacing.sm,
+    },
+    labelOptionBadgeWrap: {
+      flex: 1,
+      flexShrink: 1,
+      minWidth: 0,
+      paddingRight: theme.spacing.sm,
     },
     accountOptionActive: {
       backgroundColor: `${theme.colors.primary}20`,

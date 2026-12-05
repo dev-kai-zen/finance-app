@@ -122,7 +122,7 @@ function LabelFormModalContent({
         <View style={styles.container}>
           {/* Header */}
           <View style={styles.header}>
-            <Text style={styles.title}>
+            <Text numberOfLines={2} style={styles.title}>
               {label ? t("labels.formEditTitle") : t("labels.formNewTitle")}
             </Text>
             <Pressable
@@ -323,8 +323,12 @@ function createStyles(theme: AppTheme) {
     },
     title: {
       color: theme.colors.textPrimary,
+      flex: 1,
+      flexShrink: 1,
       fontSize: theme.typography.fontSize.lg,
       fontWeight: theme.typography.fontWeight.semibold,
+      marginRight: theme.spacing.sm,
+      minWidth: 0,
     },
     closeBtn: {
       padding: theme.spacing.xs,
@@ -351,14 +355,19 @@ function createStyles(theme: AppTheme) {
       gap: theme.spacing.xs,
     },
     fieldHeader: {
-      alignItems: "center",
+      alignItems: "flex-start",
       flexDirection: "row",
+      flexWrap: "wrap",
+      gap: theme.spacing.sm,
       justifyContent: "space-between",
     },
     fieldTitleRow: {
       alignItems: "center",
       flexDirection: "row",
+      flexShrink: 1,
+      flexWrap: "wrap",
       gap: theme.spacing.sm,
+      minWidth: 0,
     },
     selectedColorBadge: {
       alignItems: "center",

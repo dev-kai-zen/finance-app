@@ -56,4 +56,15 @@ test("LAB-F09: label form and badge use localized copy and touch targets", () =>
   assert.match(form, /t\("labels\.closeForm"\)/);
   assert.match(badge, /labels\.removeBadge/);
   assert.match(badge, /hitSlop=\{\{ top: 12, bottom: 12, left: 12, right: 12 \}\}/);
+
+  const transactionForm = fs.readFileSync(
+    path.join(root, "modules/transactions/components/transaction-form-modal.tsx"),
+    "utf8",
+  );
+  const filterModal = fs.readFileSync(
+    path.join(root, "modules/transactions/components/transaction-filter-modal.tsx"),
+    "utf8",
+  );
+  assert.match(transactionForm, /<LabelBadge[\s\S]*onRemove=/);
+  assert.match(filterModal, /labelOptionBadgeWrap/);
 });
