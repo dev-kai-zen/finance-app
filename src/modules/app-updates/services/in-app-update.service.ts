@@ -17,6 +17,7 @@ export interface AppUpdateSessionState {
   status: AppUpdateStatus;
   progress: AppUpdateDownloadProgress | null;
   isPromptDismissed: boolean;
+  hasActivated: boolean;
   hasChecked: boolean;
   lastCheckAt: number;
   flexibleDeclined: boolean;
@@ -33,6 +34,7 @@ export const appUpdateSessionState: AppUpdateSessionState = {
   status: "idle",
   progress: null,
   isPromptDismissed: false,
+  hasActivated: false,
   hasChecked: false,
   lastCheckAt: 0,
   flexibleDeclined: false,
@@ -43,6 +45,7 @@ export function resetAppUpdateSessionState(): void {
   appUpdateSessionState.status = "idle";
   appUpdateSessionState.progress = null;
   appUpdateSessionState.isPromptDismissed = false;
+  appUpdateSessionState.hasActivated = false;
   appUpdateSessionState.hasChecked = false;
   appUpdateSessionState.lastCheckAt = 0;
   appUpdateSessionState.flexibleDeclined = false;

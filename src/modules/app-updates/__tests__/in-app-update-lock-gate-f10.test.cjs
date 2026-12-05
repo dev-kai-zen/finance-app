@@ -308,10 +308,22 @@ test("SEC-F10: InAppUpdateBanner stays hidden while locked and remains intact af
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const harness = createHookHarness(() => InAppUpdateProcessor());
   try {
+    // Cold-start locked: banner hidden and native status listener deferred (UPD-F07)
     let tree = harness.render();
     assert.equal(tree.props.visible, false);
+    assert.equal(statusListeners.length, 0);
 
-    // Simulate downloaded status arriving while locked -> banner must stay hidden
+    // Activate once unlocked, then warm-lock before download completes
+    mockLockState = { isLocked: false, isReady: true };
+    mockLifecycleLocked = false;
+    harness.render();
+    assert.equal(statusListeners.length, 1);
+
+    mockLockState = { isLocked: true, isReady: true };
+    mockLifecycleLocked = true;
+    harness.render();
+
+    // Simulate downloaded status arriving while warm-locked -> banner must stay hidden
     for (const listener of statusListeners) {
       listener({ status: 11, bytesDownloaded: 100, totalBytesToDownload: 100 });
     }

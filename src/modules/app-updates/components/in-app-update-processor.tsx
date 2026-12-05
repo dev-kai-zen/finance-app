@@ -26,12 +26,20 @@ function safeIsVersionHistoryPending(): boolean {
 export function InAppUpdateProcessor() {
   const { state } = useWorkspace();
   const { isLocked, isReady } = useAppLock();
+  const isEligible = isReady && !isLocked && state.status === "completed";
+  if (isEligible) {
+    appUpdateSessionState.hasActivated = true;
+  }
+
   const {
     isDownloaded,
     checkAndUpdate,
     completeUpdate,
     dismissDownloadedPrompt,
-  } = useInAppUpdate();
+  } = useInAppUpdate({
+    enabled: isEligible || appUpdateSessionState.hasActivated,
+    trackProgress: false,
+  });
 
   const resumeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 

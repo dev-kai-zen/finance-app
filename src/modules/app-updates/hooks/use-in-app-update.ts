@@ -14,12 +14,28 @@ import type {
   AppUpdateStatus,
 } from "../types/app-updates.types";
 
-export function useInAppUpdate() {
+export interface UseInAppUpdateOptions {
+  /**
+   * When false, defers native Play Core status/result listener initialization until enabled.
+   * Defaults to true.
+   */
+  enabled?: boolean;
+  /**
+   * When false, suppresses React `setProgress` state updates on native byte-progress events
+   * when the caller renders no progress UI. Defaults to true.
+   */
+  trackProgress?: boolean;
+}
+
+export function useInAppUpdate(options?: UseInAppUpdateOptions) {
+  const enabled = options?.enabled ?? true;
+  const trackProgress = options?.trackProgress ?? true;
+
   const [status, setStatus] = useState<AppUpdateStatus>(
     () => appUpdateSessionState.status
   );
   const [progress, setProgress] = useState<AppUpdateDownloadProgress | null>(
-    () => appUpdateSessionState.progress
+    () => (trackProgress ? appUpdateSessionState.progress : null)
   );
   const [isPromptDismissed, setIsPromptDismissed] = useState(
     () => appUpdateSessionState.isPromptDismissed
@@ -29,21 +45,29 @@ export function useInAppUpdate() {
   const isMountedRef = useRef(true);
 
   const updateStatus = useCallback((next: AppUpdateStatus) => {
+    const prev = appUpdateSessionState.status;
     appUpdateSessionState.status = next;
-    setStatus(next);
+    if (prev !== next) {
+      setStatus(next);
+    }
   }, []);
 
   const updateProgress = useCallback(
     (next: AppUpdateDownloadProgress | null) => {
       appUpdateSessionState.progress = next;
-      setProgress(next);
+      if (trackProgress) {
+        setProgress(next);
+      }
     },
-    []
+    [trackProgress]
   );
 
   const updatePromptDismissed = useCallback((dismissed: boolean) => {
+    const prev = appUpdateSessionState.isPromptDismissed;
     appUpdateSessionState.isPromptDismissed = dismissed;
-    setIsPromptDismissed(dismissed);
+    if (prev !== dismissed) {
+      setIsPromptDismissed(dismissed);
+    }
   }, []);
 
   useEffect(() => {
@@ -54,6 +78,8 @@ export function useInAppUpdate() {
   }, []);
 
   useEffect(() => {
+    if (!enabled) return;
+
     const unsubscribeStatus = addUpdateStatusListener(
       (installStatus, downloadProgress) => {
         if (!isMountedRef.current || typeof installStatus !== "number") return;
@@ -107,7 +133,7 @@ export function useInAppUpdate() {
       unsubscribeStatus();
       unsubscribeResult();
     };
-  }, [updateProgress, updatePromptDismissed, updateStatus]);
+  }, [enabled, updateProgress, updatePromptDismissed, updateStatus]);
 
   const checkAndUpdate = useCallback(
     async (options?: { immediate?: boolean }) => {
