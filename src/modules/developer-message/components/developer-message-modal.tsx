@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import {
   Modal,
   Pressable,
@@ -23,6 +24,7 @@ import type { AppTheme } from "@/constants/theme";
 import { useAppTheme, useThemeStyles } from "@/hooks/use-app-theme";
 import { useRegisterActiveModal } from "@/hooks/use-active-modal-tracker";
 import { useLocalization } from "@/infrastructure/localization";
+import { appLockLifecycle } from "@/modules/security";
 import { sendFeedback } from "@/utils/send-feedback";
 
 interface DeveloperMessageModalProps {
@@ -42,13 +44,24 @@ export function DeveloperMessageModal({
   const theme = useAppTheme();
   const styles = useThemeStyles(createStyles);
   const { t } = useLocalization();
+  const isSendingFeedbackRef = useRef(false);
 
   useRegisterActiveModal(visible);
 
   const handleFeedback = () => {
-    void sendFeedback({
-      subject: t("feedbackHandoff.developerSubject"),
-    });
+    if (isSendingFeedbackRef.current || appLockLifecycle.getIsLocked()) {
+      return;
+    }
+    isSendingFeedbackRef.current = true;
+    void appLockLifecycle
+      .withLockSuspended(() =>
+        sendFeedback({
+          subject: t("feedbackHandoff.developerSubject"),
+        }),
+      )
+      .finally(() => {
+        isSendingFeedbackRef.current = false;
+      });
   };
 
   return (

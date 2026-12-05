@@ -82,32 +82,49 @@ async function tryLaunchFeedbackUrl(url: string): Promise<boolean> {
   }
 }
 
+let activeFeedbackRequest: Promise<void> | null = null;
+
 /**
  * Opens Gmail or default email client with pre-filled feedback information.
+ * Coalesces concurrent invocations so rapid double-taps cannot launch duplicate
+ * external mail intents or stack fallback alerts.
  */
-export async function sendFeedback(options?: FeedbackOptions): Promise<void> {
-  const locale = getEffectiveAppLocale();
-  const subject =
-    options?.subject ??
-    translateForLocale(locale, "feedbackHandoff.defaultSubject");
-  const body = options?.body ?? buildDefaultFeedbackBody(locale);
-  const { gmailAppUrl, mailtoUrl, webGmailUrl } = buildFeedbackLaunchUrls(
-    subject,
-    body,
-  );
-
-  const candidates = [gmailAppUrl, mailtoUrl, webGmailUrl];
-  for (const url of candidates) {
-    const launched = await tryLaunchFeedbackUrl(url);
-    if (launched) {
-      return;
-    }
+export function sendFeedback(options?: FeedbackOptions): Promise<void> {
+  if (activeFeedbackRequest) {
+    return activeFeedbackRequest;
   }
 
-  Alert.alert(
-    translateForLocale(locale, "feedbackHandoff.unavailableTitle"),
-    translateForLocale(locale, "feedbackHandoff.unavailableMessage", {
-      email: FEEDBACK_EMAIL,
-    }),
-  );
+  const run = (async (): Promise<void> => {
+    const locale = getEffectiveAppLocale();
+    const subject =
+      options?.subject ??
+      translateForLocale(locale, "feedbackHandoff.defaultSubject");
+    const body = options?.body ?? buildDefaultFeedbackBody(locale);
+    const { gmailAppUrl, mailtoUrl, webGmailUrl } = buildFeedbackLaunchUrls(
+      subject,
+      body,
+    );
+
+    const candidates = [gmailAppUrl, mailtoUrl, webGmailUrl];
+    for (const url of candidates) {
+      const launched = await tryLaunchFeedbackUrl(url);
+      if (launched) {
+        return;
+      }
+    }
+
+    Alert.alert(
+      translateForLocale(locale, "feedbackHandoff.unavailableTitle"),
+      translateForLocale(locale, "feedbackHandoff.unavailableMessage", {
+        email: FEEDBACK_EMAIL,
+      }),
+    );
+  })().finally(() => {
+    if (activeFeedbackRequest === run) {
+      activeFeedbackRequest = null;
+    }
+  });
+
+  activeFeedbackRequest = run;
+  return run;
 }
