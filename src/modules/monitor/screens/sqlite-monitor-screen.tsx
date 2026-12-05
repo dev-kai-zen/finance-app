@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useRouter } from "expo-router";
 import {
   ActivityIndicator,
@@ -92,11 +92,20 @@ function SqliteMonitorContent() {
   const [pendingWriteSql, setPendingWriteSql] = useState<string | null>(null);
   const [isRecordModalOpen, setIsRecordModalOpen] = useState(false);
   const [isVacuuming, setIsVacuuming] = useState(false);
+  const isMountedRef = useRef(true);
+  const isVacuumingRef = useRef(false);
   const [vacuumResult, setVacuumResult] = useState<{
     title: string;
     message: string;
     variant: "success" | "error";
   } | null>(null);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   const totalRecords = tables.reduce((acc, t) => acc + t.rowCount, 0);
 
@@ -134,10 +143,12 @@ function SqliteMonitorContent() {
   };
 
   const handleVacuum = async () => {
-    if (isVacuuming) return;
+    if (isVacuumingRef.current || isVacuuming) return;
+    isVacuumingRef.current = true;
     setIsVacuuming(true);
     try {
       const res = await vacuum();
+      if (!isMountedRef.current) return;
       if (res.success) {
         setVacuumResult({
           title: "SQLite Vacuum",
@@ -152,7 +163,10 @@ function SqliteMonitorContent() {
         });
       }
     } finally {
-      setIsVacuuming(false);
+      isVacuumingRef.current = false;
+      if (isMountedRef.current) {
+        setIsVacuuming(false);
+      }
     }
   };
 
@@ -162,6 +176,7 @@ function SqliteMonitorContent() {
         <PageHeader
           breadcrumb="Kaizen Finance / Developer Tools"
           primaryAction={{
+            disabled: isVacuuming,
             label: isVacuuming ? "⚡ VACUUMING..." : "⚡ VACUUM DB",
             onPress: handleVacuum,
           }}

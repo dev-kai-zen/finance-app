@@ -156,6 +156,12 @@ function createReactRunner() {
       };
       return [s[idx], setState];
     },
+    useRef(init) {
+      const s = slots();
+      const idx = hookIdx++;
+      if (!(idx in s)) s[idx] = { current: init };
+      return s[idx];
+    },
     useCallback(fn, deps) {
       const s = slots();
       const idx = hookIdx++;
@@ -298,6 +304,7 @@ function setupMonitorHarness(db) {
     "react-native",
     "react-native-safe-area-context",
     "@/infrastructure/database/client",
+    "@/infrastructure/database",
     "@/infrastructure/localization",
     "@/components",
     "@/modules/settings",
@@ -341,6 +348,12 @@ function setupMonitorHarness(db) {
     }
     if (request === "@/infrastructure/database/client") {
       return { DATABASE_NAME: "finance.db", sqliteDatabase: bridge.sqliteDatabase };
+    }
+    if (request === "@/infrastructure/database") {
+      return {
+        isDatabaseReplacing: () => false,
+        withDatabaseSnapshotLock: (fn) => fn(),
+      };
     }
     if (request === "@/infrastructure/localization") {
       return { useLocalization: () => ({ locale: "en", t: (k) => k }) };

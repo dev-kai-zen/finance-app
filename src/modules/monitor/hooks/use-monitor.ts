@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   getAllTables,
   getTableData,
-  vacuumDatabase,
 } from "../repositories/monitor.repository";
 import { executeMonitorQuery } from "../services/execute-monitor-query.service";
+import { vacuumMonitorDatabase } from "../services/vacuum-database.service";
 import type {
   ExecuteMonitorQueryOptions,
   QueryResult,
@@ -19,6 +19,15 @@ export function useMonitor() {
   const [queryResult, setQueryResult] = useState<QueryResult | null>(null);
   const [queryError, setQueryError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const isMountedRef = useRef(true);
+  const isVacuumingRef = useRef(false);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   const refreshTables = useCallback(() => {
     try {
@@ -71,18 +80,31 @@ export function useMonitor() {
   );
 
   const vacuum = useCallback(async () => {
+    if (isVacuumingRef.current) {
+      return {
+        success: false,
+        error: "Database vacuum is already in progress.",
+      };
+    }
+    isVacuumingRef.current = true;
     try {
       setQueryError(null);
-      await vacuumDatabase();
-      refreshTables();
+      await vacuumMonitorDatabase();
+      if (isMountedRef.current) {
+        refreshTables();
+      }
       return { success: true, error: null };
     } catch (err: any) {
       const rawMessage = err?.message || "Failed to vacuum SQLite database.";
       const msg = rawMessage.includes("SQL statements in progress")
         ? "Database is busy with other queries. Wait a moment and try VACUUM again."
         : rawMessage;
-      console.error("Failed to vacuum SQLite database:", err);
+      if (__DEV__) {
+        console.error("Failed to vacuum SQLite database:", err);
+      }
       return { success: false, error: msg };
+    } finally {
+      isVacuumingRef.current = false;
     }
   }, [refreshTables]);
 

@@ -363,6 +363,7 @@ function installMonitorMocks(reactRunner, options = {}) {
     "react-native",
     "react-native-safe-area-context",
     "@/infrastructure/database/client",
+    "@/infrastructure/database",
     "@/infrastructure/localization",
     "@/components",
     "@/modules/settings",
@@ -435,6 +436,12 @@ function installMonitorMocks(reactRunner, options = {}) {
         get sqliteDatabase() {
           return mockSqliteDb;
         },
+      };
+    }
+    if (request === "@/infrastructure/database") {
+      return {
+        isDatabaseReplacing: () => false,
+        withDatabaseSnapshotLock: (fn) => fn(),
       };
     }
     if (request === "@/infrastructure/localization") {

@@ -244,6 +244,10 @@ export async function vacuumDatabase(): Promise<void> {
 
     throw lastError;
   } finally {
-    await vacuumConnection.closeAsync();
+    try {
+      await vacuumConnection.closeAsync();
+    } catch {
+      // Best-effort cleanup; never mask the primary VACUUM outcome.
+    }
   }
 }

@@ -4,9 +4,12 @@ export {
   getAllTables,
   getTableData,
   executeRawQuery,
-  vacuumDatabase,
 } from "./repositories/monitor.repository";
 export { executeMonitorQuery } from "./services/execute-monitor-query.service";
+export {
+  vacuumMonitorDatabase,
+  vacuumMonitorDatabase as vacuumDatabase,
+} from "./services/vacuum-database.service";
 export type {
   TableInfo,
   ColumnInfo,

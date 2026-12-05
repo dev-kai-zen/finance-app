@@ -8,6 +8,7 @@ export interface PageHeaderAction {
   label: string;
   onPress: () => void;
   accessibilityLabel?: string;
+  disabled?: boolean;
   testID?: string;
 }
 
@@ -74,10 +75,13 @@ export const PageHeader = memo(function PageHeader({
               key={action.label + idx}
               accessibilityLabel={action.accessibilityLabel ?? action.label}
               accessibilityRole="button"
+              accessibilityState={{ disabled: Boolean(action.disabled) }}
+              disabled={action.disabled}
               onPress={action.onPress}
               style={({ pressed }) => [
                 styles.secondaryButton,
-                pressed && styles.secondaryButtonPressed,
+                action.disabled && styles.buttonDisabled,
+                pressed && !action.disabled && styles.secondaryButtonPressed,
               ]}
               testID={action.testID}
             >
@@ -89,10 +93,13 @@ export const PageHeader = memo(function PageHeader({
             <Pressable
               accessibilityLabel={primaryAction.accessibilityLabel ?? primaryAction.label}
               accessibilityRole="button"
+              accessibilityState={{ disabled: Boolean(primaryAction.disabled) }}
+              disabled={primaryAction.disabled}
               onPress={primaryAction.onPress}
               style={({ pressed }) => [
                 styles.primaryButton,
-                pressed && styles.primaryButtonPressed,
+                primaryAction.disabled && styles.buttonDisabled,
+                pressed && !primaryAction.disabled && styles.primaryButtonPressed,
               ]}
               testID={primaryAction.testID}
             >
@@ -204,6 +211,9 @@ function createStyles(theme: AppTheme) {
     },
     secondaryButtonPressed: {
       backgroundColor: theme.colors.surfaceMuted,
+    },
+    buttonDisabled: {
+      opacity: 0.6,
     },
     secondaryButtonText: {
       color: theme.colors.textPrimary,
