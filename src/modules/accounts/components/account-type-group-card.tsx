@@ -19,7 +19,7 @@ import {
   bigintToSafeNumber,
 } from "@/modules/accounts/components/account-amount-text";
 import { accountColor } from "@/modules/accounts/constants/account-appearance.constants";
-import { useHexColors } from "@/modules/hex-colors";
+import { useHexColorsState } from "@/modules/hex-colors";
 import type { AccountListItem, AccountType, PocketListItem } from "@/modules/accounts/types/account.types";
 import {
   convertCurrencyMinorUnits,
@@ -69,7 +69,7 @@ export function AccountTypeGroupCard({
   const styles = useThemeStyles(createStyles);
   const { preferences } = useCurrencyPreferences();
   const { isPrivate } = usePrivacyMode();
-  const { colors: hexColorsList } = useHexColors();
+  const { colors: hexColorsList } = useHexColorsState();
 
   const rawColor = accountType.color ?? accountType.hexColorsId ?? null;
   const primaryColor = accountColor(theme, rawColor, { colors: hexColorsList });

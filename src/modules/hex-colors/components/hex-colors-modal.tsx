@@ -105,12 +105,12 @@ function HexColorsModalContent({ visible, onClose }: HexColorsModalProps) {
   };
 
   const handleRetryCatalogLoad = () => {
-    refresh();
+    refresh({ showLoading: true });
   };
 
   const handleDismissReloadWarning = () => {
     clearReloadWarning();
-    refresh();
+    refresh({ showLoading: true });
   };
 
   return (

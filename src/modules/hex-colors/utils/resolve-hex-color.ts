@@ -1,5 +1,9 @@
 import type { AppTheme } from "@/constants/theme";
 import type { HexColor } from "../types/hex-color.types";
+import {
+  getHexColorLookupIndex,
+  lookupHexColorInIndex,
+} from "./hex-color-lookup-index";
 
 export interface ResolveHexColorOptions {
   colors?: HexColor[];
@@ -26,16 +30,10 @@ export function resolveHexColor(
     return normalized;
   }
 
-  const fromList =
-    options.colors?.find(
-      (entry) =>
-        entry.id === normalized ||
-        entry.id === `color_${normalized}` ||
-        entry.hex.toUpperCase() === normalized.toUpperCase(),
-    ) ?? null;
-
-  if (fromList) {
-    return fromList.hex;
+  const lookupIndex = getHexColorLookupIndex(options.colors);
+  const resolvedFromIndex = lookupHexColorInIndex(lookupIndex, normalized);
+  if (resolvedFromIndex) {
+    return resolvedFromIndex;
   }
 
   const categoricalKey = normalized.startsWith("color_")

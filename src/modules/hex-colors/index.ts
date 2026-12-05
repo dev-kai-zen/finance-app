@@ -1,7 +1,11 @@
 import { deferComponent } from "@/utils/deferred-module";
 
 export { HexColorsProvider } from "./providers/hex-colors-provider";
-export { useHexColors } from "./hooks/use-hex-colors";
+export {
+  useHexColors,
+  useHexColorsDispatch,
+  useHexColorsState,
+} from "./hooks/use-hex-colors";
 export { useResolveEntityColor } from "./hooks/use-resolve-entity-color";
 export { resolveHexColor } from "./utils/resolve-hex-color";
 export { composeHexWithAlpha } from "./utils/compose-hex-alpha";

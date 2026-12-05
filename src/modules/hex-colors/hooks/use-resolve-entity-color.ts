@@ -1,11 +1,11 @@
 import { useCallback } from "react";
 import { useAppTheme } from "@/hooks/use-app-theme";
 import { resolveHexColor } from "../utils/resolve-hex-color";
-import { useHexColors } from "./use-hex-colors";
+import { useHexColorsState } from "./use-hex-colors";
 
 export function useResolveEntityColor() {
   const theme = useAppTheme();
-  const { colors } = useHexColors();
+  const { colors } = useHexColorsState();
 
   return useCallback(
     (colorValue: string | null | undefined, fallback?: string) =>

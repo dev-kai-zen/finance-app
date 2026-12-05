@@ -139,7 +139,7 @@ test("HEX-F06: catalog lookup still works when preload is omitted", () => {
 
 test("HEX-F06: account picker surfaces pass provider snapshot into accountColor", () => {
   for (const source of pickerSources) {
-    assert.match(source, /useHexColors\(\)/);
+    assert.match(source, /useHexColorsState\(\)/);
     assert.match(source, /accountColor\([\s\S]*colors:\s*hexColorsList/);
   }
 });

@@ -21,7 +21,7 @@ import {
   isSystemOthersAccountTypeId,
   type AccountListItem,
 } from "@/modules/accounts";
-import { useHexColors } from "@/modules/hex-colors";
+import { useHexColorsState } from "@/modules/hex-colors";
 
 export interface KaiAccountPickerModalProps {
   visible: boolean;
@@ -44,7 +44,7 @@ export function KaiAccountPickerModal({
   const { t } = useLocalization();
 
   const [searchQuery, setSearchQuery] = useState("");
-  const { colors: hexColorsList } = useHexColors();
+  const { colors: hexColorsList } = useHexColorsState();
 
   const filteredAccounts = useMemo(() => {
     if (!searchQuery.trim()) return accounts;

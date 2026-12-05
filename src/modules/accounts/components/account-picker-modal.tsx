@@ -27,7 +27,7 @@ import { IconHelper } from "@/components/icon-helper";
 import { formatCurrency } from "@/utils/currency";
 import { useCurrencyPreferences } from "@/modules/currencies";
 import { accountColor } from "../constants/account-appearance.constants";
-import { useHexColors } from "@/modules/hex-colors";
+import { useHexColorsState } from "@/modules/hex-colors";
 import { isSystemOthersAccountTypeId } from "../constants/account-types.constants";
 import type {
   AccountListItem,
@@ -81,7 +81,7 @@ function AccountPickerModalContent({
   const insets = useSafeAreaInsets();
   const styles = useThemeStyles(createStyles);
   const { preferences } = useCurrencyPreferences();
-  const { colors: hexColorsList } = useHexColors();
+  const { colors: hexColorsList } = useHexColorsState();
   const [searchQuery, setSearchQuery] = useState("");
 
   const filteredAccounts = useMemo(() => {

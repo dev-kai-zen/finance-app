@@ -12,7 +12,7 @@ import Animated, {
 import { useAppTheme, useThemeStyles } from "@/hooks/use-app-theme";
 import type { AppTheme } from "@/constants/theme";
 import { useLocalization } from "@/infrastructure/localization";
-import { resolveHexColor, useHexColors } from "@/modules/hex-colors";
+import { resolveHexColor, useHexColorsState } from "@/modules/hex-colors";
 import { usePrivacyMode } from "@/modules/settings";
 import type { Note } from "../types/note.types";
 import { extractSnippet, formatNoteRelativeDate } from "../utils/note-formatters";
@@ -38,7 +38,7 @@ export const NoteTableRow = memo(function NoteTableRow({
   const styles = useThemeStyles(createStyles);
   const { t, locale } = useLocalization();
   const { isPrivate } = usePrivacyMode();
-  const { colors: hexColorsList } = useHexColors();
+  const { colors: hexColorsList } = useHexColorsState();
 
   const resolvedColor = note.color
     ? resolveHexColor(note.color, { colors: hexColorsList, theme })

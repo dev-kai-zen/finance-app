@@ -56,7 +56,7 @@ import type { AppTheme } from "@/constants/theme";
 import { useThemeController, useThemeStyles } from "@/hooks/use-app-theme";
 import { ProPaywallModal, useProStatus } from "@/modules/pro";
 import { AnchoredAdDock, useAdsConsent, useAdsDevMode } from "@/modules/ads";
-import { HexColorsModal, useHexColors } from "@/modules/hex-colors";
+import { HexColorsModal, useHexColorsState } from "@/modules/hex-colors";
 import { SecuritySettingsModal, useSecuritySettings } from "@/modules/security";
 import { useLocalization } from "@/infrastructure/localization";
 import { useWorkspace } from "@/modules/onboarding";
@@ -114,7 +114,7 @@ function SettingsScreenContent() {
   } = useThemeController();
   const { activeLanguage, preference, t } = useLocalization();
   const { preferences: currencyPrefs } = useCurrencyPreferences();
-  const { colors } = useHexColors();
+  const { colors } = useHexColorsState();
   const workspace = useWorkspace();
   const {
     defaultExpenseAccountId,

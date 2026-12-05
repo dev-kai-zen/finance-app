@@ -1,1 +1,5 @@
-export { useHexColorsContext as useHexColors } from "../providers/hex-colors-provider";
+export {
+  useHexColorsContext as useHexColors,
+  useHexColorsDispatch,
+  useHexColorsState,
+} from "../providers/hex-colors-provider";

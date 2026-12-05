@@ -30,7 +30,7 @@ import {
   type AccountListItem,
   type PocketListItem,
 } from "@/modules/accounts";
-import { useHexColors } from "@/modules/hex-colors";
+import { useHexColorsState } from "@/modules/hex-colors";
 import { formatCurrency } from "@/utils/currency";
 import { calculateLinkedFundsBalance } from "../utils/calculate-linked-balance";
 
@@ -66,7 +66,7 @@ function GoalAccountPickerModalContent({
   const insets = useSafeAreaInsets();
   const styles = useThemeStyles(createStyles);
   const { t } = useLocalization();
-  const { colors: hexColorsList } = useHexColors();
+  const { colors: hexColorsList } = useHexColorsState();
 
   const [searchQuery, setSearchQuery] = useState("");
   const [localSelectedAccountIds, setLocalSelectedAccountIds] =
