@@ -236,3 +236,15 @@ test("monitor: collectQueryResultColumns merges sparse row keys in first-seen or
   );
   db.close();
 });
+
+test("Q-MON02: monitor public barrel exports only SqliteMonitorScreen and types (no raw repository exports)", () => {
+  const barrelSource = fs.readFileSync(
+    path.join(srcRoot, "modules/monitor/index.ts"),
+    "utf8",
+  );
+  assert.ok(barrelSource.includes("SqliteMonitorScreen"));
+  assert.ok(!barrelSource.includes("monitor.repository"));
+  assert.ok(!barrelSource.includes("executeRawQuery"));
+  assert.ok(!barrelSource.includes("getAllTables"));
+  assert.ok(!barrelSource.includes("getTableData"));
+});

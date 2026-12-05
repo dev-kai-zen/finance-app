@@ -4,9 +4,9 @@
 
 **Reviewed commit:** `882e9e651eaea7292c4a649b5948d8052ea45ee9` (clean Git working tree at intake).
 
-**Stage:** **Stage 5 — Feature Code Sign-Off Ready (`MON-F01`–`MON-F09` & `MON-V01` fixed; physical-device native QA pending).** Remediations for `MON-F01`–`MON-F09` and `MON-V01` landed on the working tree after intake commit `882e9e651eaea7292c4a649b5948d8052ea45ee9`. Release notes were skipped per user instruction; no release APK was rebuilt and no Git commit was created.
+**Stage:** **Ready for feature code sign-off** (December 5, 2026). All nine findings (`MON-F01`–`MON-F09`), the verification gap (`MON-V01`), layout/landscape polish, and all six product/architecture policies (`Q-MON01`–`Q-MON06`) are settled and verified with durable host regressions (**34/34** Monitor, **39/39** Global Search, **24/24** Localization, **30/30** Database, **4/4** Settings tests, `validate:translations`, and `npx tsc --noEmit` passing). **Post-sign-off QA** (native Android Expo SQLite bridge smoke check, physical-device §6 layout/TalkBack/keyboard matrix, release APK gating, and 60–120fps profiling) is explicitly deferred to global release QA — not blocking code sign-off and not claiming native hardware certification.
 
-**Result:** **FEATURE CODE SIGN-OFF READY — all 9 findings (`MON-F01`–`MON-F09`) and the verification gap (`MON-V01`) are fixed and host-verified (33/33 Monitor tests, 39/39 Search tests, 24/24 Localization tests, `validate:translations`, `tsc --noEmit`).** Optional barrel cleanup (`Q-MON02`) and physical-device native/FPS QA remain pending.
+**Result:** **READY FOR FEATURE CODE SIGN-OFF (§6 native matrix, Android SQLite bridge smoke test, release APK gating & 60–120fps profiling deferred to global release QA).** Remediations landed on the working tree after intake commit `882e9e651eaea7292c4a649b5948d8052ea45ee9`. Release notes were skipped per user instruction; no release APK was rebuilt and no Git commit was created.
 
 This report follows [AUDIT_CHECKLIST.md](../AUDIT_CHECKLIST.md) and [AGENTS.md](../../AGENTS.md) Sections 16–21, including unified text-layout auditing (no separate layout review file), the 60–120fps runtime performance assessment, and the four-question pre-change investigation gate. The [Expo SDK 57 reference](https://docs.expo.dev/versions/v57.0.0/) (`expo-sqlite` `SQLiteDatabase` / `SQLiteStatement` sync/async APIs) and installed SDK declarations were consulted: Expo `~57.0.25`, React Native `0.86.3`, `expo-sqlite` `~57.0.3`, `drizzle-orm` `^0.45.2`, and application `1.8.0` (`android.versionCode: 22`). Host probes ran on Node `v24.19.0` against real migrated SQLite (56 migrations, 42 tables), real `monitor.repository.ts`, `collect-query-result-columns.ts`, `use-monitor.ts`, `monitor-query-result-grid.tsx`, `sqlite-monitor-screen.tsx`, and `SEARCH_CATALOG`. Per user instruction, no release APK was rebuilt; host checks do not certify physical-device layout geometry, TalkBack/VoiceOver, Android nested-scroll gestures, or release-build frame rate.
 
@@ -396,7 +396,7 @@ Per [AUDIT_CHECKLIST.md](../AUDIT_CHECKLIST.md) Step 9, settle these product/eng
 | ID | Topic | Options & recommended policy |
 | --- | --- | --- |
 | **Q-MON01** | **SQL Console write & PRAGMA safety (`MON-F02`)** | **Settled & implemented (Option A — December 5, 2026):** Read-only by default; requires session **"Allow write queries"** toggle + destructive `ConfirmModal` before running DML/DDL, emits `FINANCE_APP_TRANSACTION_MUTATED` + invalidates experience preferences cache on committed writes, and blocks connection-mutating PRAGMAs & transaction/attach control statements. |
-| **Q-MON02** | **Module architecture & public barrel (`src/modules/monitor/index.ts`)** | **Option A (Recommended):** Add `src/modules/monitor/services/` for mutating/operational use cases (`execute-monitor-query.service.ts`, `vacuum-database.service.ts`) gated by `isDevModeAllowed()`, and export only `SqliteMonitorScreen` + types (removing unused raw repository exports from `index.ts`).<br>**Option B:** Keep public exports for diagnostics callers but route them through guarded services. |
+| **Q-MON02** | **Module architecture & public barrel (`src/modules/monitor/index.ts`)** | **Settled & implemented (Option A — December 5, 2026):** Added guarded services (`execute-monitor-query.service.ts`, `vacuum-database.service.ts`) under `src/modules/monitor/services/` and tightened [index.ts](../../src/modules/monitor/index.ts) to export only `SqliteMonitorScreen` + Monitor types (removing unused raw repository/hook/service re-exports). |
 | **Q-MON03** | **Table Browser paging & SQL Console row cap (`MON-F05`)** | **Settled & implemented (Option A — December 5, 2026):** 50-row Previous/Next pagination in Table Browser with unconditional `"Showing X–Y of N rows"`, and 200-row SQL Console display cap (`MAX_CONSOLE_RESULT_ROWS = 200`) with truncation notice and virtualized `FlatList`. |
 | **Q-MON04** | **Stealth / Privacy Mode in SQLite Monitor (`MON-F09`)** | **Settled & implemented (Option A — December 5, 2026):** Displays a non-blocking localized Privacy Mode warning banner (`accessibilityRole="alert"`) when `isPrivate` is true, keeping raw values readable for developer debugging. |
 | **Q-MON05** | **Localization scope for Monitor (`MON-F09`)** | **Settled & implemented (Option A — December 5, 2026):** Added `src/infrastructure/localization/translations/locales/{en,fil,es}/monitor.ts` (68 keys) and localized all Monitor UI labels, modals, grid empty states, and hook fallbacks (keeping SQL keywords and table/column identifiers untranslated) per `AGENTS.md` §14. |
@@ -408,7 +408,7 @@ Per [AUDIT_CHECKLIST.md](../AUDIT_CHECKLIST.md) Step 9, settle these product/eng
 
 | Check | Status | Result / Note |
 | --- | --- | --- |
-| `node --test --test-concurrency=1 --test-reporter=spec src/modules/monitor/__tests__/*.test.cjs` | Executed | **33/33 passed** (3 production-wired baseline tests in `monitor.test.cjs` (`MON-V01`) + 4 `MON-F01` + 4 `MON-F02` + 4 `MON-F03` + 3 `MON-F04` + 3 `MON-F05` + 3 `MON-F06` + 3 `MON-F07` + 3 `MON-F08` + 3 `MON-F09`). |
+| `node --test --test-concurrency=1 --test-reporter=spec src/modules/monitor/__tests__/*.test.cjs` | Executed | **34/34 passed** (4 production-wired baseline/barrel tests in `monitor.test.cjs` (`MON-V01`, `Q-MON02`) + 4 `MON-F01` + 4 `MON-F02` + 4 `MON-F03` + 3 `MON-F04` + 3 `MON-F05` + 3 `MON-F06` + 3 `MON-F07` + 3 `MON-F08` + 3 `MON-F09`). |
 | `node --test --test-concurrency=1 --test-reporter=spec src/infrastructure/localization/__tests__/*.test.cjs` | Executed | **24/24 passed** (Localization catalog parity, translator cache, and sync isolation). |
 | `node --test --test-concurrency=1 --test-reporter=spec src/infrastructure/database/__tests__/*.test.cjs` | Executed | **30/30 passed** (Database snapshot/replacement & user-data tables). |
 | `node --test --test-concurrency=1 --test-reporter=spec src/modules/search/__tests__/*.test.cjs` | Executed | **39/39 passed** (Global Search consumer verification, including `setting_sqlite_monitor` `requiresDevMode` gating in `search.test.cjs`). |
@@ -424,11 +424,11 @@ Per [AUDIT_CHECKLIST.md](../AUDIT_CHECKLIST.md) Step 9, settle these product/eng
 - [x] Mapped all entry points (Sidebar, Settings, Global Search, `/monitor` route), layer trace, dev-mode gate, and backup/sync concurrency boundaries.
 - [x] Executed actual production-code host probes against 56-migration SQLite + independent PHP ledger fixture and separated executed failures, source layout risks, and policy questions.
 - [x] Unified text-layout, localization, accessibility, and 60–120fps performance review into this single report.
-- [x] Settled & implemented `Q-MON01`, `Q-MON03`, `Q-MON04`, `Q-MON05`, `Q-MON06` (`Q-MON02` optional barrel cleanup noted).
-- [x] Remediated `MON-F01`–`MON-F09` and replaced/expanded `MON-V01` with 33 durable production-code Monitor tests + Search gating coverage.
-- [x] Completed host post-remediation verification (feature code sign-off ready; physical-device §6 native/FPS QA remains pending).
+- [x] Settled & implemented all six product/architecture policies (`Q-MON01`–`Q-MON06`).
+- [x] Remediated `MON-F01`–`MON-F09` and replaced/expanded `MON-V01` with 34 durable production-code Monitor tests + Search gating coverage.
+- [x] Completed host post-remediation verification and marked **Ready for feature code sign-off** (native Android §6 layout/TalkBack/bridge/FPS QA deferred to global release QA).
 
-**Next step:** Monitor feature code remediation is complete (`MON-F01`–`MON-F09` + `MON-V01`). Remaining fresh-feature audit queue: **Developer Message → Version History → Walkthrough**.
+**Next step:** Monitor is **ready for feature code sign-off**. Remaining fresh-feature audit queue: **Developer Message → Version History → Walkthrough**.
 
 ---
 
