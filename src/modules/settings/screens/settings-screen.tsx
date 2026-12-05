@@ -61,7 +61,10 @@ import { SecuritySettingsModal, useSecuritySettings } from "@/modules/security";
 import { useLocalization } from "@/infrastructure/localization";
 import { useWorkspace } from "@/modules/onboarding";
 import { getAllReleaseNotes, VersionHistoryModal } from "@/modules/version-history";
-import { DeveloperMessageModal } from "@/modules/developer-message";
+import {
+  DEVELOPER_MESSAGE_PAYWALL_HANDOFF_DELAY_MS,
+  DeveloperMessageModal,
+} from "@/modules/developer-message";
 import { ThemePickerModal } from "@/modules/settings/components/theme-picker-modal";
 import { ThemeSwatchPreview } from "@/modules/settings/components/theme-preset-card";
 import { ResetDataModal } from "@/modules/settings/components/reset-data-modal";
@@ -157,6 +160,7 @@ function SettingsScreenContent() {
   const [isResetDataOpen, setIsResetDataOpen] = useState(false);
   const [isVersionHistoryOpen, setIsVersionHistoryOpen] = useState(false);
   const [isDeveloperMessageOpen, setIsDeveloperMessageOpen] = useState(false);
+  const developerMessagePaywallTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [isSecurityOpen, setIsSecurityOpen] = useState(false);
   const { openPro, target, openModal } = useLocalSearchParams<{
     openPro?: string;
@@ -172,6 +176,27 @@ function SettingsScreenContent() {
   const itemScrollY = useRef<Record<string, number>>({});
   const handledTargetRef = useRef<string | null>(null);
   const targetRequestIdRef = useRef(0);
+
+  const clearDeveloperMessagePaywallTimer = useCallback(() => {
+    if (developerMessagePaywallTimerRef.current) {
+      clearTimeout(developerMessagePaywallTimerRef.current);
+      developerMessagePaywallTimerRef.current = null;
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      return clearDeveloperMessagePaywallTimer;
+    }, [clearDeveloperMessagePaywallTimer]),
+  );
+
+  const handleOpenProFromDeveloperMessage = useCallback(() => {
+    clearDeveloperMessagePaywallTimer();
+    developerMessagePaywallTimerRef.current = setTimeout(() => {
+      developerMessagePaywallTimerRef.current = null;
+      setIsPaywallOpen(true);
+    }, DEVELOPER_MESSAGE_PAYWALL_HANDOFF_DELAY_MS);
+  }, [clearDeveloperMessagePaywallTimer]);
 
   useEffect(() => {
     if (openPro === "true" || openPro === "1") {
@@ -1749,7 +1774,7 @@ function SettingsScreenContent() {
       <DeveloperMessageModal
         isPro={isPro}
         onClose={() => setIsDeveloperMessageOpen(false)}
-        onOpenPro={() => setIsPaywallOpen(true)}
+        onOpenPro={handleOpenProFromDeveloperMessage}
         visible={isDeveloperMessageOpen}
       />
 

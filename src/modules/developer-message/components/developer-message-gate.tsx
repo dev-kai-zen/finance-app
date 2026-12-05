@@ -4,21 +4,29 @@ import { DeviceEventEmitter } from "react-native";
 
 import { useWorkspace } from "@/modules/onboarding";
 import { useAppLock } from "@/modules/security";
-import { useExperiencePreferences } from "@/modules/settings";
+import { isPromptDismissed, setPromptDismissed } from "@/modules/settings";
 import { useProStatus, ProPaywallModal } from "@/modules/pro";
 import { getTransactionCount } from "@/modules/transactions";
 import { isVersionHistoryPending, subscribeToVersionHistory } from "@/modules/version-history";
-import { MIN_TRANSACTIONS_FOR_DEVELOPER_MESSAGE } from "../constants/developer-message.constants";
+import {
+  DEVELOPER_MESSAGE_PAYWALL_HANDOFF_DELAY_MS,
+  MIN_TRANSACTIONS_FOR_DEVELOPER_MESSAGE,
+} from "../constants/developer-message.constants";
 import { DeveloperMessageModal } from "./developer-message-modal";
 
 export function DeveloperMessageGate({ children }: PropsWithChildren) {
   const { state } = useWorkspace();
-  const experience = useExperiencePreferences();
   const { isPro } = useProStatus();
   const { isLocked, isReady } = useAppLock();
   const [visible, setVisible] = useState(false);
   const [isPaywallOpen, setIsPaywallOpen] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const paywallTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const dismissedInSessionRef = useRef(false);
+  const isVisibleRef = useRef(false);
+  const isPaywallOpenRef = useRef(false);
+  const isLockedRef = useRef(isLocked);
+  isLockedRef.current = isLocked;
 
   const clearTimer = useCallback(() => {
     if (timerRef.current) {
@@ -27,12 +35,26 @@ export function DeveloperMessageGate({ children }: PropsWithChildren) {
     }
   }, []);
 
+  const clearPaywallTimer = useCallback(() => {
+    if (paywallTimerRef.current) {
+      clearTimeout(paywallTimerRef.current);
+      paywallTimerRef.current = null;
+    }
+  }, []);
+
   const checkEligibility = useCallback(() => {
     clearTimer();
+    if (
+      dismissedInSessionRef.current ||
+      isVisibleRef.current ||
+      isPaywallOpenRef.current
+    ) {
+      return;
+    }
     if (!isReady || isLocked) return;
     if (state.status !== "completed") return;
     if (state.mode !== "personal") return;
-    if (experience.isPromptDismissed("developerMessageSeen")) return;
+    if (isPromptDismissed("developerMessageSeen")) return;
     if (isVersionHistoryPending()) return;
 
     try {
@@ -40,19 +62,35 @@ export function DeveloperMessageGate({ children }: PropsWithChildren) {
       if (count >= MIN_TRANSACTIONS_FOR_DEVELOPER_MESSAGE) {
         // Delay to allow any active modal/screen to settle
         timerRef.current = setTimeout(() => {
-          setVisible(true);
           timerRef.current = null;
+          if (
+            dismissedInSessionRef.current ||
+            isVisibleRef.current ||
+            isPaywallOpenRef.current ||
+            isLockedRef.current
+          ) {
+            return;
+          }
+          isVisibleRef.current = true;
+          setVisible(true);
         }, 750);
       }
     } catch {
       // Ignore during initial SQLite migration or load
     }
-  }, [clearTimer, isReady, isLocked, state.status, state.mode, experience]);
+  }, [clearTimer, isReady, isLocked, state.status, state.mode]);
 
   useEffect(() => {
     checkEligibility();
     return clearTimer;
   }, [checkEligibility, clearTimer]);
+
+  useEffect(() => {
+    if (isLocked) {
+      clearPaywallTimer();
+    }
+    return clearPaywallTimer;
+  }, [clearPaywallTimer, isLocked]);
 
   useEffect(() => {
     const unsubVersionHistory = subscribeToVersionHistory(() => {
@@ -74,14 +112,34 @@ export function DeveloperMessageGate({ children }: PropsWithChildren) {
     };
   }, [checkEligibility, clearTimer]);
 
-  const handleClose = () => {
+  const handleClose = useCallback(() => {
+    dismissedInSessionRef.current = true;
+    isVisibleRef.current = false;
+    clearTimer();
     setVisible(false);
-    experience.dismissPrompt("developerMessageSeen");
-  };
+    try {
+      setPromptDismissed("developerMessageSeen", true);
+    } catch {
+      // Keep dismissed in-session even if SQLite persistence fails
+    }
+  }, [clearTimer]);
 
-  const handleOpenPro = () => {
-    setIsPaywallOpen(true);
-  };
+  const handleOpenPro = useCallback(() => {
+    clearPaywallTimer();
+    paywallTimerRef.current = setTimeout(() => {
+      paywallTimerRef.current = null;
+      if (!isLockedRef.current) {
+        isPaywallOpenRef.current = true;
+        setIsPaywallOpen(true);
+      }
+    }, DEVELOPER_MESSAGE_PAYWALL_HANDOFF_DELAY_MS);
+  }, [clearPaywallTimer]);
+
+  const handleClosePaywall = useCallback(() => {
+    clearPaywallTimer();
+    isPaywallOpenRef.current = false;
+    setIsPaywallOpen(false);
+  }, [clearPaywallTimer]);
 
   return (
     <>
@@ -93,7 +151,7 @@ export function DeveloperMessageGate({ children }: PropsWithChildren) {
         visible={visible && !isLocked}
       />
       <ProPaywallModal
-        onClose={() => setIsPaywallOpen(false)}
+        onClose={handleClosePaywall}
         visible={isPaywallOpen && !isLocked}
       />
     </>
