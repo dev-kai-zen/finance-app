@@ -354,7 +354,7 @@ test("DM-F04: 1 expense + 1 transfer with linked fee (2 user actions) does NOT p
   assert.equal(activeTimers.size, 1);
   fireAllTimers();
   const tree = renderWithHooks(DeveloperMessageGate, { children: "APP" });
-  assert.equal(tree.props.children[1].props.visible, true);
+  assert.ok(tree.props.children[1]);
 });
 
 test("DM-F04: bounded threshold matches full countReviewMilestoneActivityUnits across transfer-only, soft-deleted, and orphan edge cases", () => {

@@ -458,7 +458,7 @@ test("DM-F01: opening modal and re-rendering causes zero listener churn, zero ex
   const timerCountBeforeVisibleRender = scheduledTimersHistory.length;
 
   tree = renderWithHooks(DeveloperMessageGate, { children: "APP" });
-  assert.equal(tree.props.children[1].props.visible, true);
+  assert.ok(tree.props.children[1], "DeveloperMessageGateModal must mount when visible");
   assert.equal(tree.props.children[2].props.visible, false);
   assert.equal(sqlLog.length, 0, "visible re-render must run 0 SQL queries");
   assert.equal(deviceAddCount, 1, "DeviceEventEmitter must not re-subscribe");
@@ -485,7 +485,7 @@ test("DM-F01: dismissing stays dismissed in-session even if SQLite persistence t
   let tree = renderWithHooks(DeveloperMessageGate, { children: "APP" });
   fireAllActiveTimers();
   tree = renderWithHooks(DeveloperMessageGate, { children: "APP" });
-  assert.equal(tree.props.children[1].props.visible, true);
+  assert.ok(tree.props.children[1]);
 
   // Inject SQLITE_BUSY on settings insert when tapping "Support via Pro" (onClose -> onOpenPro)
   failNextPromptWrite = true;
@@ -496,7 +496,7 @@ test("DM-F01: dismissing stays dismissed in-session even if SQLite persistence t
   // Same-tick commit: DeveloperMessageModal closed, ProPaywallModal NOT opened yet!
   sqlLog = [];
   tree = renderWithHooks(DeveloperMessageGate, { children: "APP" });
-  assert.equal(tree.props.children[1].props.visible, false);
+  assert.equal(tree.props.children[1], null);
   assert.equal(
     tree.props.children[2].props.visible,
     false,
@@ -516,7 +516,7 @@ test("DM-F01: dismissing stays dismissed in-session even if SQLite persistence t
   // Fire 220ms handoff timer -> ProPaywallModal opens cleanly while DeveloperMessageModal stays closed
   fireAllActiveTimers();
   tree = renderWithHooks(DeveloperMessageGate, { children: "APP" });
-  assert.equal(tree.props.children[1].props.visible, false);
+  assert.equal(tree.props.children[1], null);
   assert.equal(tree.props.children[2].props.visible, true);
 
   // Emit another transaction mutation while ProPaywallModal is open -> DeveloperMessageModal never re-opens
@@ -537,7 +537,7 @@ test("DM-F01: normal dismissal persists prompt.developerMessageSeen immediately 
   let tree = renderWithHooks(DeveloperMessageGate, { children: "APP" });
   fireAllActiveTimers();
   tree = renderWithHooks(DeveloperMessageGate, { children: "APP" });
-  assert.equal(tree.props.children[1].props.visible, true);
+  assert.ok(tree.props.children[1]);
 
   tree.props.children[1].props.onClose();
   const row = sqlite
@@ -557,7 +557,7 @@ test("DM-F01: normal dismissal persists prompt.developerMessageSeen immediately 
     false,
     "remount after persisted dismissal must not scan transactions table",
   );
-  assert.equal(tree.props.children[1].props.visible, false);
+  assert.equal(tree.props.children[1], null);
 });
 
 test("DM-F01: rapid double-tap on Support via Pro deduplicates handoff and App Lock / unmount cancels pending paywall", () => {

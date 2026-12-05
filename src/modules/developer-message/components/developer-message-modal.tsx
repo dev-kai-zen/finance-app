@@ -34,7 +34,15 @@ interface DeveloperMessageModalProps {
   isPro?: boolean;
 }
 
-export function DeveloperMessageModal({
+export function DeveloperMessageModal(props: DeveloperMessageModalProps) {
+  if (!props.visible) {
+    return null;
+  }
+
+  return <DeveloperMessageModalContent {...props} />;
+}
+
+function DeveloperMessageModalContent({
   visible,
   onClose,
   onOpenPro,
@@ -46,7 +54,7 @@ export function DeveloperMessageModal({
   const { t } = useLocalization();
   const isSendingFeedbackRef = useRef(false);
 
-  useRegisterActiveModal(visible);
+  useRegisterActiveModal(true);
 
   const handleFeedback = () => {
     if (isSendingFeedbackRef.current || appLockLifecycle.getIsLocked()) {

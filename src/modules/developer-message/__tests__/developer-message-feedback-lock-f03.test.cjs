@@ -84,7 +84,10 @@ const mockJsx = {
 function renderModal(fn, props) {
   cursor = 0;
   pendingEffects = [];
-  const tree = fn(props);
+  let tree = fn(props);
+  while (tree && typeof tree === "object" && typeof tree.$$type === "function") {
+    tree = tree.$$type(tree.props);
+  }
   const effs = pendingEffects.slice();
   pendingEffects = [];
   for (const eff of effs) if (typeof eff.prevCleanup === "function") eff.prevCleanup();

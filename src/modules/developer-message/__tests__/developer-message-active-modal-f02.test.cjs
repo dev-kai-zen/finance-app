@@ -440,19 +440,28 @@ function fireAllTimers() {
   for (const t of list) t.fn();
 }
 
+function renderDeveloperMessageModal(rt, props) {
+  const outer = DeveloperMessageModal(props);
+  if (outer === null) {
+    rt.unmount();
+    return null;
+  }
+  return rt.render(outer.$$type, outer.props);
+}
+
 test("DM-F02: DeveloperMessageModal registers active modal while visible and releases on close/unmount", () => {
   assert.equal(getActiveModalCount(), 0);
 
-  modalRt.render(DeveloperMessageModal, { visible: false, onClose: () => {} });
+  renderDeveloperMessageModal(modalRt, { visible: false, onClose: () => {} });
   assert.equal(getActiveModalCount(), 0);
 
-  modalRt.render(DeveloperMessageModal, { visible: true, onClose: () => {} });
+  renderDeveloperMessageModal(modalRt, { visible: true, onClose: () => {} });
   assert.equal(getActiveModalCount(), 1, "visible DeveloperMessageModal must increment active modal count");
 
-  modalRt.render(DeveloperMessageModal, { visible: false, onClose: () => {} });
+  renderDeveloperMessageModal(modalRt, { visible: false, onClose: () => {} });
   assert.equal(getActiveModalCount(), 0, "closing DeveloperMessageModal must release active modal count");
 
-  modalRt.render(DeveloperMessageModal, { visible: true, onClose: () => {} });
+  renderDeveloperMessageModal(modalRt, { visible: true, onClose: () => {} });
   assert.equal(getActiveModalCount(), 1);
   modalRt.unmount();
   assert.equal(getActiveModalCount(), 0, "unmounting visible DeveloperMessageModal must release count");
@@ -470,7 +479,7 @@ test("DM-F02: DeveloperMessageGate skips SQL and defers opening while another mo
     false,
     "must not scan transactions while another modal is open",
   );
-  assert.equal(tree.props.children[1].props.visible, false);
+  assert.equal(tree.props.children[1], null);
 
   // Transaction mutation arrives while another modal (e.g. TransactionFormModal / DataImport) is open
   sqlLog = [];
@@ -488,7 +497,7 @@ test("DM-F02: DeveloperMessageGate skips SQL and defers opening while another mo
 
   fireAllTimers();
   tree = gateRt.render(DeveloperMessageGate, { children: "APP" });
-  assert.equal(tree.props.children[1].props.visible, true);
+  assert.ok(tree.props.children[1]);
 });
 
 test("DM-F02: another modal opening during the 750ms settle delay cancels pending DeveloperMessageModal", () => {
@@ -504,7 +513,7 @@ test("DM-F02: another modal opening during the 750ms settle delay cancels pendin
   assert.equal(activeTimers.size, 1);
   fireAllTimers();
   tree = gateRt.render(DeveloperMessageGate, { children: "APP" });
-  assert.equal(tree.props.children[1].props.visible, true);
+  assert.ok(tree.props.children[1]);
 });
 
 test("DM-F02: after dismissal, unrelated modal open/close cycles run zero SQL and never re-open gate", () => {
@@ -513,12 +522,12 @@ test("DM-F02: after dismissal, unrelated modal open/close cycles run zero SQL an
   tree = gateRt.render(DeveloperMessageGate, { children: "APP" });
 
   // Render real modal open then close
-  modalRt.render(DeveloperMessageModal, tree.props.children[1].props);
+  renderDeveloperMessageModal(modalRt, { ...tree.props.children[1].props, visible: true });
   assert.equal(getActiveModalCount(), 1);
 
   tree.props.children[1].props.onClose();
   tree = gateRt.render(DeveloperMessageGate, { children: "APP" });
-  modalRt.render(DeveloperMessageModal, tree.props.children[1].props);
+  renderDeveloperMessageModal(modalRt, { visible: false, onClose: () => {} });
   assert.equal(getActiveModalCount(), 0);
 
   // Unrelated modal opens and closes -> 0 SQL queries, 0 timers
@@ -527,7 +536,7 @@ test("DM-F02: after dismissal, unrelated modal open/close cycles run zero SQL an
   releaseUnrelated();
   assert.equal(sqlLog.length, 0);
   assert.equal(activeTimers.size, 0);
-  assert.equal(tree.props.children[1].props.visible, false);
+  assert.equal(tree.props.children[1], null);
 });
 
 test("DM-F02: DataImportScreen registers as an active modal so bulk import is not interrupted mid-screen", () => {

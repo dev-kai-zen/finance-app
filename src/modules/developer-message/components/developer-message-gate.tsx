@@ -19,20 +19,54 @@ import {
 } from "../constants/developer-message.constants";
 import { DeveloperMessageModal } from "./developer-message-modal";
 
+interface DeveloperMessageGateModalProps {
+  onClose: () => void;
+  onOpenPro: () => void;
+}
+
+function DeveloperMessageGateModal({
+  onClose,
+  onOpenPro,
+}: DeveloperMessageGateModalProps) {
+  const { isPro } = useProStatus();
+
+  return (
+    <DeveloperMessageModal
+      isPro={isPro}
+      onClose={onClose}
+      onOpenPro={onOpenPro}
+      visible
+    />
+  );
+}
+
 export function DeveloperMessageGate({ children }: PropsWithChildren) {
   const { state } = useWorkspace();
-  const { isPro } = useProStatus();
   const { isLocked, isReady } = useAppLock();
+  const [isDismissed, setIsDismissed] = useState(() => {
+    try {
+      return isPromptDismissed("developerMessageSeen");
+    } catch {
+      return false;
+    }
+  });
   const [visible, setVisible] = useState(false);
   const [isPaywallOpen, setIsPaywallOpen] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cancelAfterPaintRef = useRef<(() => void) | null>(null);
   const paywallTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const dismissedInSessionRef = useRef(false);
+  const dismissedInSessionRef = useRef(isDismissed);
   const isVisibleRef = useRef(false);
   const isPaywallOpenRef = useRef(false);
   const isLockedRef = useRef(isLocked);
   isLockedRef.current = isLocked;
+
+  const shouldMonitorEligibility =
+    !isDismissed &&
+    isReady &&
+    !isLocked &&
+    state.status === "completed" &&
+    state.mode === "personal";
 
   const clearTimer = useCallback(() => {
     if (cancelAfterPaintRef.current) {
@@ -61,11 +95,10 @@ export function DeveloperMessageGate({ children }: PropsWithChildren) {
     ) {
       return;
     }
-    if (!isReady || isLocked) return;
-    if (state.status !== "completed") return;
-    if (state.mode !== "personal") return;
+    if (!shouldMonitorEligibility) return;
     if (isPromptDismissed("developerMessageSeen")) {
       dismissedInSessionRef.current = true;
+      setIsDismissed(true);
       return;
     }
     if (getActiveModalCount() > 0) return;
@@ -111,12 +144,16 @@ export function DeveloperMessageGate({ children }: PropsWithChildren) {
         // Ignore during initial SQLite migration or load
       }
     });
-  }, [clearTimer, isReady, isLocked, state.status, state.mode]);
+  }, [clearTimer, shouldMonitorEligibility]);
 
   useEffect(() => {
+    if (!shouldMonitorEligibility) {
+      clearTimer();
+      return;
+    }
     checkEligibility();
     return clearTimer;
-  }, [checkEligibility, clearTimer]);
+  }, [checkEligibility, clearTimer, shouldMonitorEligibility]);
 
   useEffect(() => {
     if (isLocked) {
@@ -126,6 +163,7 @@ export function DeveloperMessageGate({ children }: PropsWithChildren) {
   }, [clearPaywallTimer, isLocked]);
 
   useEffect(() => {
+    if (!shouldMonitorEligibility) return;
     const unsubActiveModals = subscribeActiveModalCount((count) => {
       if (count > 0) {
         clearTimer();
@@ -134,16 +172,18 @@ export function DeveloperMessageGate({ children }: PropsWithChildren) {
       }
     });
     return unsubActiveModals;
-  }, [checkEligibility, clearTimer]);
+  }, [checkEligibility, clearTimer, shouldMonitorEligibility]);
 
   useEffect(() => {
+    if (!shouldMonitorEligibility) return;
     const unsubVersionHistory = subscribeToVersionHistory(() => {
       checkEligibility();
     });
     return unsubVersionHistory;
-  }, [checkEligibility]);
+  }, [checkEligibility, shouldMonitorEligibility]);
 
   useEffect(() => {
+    if (!shouldMonitorEligibility) return;
     const sub = DeviceEventEmitter.addListener(
       "FINANCE_APP_TRANSACTION_MUTATED",
       () => {
@@ -154,12 +194,13 @@ export function DeveloperMessageGate({ children }: PropsWithChildren) {
       sub.remove();
       clearTimer();
     };
-  }, [checkEligibility, clearTimer]);
+  }, [checkEligibility, clearTimer, shouldMonitorEligibility]);
 
   const handleClose = useCallback(() => {
     dismissedInSessionRef.current = true;
     isVisibleRef.current = false;
     clearTimer();
+    setIsDismissed(true);
     setVisible(false);
     try {
       setPromptDismissed("developerMessageSeen", true);
@@ -185,15 +226,17 @@ export function DeveloperMessageGate({ children }: PropsWithChildren) {
     setIsPaywallOpen(false);
   }, [clearPaywallTimer]);
 
+  const isModalVisible = visible && !isLocked;
+
   return (
     <>
       {children}
-      <DeveloperMessageModal
-        isPro={isPro}
-        onClose={handleClose}
-        onOpenPro={handleOpenPro}
-        visible={visible && !isLocked}
-      />
+      {isModalVisible ? (
+        <DeveloperMessageGateModal
+          onClose={handleClose}
+          onOpenPro={handleOpenPro}
+        />
+      ) : null}
       <ProPaywallModal
         onClose={handleClosePaywall}
         visible={isPaywallOpen && !isLocked}

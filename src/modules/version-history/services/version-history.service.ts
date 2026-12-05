@@ -43,7 +43,19 @@ export function markVersionHistorySeen(fingerprint = getAppFingerprint()): void 
 }
 
 export function isVersionHistoryPending(): boolean {
-  return evaluateAutoShowPresentation() !== null;
+  const currentFingerprint = getAppFingerprint();
+  const lastSeenFingerprint = getLastSeenAppFingerprint();
+
+  if (lastSeenFingerprint === currentFingerprint || lastSeenFingerprint === null) {
+    return false;
+  }
+
+  const updateBlocks = resolveReleaseNotesForUpdate(
+    lastSeenFingerprint,
+    currentFingerprint,
+  );
+  const blocks = updateBlocks.length > 0 ? updateBlocks : getAllReleaseNotes();
+  return blocks.length > 0;
 }
 
 export function getAllReleaseNotes(): ReleaseNoteBlock[] {
