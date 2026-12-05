@@ -13,6 +13,8 @@ let activeReact = null;
 let hookCalls = 0;
 let keyboardDismissCalls = 0;
 let mockInsetsTop = 36;
+let mockInsetsLeft = 0;
+let mockInsetsRight = 0;
 let mockTopSafeAreaApplied = true;
 let currentLocale = "en";
 
@@ -113,7 +115,12 @@ Module._load = function (request, parent, ...rest) {
     return {
       useSafeAreaInsets: () => {
         hookCalls += 1;
-        return { top: mockInsetsTop, bottom: 0, left: 0, right: 0 };
+        return {
+          top: mockInsetsTop,
+          bottom: 0,
+          left: mockInsetsLeft,
+          right: mockInsetsRight,
+        };
       },
     };
   }
@@ -252,6 +259,8 @@ beforeEach(() => {
   hookCalls = 0;
   keyboardDismissCalls = 0;
   mockInsetsTop = 36;
+  mockInsetsLeft = 0;
+  mockInsetsRight = 0;
   mockTopSafeAreaApplied = true;
   currentLocale = "en";
 });
@@ -302,6 +311,17 @@ test("UPD-F04: safe-area top margin applies only when RouteAwareSafeAreaBoundary
   );
   const modalStyle = flattenStyle(modal.render().props.style);
   assert.equal(modalStyle.marginTop, theme.spacing.sm + 36);
+
+  // Landscape cutout insets: banner clears left/right display cutouts
+  mockTopSafeAreaApplied = true;
+  mockInsetsLeft = 44;
+  mockInsetsRight = 24;
+  const landscape = createRenderer(() =>
+    InAppUpdateBanner({ visible: true, onRestart() {}, onDismiss() {} }),
+  );
+  const landscapeStyle = flattenStyle(landscape.render().props.style);
+  assert.equal(landscapeStyle.marginLeft, theme.spacing.md + 44);
+  assert.equal(landscapeStyle.marginRight, theme.spacing.md + 24);
 });
 
 test("UPD-F04: banner prevents truncation, wraps actions, meets >=44x44 targets, and exposes TalkBack semantics across en/fil/es", () => {

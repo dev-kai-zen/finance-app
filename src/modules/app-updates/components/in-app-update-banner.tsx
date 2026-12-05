@@ -66,10 +66,16 @@ function InAppUpdateBannerContent({
       style={[
         styles.container,
         extraTopMargin > 0 && { marginTop: theme.spacing.sm + extraTopMargin },
+        insets.left > 0 && { marginLeft: theme.spacing.md + insets.left },
+        insets.right > 0 && { marginRight: theme.spacing.md + insets.right },
       ]}
     >
       <View style={styles.contentRow}>
-        <View style={styles.iconContainer}>
+        <View
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          style={styles.iconContainer}
+        >
           <Download color={theme.colors.primary} size={20} />
         </View>
 
