@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import {
+  Keyboard,
   Modal,
   Pressable,
   ScrollView,
@@ -20,6 +21,9 @@ import { ProFeatureModal, useProStatus } from "@/modules/pro";
 import { useHexColors } from "../hooks/use-hex-colors";
 import type { HexColor, HexColorInput } from "../types/hex-color.types";
 import { HexColorFormModal } from "./hex-color-form-modal";
+
+const HEADER_CLOSE_HIT_SLOP = { top: 12, bottom: 12, left: 12, right: 12 } as const;
+const ROW_ACTION_HIT_SLOP = { top: 12, bottom: 12, left: 12, right: 12 } as const;
 
 export interface HexColorsModalProps {
   visible: boolean;
@@ -113,11 +117,16 @@ function HexColorsModalContent({ visible, onClose }: HexColorsModalProps) {
     refresh({ showLoading: true });
   };
 
+  const handleClose = () => {
+    Keyboard.dismiss();
+    onClose();
+  };
+
   return (
     <>
-      <Modal animationType="slide" onRequestClose={onClose} transparent visible={visible}>
+      <Modal animationType="slide" onRequestClose={handleClose} transparent visible={visible}>
         <View style={styles.overlay}>
-          <Pressable accessibilityLabel="Close modal" onPress={onClose} style={styles.backdrop} />
+          <Pressable accessibilityLabel="Close modal" onPress={handleClose} style={styles.backdrop} />
 
           <View
             style={[
@@ -129,12 +138,20 @@ function HexColorsModalContent({ visible, onClose }: HexColorsModalProps) {
             {/* Header */}
             <View style={styles.headerRow}>
               <View style={styles.headerTextGroup}>
-                <Text style={styles.modalTitle}>Hex Color Palette</Text>
-                <Text style={styles.modalSubtitle}>
+                <Text numberOfLines={2} style={styles.modalTitle}>
+                  Hex Color Palette
+                </Text>
+                <Text numberOfLines={2} style={styles.modalSubtitle}>
                   {colors.length} palette color{colors.length === 1 ? "" : "s"} for accounts & categories
                 </Text>
               </View>
-              <Pressable accessibilityLabel="Close" onPress={onClose} style={styles.closeBtn}>
+              <Pressable
+                accessibilityLabel="Close"
+                accessibilityRole="button"
+                hitSlop={HEADER_CLOSE_HIT_SLOP}
+                onPress={handleClose}
+                style={styles.closeBtn}
+              >
                 <X color={theme.colors.textSecondary} size={18} />
               </Pressable>
             </View>
@@ -143,6 +160,7 @@ function HexColorsModalContent({ visible, onClose }: HexColorsModalProps) {
             <View style={styles.toolbarRow}>
               <Pressable
                 accessibilityLabel="Add custom hex color"
+                accessibilityRole="button"
                 onPress={handleOpenCreate}
                 style={styles.addBtn}
               >
@@ -201,7 +219,9 @@ function HexColorsModalContent({ visible, onClose }: HexColorsModalProps) {
                         />
                         <View style={styles.colorMeta}>
                           <View style={styles.colorTitleRow}>
-                            <Text style={styles.colorName}>{color.name}</Text>
+                            <Text numberOfLines={2} style={styles.colorName}>
+                              {color.name}
+                            </Text>
                             <View
                               style={[
                                 styles.typeBadge,
@@ -226,6 +246,8 @@ function HexColorsModalContent({ visible, onClose }: HexColorsModalProps) {
                         <View style={styles.actionRow}>
                           <Pressable
                             accessibilityLabel={`Edit color ${color.name}`}
+                            accessibilityRole="button"
+                            hitSlop={ROW_ACTION_HIT_SLOP}
                             onPress={() => handleOpenEdit(color)}
                             style={styles.iconActionBtn}
                           >
@@ -233,6 +255,8 @@ function HexColorsModalContent({ visible, onClose }: HexColorsModalProps) {
                           </Pressable>
                           <Pressable
                             accessibilityLabel={`Delete color ${color.name}`}
+                            accessibilityRole="button"
+                            hitSlop={ROW_ACTION_HIT_SLOP}
                             onPress={() => setDeletingColor(color)}
                             style={styles.iconActionBtn}
                           >
@@ -335,24 +359,32 @@ function createStyles(theme: AppTheme) {
       paddingBottom: theme.spacing.md,
     },
     headerTextGroup: {
+      flex: 1,
       gap: 2,
+      minWidth: 0,
+      paddingRight: theme.spacing.sm,
     },
     modalTitle: {
       color: theme.colors.textPrimary,
+      flexShrink: 1,
       fontSize: theme.typography.fontSize.lg,
       fontWeight: theme.typography.fontWeight.bold,
     },
     modalSubtitle: {
       color: theme.colors.textSecondary,
+      flexShrink: 1,
       fontSize: theme.typography.fontSize.xs,
     },
     closeBtn: {
       alignItems: "center",
       backgroundColor: theme.colors.surfaceMuted,
       borderRadius: 16,
-      height: 32,
+      flexShrink: 0,
+      height: 36,
       justifyContent: "center",
-      width: 32,
+      minHeight: 44,
+      minWidth: 44,
+      width: 36,
     },
     toolbarRow: {
       flexDirection: "row",
@@ -364,7 +396,10 @@ function createStyles(theme: AppTheme) {
       backgroundColor: theme.colors.primary,
       borderRadius: theme.borderRadius.medium,
       flexDirection: "row",
+      flexWrap: "wrap",
       gap: 6,
+      justifyContent: "center",
+      minHeight: 44,
       paddingHorizontal: theme.spacing.md,
       paddingVertical: theme.spacing.sm,
     },
@@ -427,14 +462,20 @@ function createStyles(theme: AppTheme) {
       minWidth: 0,
     },
     catalogRetryBtn: {
+      alignItems: "center",
       backgroundColor: theme.colors.primary,
       borderRadius: theme.borderRadius.medium,
+      justifyContent: "center",
+      minHeight: 44,
       paddingHorizontal: theme.spacing.lg,
       paddingVertical: theme.spacing.sm,
     },
     catalogRetryBtnInline: {
+      alignItems: "center",
       backgroundColor: theme.colors.primary,
       borderRadius: theme.borderRadius.small,
+      justifyContent: "center",
+      minHeight: 44,
       paddingHorizontal: theme.spacing.md,
       paddingVertical: theme.spacing.xs,
     },
@@ -456,9 +497,10 @@ function createStyles(theme: AppTheme) {
     },
     colorCardLeft: {
       alignItems: "center",
+      flex: 1,
       flexDirection: "row",
       gap: theme.spacing.md,
-      flex: 1,
+      minWidth: 0,
     },
     swatchCircle: {
       borderColor: theme.colors.borderStrong,
@@ -471,16 +513,20 @@ function createStyles(theme: AppTheme) {
     colorMeta: {
       flex: 1,
       gap: 2,
+      minWidth: 0,
     },
     colorTitleRow: {
       alignItems: "center",
       flexDirection: "row",
+      flexWrap: "wrap",
       gap: 8,
     },
     colorName: {
       color: theme.colors.textPrimary,
+      flexShrink: 1,
       fontSize: theme.typography.fontSize.sm,
       fontWeight: theme.typography.fontWeight.bold,
+      minWidth: 0,
     },
     colorHex: {
       color: theme.colors.textSecondary,
@@ -489,6 +535,7 @@ function createStyles(theme: AppTheme) {
     },
     typeBadge: {
       borderRadius: 999,
+      flexShrink: 0,
       paddingHorizontal: 8,
       paddingVertical: 2,
     },
@@ -510,6 +557,7 @@ function createStyles(theme: AppTheme) {
     },
     actionRow: {
       flexDirection: "row",
+      flexShrink: 0,
       gap: theme.spacing.xs,
     },
     iconActionBtn: {
@@ -518,9 +566,11 @@ function createStyles(theme: AppTheme) {
       borderColor: theme.colors.border,
       borderRadius: theme.borderRadius.small,
       borderWidth: 1,
-      height: 34,
+      height: 36,
       justifyContent: "center",
-      width: 34,
+      minHeight: 44,
+      minWidth: 44,
+      width: 36,
     },
   });
 }

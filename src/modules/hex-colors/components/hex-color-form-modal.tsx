@@ -27,6 +27,8 @@ export interface HexColorFormModalProps {
   initialColor?: HexColor | null;
 }
 
+const HEADER_CLOSE_HIT_SLOP = { top: 12, bottom: 12, left: 12, right: 12 } as const;
+
 const PRESET_SWATCHES = [
   { name: "Cyan", hex: "#06B6D4" },
   { name: "Emerald", hex: "#10B981" },
@@ -114,6 +116,11 @@ function HexColorFormModalContent({
     }
   };
 
+  const handleClose = () => {
+    Keyboard.dismiss();
+    onClose();
+  };
+
   const handleSave = async () => {
     const trimmedName = name.trim();
     if (!trimmedName) {
@@ -138,7 +145,7 @@ function HexColorFormModalContent({
         initialColor?.id,
       );
       if (success !== false) {
-        onClose();
+        handleClose();
       }
     } catch (err) {
       setErrorVariant("error");
@@ -148,11 +155,13 @@ function HexColorFormModalContent({
     }
   };
 
-  const currentPreviewColor = isValidHex(hex) ? hex : theme.colors.surfaceMuted;
+  const currentPreviewColor = isValidHex(hex, initialColor?.hex)
+    ? hex
+    : theme.colors.surfaceMuted;
 
   return (
     <>
-    <Modal animationType="slide" onRequestClose={onClose} transparent visible={visible}>
+    <Modal animationType="slide" onRequestClose={handleClose} transparent visible={visible}>
       <KeyboardAvoidingView
         automaticOffset
         behavior="height"
@@ -160,10 +169,7 @@ function HexColorFormModalContent({
       >
         <Pressable
           accessibilityLabel="Dismiss form"
-          onPress={() => {
-            Keyboard.dismiss();
-            onClose();
-          }}
+          onPress={handleClose}
           style={styles.backdrop}
         />
 
@@ -176,10 +182,16 @@ function HexColorFormModalContent({
         >
           {/* Header */}
           <View style={styles.headerRow}>
-            <Text style={styles.modalTitle}>
+            <Text numberOfLines={2} style={styles.modalTitle}>
               {initialColor ? "Edit Custom Color" : "New Custom Color"}
             </Text>
-            <Pressable accessibilityLabel="Close form" onPress={onClose} style={styles.closeBtn}>
+            <Pressable
+              accessibilityLabel="Close form"
+              accessibilityRole="button"
+              hitSlop={HEADER_CLOSE_HIT_SLOP}
+              onPress={handleClose}
+              style={styles.closeBtn}
+            >
               <X color={theme.colors.textSecondary} size={18} />
             </Pressable>
           </View>
@@ -198,8 +210,10 @@ function HexColorFormModalContent({
                 ]}
               />
               <View style={styles.previewInfo}>
-                <Text style={styles.previewName}>{name.trim() || "Color Preview"}</Text>
-                <Text style={styles.previewHex}>
+                <Text numberOfLines={2} style={styles.previewName}>
+                  {name.trim() || "Color Preview"}
+                </Text>
+                <Text numberOfLines={1} style={styles.previewHex}>
                   {isValidHex(hex) ? hex.toUpperCase() : "Enter valid hex code"}
                 </Text>
               </View>
@@ -245,16 +259,25 @@ function HexColorFormModalContent({
                     <Pressable
                       key={preset.hex}
                       accessibilityLabel={`Select preset color ${preset.name}`}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: isSelected }}
                       onPress={() => handleSelectPreset(preset)}
                       style={[
                         styles.presetChip,
-                        { backgroundColor: preset.hex },
                         isSelected && styles.presetChipSelected,
                       ]}
                     >
-                      {isSelected ? (
-                        <Check color={theme.colors.textInverse} size={14} />
-                      ) : null}
+                      <View
+                        style={[
+                          styles.presetChipInner,
+                          { backgroundColor: preset.hex },
+                          isSelected && styles.presetChipInnerSelected,
+                        ]}
+                      >
+                        {isSelected ? (
+                          <Check color={theme.colors.textInverse} size={14} />
+                        ) : null}
+                      </View>
                     </Pressable>
                   );
                 })}
@@ -264,12 +287,18 @@ function HexColorFormModalContent({
 
           {/* Action Footer */}
           <View style={styles.footerRow}>
-            <Pressable accessibilityLabel="Cancel" onPress={onClose} style={styles.cancelBtn}>
+            <Pressable
+              accessibilityLabel="Cancel"
+              accessibilityRole="button"
+              onPress={handleClose}
+              style={styles.cancelBtn}
+            >
               <Text style={styles.cancelBtnText}>Cancel</Text>
             </Pressable>
 
             <Pressable
               accessibilityLabel={pending ? "Saving..." : "Save Color"}
+              accessibilityRole="button"
               disabled={pending}
               onPress={handleSave}
               style={[styles.saveBtn, pending && styles.saveBtnDisabled]}
@@ -329,22 +358,29 @@ function createStyles(theme: AppTheme) {
       borderBottomColor: theme.colors.border,
       borderBottomWidth: 1,
       flexDirection: "row",
+      gap: theme.spacing.sm,
       justifyContent: "space-between",
       marginBottom: theme.spacing.sm,
       paddingBottom: theme.spacing.sm,
     },
     modalTitle: {
       color: theme.colors.textPrimary,
+      flex: 1,
+      flexShrink: 1,
       fontSize: theme.typography.fontSize.lg,
       fontWeight: theme.typography.fontWeight.bold,
+      minWidth: 0,
     },
     closeBtn: {
       alignItems: "center",
       backgroundColor: theme.colors.surfaceMuted,
       borderRadius: 16,
-      height: 32,
+      flexShrink: 0,
+      height: 36,
       justifyContent: "center",
-      width: 32,
+      minHeight: 44,
+      minWidth: 44,
+      width: 36,
     },
     formScroll: {
       flex: 1,
@@ -373,9 +409,11 @@ function createStyles(theme: AppTheme) {
     previewInfo: {
       flex: 1,
       gap: 2,
+      minWidth: 0,
     },
     previewName: {
       color: theme.colors.textPrimary,
+      flexShrink: 1,
       fontSize: theme.typography.fontSize.md,
       fontWeight: theme.typography.fontWeight.bold,
     },
@@ -417,6 +455,13 @@ function createStyles(theme: AppTheme) {
     },
     presetChip: {
       alignItems: "center",
+      borderRadius: theme.borderRadius.small,
+      justifyContent: "center",
+      minHeight: 44,
+      minWidth: 44,
+    },
+    presetChipInner: {
+      alignItems: "center",
       borderColor: theme.colors.borderStrong,
       borderRadius: 999,
       borderWidth: 1,
@@ -425,9 +470,11 @@ function createStyles(theme: AppTheme) {
       width: 32,
     },
     presetChipSelected: {
+      backgroundColor: `${theme.colors.primary}14`,
+    },
+    presetChipInnerSelected: {
       borderColor: theme.colors.textPrimary,
       borderWidth: 2.5,
-      transform: [{ scale: 1.15 }],
     },
     footerRow: {
       flexDirection: "row",
@@ -442,6 +489,7 @@ function createStyles(theme: AppTheme) {
       borderWidth: 1,
       flex: 1,
       justifyContent: "center",
+      minHeight: 44,
       paddingVertical: theme.spacing.md,
     },
     cancelBtnText: {
@@ -455,6 +503,7 @@ function createStyles(theme: AppTheme) {
       borderRadius: theme.borderRadius.medium,
       flex: 1,
       justifyContent: "center",
+      minHeight: 44,
       paddingVertical: theme.spacing.md,
     },
     saveBtnDisabled: {
