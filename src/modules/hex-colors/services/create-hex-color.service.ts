@@ -1,9 +1,18 @@
-import { db } from "@/infrastructure/database/client";
+import { getCurrentProStatus } from "@/modules/pro";
 import {
   findHexColorByHex,
   insertHexColor,
 } from "../repositories/hex-colors.repository";
 import type { HexColor, HexColorInput } from "../types/hex-color.types";
+
+export const CUSTOM_HEX_COLOR_PRO_REQUIRED =
+  "CUSTOM_HEX_COLOR_PRO_REQUIRED";
+
+export function assertCanCreateCustomHexColor(): void {
+  if (!getCurrentProStatus().isPro) {
+    throw new Error(CUSTOM_HEX_COLOR_PRO_REQUIRED);
+  }
+}
 
 const HEX_6_REGEX = /^#([A-Fa-f0-9]{6})$/;
 const HEX_8_REGEX = /^#([A-Fa-f0-9]{8})$/;
@@ -41,6 +50,8 @@ export function validateHexCode(
 }
 
 export function createHexColor(input: HexColorInput): HexColor {
+  assertCanCreateCustomHexColor();
+
   const name = input.name.trim();
   if (!name) {
     throw new Error("Color name is required.");

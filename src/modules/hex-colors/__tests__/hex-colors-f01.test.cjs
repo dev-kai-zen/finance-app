@@ -43,6 +43,11 @@ Module._load = function (request, ...args) {
       },
     };
   }
+  if (request === "@/modules/pro") {
+    return {
+      getCurrentProStatus: () => ({ isPro: true }),
+    };
+  }
   if (request.includes("drizzle/migrations") || request.endsWith("migrations")) {
     return {};
   }

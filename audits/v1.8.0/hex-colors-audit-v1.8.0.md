@@ -118,12 +118,19 @@ Priorities: P2 means correctness, recovery, access-policy, accessibility, or avo
 
 **Shortest reproduction (pre-fix).** `createHexColor({ name: "Audit alpha", hex: "#12345680" })` succeeded; `normalizeLabelColor("#12345680")` threw; `${resolveHexColor(...)}1E` produced `#123456801E`. Post-fix: create throws; legacy DB rows still resolve; `composeHexWithAlpha("#12345680","1E")` → `#1234561E`.
 
-### HEX-F03 · P2 / product policy · Custom-color access depends on entry point
+### HEX-F03 · P2 [FIXED] / product policy · Custom-color access depends on entry point
 
 1. **Problem/evidence:** Probe F proves manager Add blocks a free user while provider creation is unguarded. Source shows Label, category, account-type, Note, Goal, Theme, and quote forms use that same callback. This is a reproducible access inconsistency, not proof that every parent feature is free or that the intended policy is Pro-only.
 2. **Cause/path:** `handleOpenCreate` in [manager:46](../../src/modules/hex-colors/components/hex-colors-modal.tsx#L46) checks `isPro`; edit/delete and [provider mutations](../../src/modules/hex-colors/providers/hex-colors-provider.tsx#L51) do not. Shared color form does not enforce entitlement. Pro copy advertises personalized palettes.
 3. **Smallest candidate fix:** Settle whether creating palette colors is free, Pro-only, or free inline by design. Apply the decision consistently at the existing palette mutation/UI boundary and preserve viewing existing values after entitlement loss. Do not add network dependency to local writes or invent a second entitlement cache.
 4. **Regression proof:** Free, Pro, loading entitlement, offline cached Pro, and revoked Pro across manager/inline create/edit. Existing saved colors must remain resolvable. Test guards at the real callback/service boundary and keep billing tests owned by Pro.
+5. **Resolution (FIXED — December 5, 2026).**
+   - **Policy settled:** creating **new** custom palette colors is **Pro-only**, matching [pro.locked.hexColorsTitle/Desc](../../src/infrastructure/localization/translations/locales/en/pro.ts) and the Settings manager PRO chip. Viewing/resolving existing colors, renaming, and deleting custom rows remain available without Pro so revoked users keep catalog continuity.
+   - Added `assertCanCreateCustomHexColor` + `CUSTOM_HEX_COLOR_PRO_REQUIRED` in [create-hex-color.service.ts](../../src/modules/hex-colors/services/create-hex-color.service.ts), invoked at the start of `createHexColor` via synchronous `getCurrentProStatus()` (same cache as Notes/import guards). `HexColorsProvider.addColor` and all inline `addColor` callbacks now share this boundary.
+   - Reconfirmed Probe F on current code: with `isPro: false`, manager Add still opens upsell; `createHexColor({ name: "Free inline", hex: "#654321" })` now throws `CUSTOM_HEX_COLOR_PRO_REQUIRED` (pre-fix succeeded).
+   - Added regressions in [hex-colors-f03.test.cjs](../../src/modules/hex-colors/__tests__/hex-colors-f03.test.cjs). Validated with `npx tsc --noEmit` (exit 0) and hex-colors host suites (**15/15** with `--test-concurrency=1`). **Pending:** native free-user inline “+ custom color” from Goal/Label/Category forms shows the form error (or parent upsell) without crash; Pro purchase + inline create on device; revoked-Pro still sees/resolves previously saved custom colors. Billing/store ownership stays in Pro module tests. Release notes intentionally skipped per user instruction.
+
+**Shortest reproduction (pre-fix).** Mock `isPro: false`; open Settings palette manager → Add shows Pro upsell, yet `useHexColors().addColor({ name: "Free inline", hex: "#654321" })` / `createHexColor(...)` succeeded. Post-fix: same service call throws `CUSTOM_HEX_COLOR_PRO_REQUIRED`; `listHexColors` / `resolveHexColor` still work for existing rows.
 
 ### HEX-F04 · P2 · Closing the manager preserves a pending child action
 
