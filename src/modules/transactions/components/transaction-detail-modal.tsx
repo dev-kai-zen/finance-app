@@ -22,6 +22,7 @@ import {
   formatCrossCurrencyTransferLabel,
   formatTransactionExchangeLabel,
 } from "../utils/format-transaction-exchange-label";
+import { useLocalization } from "@/infrastructure/localization";
 import { LabelBadge } from "@/modules/labels";
 import { useTransactionAttachments } from "../hooks/use-transaction-attachments";
 import { TransactionAttachmentManagerModal } from "./transaction-attachment-manager-modal";
@@ -54,6 +55,7 @@ function TransactionDetailModalContent({
   const insets = useSafeAreaInsets();
   const isDesktop = isTabletOrDesktop(width);
   const theme = useAppTheme();
+  const { t } = useLocalization();
   const { preferences } = useCurrencyPreferences();
   const styles = useThemeStyles(createStyles);
   const resolveEntityColor = useResolveEntityColor();
@@ -383,7 +385,9 @@ function TransactionDetailModalContent({
                     <IconHelper color={theme.colors.textSecondary} name="tag" size={16} />
                   </View>
                   <View style={styles.detailInfoCol}>
-                    <Text style={styles.detailLabel}>LABELS</Text>
+                    <Text style={styles.detailLabel}>
+                      {t("labels.detailSectionTitle")}
+                    </Text>
                     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 4 }}>
                       {transaction.labels.map((lbl) => (
                         <LabelBadge key={lbl.id} label={lbl} size="md" />

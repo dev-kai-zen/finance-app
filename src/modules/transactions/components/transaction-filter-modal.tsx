@@ -23,6 +23,7 @@ import type { AppTheme } from "@/constants/theme";
 import { useScrollDownIndicator } from "@/hooks/use-scroll-down-indicator";
 import { useAppTheme, useThemeStyles } from "@/hooks/use-app-theme";
 import type { AccountListItem } from "@/modules/accounts";
+import { useLocalization } from "@/infrastructure/localization";
 import { LabelBadge, useLabels } from "@/modules/labels";
 import type { TransactionType } from "../types/transaction.types";
 import {
@@ -108,6 +109,7 @@ function TransactionFilterModalContent({
   const isDesktop = isTabletOrDesktop(width);
   const theme = useAppTheme();
   const styles = useThemeStyles(createStyles);
+  const { t } = useLocalization();
   const walkthrough = useTxFilterWalkthrough();
 
   const [localFilters, setLocalFilters] = useState<TransactionFilterState>(filters);
@@ -176,10 +178,10 @@ function TransactionFilterModalContent({
     .map((lbl) => lbl.name);
   const labelSelectionLabel =
     selectedLabelNames.length === 0
-      ? "All labels"
+      ? t("labels.filterAllLabelsSummary")
       : selectedLabelNames.length <= 2
         ? selectedLabelNames.join(", ")
-        : `${selectedLabelNames.length} labels selected`;
+        : t("labels.filterLabelsSelected", { count: selectedLabelNames.length });
 
   return (
     <Modal
@@ -422,9 +424,11 @@ function TransactionFilterModalContent({
             {/* Labels Section */}
             {activeLabels.length > 0 && (
               <View style={styles.filterGroup}>
-                <Text style={styles.groupTitle}>LABELS</Text>
+                <Text style={styles.groupTitle}>{t("labels.filterGroupTitle")}</Text>
                 <Pressable
-                  accessibilityLabel={`Labels filter: ${labelSelectionLabel}`}
+                  accessibilityLabel={t("labels.filterSummaryAccessibility", {
+                    summary: labelSelectionLabel,
+                  })}
                   accessibilityRole="button"
                   accessibilityState={{ expanded: labelDropdownOpen }}
                   onPress={() => {
@@ -453,7 +457,7 @@ function TransactionFilterModalContent({
                     style={styles.accountOptionsList}
                   >
                     <Pressable
-                      accessibilityLabel="All Labels"
+                      accessibilityLabel={t("labels.filterAllLabels")}
                       accessibilityRole="checkbox"
                       accessibilityState={{
                         checked:
@@ -470,7 +474,9 @@ function TransactionFilterModalContent({
                           styles.accountOptionActive,
                       ]}
                     >
-                      <Text style={styles.accountOptionText}>All Labels</Text>
+                      <Text style={styles.accountOptionText}>
+                        {t("labels.filterAllLabels")}
+                      </Text>
                       {!localFilters.labelIds ||
                       localFilters.labelIds.length === 0 ? (
                         <Check
@@ -487,7 +493,9 @@ function TransactionFilterModalContent({
                       return (
                         <Pressable
                           key={lbl.id}
-                          accessibilityLabel={`Filter label ${lbl.name}`}
+                          accessibilityLabel={t("labels.filterLabelOption", {
+                            name: lbl.name,
+                          })}
                           accessibilityRole="checkbox"
                           accessibilityState={{ checked: active }}
                           onPress={() =>

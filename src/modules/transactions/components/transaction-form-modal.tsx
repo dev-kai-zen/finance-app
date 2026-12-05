@@ -3178,16 +3178,20 @@ function TransactionFormModalInner({
 
             {showLabelsField ? (
             <View ref={labelsRef} style={styles.inputGroup}>
-              <Text style={styles.fieldLabel}>Labels (optional)</Text>
+              <Text style={styles.fieldLabel}>
+                {t("labels.transactionFormFieldOptional")}
+              </Text>
               <View style={styles.labelChipsRow}>
                 {selectedLabelIds.length === 0 ? (
                   <Pressable
-                    accessibilityLabel="Select labels"
+                    accessibilityLabel={t("labels.transactionFormSelectLabels")}
                     accessibilityRole="button"
                     onPress={() => setIsLabelPickerOpen(true)}
                     style={styles.labelChipButton}
                   >
-                    <Text style={styles.labelChipButtonText}># Label</Text>
+                    <Text style={styles.labelChipButtonText}>
+                      {t("labels.transactionFormLabelChipPlaceholder")}
+                    </Text>
                   </Pressable>
                 ) : (
                   <>
@@ -3205,13 +3209,15 @@ function TransactionFormModalInner({
                       />
                     ))}
                     <Pressable
-                      accessibilityLabel="Add more labels"
+                      accessibilityLabel={t("labels.transactionFormAddMoreLabels")}
                       accessibilityRole="button"
                       onPress={() => setIsLabelPickerOpen(true)}
                       style={styles.addLabelChipButton}
                     >
                       <Plus size={13} color={theme.colors.primary} strokeWidth={2.5} />
-                      <Text style={styles.addLabelChipButtonText}>Add Label</Text>
+                      <Text style={styles.addLabelChipButtonText}>
+                        {t("labels.transactionFormAddLabelChip")}
+                      </Text>
                     </Pressable>
                   </>
                 )}
