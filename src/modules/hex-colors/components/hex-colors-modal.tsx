@@ -42,7 +42,18 @@ function HexColorsModalContent({ visible, onClose }: HexColorsModalProps) {
   const { t } = useLocalization();
   const { isPro } = useProStatus();
 
-  const { colors, loading, error, clearError, addColor, editColor, removeColor } = useHexColors();
+  const {
+    colors,
+    loading,
+    error,
+    reloadWarning,
+    clearError,
+    clearReloadWarning,
+    refresh,
+    addColor,
+    editColor,
+    removeColor,
+  } = useHexColors();
 
   const [proModalVisible, setProModalVisible] = useState(false);
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -90,8 +101,16 @@ function HexColorsModalContent({ visible, onClose }: HexColorsModalProps) {
       setDeletingColor(null);
     } catch (err) {
       setActionError(err instanceof Error ? err.message : "Failed to delete color.");
-      setDeletingColor(null);
     }
+  };
+
+  const handleRetryCatalogLoad = () => {
+    refresh();
+  };
+
+  const handleDismissReloadWarning = () => {
+    clearReloadWarning();
+    refresh();
   };
 
   return (
@@ -141,10 +160,34 @@ function HexColorsModalContent({ visible, onClose }: HexColorsModalProps) {
             <ScrollView showsVerticalScrollIndicator={false} style={styles.colorsList}>
               {loading ? (
                 <Text style={styles.emptyText}>Loading colors...</Text>
+              ) : error && colors.length === 0 ? (
+                <View style={styles.catalogErrorBlock}>
+                  <Text style={styles.catalogErrorText}>{error}</Text>
+                  <Pressable
+                    accessibilityLabel="Retry loading color palette"
+                    onPress={handleRetryCatalogLoad}
+                    style={styles.catalogRetryBtn}
+                  >
+                    <Text style={styles.catalogRetryText}>Retry</Text>
+                  </Pressable>
+                </View>
               ) : colors.length === 0 ? (
                 <Text style={styles.emptyText}>No colors found. Tap above to add one.</Text>
               ) : (
-                colors.map((color) => {
+                <>
+                  {error ? (
+                    <View style={styles.catalogStaleBanner}>
+                      <Text style={styles.catalogStaleText}>{error}</Text>
+                      <Pressable
+                        accessibilityLabel="Retry loading color palette"
+                        onPress={handleRetryCatalogLoad}
+                        style={styles.catalogRetryBtnInline}
+                      >
+                        <Text style={styles.catalogRetryText}>Retry</Text>
+                      </Pressable>
+                    </View>
+                  ) : null}
+                  {colors.map((color) => {
                   const isSystem = color.isSystem;
 
                   return (
@@ -199,7 +242,8 @@ function HexColorsModalContent({ visible, onClose }: HexColorsModalProps) {
                       ) : null}
                     </View>
                   );
-                })
+                  })}
+                </>
               )}
             </ScrollView>
           </View>
@@ -226,14 +270,20 @@ function HexColorsModalContent({ visible, onClose }: HexColorsModalProps) {
       />
 
       <NotificationModal
-        message={actionError ?? error ?? ""}
-        onClose={() => {
-          setActionError(null);
-          clearError();
-        }}
-        title="Unable to update color palette"
+        message={actionError ?? ""}
+        onClose={() => setActionError(null)}
+        title="Unable to save color"
         variant="error"
-        visible={visible && Boolean(actionError ?? error)}
+        visible={visible && Boolean(actionError)}
+      />
+
+      <NotificationModal
+        message={reloadWarning ?? ""}
+        buttonLabel="Retry"
+        onClose={handleDismissReloadWarning}
+        title="Change saved"
+        variant="warning"
+        visible={visible && Boolean(reloadWarning)}
       />
 
       <ProFeatureModal
@@ -346,6 +396,52 @@ function createStyles(theme: AppTheme) {
       fontSize: theme.typography.fontSize.sm,
       paddingVertical: theme.spacing.xl,
       textAlign: "center",
+    },
+    catalogErrorBlock: {
+      alignItems: "center",
+      gap: theme.spacing.md,
+      paddingVertical: theme.spacing.xl,
+    },
+    catalogErrorText: {
+      color: theme.colors.danger,
+      fontSize: theme.typography.fontSize.sm,
+      textAlign: "center",
+    },
+    catalogStaleBanner: {
+      alignItems: "center",
+      backgroundColor: `${theme.colors.warning}14`,
+      borderColor: `${theme.colors.warning}40`,
+      borderRadius: theme.borderRadius.medium,
+      borderWidth: 1,
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: theme.spacing.sm,
+      justifyContent: "space-between",
+      marginBottom: theme.spacing.sm,
+      padding: theme.spacing.md,
+    },
+    catalogStaleText: {
+      color: theme.colors.textSecondary,
+      flex: 1,
+      fontSize: theme.typography.fontSize.xs,
+      minWidth: 0,
+    },
+    catalogRetryBtn: {
+      backgroundColor: theme.colors.primary,
+      borderRadius: theme.borderRadius.medium,
+      paddingHorizontal: theme.spacing.lg,
+      paddingVertical: theme.spacing.sm,
+    },
+    catalogRetryBtnInline: {
+      backgroundColor: theme.colors.primary,
+      borderRadius: theme.borderRadius.small,
+      paddingHorizontal: theme.spacing.md,
+      paddingVertical: theme.spacing.xs,
+    },
+    catalogRetryText: {
+      color: theme.colors.onPrimary,
+      fontSize: theme.typography.fontSize.xs,
+      fontWeight: theme.typography.fontWeight.bold,
     },
     colorCard: {
       alignItems: "center",

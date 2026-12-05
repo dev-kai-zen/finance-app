@@ -87,6 +87,7 @@ function harness(file, dependencies) {
 }
 
 function allNodes(tree) {
+  if (Array.isArray(tree)) return tree.flatMap(allNodes);
   if (!tree || typeof tree !== "object") return [];
   const children = tree.props?.children;
   const childList = Array.isArray(children) ? children : children != null ? [children] : [];
@@ -124,6 +125,9 @@ function buildManagerHarness(visible = true) {
   };
 
   const palette = {
+    reloadWarning: null,
+    clearReloadWarning: () => {},
+    refresh: () => true,
     colors: [
       {
         id: "color_custom_audit",

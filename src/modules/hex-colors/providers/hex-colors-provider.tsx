@@ -13,12 +13,19 @@ import { deleteHexColor } from "../services/delete-hex-color.service";
 import { updateHexColor } from "../services/update-hex-color.service";
 import type { HexColor, HexColorInput } from "../types/hex-color.types";
 
+export const HEX_COLOR_CATALOG_RELOAD_WARNING =
+  "Your change was saved, but the palette could not be reloaded. Tap Retry to refresh the list.";
+
 interface HexColorsContextValue {
   colors: HexColor[];
   loading: boolean;
+  /** Catalog read failures only (initial load / manual refresh). */
   error: string | null;
+  /** Set when a write committed but the follow-up catalog read failed. */
+  reloadWarning: string | null;
   clearError: () => void;
-  refresh: () => void;
+  clearReloadWarning: () => void;
+  refresh: () => boolean;
   addColor: (input: HexColorInput) => HexColor;
   editColor: (id: string, input: Partial<HexColorInput>) => void;
   removeColor: (id: string) => void;
@@ -30,19 +37,31 @@ export function HexColorsProvider({ children }: { children: ReactNode }) {
   const [colors, setColors] = useState<HexColor[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [reloadWarning, setReloadWarning] = useState<string | null>(null);
   const clearError = useCallback(() => setError(null), []);
+  const clearReloadWarning = useCallback(() => setReloadWarning(null), []);
 
-  const refresh = useCallback(() => {
+  const refresh = useCallback((): boolean => {
     try {
       setLoading(true);
       setError(null);
       setColors(listHexColors());
+      setReloadWarning(null);
+      return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load colors.");
+      return false;
     } finally {
       setLoading(false);
     }
   }, []);
+
+  const refreshAfterMutation = useCallback(() => {
+    if (refresh()) {
+      return;
+    }
+    setReloadWarning(HEX_COLOR_CATALOG_RELOAD_WARNING);
+  }, [refresh]);
 
   useEffect(() => {
     refresh();
@@ -51,26 +70,26 @@ export function HexColorsProvider({ children }: { children: ReactNode }) {
   const addColor = useCallback(
     (input: HexColorInput) => {
       const created = createHexColor(input);
-      refresh();
+      refreshAfterMutation();
       return created;
     },
-    [refresh],
+    [refreshAfterMutation],
   );
 
   const editColor = useCallback(
     (id: string, input: Partial<HexColorInput>) => {
       updateHexColor(id, input);
-      refresh();
+      refreshAfterMutation();
     },
-    [refresh],
+    [refreshAfterMutation],
   );
 
   const removeColor = useCallback(
     (id: string) => {
       deleteHexColor(id);
-      refresh();
+      refreshAfterMutation();
     },
-    [refresh],
+    [refreshAfterMutation],
   );
 
   const value = useMemo(
@@ -78,13 +97,26 @@ export function HexColorsProvider({ children }: { children: ReactNode }) {
       colors,
       loading,
       error,
+      reloadWarning,
       clearError,
+      clearReloadWarning,
       refresh,
       addColor,
       editColor,
       removeColor,
     }),
-    [colors, loading, error, clearError, refresh, addColor, editColor, removeColor],
+    [
+      colors,
+      loading,
+      error,
+      reloadWarning,
+      clearError,
+      clearReloadWarning,
+      refresh,
+      addColor,
+      editColor,
+      removeColor,
+    ],
   );
 
   return (
