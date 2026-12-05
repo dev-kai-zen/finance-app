@@ -350,9 +350,10 @@ test("UPD-F01: Declining a Flexible prompt suppresses repeat Flexible prompts in
     assert.equal(startUpdateCalls[0].updateType, 0);
 
     // User cancels Play's Flexible sheet (Java emits String.valueOf(InstallStatus.CANCELED) = "6")
-    for (const listener of intentResultListeners) {
+    for (const listener of [...intentResultListeners]) {
       listener("6");
     }
+    await flushMicrotasks();
 
     // Even after cooldown elapses, another Flexible update must NOT re-open the Play prompt
     t.mock.timers.tick(RESUME_CHECK_COOLDOWN_MS);

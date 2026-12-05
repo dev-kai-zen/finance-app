@@ -4,7 +4,7 @@
 
 **Reviewed commit:** `2b0e92f9e49e4ce015558f430f01eced26d9d347` (clean Git working tree at intake).
 
-**Stage:** Stage 2–4 (In Progress) — `UPD-F01` remediated with durable regressions; `UPD-F02`–`UPD-F07` and policy questions `Q-UPD01`–`Q-UPD06` remain open before feature sign-off.
+**Stage:** Stage 2–4 (In Progress) — `UPD-F01` and `UPD-F02` remediated with durable regressions; `UPD-F03`–`UPD-F07` and policy questions `Q-UPD01`–`Q-UPD06` remain open before feature sign-off.
 
 **Changes made:** Adds only this unified audit report. No production code, permanent tests, migrations, dependencies, release notes, version numbers, release APK builds, or Git commits were changed.
 
@@ -141,14 +141,20 @@ Priority rubric: **P1** = severe UX loop, security/App Lock misfire, or broken c
 
 ---
 
-### UPD-F02 · P1 [OPEN] · `withLockSuspended` releases immediately on Play Activity launch, causing App Lock self-locking during authorized Play update prompts
+### UPD-F02 · P1 [FIXED] · `withLockSuspended` releases immediately on Play Activity launch, causing App Lock self-locking during authorized Play update prompts
 
 1. **Actual problem:** Probe C executes the real `startAppUpdate()` against the real `appLockLifecycle` (with App Lock enabled and `autoLockTimeoutMs: 0`). Because native `startUpdate()` resolves `"Done"` immediately after launching Play's Activity — NOT when the user finishes interacting with the Play prompt — `withLockSuspended` calls `resumeAutoLock()` milliseconds before `MainActivity` backgrounds. When `AppState` transitions to `"background"` (full-screen Immediate or Flexible Activity), `suspensionCount === 0` clears `suspendedUntilTimestamp` and **locks the app immediately** (`lockedOnBackgroundAfterStart: true`). Even if the Play dialog only triggers `"inactive"`, spending > 2.5 seconds (`POST_SUSPENSION_GRACE_MS`) reading the Play dialog causes **App Lock to lock on return** (`lockedAfter3sInactiveDialog: true`).
 2. **Cause & execution path:** [SpReactNativeInAppUpdatesModule.java:148–158](../../node_modules/sp-react-native-in-app-updates/android/src/main/java/com/sudoplz/rninappupdates/SpReactNativeInAppUpdatesModule.java#L148-L158) calls `appUpdateManager.startUpdateFlowForResult(...)` and immediately calls `resolutionPromise.resolve("Done")`; the actual Activity completion is delivered later via `onActivityResult` → `IN_APP_UPDATE_RESULT_KEY` ([line 203](../../node_modules/sp-react-native-in-app-updates/android/src/main/java/com/sudoplz/rninappupdates/SpReactNativeInAppUpdatesModule.java#L203)). [in-app-update.service.ts:103–106](../../src/modules/app-updates/services/in-app-update.service.ts#L103-L106) wraps only `await instance.startUpdate(...)` in `appLockLifecycle.withLockSuspended(...)`, so the lock suspension ends before the Play dialog is even interacted with.
-3. **Smallest reasonable fix:** Keep `appLockLifecycle.withLockSuspended` active until either `instance.addIntentSelectionListener(...)` receives Play's `onActivityResult` (`INSTALLED` or `CANCELED`), `startUpdate()` rejects, or a bounded safety timeout fires (e.g., 60s — in addition to `AppLockLifecycleService.MAX_SUSPENSION_MS`), cleaning up the intent listener and timer in `finally`. Do **not** modify `node_modules` (`AGENTS.md` §16.11).
-4. **Regression proof:** Host regression against real `appLockLifecycle` (`autoLockTimeoutMs: 0`): assert `isLocked` stays `false` when `"background"` or 5-second `"inactive"` → `"active"` occurs while Play's update Activity is open, and resumes normal auto-lock once `in_app_update_result` fires (or if `startUpdate` rejects / times out). Verify on physical Android device with App Lock immediate timeout + Play Internal App Sharing.
+3. **Smallest reasonable fix:** Keep `appLockLifecycle.withLockSuspended` active until `instance.addIntentSelectionListener(...)` receives Play's `onActivityResult` (`INSTALLED` or `CANCELED`), `startUpdate()` rejects, or a bounded 60-second safety timeout (`UPDATE_INTENT_RESULT_TIMEOUT_MS`) fires — registering the intent listener before `startUpdate()` and cleaning up the listener and timer in `finally` (with safe fallback if the runtime/mock lacks `addIntentSelectionListener`). No `node_modules` files modified (`AGENTS.md` §16.11).
+4. **Regression proof & resolution (FIXED — December 5, 2026):**
+   - Implemented in [in-app-update.service.ts](../../src/modules/app-updates/services/in-app-update.service.ts) (`UPDATE_INTENT_RESULT_TIMEOUT_MS = 60_000`, `startAppUpdate`).
+   - Added 4 durable regressions against the real `appLockLifecycle` in [in-app-update-f02.test.cjs](../../src/modules/app-updates/__tests__/in-app-update-f02.test.cjs): (a) `"background"` during Play Activity stays unlocked and normal immediate auto-lock resumes after `onActivityResult`; (b) transparent `"inactive"` overlay lasting 5s (> 2.5s grace) stays unlocked on `"active"` return; (c) `startUpdate()` rejection immediately releases lock suspension and intent listener without waiting for timeout; (d) 60s safety timeout releases lock suspension and cleans up listener if `onActivityResult` never fires.
+   - Updated [in-app-update-f01.test.cjs](../../src/modules/app-updates/__tests__/in-app-update-f01.test.cjs) to flush the event-loop microtask after simulating `onActivityResult` `"6"` before advancing mock timers 15 minutes.
+   - Verified with `node --test src/modules/app-updates/__tests__/in-app-update-lock-gate-f10.test.cjs src/modules/app-updates/__tests__/in-app-update-f01.test.cjs src/modules/app-updates/__tests__/in-app-update-f02.test.cjs` (**12/12 passed**), security lifecycle suite (**51/51 passed**), and `npx tsc --noEmit` (exit 0). Release notes intentionally skipped per user instruction.
+5. **Pending manual verification:**
+   - **Pending (physical Android + Play Internal App Sharing / Internal Testing build):** Enable App Lock with **Immediate (0s)** auto-lock timeout, unlock the app, wait for Google Play's Flexible (and Immediate) update sheet to open, leave it open for > 5 seconds, then tap **No thanks** (and in a second run tap **Update**) — verify Kaizen Finance returns unlocked without a false App Lock prompt, and then press Home to confirm genuine backgrounding still locks immediately.
 
-**Shortest reproduction:** Enable App Lock with Immediate auto-lock (`0ms`) → unlock → trigger `startAppUpdate({ immediate: false })` → Play Activity backgrounds `MainActivity` (or stays open > 2.5s) → App Lock self-locks.
+**Shortest reproduction (pre-fix):** Enable App Lock with Immediate auto-lock (`0ms`) → unlock → trigger `startAppUpdate({ immediate: false })` → Play Activity backgrounds `MainActivity` (or stays open > 2.5s) → App Lock self-locked.
 
 ---
 

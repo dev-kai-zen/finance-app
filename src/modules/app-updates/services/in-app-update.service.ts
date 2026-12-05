@@ -83,6 +83,8 @@ export async function checkAppUpdate(): Promise<AppUpdateCheckResult> {
   }
 }
 
+export const UPDATE_INTENT_RESULT_TIMEOUT_MS = 60_000;
+
 /**
  * Starts the official Google Play in-app update flow (Flexible by default, or Immediate for high priority).
  */
@@ -102,7 +104,58 @@ export async function startAppUpdate(options?: {
 
     await appLockLifecycle.withLockSuspended(async () => {
       if (appLockLifecycle.getIsLocked()) return;
-      await instance.startUpdate({ updateType });
+
+      if (typeof instance.addIntentSelectionListener !== "function") {
+        await instance.startUpdate({ updateType });
+        return;
+      }
+
+      let settled = false;
+      let settle!: () => void;
+      const intentResultPromise = new Promise<void>((resolve) => {
+        settle = () => {
+          if (settled) return;
+          settled = true;
+          resolve();
+        };
+      });
+
+      const onIntentResult = () => {
+        settle();
+      };
+
+      let listenerRegistered = false;
+      try {
+        instance.addIntentSelectionListener(onIntentResult);
+        listenerRegistered = true;
+      } catch (listenerError) {
+        if (__DEV__) {
+          console.log(
+            "[InAppUpdates] Unable to attach intent result listener:",
+            listenerError
+          );
+        }
+      }
+
+      let timeoutId: ReturnType<typeof setTimeout> | null = null;
+      try {
+        await instance.startUpdate({ updateType });
+        if (listenerRegistered && !settled) {
+          timeoutId = setTimeout(settle, UPDATE_INTENT_RESULT_TIMEOUT_MS);
+          await intentResultPromise;
+        }
+      } finally {
+        if (timeoutId !== null) {
+          clearTimeout(timeoutId);
+        }
+        if (listenerRegistered) {
+          try {
+            instance.removeIntentSelectionListener?.(onIntentResult);
+          } catch {
+            // noop
+          }
+        }
+      }
     });
   } catch (error) {
     if (__DEV__) {
