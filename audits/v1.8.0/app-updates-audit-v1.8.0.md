@@ -4,7 +4,7 @@
 
 **Reviewed commit:** `2b0e92f9e49e4ce015558f430f01eced26d9d347` (clean Git working tree at intake).
 
-**Stage:** Stage 1–2 — Documentation-only audit and host validation complete. **Not ready for feature sign-off** until confirmed defects (`UPD-F01`–`UPD-F07`) are reviewed and remediated and policy questions (`Q-UPD01`–`Q-UPD06`) are settled.
+**Stage:** Stage 2–4 (In Progress) — `UPD-F01` remediated with durable regressions; `UPD-F02`–`UPD-F07` and policy questions `Q-UPD01`–`Q-UPD06` remain open before feature sign-off.
 
 **Changes made:** Adds only this unified audit report. No production code, permanent tests, migrations, dependencies, release notes, version numbers, release APK builds, or Git commits were changed.
 
@@ -118,7 +118,7 @@ Appendix A executes the **actual** `in-app-update.service.ts`, `use-in-app-updat
 
 Priority rubric: **P1** = severe UX loop, security/App Lock misfire, or broken core flow on real devices; **P2** = correctness, error/state recovery, layout/accessibility containment, or measurable performance violation requiring remediation before feature sign-off. No financial ledger corruption was found.
 
-### UPD-F01 · P1 [OPEN] · Unthrottled `AppState "active"` checks loop Play update prompts, fire synchronously on frame 1, race concurrently, and wipe `"downloaded"` state
+### UPD-F01 · P1 [FIXED] · Unthrottled `AppState "active"` checks loop Play update prompts, fire synchronously on frame 1, race concurrently, and wipe `"downloaded"` state
 
 1. **Actual problem:** Probe B reproduces four linked failures on the real processor and hook:
    - Every `AppState "active"` transition calls `checkAndUpdate()` synchronously on frame 1 with 0ms delay and no cooldown (3 transitions → 3 `checkNeedsUpdate` + 3 `startUpdate` calls). On Android, dismissing Google Play's Flexible update sheet or returning from **any** external Activity (Document Picker in Data Import / Local Backup, Photo Picker / Camera in Transactions / Notes, Share Sheet, Google Sign-In, Play Billing) emits `AppState "active"`, immediately re-opening the Play update prompt in a loop or interrupting an active user workflow.
@@ -127,11 +127,17 @@ Priority rubric: **P1** = severe UX loop, security/App Lock misfire, or broken c
    - Violates `AGENTS.md` §19.9 ("Never fire `AppState` `'active'` or `NetInfo` background processors synchronously on frame 1—stagger by 1.0s–2.0s (cancelling on background/unmount)").
 2. **Cause & execution path:** [in-app-update-processor.tsx:35–50](../../src/modules/app-updates/components/in-app-update-processor.tsx#L35-L50) calls `void checkAndUpdate()` directly inside `handleAppStateChange` with no `setTimeout` stagger/cleanup, no session/cooldown throttle, and no check for active/downloaded status; [use-in-app-update.ts:50–70](../../src/modules/app-updates/hooks/use-in-app-update.ts#L50-L70) has no `inFlightRef` guard and unconditionally calls `setStatus("checking")` even when `status` is `"downloading"` or `"downloaded"`.
 3. **Smallest reasonable fix:**
-   - In `use-in-app-update.ts`: add an `inFlightRef` guard and early-return if `statusRef.current` is `"checking"`, `"downloading"`, or `"downloaded"`, plus an `isMountedRef` guard before post-`await` state updates. Subscribe to `addIntentSelectionListener` (or track prompt-shown state) so a user-declined Flexible prompt sets a session suppression flag (per `Q-UPD01`).
-   - In `in-app-update-processor.tsx`: stagger `AppState "active"` checks by 1500ms (cancelling the timer on `"background"`/`"inactive"`/lock/unmount), apply a minimum check cooldown (e.g. 15–30 minutes or once-per-session for Flexible prompts per `Q-UPD01`), and skip automatic re-prompting while an update is already downloading/downloaded or a Flexible prompt was declined this session.
-4. **Regression proof:** Add host tests verifying: (a) `AppState "active"` staggers by 1500ms and cancels if backgrounded/locked/unmounted before firing; (b) rapid consecutive `"active"` events execute at most 1 check (in-flight + cooldown guard); (c) declining a Flexible prompt suppresses immediate re-prompting on `"active"`; (d) `"downloaded"` / `"downloading"` status is preserved across foreground resume; (e) `SEC-F10` lock tests continue to pass.
+   - In `in-app-update.service.ts`: add `addUpdateResultListener` wrapping `addIntentSelectionListener` / `removeIntentSelectionListener` (guarded for runtime presence) to observe Play consent cancellations (`IAUInstallStatus.CANCELED`).
+   - In `use-in-app-update.ts`: add `inFlightRef`, `statusRef`, `isMountedRef`, and `flexibleDeclinedRef` guards so concurrent calls dedupe, `"checking"` / `"downloading"` / `"downloaded"` states are never overwritten on resume, unmounted calls abort cleanly, and declining a Flexible prompt suppresses repeat Flexible prompts for the session (while still allowing high-priority Immediate escalation).
+   - In `in-app-update-processor.tsx`: stagger `AppState "active"` checks by `1500ms` (`RESUME_CHECK_DELAY_MS`, cancelled on non-`"active"`, lock, or unmount), gate resume checks behind `hasCheckedRef.current`, and enforce a 15-minute cooldown (`RESUME_CHECK_COOLDOWN_MS`).
+4. **Regression proof & resolution (FIXED — December 5, 2026):**
+   - Implemented in [in-app-update.service.ts](../../src/modules/app-updates/services/in-app-update.service.ts), [use-in-app-update.ts](../../src/modules/app-updates/hooks/use-in-app-update.ts), and [in-app-update-processor.tsx](../../src/modules/app-updates/components/in-app-update-processor.tsx).
+   - Added 4 durable regressions in [in-app-update-f01.test.cjs](../../src/modules/app-updates/__tests__/in-app-update-f01.test.cjs) (frame-1 stagger + background cancel + 15-minute cooldown, Flexible decline session suppression + Immediate escalation, concurrent dedupe + `"downloading"`/`"downloaded"` preservation, and unmount cancellation) and updated [in-app-update-lock-gate-f10.test.cjs](../../src/modules/app-updates/__tests__/in-app-update-lock-gate-f10.test.cjs) to verify `SEC-F10` unlock checking and locked-banner preservation cleanly without relying on re-checking over `"downloaded"`.
+   - Verified with `node --test src/modules/app-updates/__tests__/in-app-update-lock-gate-f10.test.cjs src/modules/app-updates/__tests__/in-app-update-f01.test.cjs` (**8/8 passed**) and `npx tsc --noEmit` (exit 0). Release notes intentionally skipped per user instruction.
+5. **Pending manual verification:**
+   - **Pending (physical Android + Play Internal App Sharing / Internal Testing build):** (a) Dismiss Play's Flexible update sheet ("No thanks") and verify it does **not** immediately re-open on return or after switching apps / returning from Document Picker or Photo Picker; (b) accept Flexible download, let it reach `"Update ready to install"`, background and resume the app (both immediately and after > 15 min) and confirm the banner remains intact and does not re-trigger Play's download sheet; (c) confirm cold-start and foreground resume animations remain smooth (no frame-1 Play IPC stall).
 
-**Shortest reproduction:** Mount `InAppUpdateProcessor` unlocked with a Play Flexible update available → trigger `AppState` `"active"` 3 times → 3 Play prompts launch immediately with 0ms delay; emit `DOWNLOADED` then `"active"` with `DEVELOPER_TRIGGERED (3)` → Restart banner disappears.
+**Shortest reproduction (pre-fix):** Mount `InAppUpdateProcessor` unlocked with a Play Flexible update available → trigger `AppState` `"active"` 3 times → 3 Play prompts launched immediately with 0ms delay; emit `DOWNLOADED` then `"active"` with `DEVELOPER_TRIGGERED (3)` → Restart banner disappeared.
 
 ---
 

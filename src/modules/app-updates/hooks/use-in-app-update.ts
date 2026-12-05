@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { appLockLifecycle } from "@/modules/security";
 import {
+  addUpdateResultListener,
   addUpdateStatusListener,
   checkAppUpdate,
   completeFlexibleUpdate,
@@ -17,57 +18,125 @@ export function useInAppUpdate() {
   const [progress, setProgress] = useState<AppUpdateDownloadProgress | null>(null);
   const [isPromptDismissed, setIsPromptDismissed] = useState(false);
 
-  useEffect(() => {
-    const unsubscribe = addUpdateStatusListener((installStatus, downloadProgress) => {
-      if (downloadProgress) {
-        setProgress(downloadProgress);
-      }
+  const statusRef = useRef<AppUpdateStatus>("idle");
+  const inFlightRef = useRef(false);
+  const isMountedRef = useRef(true);
+  const lastPromptedImmediateRef = useRef(false);
+  const flexibleDeclinedRef = useRef(false);
 
-      switch (installStatus) {
-        case IAUInstallStatus.DOWNLOADING:
-          setStatus("downloading");
-          break;
-        case IAUInstallStatus.DOWNLOADED:
-          setStatus("downloaded");
-          setIsPromptDismissed(false);
-          break;
-        case IAUInstallStatus.FAILED:
-          setStatus("failed");
-          break;
-        case IAUInstallStatus.INSTALLED:
-          setStatus("idle");
-          break;
-        default:
-          break;
+  const updateStatus = useCallback((next: AppUpdateStatus) => {
+    statusRef.current = next;
+    setStatus(next);
+  }, []);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    const unsubscribeStatus = addUpdateStatusListener(
+      (installStatus, downloadProgress) => {
+        if (!isMountedRef.current) return;
+        if (downloadProgress) {
+          setProgress(downloadProgress);
+        }
+
+        switch (installStatus) {
+          case IAUInstallStatus.DOWNLOADING:
+            updateStatus("downloading");
+            break;
+          case IAUInstallStatus.DOWNLOADED:
+            updateStatus("downloaded");
+            setIsPromptDismissed(false);
+            break;
+          case IAUInstallStatus.FAILED:
+            updateStatus("failed");
+            break;
+          case IAUInstallStatus.INSTALLED:
+            updateStatus("idle");
+            break;
+          default:
+            break;
+        }
+      }
+    );
+
+    const unsubscribeResult = addUpdateResultListener((result) => {
+      if (!isMountedRef.current) return;
+      if (
+        result === IAUInstallStatus.CANCELED &&
+        !lastPromptedImmediateRef.current
+      ) {
+        flexibleDeclinedRef.current = true;
+        if (statusRef.current === "available") {
+          updateStatus("idle");
+        }
       }
     });
 
     return () => {
-      unsubscribe();
+      unsubscribeStatus();
+      unsubscribeResult();
     };
-  }, []);
+  }, [updateStatus]);
 
-  const checkAndUpdate = useCallback(async (options?: { immediate?: boolean }) => {
-    if (appLockLifecycle.getIsLocked()) return;
-    setStatus("checking");
-    try {
-      const result = await checkAppUpdate();
-      if (appLockLifecycle.getIsLocked()) {
-        setStatus("idle");
+  const checkAndUpdate = useCallback(
+    async (options?: { immediate?: boolean }) => {
+      if (appLockLifecycle.getIsLocked()) return;
+      if (inFlightRef.current) return;
+      if (
+        statusRef.current === "checking" ||
+        statusRef.current === "downloading" ||
+        statusRef.current === "downloaded"
+      ) {
         return;
       }
-      if (result.shouldUpdate) {
-        setStatus("available");
-        await startAppUpdate({
-          immediate: options?.immediate ?? result.isImmediate,
-        });
-      } else {
-        setStatus("idle");
+
+      const isChecking = (): boolean => statusRef.current === "checking";
+
+      inFlightRef.current = true;
+      updateStatus("checking");
+      try {
+        const result = await checkAppUpdate();
+        if (!isMountedRef.current) return;
+        if (appLockLifecycle.getIsLocked()) {
+          if (isChecking()) {
+            updateStatus("idle");
+          }
+          return;
+        }
+        if (!isChecking()) {
+          return;
+        }
+
+        if (result.shouldUpdate) {
+          const isImmediate = Boolean(options?.immediate ?? result.isImmediate);
+          if (!isImmediate && flexibleDeclinedRef.current) {
+            if (isChecking()) {
+              updateStatus("idle");
+            }
+            return;
+          }
+
+          lastPromptedImmediateRef.current = isImmediate;
+          updateStatus("available");
+          await startAppUpdate({ immediate: isImmediate });
+        } else if (isChecking()) {
+          updateStatus("idle");
+        }
+      } catch {
+        if (isMountedRef.current && isChecking()) {
+          updateStatus("failed");
+        }
+      } finally {
+        inFlightRef.current = false;
       }
-    } catch {
-      setStatus("failed");
-    }
-  }, []);
+    },
+    [updateStatus]
+  );
 
   const completeUpdate = useCallback(() => {
     completeFlexibleUpdate();

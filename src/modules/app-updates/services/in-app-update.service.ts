@@ -182,5 +182,43 @@ export function addUpdateStatusListener(
   };
 }
 
+/**
+ * Subscribes to Google Play update consent Activity results (accepted vs canceled).
+ */
+export function addUpdateResultListener(
+  onResult: (result: IAUInstallStatus) => void
+): () => void {
+  if (Platform.OS !== "android") return () => {};
+
+  const instance = getInAppUpdatesInstance();
+  if (!instance || typeof instance.addIntentSelectionListener !== "function") {
+    return () => {};
+  }
+
+  const listener = (rawResult: IAUInstallStatus | string) => {
+    const parsed = Number(rawResult) as IAUInstallStatus;
+    if (!Number.isNaN(parsed)) {
+      onResult(parsed);
+    }
+  };
+
+  try {
+    instance.addIntentSelectionListener(listener);
+  } catch (error) {
+    if (__DEV__) {
+      console.log("[InAppUpdates] Unable to add update result listener:", error);
+    }
+    return () => {};
+  }
+
+  return () => {
+    try {
+      instance.removeIntentSelectionListener?.(listener);
+    } catch {
+      // noop
+    }
+  };
+}
+
 export { IAUInstallStatus, IAUUpdateKind };
 

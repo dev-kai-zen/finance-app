@@ -265,7 +265,7 @@ async function flushMicrotasks() {
   }
 }
 
-test("SEC-F10: InAppUpdateProcessor defers checks and hides banner while locked, then runs after unlock", async (t) => {
+test("SEC-F10: InAppUpdateProcessor defers checks while locked, then runs after unlock", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const harness = createHookHarness(() => InAppUpdateProcessor());
   try {
@@ -274,24 +274,16 @@ test("SEC-F10: InAppUpdateProcessor defers checks and hides banner while locked,
     assert.equal(tree.props.visible, false);
     assert.equal(appStateListeners.length, 0, "No AppState listener registered while locked");
 
-    // Simulate downloaded status arriving while locked -> banner must stay hidden
-    for (const listener of statusListeners) {
-      listener({ status: 11, bytesDownloaded: 100, totalBytesToDownload: 100 });
-    }
-    tree = harness.render();
-    assert.equal(tree.props.visible, false, "InAppUpdateBanner must remain hidden while locked");
-
     // Advancing past 1500ms while locked must not check for updates
     t.mock.timers.tick(2000);
     await flushMicrotasks();
     assert.equal(checkNeedsUpdateCalls, 0);
     assert.equal(startUpdateCalls.length, 0);
 
-    // Unlock -> banner becomes visible and 1500ms check runs with lock suspension
+    // Unlock -> 1500ms check runs with lock suspension
     mockLockState = { isLocked: false, isReady: true };
     mockLifecycleLocked = false;
     tree = harness.render();
-    assert.equal(tree.props.visible, true);
     assert.equal(appStateListeners.length, 1);
 
     t.mock.timers.tick(1500);
@@ -299,6 +291,36 @@ test("SEC-F10: InAppUpdateProcessor defers checks and hides banner while locked,
     assert.equal(checkNeedsUpdateCalls, 1);
     assert.equal(startUpdateCalls.length, 1);
     assert.equal(mockWithLockSuspendedCalls, 1);
+  } finally {
+    harness.unmount();
+  }
+});
+
+test("SEC-F10: InAppUpdateBanner stays hidden while locked and remains intact after unlock", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const harness = createHookHarness(() => InAppUpdateProcessor());
+  try {
+    let tree = harness.render();
+    assert.equal(tree.props.visible, false);
+
+    // Simulate downloaded status arriving while locked -> banner must stay hidden
+    for (const listener of statusListeners) {
+      listener({ status: 11, bytesDownloaded: 100, totalBytesToDownload: 100 });
+    }
+    tree = harness.render();
+    assert.equal(tree.props.visible, false, "InAppUpdateBanner must remain hidden while locked");
+
+    // Unlock -> banner becomes visible and 1500ms timer must not wipe downloaded state
+    mockLockState = { isLocked: false, isReady: true };
+    mockLifecycleLocked = false;
+    tree = harness.render();
+    assert.equal(tree.props.visible, true);
+
+    t.mock.timers.tick(1500);
+    await flushMicrotasks();
+    assert.equal(checkNeedsUpdateCalls, 0, "Already-downloaded update must not re-check over banner");
+    tree = harness.render();
+    assert.equal(tree.props.visible, true);
   } finally {
     harness.unmount();
   }
