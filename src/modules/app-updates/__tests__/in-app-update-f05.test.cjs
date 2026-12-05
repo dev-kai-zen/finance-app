@@ -129,6 +129,7 @@ const {
   checkAppUpdate,
   startAppUpdate,
   completeFlexibleUpdate,
+  resetAppUpdateSessionState,
 } = require("@/modules/app-updates/services/in-app-update.service");
 const {
   useInAppUpdate,
@@ -224,6 +225,7 @@ function createHookHarness(renderFn) {
 }
 
 beforeEach(() => {
+  resetAppUpdateSessionState();
   statusListeners = [];
   intentResultListeners = [];
   startUpdateCalls = [];

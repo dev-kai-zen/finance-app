@@ -138,6 +138,12 @@ Module._load = function (request, parent, ...rest) {
       },
     };
   }
+  if (request === "@/modules/version-history") {
+    return {
+      isVersionHistoryPending: () => false,
+      subscribeToVersionHistory: () => () => {},
+    };
+  }
   if (request === "./in-app-update-banner") {
     return { InAppUpdateBanner: "InAppUpdateBanner" };
   }
@@ -149,6 +155,7 @@ const {
 } = require("@/modules/app-updates/components/in-app-update-processor");
 const {
   startAppUpdate,
+  resetAppUpdateSessionState,
 } = require("@/modules/app-updates/services/in-app-update.service");
 
 function createHookHarness(renderFn) {
@@ -240,6 +247,7 @@ function createHookHarness(renderFn) {
 }
 
 beforeEach(() => {
+  resetAppUpdateSessionState();
   appStateListeners = [];
   statusListeners = [];
   mockLockState = { isLocked: true, isReady: true };

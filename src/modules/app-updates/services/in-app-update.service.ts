@@ -10,7 +10,44 @@ import { appLockLifecycle } from "@/modules/security";
 import type {
   AppUpdateCheckResult,
   AppUpdateDownloadProgress,
+  AppUpdateStatus,
 } from "../types/app-updates.types";
+
+export interface AppUpdateSessionState {
+  status: AppUpdateStatus;
+  progress: AppUpdateDownloadProgress | null;
+  isPromptDismissed: boolean;
+  hasChecked: boolean;
+  lastCheckAt: number;
+  flexibleDeclined: boolean;
+  lastPromptedImmediate: boolean;
+}
+
+/**
+ * Process-wide in-memory session state for App Updates.
+ * Survives `<DatabaseProvider>` subtree remounts (e.g. Local Backup / Drive restore)
+ * so an already-downloaded update banner is not lost and redundant startup checks
+ * are not re-triggered after database replacement.
+ */
+export const appUpdateSessionState: AppUpdateSessionState = {
+  status: "idle",
+  progress: null,
+  isPromptDismissed: false,
+  hasChecked: false,
+  lastCheckAt: 0,
+  flexibleDeclined: false,
+  lastPromptedImmediate: false,
+};
+
+export function resetAppUpdateSessionState(): void {
+  appUpdateSessionState.status = "idle";
+  appUpdateSessionState.progress = null;
+  appUpdateSessionState.isPromptDismissed = false;
+  appUpdateSessionState.hasChecked = false;
+  appUpdateSessionState.lastCheckAt = 0;
+  appUpdateSessionState.flexibleDeclined = false;
+  appUpdateSessionState.lastPromptedImmediate = false;
+}
 
 let inAppUpdatesInstance: SpInAppUpdates | null = null;
 

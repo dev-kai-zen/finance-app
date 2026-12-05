@@ -3,12 +3,25 @@ import { AppState, type AppStateStatus } from "react-native";
 
 import { useWorkspace } from "@/modules/onboarding";
 import { appLockLifecycle, useAppLock } from "@/modules/security";
+import {
+  isVersionHistoryPending,
+  subscribeToVersionHistory,
+} from "@/modules/version-history";
 import { useInAppUpdate } from "../hooks/use-in-app-update";
+import { appUpdateSessionState } from "../services/in-app-update.service";
 import { InAppUpdateBanner } from "./in-app-update-banner";
 
 export const INITIAL_CHECK_DELAY_MS = 1500;
 export const RESUME_CHECK_DELAY_MS = 1500;
 export const RESUME_CHECK_COOLDOWN_MS = 15 * 60 * 1000;
+
+function safeIsVersionHistoryPending(): boolean {
+  try {
+    return isVersionHistoryPending();
+  } catch {
+    return false;
+  }
+}
 
 export function InAppUpdateProcessor() {
   const { state } = useWorkspace();
@@ -20,23 +33,52 @@ export function InAppUpdateProcessor() {
     dismissDownloadedPrompt,
   } = useInAppUpdate();
 
-  const hasCheckedRef = useRef(false);
-  const lastCheckAtRef = useRef(0);
   const resumeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     if (!isReady || isLocked || state.status !== "completed") return;
+    if (appUpdateSessionState.hasChecked) return;
 
-    if (!hasCheckedRef.current) {
-      const timer = setTimeout(() => {
+    let initialTimer: ReturnType<typeof setTimeout> | null = null;
+    let unsubscribeVersionHistory: (() => void) | null = null;
+
+    const clearInitialTimer = () => {
+      if (initialTimer !== null) {
+        clearTimeout(initialTimer);
+        initialTimer = null;
+      }
+    };
+
+    const scheduleInitialCheck = () => {
+      if (appUpdateSessionState.hasChecked) return;
+      if (safeIsVersionHistoryPending()) return;
+      clearInitialTimer();
+      initialTimer = setTimeout(() => {
+        initialTimer = null;
         if (appLockLifecycle.getIsLocked()) return;
-        hasCheckedRef.current = true;
-        lastCheckAtRef.current = Date.now();
+        if (safeIsVersionHistoryPending()) return;
+        appUpdateSessionState.hasChecked = true;
+        appUpdateSessionState.lastCheckAt = Date.now();
         void checkAndUpdate();
       }, INITIAL_CHECK_DELAY_MS);
+    };
 
-      return () => clearTimeout(timer);
+    if (safeIsVersionHistoryPending()) {
+      unsubscribeVersionHistory = subscribeToVersionHistory(() => {
+        if (!safeIsVersionHistoryPending()) {
+          unsubscribeVersionHistory?.();
+          unsubscribeVersionHistory = null;
+          scheduleInitialCheck();
+        }
+      });
+    } else {
+      scheduleInitialCheck();
     }
+
+    return () => {
+      clearInitialTimer();
+      unsubscribeVersionHistory?.();
+    };
   }, [state.status, isLocked, isReady, checkAndUpdate]);
 
   useEffect(() => {
@@ -58,12 +100,15 @@ export function InAppUpdateProcessor() {
       if (
         state.status !== "completed" ||
         appLockLifecycle.getIsLocked() ||
-        !hasCheckedRef.current
+        !appUpdateSessionState.hasChecked
       ) {
         return;
       }
 
-      if (Date.now() - lastCheckAtRef.current < RESUME_CHECK_COOLDOWN_MS) {
+      if (
+        Date.now() - appUpdateSessionState.lastCheckAt <
+        RESUME_CHECK_COOLDOWN_MS
+      ) {
         return;
       }
 
@@ -71,10 +116,14 @@ export function InAppUpdateProcessor() {
       resumeTimerRef.current = setTimeout(() => {
         resumeTimerRef.current = null;
         if (appLockLifecycle.getIsLocked()) return;
-        if (Date.now() - lastCheckAtRef.current < RESUME_CHECK_COOLDOWN_MS) {
+        if (safeIsVersionHistoryPending()) return;
+        if (
+          Date.now() - appUpdateSessionState.lastCheckAt <
+          RESUME_CHECK_COOLDOWN_MS
+        ) {
           return;
         }
-        lastCheckAtRef.current = Date.now();
+        appUpdateSessionState.lastCheckAt = Date.now();
         void checkAndUpdate();
       }, RESUME_CHECK_DELAY_MS);
     };

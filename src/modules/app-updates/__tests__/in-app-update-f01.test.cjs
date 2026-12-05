@@ -150,6 +150,12 @@ Module._load = function (request, parent, ...rest) {
       },
     };
   }
+  if (request === "@/modules/version-history") {
+    return {
+      isVersionHistoryPending: () => false,
+      subscribeToVersionHistory: () => () => {},
+    };
+  }
   if (request === "./in-app-update-banner") {
     return { InAppUpdateBanner: "InAppUpdateBanner" };
   }
@@ -165,6 +171,9 @@ const {
 const {
   useInAppUpdate,
 } = require("@/modules/app-updates/hooks/use-in-app-update");
+const {
+  resetAppUpdateSessionState,
+} = require("@/modules/app-updates/services/in-app-update.service");
 
 function createHookHarness(renderFn) {
   const states = [];
@@ -261,6 +270,7 @@ async function flushMicrotasks() {
 }
 
 beforeEach(() => {
+  resetAppUpdateSessionState();
   appStateListeners = [];
   statusListeners = [];
   intentResultListeners = [];

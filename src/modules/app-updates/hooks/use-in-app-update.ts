@@ -3,6 +3,7 @@ import { appLockLifecycle } from "@/modules/security";
 import {
   addUpdateResultListener,
   addUpdateStatusListener,
+  appUpdateSessionState,
   checkAppUpdate,
   completeFlexibleUpdate,
   IAUInstallStatus,
@@ -14,19 +15,35 @@ import type {
 } from "../types/app-updates.types";
 
 export function useInAppUpdate() {
-  const [status, setStatus] = useState<AppUpdateStatus>("idle");
-  const [progress, setProgress] = useState<AppUpdateDownloadProgress | null>(null);
-  const [isPromptDismissed, setIsPromptDismissed] = useState(false);
+  const [status, setStatus] = useState<AppUpdateStatus>(
+    () => appUpdateSessionState.status
+  );
+  const [progress, setProgress] = useState<AppUpdateDownloadProgress | null>(
+    () => appUpdateSessionState.progress
+  );
+  const [isPromptDismissed, setIsPromptDismissed] = useState(
+    () => appUpdateSessionState.isPromptDismissed
+  );
 
-  const statusRef = useRef<AppUpdateStatus>("idle");
   const inFlightRef = useRef(false);
   const isMountedRef = useRef(true);
-  const lastPromptedImmediateRef = useRef(false);
-  const flexibleDeclinedRef = useRef(false);
 
   const updateStatus = useCallback((next: AppUpdateStatus) => {
-    statusRef.current = next;
+    appUpdateSessionState.status = next;
     setStatus(next);
+  }, []);
+
+  const updateProgress = useCallback(
+    (next: AppUpdateDownloadProgress | null) => {
+      appUpdateSessionState.progress = next;
+      setProgress(next);
+    },
+    []
+  );
+
+  const updatePromptDismissed = useCallback((dismissed: boolean) => {
+    appUpdateSessionState.isPromptDismissed = dismissed;
+    setIsPromptDismissed(dismissed);
   }, []);
 
   useEffect(() => {
@@ -41,7 +58,7 @@ export function useInAppUpdate() {
       (installStatus, downloadProgress) => {
         if (!isMountedRef.current || typeof installStatus !== "number") return;
         if (downloadProgress) {
-          setProgress(downloadProgress);
+          updateProgress(downloadProgress);
         }
 
         switch (installStatus) {
@@ -51,21 +68,21 @@ export function useInAppUpdate() {
             break;
           case IAUInstallStatus.DOWNLOADED:
             updateStatus("downloaded");
-            setIsPromptDismissed(false);
+            updatePromptDismissed(false);
             break;
           case IAUInstallStatus.INSTALLING:
             // Keep current status until Play finishes (INSTALLED) or reports FAILED.
             break;
           case IAUInstallStatus.CANCELED:
-            setProgress(null);
+            updateProgress(null);
             updateStatus("idle");
             break;
           case IAUInstallStatus.FAILED:
-            setProgress(null);
+            updateProgress(null);
             updateStatus("failed");
             break;
           case IAUInstallStatus.INSTALLED:
-            setProgress(null);
+            updateProgress(null);
             updateStatus("idle");
             break;
           default:
@@ -77,10 +94,10 @@ export function useInAppUpdate() {
     const unsubscribeResult = addUpdateResultListener((result) => {
       if (!isMountedRef.current) return;
       if (result === IAUInstallStatus.CANCELED) {
-        if (!lastPromptedImmediateRef.current) {
-          flexibleDeclinedRef.current = true;
+        if (!appUpdateSessionState.lastPromptedImmediate) {
+          appUpdateSessionState.flexibleDeclined = true;
         }
-        if (statusRef.current === "available") {
+        if (appUpdateSessionState.status === "available") {
           updateStatus("idle");
         }
       }
@@ -90,27 +107,33 @@ export function useInAppUpdate() {
       unsubscribeStatus();
       unsubscribeResult();
     };
-  }, [updateStatus]);
+  }, [updateProgress, updatePromptDismissed, updateStatus]);
 
   const checkAndUpdate = useCallback(
     async (options?: { immediate?: boolean }) => {
       if (appLockLifecycle.getIsLocked()) return;
       if (inFlightRef.current) return;
       if (
-        statusRef.current === "checking" ||
-        statusRef.current === "downloading" ||
-        statusRef.current === "downloaded"
+        appUpdateSessionState.status === "checking" ||
+        appUpdateSessionState.status === "downloading" ||
+        appUpdateSessionState.status === "downloaded"
       ) {
         return;
       }
 
-      const isChecking = (): boolean => statusRef.current === "checking";
+      const isChecking = (): boolean =>
+        appUpdateSessionState.status === "checking";
 
       inFlightRef.current = true;
       updateStatus("checking");
       try {
         const result = await checkAppUpdate();
-        if (!isMountedRef.current) return;
+        if (!isMountedRef.current) {
+          if (isChecking()) {
+            appUpdateSessionState.status = "idle";
+          }
+          return;
+        }
         if (appLockLifecycle.getIsLocked()) {
           if (isChecking()) {
             updateStatus("idle");
@@ -129,18 +152,18 @@ export function useInAppUpdate() {
             }
             return;
           }
-          if (!isImmediate && flexibleDeclinedRef.current) {
+          if (!isImmediate && appUpdateSessionState.flexibleDeclined) {
             if (isChecking()) {
               updateStatus("idle");
             }
             return;
           }
 
-          lastPromptedImmediateRef.current = isImmediate;
+          appUpdateSessionState.lastPromptedImmediate = isImmediate;
           updateStatus("available");
           const started = await startAppUpdate({ immediate: isImmediate });
           if (!isMountedRef.current) return;
-          if (!started && statusRef.current === "available") {
+          if (!started && appUpdateSessionState.status === "available") {
             updateStatus(appLockLifecycle.getIsLocked() ? "idle" : "failed");
           }
         } else if (isChecking()) {
@@ -149,6 +172,8 @@ export function useInAppUpdate() {
       } catch {
         if (isMountedRef.current && isChecking()) {
           updateStatus("failed");
+        } else if (!isMountedRef.current && isChecking()) {
+          appUpdateSessionState.status = "idle";
         }
       } finally {
         inFlightRef.current = false;
@@ -162,8 +187,8 @@ export function useInAppUpdate() {
   }, []);
 
   const dismissDownloadedPrompt = useCallback(() => {
-    setIsPromptDismissed(true);
-  }, []);
+    updatePromptDismissed(true);
+  }, [updatePromptDismissed]);
 
   return {
     status,
